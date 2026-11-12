@@ -111,6 +111,20 @@ void BwBattle_SetSetup(const BwBattleSetup *setup);
 bool BwBattle_PlayIrisMusic(void *handle, unsigned int player);
 void BwBattle_StopMusic(void);
 
+// The arena in high resolution (src/port/battle_arena.c, on Platinum's side: the "HD battle arenas" setting). The view
+// tells it each frame what its stage and field are about to draw, and that they have drawn, before the Pokémon do
+typedef struct BwArenaFrame {
+    unsigned int fieldId;  // BW2's field (archive 151, file 1) and stage (file 2)
+    unsigned int stageId;
+    void *fieldModel;      // The models' NNSG3dRenderObj, NULL for one that isn't drawn this frame
+    void *stageModels[2];  // 0 the player's ground, 1 the opponent's
+    int stagePos[2][3];    // fx32
+    int stageScale[2];     // fx32
+} BwArenaFrame;
+
+void BwArena_BeginFrame(const BwArenaFrame *frame);
+void BwArena_EndFrame(void);
+
 // The view (src/bwbattle/host), inside Platinum's battle once it has set up its screens. Create sets the battle up
 // as BwBattle_SetSetup does; it fails if the assets aren't there. Main updates the view and draws its 3D scene, from
 // Platinum's draw task in place of its battle sprites

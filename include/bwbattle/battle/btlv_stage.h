@@ -20,6 +20,10 @@ void BtlvStage_StartPaletteFade(BtlvStage *stage, u8 startEvy, u8 targetEvy, u8 
 BOOL BtlvStage_IsPaletteFading(BtlvStage *stage);
 // side 0 or 1, or 2 for both
 void BtlvStage_SetVanish(BtlvStage *stage, u32 side, BOOL hide);
+#ifdef BWBATTLE
+#include "bwbattle.h"
+void BtlvStage_GetArena(BtlvStage *stage, BwArenaFrame *frame);
+#endif
 void BtlvStage_StartAnimation(BtlvStage *stage, u32 side, u32 anm, fx32 speed, s32 frames);
 BOOL BtlvStage_IsAnimating(BtlvStage *stage);
 

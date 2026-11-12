@@ -16,5 +16,9 @@ void BtlvField_Draw(BtlvField *field);
 void BtlvField_StartPaletteFade(BtlvField *field, u8 evy, u8 targetEvy, u8 waitFrames, u16 color);
 BOOL BtlvField_IsPaletteFading(BtlvField *field);
 void BtlvField_SetHidden(BtlvField *field, BOOL hide);
+#ifdef BWBATTLE
+#include "bwbattle.h"
+void BtlvField_GetArena(BtlvField *field, BwArenaFrame *frame);
+#endif
 
 #endif // POKEBW2_BATTLE_BTLV_FIELD_H

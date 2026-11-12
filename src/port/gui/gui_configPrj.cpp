@@ -174,6 +174,9 @@ void GraphicsContents()
     ConfigCheckBox("Coherent night lighting", &myConfig->nightLighting, configChanged);
     ConfigCheckBox("Night window and lamp glow", &myConfig->nightGlows, configChanged);
     ConfigCheckBox("Emissive bloom", &myConfig->emissiveBloom, configChanged);
+    ConfigCheckBox("HD battle arenas", &myConfig->hdBattleArenas, configChanged);
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("Detailed ground, clouds and swaying grass in battles shown with BW2 battle visuals.");
     ImGui::EndTable();
     if (configChanged) SIM_Config_prj_SaveConfigFile(myConfig);
 }

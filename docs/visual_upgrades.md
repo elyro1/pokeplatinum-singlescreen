@@ -1,11 +1,11 @@
 # PC graphics enhancements
 
 > **TL;DR**
-> - 12 options under **Tab → Graphics**. All **on** by default.
+> - 13 options under **Tab → Graphics**. All **on** by default.
 > - Saved in `sim_config_prj.ini` `[Graphics]`. Changes apply live.
 > - DS build: untouched, original rendering.
 
-## The 12 settings
+## The 13 settings
 
 | Menu name | Key | One line |
 | --- | --- | --- |
@@ -21,6 +21,7 @@
 | Coherent night lighting | `NightLighting` | Real dusk/dawn, shadows fade at night |
 | Night window and lamp glow | `NightGlows` | Windows, signs, lamps light up |
 | Emissive bloom | `EmissiveBloom` | Soft halo around glowing things + reflections on water |
+| HD battle arenas | `HDBattleArenas` | Adds detailed scenery to BW2 battles |
 
 An older ini without these keys still gets them all on.
 
@@ -193,6 +194,33 @@ flickering TV screen.
 - Uses last frame's data in world space; the delay doesn't show.
 
 ---
+
+### BW2 battles
+
+- **HD battle arenas** redraws the Black 2 / White 2 battle arena for a large
+  screen. It only applies with **BW2 battle visuals**; off, the arena is drawn
+  as BW2 draws it. BW2's backdrop is a disc of ground inside a wall of sky with
+  64-pixel textures, and its platforms have 16- and 32-pixel ones. The models
+  and their textures stay: the shader smooths the textures' colors and adds
+  what their resolution lacks, so BW2's palette fades, times of day and
+  weather light still apply.
+  - Ground: the texture's colors as a smooth gradient, with a painted detail
+    texture on top (grass, dirt, sand, rock, snow, marble or forest floor;
+    `res/bwbattle/arena`, built into the game). Rooms and towns cut it into
+    slabs, and the sea gets a moving swell instead.
+  - Sky: smoothed, with cloud banks drifting along the horizon on the grass
+    field, town, mountain and sea, and their shadows crossing the ground.
+  - Platforms: smoothed, with a detail texture where one fits.
+  - Grass: tufts across grass fields, forests and mountains, and a ring of
+    tall grass around a grass or earth platform in place of its own small
+    tufts. Blades are drawn in the shader, take the ground's color under them
+    and sway in gusts.
+
+  `src/port/battle_arena.c` lists how each BW2 field and stage is drawn; one
+  that is not listed (the starry arena, the desert and beach) stays as BW2
+  draws it. The shading is libntr's field effects 30 to 33 (`SIM_SetArena`).
+  The detail paintings were generated for this project and made tileable with
+  `tools/scripts/make_arena_texture.py`.
 
 ## Edge cases
 

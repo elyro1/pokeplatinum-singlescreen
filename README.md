@@ -75,7 +75,7 @@ Out of the box: one screen, 60 FPS, Smooth battle pacing, Fast text, Fast HP/EXP
 | Page | What's there |
 | --- | --- |
 | **General** | Fullscreen, menu scale, master volume, ROM info, BW2 battle visuals |
-| **Graphics** | Internal resolution, VSync, frame cap, lighting, atmosphere, shadows, water, weather, bloom |
+| **Graphics** | Internal resolution, VSync, frame cap, lighting, atmosphere, shadows, water, weather, bloom, HD battle arenas |
 | **Speed & text** | Fast-forward speed, fast wild intros (BW2), battle pacing, text speed, HP/EXP bar speed, low-HP beep toggle, Improved Pokétch, party Pokédex shortcut, single-screen bag |
 | **Controls** | Keyboard and controller mappings, directions, deadzone, PC shortcuts |
 | **Gameplay** | The loaded save's gameplay rules |
@@ -201,3 +201,4 @@ which map and position, and your settings. More in [crash reports](docs/crash_re
 | [cybervisi0n/pokeplatinum](https://github.com/cybervisi0n/pokeplatinum) | The native PC port this fork is built on |
 | [cybervisi0n/libntr](https://github.com/cybervisi0n/libntr) | NitroSDK replacement libraries powering the port |
 | [fuddlesworth/pokebw2](https://github.com/fuddlesworth/pokebw2/commits/main/) | BW2 battle engine |
+| [nothings/stb](https://github.com/nothings/stb) | `stb_image.h` (public domain), decodes the HD battle arenas' detail textures |

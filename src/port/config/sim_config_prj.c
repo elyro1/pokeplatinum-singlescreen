@@ -149,6 +149,9 @@ static int IniHandler(void* user, const char* section, const char* name,
     if (MATCH("Graphics", "EmissiveBloom"))
         SET_BOOL(config->emissiveBloom);
 
+    if (MATCH("Graphics", "HDBattleArenas"))
+        SET_BOOL(config->hdBattleArenas);
+
     if (MATCH("Developer", "Autosave")) {
         SET_BOOL(config->autosave);
     }
@@ -259,6 +262,7 @@ void SIM_Config_prj_LoadDefaults(SIM_Config_prj_type * aConfig)
   aConfig->nightLighting = TRUE;
   aConfig->nightGlows = TRUE;
   aConfig->emissiveBloom = TRUE;
+  aConfig->hdBattleArenas = TRUE;
 
   // Cheats section
   aConfig->walkThroughWalls = FALSE;
@@ -339,7 +343,8 @@ static void WriteConfig(SIM_ConfigText *configFile, const SIM_Config_prj_type *a
     SIM_ConfigText_Printf(configFile, "WeatherEffects=%s\n", BoolToString(aConfig->weatherEffects));
     SIM_ConfigText_Printf(configFile, "NightLighting=%s\n", BoolToString(aConfig->nightLighting));
     SIM_ConfigText_Printf(configFile, "NightGlows=%s\n", BoolToString(aConfig->nightGlows));
-    SIM_ConfigText_Printf(configFile, "EmissiveBloom=%s\n\n", BoolToString(aConfig->emissiveBloom));
+    SIM_ConfigText_Printf(configFile, "EmissiveBloom=%s\n", BoolToString(aConfig->emissiveBloom));
+    SIM_ConfigText_Printf(configFile, "HDBattleArenas=%s\n\n", BoolToString(aConfig->hdBattleArenas));
 
     SIM_ConfigText_Printf(configFile, "[Developer]\n");
     SIM_ConfigText_Printf(configFile, "Autosave=%s\n", BoolToString(aConfig->autosave));

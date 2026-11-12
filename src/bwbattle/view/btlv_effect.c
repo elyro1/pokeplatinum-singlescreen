@@ -430,8 +430,22 @@ void BtlvEffect_Main(void) {
         GFL_G3DSysReset();
         GFL_G3DSysMtxViewFlush();
         BtlvBg3d_Draw(FALSE);
+#ifdef BWBATTLE
+        // bwbattle: the port's HD arena shades the stage and the field as they draw, and adds its grass before the
+        // Pokémon
+        {
+            BwArenaFrame arena;
+
+            BtlvStage_GetArena(sBtlvEffect->stage, &arena);
+            BtlvField_GetArena(sBtlvEffect->field, &arena);
+            BwArena_BeginFrame(&arena);
+        }
+#endif
         BtlvStage_Draw(sBtlvEffect->stage);
         BtlvField_Draw(sBtlvEffect->field);
+#ifdef BWBATTLE
+        BwArena_EndFrame();
+#endif
         BtlvMcss_Draw(sBtlvEffect->mcss);
         // The game reads the polygon list RAM count before each of these and drops it, likely what is left of a debug
         // print of the counts
