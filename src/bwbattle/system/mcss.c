@@ -77,6 +77,9 @@ struct MCSSSystem {
     NNSGfdTexKey texKey;
     NNSGfdPlttKey plttKey;
     u32 reservedTexSlots;
+    // bwbattle: the HD arena draws the shadows (MCSSSys_SetArenaShadows), and the sprites' color
+    BOOL arenaShadows;
+    GXRgb spriteColor;
 #endif
     MCSSLoadCallback loadCallback;
     u32 loadCallbackWork;
@@ -228,6 +231,7 @@ MCSSSystem *MCSSSys_Create(u32 capacity, HeapID heapId) {
     system->texBase = 0x24000;
     system->plttBase = 0x1000;
 #ifdef BWBATTLE
+    system->spriteColor = GX_RGB(31, 31, 31);
     // bwbattle: BW2 puts the sprites at fixed addresses of texture and palette VRAM, which its battle leaves out of
     // the VRAM managers. Inside Platinum's battle the managers hand those out, so the sprites, with the shadows'
     // palette after theirs, are allocated from them. The shadows' palette file is a whole 256 colors, loaded whole
@@ -386,6 +390,97 @@ static int MCSS_TrainerBackNode(BwTrainerBack trainer, int nodeCount, int step, 
 }
 #endif
 
+#ifdef BWBATTLE
+void MCSSSys_SetArenaShadows(MCSSSystem *system, BOOL drawn) {
+    system->arenaShadows = drawn;
+}
+
+void MCSSSys_SetSpriteColor(MCSSSystem *system, GXRgb color) {
+    system->spriteColor = color;
+}
+
+// bwbattle: the sprites MCSSSys_Draw gives a shadow, with the size it draws the shadow in: the box around their
+// cells' quads, which leaves the cells' turns out
+int MCSSSys_GetArenaShadows(MCSSSystem *system, BwArenaShadow *shadows, int max) {
+    int count = 0;
+    int i;
+    int j;
+
+    for (i = 0; i < system->count && count < max; i++) {
+        MCSS *mcss = system->mcss[i];
+        NNSG2dAnimDataSRT mcSrt;
+        fx32 left, right, top, bottom, scaleX, scaleY;
+        BwArenaShadow *shadow;
+
+        if (mcss == NULL || mcss->hidden || mcss->loaded != TRUE || mcss->noShadow || mcss->shadowAlpha == 0
+            || mcss->alpha == 0) {
+            continue;
+        }
+        MCSS_GetAnimSrt(&mcss->mcAnim.animCtrl, &mcSrt);
+        if (mcss->image != NULL) {
+            if (mcss->imagePending) {
+                continue;
+            }
+            left = FX_Mul(-mcss->imageAnchorX * 256, mcss->imageScale);
+            right = left + FX_Mul(mcss->imageWidth * 256, mcss->imageScale);
+            top = FX_Mul(mcss->imageAnchorY * 256, mcss->imageScale);
+            bottom = top - FX_Mul(mcss->imageHeight * 256, mcss->imageScale);
+            mcSrt.px = 0;
+            mcSrt.py = 0;
+            mcSrt.sx = FX32_ONE;
+            mcSrt.sy = FX32_ONE;
+        } else {
+            const NNSG2dMultiCellData *multiCell = &mcss->mcAnim.pMultiCellDataBank->pMultiCellDataArray[mcSrt.index];
+            NNSG2dMCCellAnimation *cellAnims =
+                *(NNSG2dMCCellAnimation **)&mcss->mcAnim.multiCellInstance.pCellAnimInstasnces;
+
+            left = bottom = 0x7fffffff;
+            right = top = -0x7fffffff;
+            for (j = 0; j < multiCell->numNodes; j++) {
+                NNSG2dAnimDataSRT cellSrt;
+                const MCSSQuad *quad;
+                fx32 x, y;
+
+                MCSS_GetAnimSrt(&cellAnims[(multiCell->pHierDataArray[j].nodeAttr & 0xff00) >> 8].cellAnim.animCtrl,
+                    &cellSrt);
+                quad = &mcss->bin->cells[cellSrt.index].quad;
+                x = ((cellSrt.px + multiCell->pHierDataArray[j].posX) << 8) + FX_Mul(quad->x, cellSrt.sx);
+                y = (-(cellSrt.py + multiCell->pHierDataArray[j].posY) << 8) + FX_Mul(quad->y, cellSrt.sy);
+                left = MATH_MIN(left, x);
+                right = MATH_MAX(right, x + FX_Mul(quad->width >> 4, cellSrt.sx));
+                top = MATH_MAX(top, y);
+                bottom = MATH_MIN(bottom, y - FX_Mul(quad->height >> 4, cellSrt.sy));
+            }
+            if (left > right) {
+                continue;
+            }
+        }
+        // The shadow's size in the arena, as MCSSSys_Draw's matrix for it: the sprite's own scale is its size on
+        // the screen, which the battle's sprites are drawn flat on
+        scaleX = FX_Mul(FX_Mul(FX_Mul(mcSrt.sx, mcss->shadowScale.x), mcss->unk110.x), mcss->scaleOffset.x);
+        scaleY = FX_Mul(FX_Mul(FX_Mul(mcSrt.sy, mcss->shadowScale.y), mcss->unk110.y), mcss->scaleOffset.y);
+        if (scaleX < 0) {
+            scaleX = -scaleX;
+        }
+        if (scaleY < 0) {
+            scaleY = -scaleY;
+        }
+        shadow = &shadows[count++];
+        shadow->x = mcss->pos.x + mcss->posOffset.x;
+        shadow->y = mcss->pos.y;
+        shadow->z = mcss->pos.z + mcss->posOffset.z;
+        shadow->shift = FX_Mul((left + right) / 2, scaleX)
+            + FX_Mul(FX_Mul(mcSrt.px << 8, system->offsetScale), mcss->shadowScale.x);
+        shadow->width = FX_Mul(right - left, scaleX);
+        shadow->height = FX_Mul(top - bottom, scaleY);
+        // Off the ground by its move, and by its art for one that hovers
+        shadow->lift = mcss->posOffset.y + (bottom > 0 ? FX_Mul(bottom, scaleY) : 0);
+        shadow->alpha = mcss->alpha;
+    }
+    return count;
+}
+#endif
+
 void MCSSSys_Draw(MCSSSystem *system) {
     MCSS *mcss;
     NNSG2dImageProxy *imageProxy;
@@ -510,6 +605,10 @@ void MCSSSys_Draw(MCSSSystem *system) {
         G3_StoreMtx(30);
 
         MCSS_SetMaterial();
+#ifdef BWBATTLE
+        // bwbattle: the sprites take the battle's light (MCSSSys_SetSpriteColor)
+        G3_MaterialColorDiffAmb(system->spriteColor, GX_RGB(16, 16, 16), TRUE);
+#endif
         G3_TexImageParam(imageProxy->attr.fmt, GX_TEXGEN_TEXCOORD, imageProxy->attr.sizeS, imageProxy->attr.sizeT,
                          GX_TEXREPEAT_ST, GX_TEXFLIP_ST, imageProxy->attr.plttUse,
                          imageProxy->vramLocation.baseAddrOfVram[NNS_G2D_VRAM_TYPE_3DMAIN]);
@@ -683,6 +782,12 @@ static void MCSS_DrawQuad(MCSSSystem *system, MCSS *mcss, fx32 x, fx32 y, fx32 w
     G3_MtxMode(GX_MTXMODE_POSITION_VECTOR);
     G3_RestoreMtx(30);
 
+#ifdef BWBATTLE
+    // bwbattle: the HD arena draws the shadow
+    if (system->arenaShadows) {
+        shadowAlpha = 0;
+    }
+#endif
     if (mcss->noShadow == FALSE && shadowAlpha != 0) {
         G3_TexPlttBase(shadowPltt->vramLocation.baseAddrOfVram[NNS_G2D_VRAM_TYPE_3DMAIN], shadowPltt->fmt);
         G3_PolygonAttr(GX_LIGHTMASK_NONE, GX_POLYGONMODE_MODULATE, GX_CULL_NONE, 1, shadowAlpha, 0);

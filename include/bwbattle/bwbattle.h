@@ -113,6 +113,18 @@ void BwBattle_StopMusic(void);
 
 // The arena in high resolution (src/port/battle_arena.c, on Platinum's side: the "HD battle arenas" setting). The view
 // tells it each frame what its stage and field are about to draw, and that they have drawn, before the Pokémon do
+#define BW_ARENA_SHADOWS 8
+
+// A sprite that casts a shadow in the arena: a Pokémon or a trainer
+typedef struct BwArenaShadow {
+    int x, y, z; // fx32: where it stands
+    int shift;   // fx32: how far its middle is from there, to the camera's right
+    int width;   // fx32: its size as drawn
+    int height;
+    int lift;    // fx32: how far it is off the ground
+    int alpha;   // 0 to 31
+} BwArenaShadow;
+
 typedef struct BwArenaFrame {
     unsigned int fieldId;  // BW2's field (archive 151, file 1) and stage (file 2)
     unsigned int stageId;
@@ -120,10 +132,16 @@ typedef struct BwArenaFrame {
     void *stageModels[2];  // 0 the player's ground, 1 the opponent's
     int stagePos[2][3];    // fx32
     int stageScale[2];     // fx32
+    int daySeconds;        // The time of day that lights the battle, -1 for a battle that it doesn't
+    int shadowCount;
+    BwArenaShadow shadows[BW_ARENA_SHADOWS];
 } BwArenaFrame;
 
-void BwArena_BeginFrame(const BwArenaFrame *frame);
+// TRUE when the arena draws the sprites' shadows itself this frame, in place of BW2's
+bool BwArena_BeginFrame(const BwArenaFrame *frame);
 void BwArena_EndFrame(void);
+// The color to draw the sprites in (a GXRgb) for the battle's light, the "Battle sprite lighting" setting
+unsigned short BwArena_SpriteColor(unsigned short light, bool lit);
 
 // The view (src/bwbattle/host), inside Platinum's battle once it has set up its screens. Create sets the battle up
 // as BwBattle_SetSetup does; it fails if the assets aren't there. Main updates the view and draws its 3D scene, from

@@ -4,6 +4,10 @@
 // smoothed, with painted detail textures on top (res/bwbattle/arena), clouds in the sky and their shadows on the
 // ground. Grass grows on grassy ground, around the platforms and across the field, and sways in the wind. The
 // models' palettes and lighting still give all the colors, so BW2's palette fades, day times and weathers carry over.
+// The Pokémon's and trainers' shadows are soft ones that the ground, the platforms and the grass are shaded with, in
+// place of BW2's, which are the sprites drawn again, dark and flat on the ground.
+//
+// "Battle sprite lighting" is a setting of its own: the sprites take some of the light the arena is lit with.
 //
 // BW2's view calls BwArena_BeginFrame and BwArena_EndFrame around its stage's and field's draws (btlv_effect.c).
 // Between them the models call back before each of their shapes, which picks the effect the shape is drawn with.
@@ -41,11 +45,19 @@ typedef struct ArenaImage {
 #define ARENA_EFFECT_SKY 31
 #define ARENA_EFFECT_PLATFORM 32
 #define ARENA_EFFECT_GRASS 33
+#define ARENA_EFFECT_PLAIN 34 // As BW2 draws it, with the sprites' shadows
 
 // The grounds' models are discs of this radius at scale 1 (archive 11's batt_stage*), and the backdrops' ground one of
 // this radius (batt_bg*)
 #define ARENA_PLATFORM_RADIUS 5.48f
 #define ARENA_GROUND_RADIUS 85.67f
+// With grass around it a platform is drawn up to this share of its radius, where the earth in its middle ends: the
+// rest is its rim and outline, which the grass replaces
+#define ARENA_PATCH_EDGE 0.80f
+// The ground's materials reflect this much of the battle's light (their diffuse and ambient colors together), and
+// the sprites take this share of what that leaves
+#define ARENA_GROUND_LIGHT 1.8f
+#define ARENA_SPRITE_LIGHT 0.55f
 
 enum ArenaGrass {
     ARENA_GRASS_NONE,
@@ -306,7 +318,7 @@ static void Arena_StageShape(NNSG3dRS *state)
         state->flag |= NNS_G3D_RSFLAG_SKIP;
         return;
     }
-    Arena_SetEffect(ARENA_EFFECT_PLATFORM, 0);
+    Arena_SetEffect(sArena.stage != NULL ? ARENA_EFFECT_PLATFORM : ARENA_EFFECT_PLAIN, 0);
 }
 
 // A model that has a callback of its own keeps it and is drawn as BW2 does
@@ -421,14 +433,19 @@ static void Arena_PlantGrass(BOOL ring)
         return;
     }
     for (int i = 0; ring && i < 2; i++) {
-        // Three rows, the inner one the tallest, standing just off the platform's edge
-        static const float sRows[3][3] = { { 1.00f, 1.25f, 0.55f }, { 1.10f, 1.00f, 0.62f }, { 1.22f, 0.70f, 0.75f } };
+        // Four rows from the patch's edge outwards: by its radius, the blades' height, and the room a tuft takes
+        static const float sRows[4][3] = {
+            { ARENA_PATCH_EDGE + 0.04f, 0.80f, 0.50f },
+            { ARENA_PATCH_EDGE + 0.15f, 1.20f, 0.55f },
+            { ARENA_PATCH_EDGE + 0.28f, 1.00f, 0.62f },
+            { ARENA_PATCH_EDGE + 0.42f, 0.70f, 0.75f },
+        };
         float radius = sArena.platforms[i][2];
 
         if (sArena.platforms[i][3] <= 0) {
             continue;
         }
-        for (int row = 0; row < 3; row++) {
+        for (int row = 0; row < (int)NELEMS(sRows); row++) {
             float around = 2 * 3.14159265f * radius * sRows[row][0];
             int count = (int)(around / sRows[row][2]);
 
@@ -442,21 +459,25 @@ static void Arena_PlantGrass(BOOL ring)
             }
         }
     }
-    // A cell holds a tuft or none: most do near the middle of the arena, fewer and fewer further out
-    float cell = field->grass == ARENA_GRASS_LUSH ? 1.9f : 3.4f;
-    float most = field->grass == ARENA_GRASS_LUSH ? 0.80f : 0.55f;
+    // A cell holds a tuft or none: most do near the middle of the arena, fewer and fewer further out. The grass
+    // grows in patches, taller in their middle, with clearings between them
+    float cell = field->grass == ARENA_GRASS_LUSH ? 1.6f : 3.0f;
+    float most = field->grass == ARENA_GRASS_LUSH ? 1.00f : 0.70f;
 
     for (float z = -64; z < 26; z += cell) {
         for (float x = -56; x < 56; x += cell) {
             float px = x + Arena_Random(&random) * cell, pz = z + Arena_Random(&random) * cell;
             float chance = Arena_Random(&random), size = Arena_Random(&random);
             float away = sqrtf(px * px + (pz + 4) * (pz + 4));
-            float keep = most * (1 - (away - 14) / 46);
+            float patch = Arena_Noise(px + 40, pz + 70, 6.5f) * 0.65f + Arena_Noise(px, pz, 2.6f) * 0.35f;
+            float thick = (patch - 0.36f) / 0.30f;
 
-            if (chance > keep || Arena_OnPlatform(px, pz, ring ? 1.30f : 1.04f)) {
+            thick = thick < 0 ? 0 : thick > 1 ? 1 : thick;
+            if (chance > most * thick * (1 - (away - 14) / 46) || Arena_OnPlatform(px, pz, ring ? 1.30f : 1.04f)) {
                 continue;
             }
-            Arena_AddTuft(&random, px, pz, 0.9f + 0.6f * size, 0.40f + 0.45f * size);
+            size = size * 0.6f + thick * 0.4f;
+            Arena_AddTuft(&random, px, pz, 0.9f + 0.6f * size, 0.36f + 0.55f * size);
         }
     }
 }
@@ -567,21 +588,92 @@ static void Arena_DrawGrass(void)
     Arena_SetEffect(0, 0);
 }
 
-void BwArena_BeginFrame(const BwArenaFrame *frame)
+// The sprites' shadows as ellipses on the ground, as wide as the sprite: one end lies under it, and the other reaches
+// away from the light by a share of its height. The camera looks at the sprites from the side the shadows would hide
+// on, so the light comes from behind the arena and the left, as the field's sun does (its shadows fall southeast):
+// they fall towards the camera and the right. Under the sun they are longer the lower it stands; at night and in a
+// battle that the time of day doesn't light they are short ones under the sprite
+static int Arena_LayShadows(const BwArenaFrame *frame, const float eye[3], float shadows[][7])
+{
+    const MtxFx43 *camera = NNS_G3dGlbGetCameraMtx();
+    float rightX = camera->_00 / (float)FX32_ONE, rightZ = camera->_20 / (float)FX32_ONE;
+    float right = sqrtf(rightX * rightX + rightZ * rightZ);
+    float awayX, awayZ, reach = 0.30f, strength = 0.40f;
+    int count = 0;
+
+    if (right < 0.001f) {
+        return 0;
+    }
+    rightX /= right;
+    rightZ /= right;
+    // Towards the camera along the ground: the camera's right turned a quarter
+    awayX = rightX * 0.72f - rightZ * 0.69f;
+    awayZ = rightZ * 0.72f + rightX * 0.69f;
+    if (frame->daySeconds >= 0) {
+        float sun = sinf(3.14159265f * (frame->daySeconds / 3600.0f - 6) / 12);
+        // The arena is still lit for a while after the sun is down
+        float day = (sun + 0.15f) * 4;
+
+        day = day < 0 ? 0 : day > 1 ? 1 : day;
+
+        reach += (FieldVisuals_SunShadowLength(frame->daySeconds) - reach) * day;
+        strength = 0.32f + 0.16f * day;
+    }
+
+    for (int i = 0; i < frame->shadowCount && count < SIM_ARENA_SHADOWS; i++) {
+        const BwArenaShadow *sprite = &frame->shadows[i];
+        float x = sprite->x / (float)FX32_ONE, y = sprite->y / (float)FX32_ONE, z = sprite->z / (float)FX32_ONE;
+        float width = sprite->width / (float)FX32_ONE, height = sprite->height / (float)FX32_ONE;
+        float lift = sprite->lift > 0 ? sprite->lift / (float)FX32_ONE : 0;
+        float shift = sprite->shift / (float)FX32_ONE;
+        float half = width * 0.46f, length = height * reach * 0.8f;
+        float *shadow = shadows[count];
+        // The nearer platform's height is the ground's
+        int stage = frame->stageModels[1] != NULL && (frame->stageModels[0] == NULL
+            || abs(sprite->z - frame->stagePos[1][2]) < abs(sprite->z - frame->stagePos[0][2])) ? 1 : 0;
+        float ground = frame->stageModels[stage] != NULL ? frame->stagePos[stage][1] / (float)FX32_ONE : 0;
+
+        if (width <= 0 || height <= 0 || sprite->alpha <= 0) {
+            continue;
+        }
+        // The sprites stand a little above the ground, and are seen from above: the shadow goes where the
+        // sprite's foot shows on the ground, which is behind the place under it
+        if (eye[1] > y + 0.5f && y > ground) {
+            float far = (eye[1] - ground) / (eye[1] - y);
+
+            x = eye[0] + (x - eye[0]) * far;
+            z = eye[2] + (z - eye[2]) * far;
+        }
+        half = (half < 0.5f ? 0.5f : half > 3.4f ? 3.4f : half) * (1 + 0.08f * lift);
+        // One end stays under the sprite
+        shadow[0] = x + rightX * shift + awayX * length * 0.5f;
+        shadow[1] = z + rightZ * shift + awayZ * length * 0.5f;
+        shadow[2] = awayX;
+        shadow[3] = awayZ;
+        shadow[4] = half + length * 0.5f;
+        shadow[5] = half;
+        // A sprite off the ground casts a fainter, wider one
+        shadow[6] = strength * sprite->alpha / 31.0f / (1 + 0.35f * lift);
+        count++;
+    }
+    return count;
+}
+
+bool BwArena_BeginFrame(const BwArenaFrame *frame)
 {
     const MtxFx44 *projection = NNS_G3dGlbGetProjectionMtx();
     float matrix[9], offset[3], camera[3];
     SIMArena arena;
+    BOOL shadows = TRUE;
 
     sArena.active = FALSE;
-    sArena.field = frame->fieldModel != NULL ? Arena_FindField(frame->fieldId) : NULL;
-    sArena.stage = Arena_FindStage(frame->stageId);
     // The arena's shading follows each pixel's world position, which only a perspective view gives
-    if (!SIM_Config_prj_GetConfig()->hdBattleArenas || (sArena.field == NULL && sArena.stage == NULL)
-        || projection->_33 != 0 || projection->_23 == 0) {
-        return;
+    if (!SIM_Config_prj_GetConfig()->hdBattleArenas || projection->_33 != 0 || projection->_23 == 0) {
+        return FALSE;
     }
     sArena.active = TRUE;
+    sArena.field = frame->fieldModel != NULL ? Arena_FindField(frame->fieldId) : NULL;
+    sArena.stage = Arena_FindStage(frame->stageId);
 
     if (sArena.startNs == 0) {
         sArena.startNs = SIM_VisualClockNs();
@@ -595,6 +687,33 @@ void BwArena_BeginFrame(const BwArenaFrame *frame)
         sArena.platforms[i][1] = frame->stagePos[i][2] / (float)FX32_ONE;
         sArena.platforms[i][2] = ARENA_PLATFORM_RADIUS * frame->stageScale[i] / (float)FX32_ONE;
         sArena.platforms[i][3] = frame->stageModels[i] != NULL ? 1 : 0;
+    }
+
+    sArena.ring = sArena.stage != NULL && sArena.stage->ring && sArena.field != NULL
+        && sArena.field->grass != ARENA_GRASS_NONE;
+
+    if (sArena.field != NULL) {
+        NNSG3dRenderObj *object = frame->fieldModel;
+
+        if (sArena.groundOf != object->resMdl) {
+            sArena.groundOf = object->resMdl;
+            sArena.groundSeen = FALSE;
+        }
+        Arena_ReadRoles(sArena.roles[0], object->resMdl, FALSE);
+        sArena.fieldModel = Arena_Hook(object, Arena_FieldShape);
+    }
+    // A platform that isn't listed is still drawn with the sprites' shadows. They stand on the platforms: with one
+    // that isn't drawn or can't be shaded, the shadows stay BW2's
+    for (int i = 0; i < 2; i++) {
+        NNSG3dRenderObj *object = frame->stageModels[i];
+
+        if (object != NULL) {
+            Arena_ReadRoles(sArena.roles[1 + i], object->resMdl, TRUE);
+        }
+        sArena.stageModels[i] = Arena_Hook(object, Arena_StageShape);
+        if (sArena.stageModels[i] == NULL) {
+            shadows = FALSE;
+        }
     }
 
     memset(&arena, 0, sizeof(arena));
@@ -619,38 +738,40 @@ void BwArena_BeginFrame(const BwArenaFrame *frame)
         arena.platform[0] = sArena.stage->image != NULL ? 1 : 0;
         arena.platform[1] = sArena.stage->size;
         arena.platform[2] = sArena.stage->strength;
+        arena.platform[3] = sArena.ring ? ARENA_PATCH_EDGE : 0;
     }
     FieldVisuals_WorldFromClip(NNS_G3dGlbGetCameraMtx(), projection, matrix, offset, camera);
+    if (shadows) {
+        arena.shadowCount = Arena_LayShadows(frame, camera, arena.shadows);
+    }
     NNS_G3dGeFlushBuffer();
     SIM_SetFieldWorld(matrix, offset, camera, sArena.time);
     SIM_SetArena(&arena);
 
     // The grass belongs to a field and where its platforms stand and show
-    sArena.ring = sArena.stage != NULL && sArena.stage->ring && sArena.field != NULL
-        && sArena.field->grass != ARENA_GRASS_NONE;
     if (sArena.tuftsField != sArena.field || sArena.tuftsRing != sArena.ring
         || memcmp(sArena.tuftsPlatforms, sArena.platforms, sizeof(sArena.platforms)) != 0) {
         Arena_PlantGrass(sArena.ring);
     }
+    return shadows;
+}
 
-    if (sArena.field != NULL) {
-        NNSG3dRenderObj *object = frame->fieldModel;
+// The sprites aren't lit: BW2 draws them in their own colors in any light. Here they take some of the light that
+// falls on the arena's ground, which gives it its night and its dawn
+unsigned short BwArena_SpriteColor(unsigned short light, bool lit)
+{
+    int color[3];
 
-        if (sArena.groundOf != object->resMdl) {
-            sArena.groundOf = object->resMdl;
-            sArena.groundSeen = FALSE;
-        }
-        Arena_ReadRoles(sArena.roles[0], object->resMdl, FALSE);
-        sArena.fieldModel = Arena_Hook(object, Arena_FieldShape);
+    if (!lit || !SIM_Config_prj_GetConfig()->battleSpriteLighting) {
+        return GX_RGB(31, 31, 31);
     }
-    for (int i = 0; sArena.stage != NULL && i < 2; i++) {
-        NNSG3dRenderObj *object = frame->stageModels[i];
+    for (int i = 0; i < 3; i++) {
+        float ground = ((light >> (i * 5)) & 31) / 31.0f * ARENA_GROUND_LIGHT;
 
-        if (object != NULL) {
-            Arena_ReadRoles(sArena.roles[1 + i], object->resMdl, TRUE);
-        }
-        sArena.stageModels[i] = Arena_Hook(object, Arena_StageShape);
+        ground = ground > 1 ? 1 : ground;
+        color[i] = (int)((1 + (ground - 1) * ARENA_SPRITE_LIGHT) * 31 + 0.5f);
     }
+    return GX_RGB(color[0], color[1], color[2]);
 }
 
 void BwArena_EndFrame(void)

@@ -59,6 +59,13 @@ typedef void (*BtlvEffectTaskCallback)(TCB *task);
 
 #define BTLV_EFFECT_TASK_MAX 32
 
+#ifdef BWBATTLE
+// bwbattle: the light and time of day of a battle that they light, for the HD arena and the sprites' lighting
+// (BwArena_BeginFrame, BwArena_SpriteColor)
+static GXRgb sArenaLight;
+static int sArenaDaySeconds;
+#endif
+
 // The battle effect work, 0x254 bytes, allocated by the init and pointed to by sBtlvEffect
 struct BtlvEffect {
     TCBManager *tcbManager;                                     // 0x000
@@ -289,6 +296,10 @@ void BtlvEffect_Init(BtlvEffectSetup *setup, Font *font, HeapID heapId) {
         sBtlvEffect->field = BtlvField_Create(FALSE, bgData[setup->fieldEnv.bgType].fieldIds[setup->fieldEnv.terrain],
                                               season, heapId, setup->unk2C, setup->unk2E, setup->unk30);
     }
+#ifdef BWBATTLE
+    sArenaLight = GX_RGB(31, 31, 31);
+    sArenaDaySeconds = -1;
+#endif
     if (bgData[setup->fieldEnv.bgType].light) {
         Light light;
         BtlvEffectLightColors colors;
@@ -296,6 +307,10 @@ void BtlvEffect_Init(BtlvEffectSetup *setup, Font *font, HeapID heapId) {
         FieldLightStatus_Get(setup->fieldEnv.zoneId, setup->fieldEnv.hour, setup->fieldEnv.minute,
                              setup->fieldEnv.weather, setup->fieldEnv.season, colors.colors, sBtlvEffect->heapId);
         light.color = colors.colors[0];
+#ifdef BWBATTLE
+        sArenaLight = colors.colors[0];
+        sArenaDaySeconds = setup->fieldEnv.hour * 3600 + setup->fieldEnv.minute * 60;
+#endif
         light.direction.x = 0;
         light.direction.y = -FX16_ONE;
         light.direction.z = 0;
@@ -435,10 +450,15 @@ void BtlvEffect_Main(void) {
         // Pokémon
         {
             BwArenaFrame arena;
+            BOOL shadows;
 
             BtlvStage_GetArena(sBtlvEffect->stage, &arena);
             BtlvField_GetArena(sBtlvEffect->field, &arena);
-            BwArena_BeginFrame(&arena);
+            BtlvMcss_GetArena(sBtlvEffect->mcss, &arena);
+            arena.daySeconds = sArenaDaySeconds;
+            shadows = BwArena_BeginFrame(&arena);
+            BtlvMcss_SetArenaLook(sBtlvEffect->mcss, shadows,
+                BwArena_SpriteColor(sArenaLight, sArenaDaySeconds >= 0));
         }
 #endif
         BtlvStage_Draw(sBtlvEffect->stage);

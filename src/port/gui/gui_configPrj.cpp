@@ -176,7 +176,10 @@ void GraphicsContents()
     ConfigCheckBox("Emissive bloom", &myConfig->emissiveBloom, configChanged);
     ConfigCheckBox("HD battle arenas", &myConfig->hdBattleArenas, configChanged);
     if (ImGui::IsItemHovered())
-        ImGui::SetTooltip("Detailed ground, clouds and swaying grass in battles shown with BW2 battle visuals.");
+        ImGui::SetTooltip("Detailed ground, clouds, swaying grass and soft shadows in battles shown with BW2 battle visuals.");
+    ConfigCheckBox("Battle sprite lighting", &myConfig->battleSpriteLighting, configChanged);
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("Pok\xc3\xa9mon and trainers take some of the arena's light at night, dawn and dusk (BW2 battle visuals).");
     ImGui::EndTable();
     if (configChanged) SIM_Config_prj_SaveConfigFile(myConfig);
 }

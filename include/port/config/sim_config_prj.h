@@ -80,6 +80,7 @@ typedef struct {
     BOOL nightGlows;
     BOOL emissiveBloom;
     BOOL hdBattleArenas; // BW2's battle arenas drawn for a large screen (port/battle_arena.c); needs bw2BattleVisuals
+    BOOL battleSpriteLighting; // The sprites of a BW2 battle take the arena's light (BwArena_SpriteColor)
 
     // Cheats section
     BOOL walkThroughWalls; // When enabled, allows the player to walk through walls

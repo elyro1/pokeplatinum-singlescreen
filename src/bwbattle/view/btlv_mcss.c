@@ -404,6 +404,17 @@ void BtlvMcss_Draw(BtlvMcss *work) {
     MCSSSys_Draw(work->mcssSys);
 }
 
+#ifdef BWBATTLE
+void BtlvMcss_GetArena(BtlvMcss *work, BwArenaFrame *frame) {
+    frame->shadowCount = MCSSSys_GetArenaShadows(work->mcssSys, frame->shadows, BW_ARENA_SHADOWS);
+}
+
+void BtlvMcss_SetArenaLook(BtlvMcss *work, BOOL shadows, GXRgb color) {
+    MCSSSys_SetArenaShadows(work->mcssSys, shadows);
+    MCSSSys_SetSpriteColor(work->mcssSys, color);
+}
+#endif
+
 void BtlvMcss_AddPokemon(BtlvMcss *work, PartyPkm *pkm, int pos) {
     int index;
     BOOL shadow;
