@@ -217,6 +217,9 @@ flickering TV screen.
     color (more of it the flatter the water is seen), the cloud banks and the
     sun as glints on the crests. Foam laps around the platforms in a ragged,
     lacy band, and rings run out from them and fade.
+    BW2's water platform (a disc with a 32-pixel wave texture) isn't drawn
+    there: the Pokémon is in the open water, which ripples around it and
+    mirrors it. On other fields that disc stays a pond.
   - Sky: smoothed, with cloud banks drifting along the horizon on the grass
     field, town, mountain and sea, and their shadows crossing the ground.
   - Platforms: smoothed, with a detail texture where one fits.

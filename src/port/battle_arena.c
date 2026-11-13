@@ -147,6 +147,9 @@ typedef struct ArenaStage {
     float size;
     float strength;
     BOOL ring;         // Grass grows around the platforms, on a field that has grass
+    // A disc of water. On a field of open water it isn't drawn: the sprites are in the water there, which ripples
+    // around them and mirrors them
+    BOOL water;
 } ArenaStage;
 
 static const ArenaStage sStages[] = {
@@ -157,6 +160,7 @@ static const ArenaStage sStages[] = {
     { 4, "rock", 10, 0.80f, FALSE },  // A cave's rock
     { 24, "rock", 10, 0.80f, FALSE }, // Stone
     { 3, "snow", 9, 0.80f, FALSE },   // Snow
+    { 8, NULL, 0, 0, FALSE, TRUE },   // Water
 };
 
 #define ARENA_MAX_MATERIALS 16
@@ -184,6 +188,7 @@ static struct {
     const NNSG3dResMdl *groundOf;
     BOOL ring; // Grass stands around the platforms
     BOOL mirror; // The ground mirrors the sprites this frame
+    BOOL afloat; // The platforms are open water's, and not drawn
     // The ground material as the model last set it, for the grass, which is drawn in its texture and light
     BOOL groundSeen;
     u32 groundDiffAmb, groundSpecEmi, groundPolygonAttr, groundTexImage, groundTexPltt;
@@ -330,7 +335,7 @@ static void Arena_StageShape(NNSG3dRS *state)
     const u8 *roles = sArena.roles[state->pRenderObj == sArena.stageModels[1] ? 2 : 1];
     u8 role = state->currentMat < ARENA_MAX_MATERIALS ? roles[state->currentMat] : ARENA_ROLE_PLATFORM;
 
-    if (role == ARENA_ROLE_LEAVES && sArena.ring) {
+    if ((role == ARENA_ROLE_LEAVES && sArena.ring) || sArena.afloat) {
         state->flag |= NNS_G3D_RSFLAG_SKIP;
         return;
     }
@@ -722,6 +727,8 @@ bool BwArena_BeginFrame(const BwArenaFrame *frame)
         sArena.platforms[i][3] = frame->stageModels[i] != NULL ? 1 : 0;
     }
 
+    sArena.afloat = sArena.stage != NULL && sArena.stage->water && sArena.field != NULL
+        && sArena.field->ground == SIM_ARENA_GROUND_WATER;
     sArena.ring = sArena.stage != NULL && sArena.stage->ring && sArena.field != NULL
         && sArena.field->grass != ARENA_GRASS_NONE;
 
@@ -755,6 +762,10 @@ bool BwArena_BeginFrame(const BwArenaFrame *frame)
     arena.wind[1] = sArena.wind[1];
     arena.wind[2] = 1;
     memcpy(arena.platforms, sArena.platforms, sizeof(arena.platforms));
+    // libntr's 2: a place in open water
+    for (int i = 0; sArena.afloat && i < 2; i++) {
+        arena.platforms[i][3] *= 2;
+    }
     if (sArena.field != NULL) {
         Arena_LoadImage(0, sArena.field->image);
         arena.ground[0] = sArena.field->ground;
@@ -768,6 +779,9 @@ bool BwArena_BeginFrame(const BwArenaFrame *frame)
         memcpy(arena.mirror, sArena.field->mirror, sizeof(arena.mirror));
         // A move that fades the arena to a color fades what its ground mirrors
         arena.mirror[0] *= 1 - (frame->fieldFade < 0 ? 0 : frame->fieldFade > 16 ? 16 : frame->fieldFade) / 16.0f;
+    }
+    if (sArena.afloat) {
+        arena.mirror[3] = 1;
     }
     arena.depth[0] = (float)projection->_22 / (float)projection->_23;
     arena.depth[1] = projection->_32 / (float)FX32_ONE;
