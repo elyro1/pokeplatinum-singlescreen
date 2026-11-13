@@ -301,6 +301,15 @@ static void BwAdapter_GetArena(BattleSystem *battleSys, BwBattleSetup *setup)
         : 0;
     setup->bgType = background < BACKGROUND_MAX ? sBw2BgTypeOfBackground[background] : 0;
     setup->terrain = terrain < TERRAIN_MAX ? sBw2TerrainOfTerrain[terrain] : 0;
+    // Debug: PLATINUM_BWBATTLE_BG=<BW2 background type>[:<BW2 terrain>] stands in for the map's
+    if (getenv("PLATINUM_BWBATTLE_BG") != NULL) {
+        unsigned int bgType = 0, bwTerrain = setup->terrain;
+
+        if (sscanf(getenv("PLATINUM_BWBATTLE_BG"), "%u:%u", &bgType, &bwTerrain) >= 1 && bgType < 21 && bwTerrain < 20) {
+            setup->bgType = bgType;
+            setup->terrain = bwTerrain;
+        }
+    }
 }
 
 // Platinum's battle background (BG 3) is BW2's stage and field here: it would show wherever the 3D scene is clear,

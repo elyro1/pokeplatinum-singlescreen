@@ -1,11 +1,11 @@
 # PC graphics enhancements
 
 > **TL;DR**
-> - 14 options under **Tab → Graphics**. All **on** by default.
+> - 15 options under **Tab → Graphics**. All **on** by default.
 > - Saved in `sim_config_prj.ini` `[Graphics]`. Changes apply live.
 > - DS build: untouched, original rendering.
 
-## The 14 settings
+## The 15 settings
 
 | Menu name | Key | One line |
 | --- | --- | --- |
@@ -22,6 +22,7 @@
 | Night window and lamp glow | `NightGlows` | Windows, signs, lamps light up |
 | Emissive bloom | `EmissiveBloom` | Soft halo around glowing things + reflections on water |
 | HD battle arenas | `HDBattleArenas` | Adds detailed scenery to BW2 battles |
+| Arena reflections | `ArenaReflections` | Mirrors battlers on water and polished floors |
 | Battle sprite lighting | `BattleSpriteLighting` | Tints BW2 battlers to match the time of day |
 
 An older ini without these keys still gets them all on.
@@ -211,7 +212,11 @@ flickering TV screen.
   - Ground: the texture's colors as a smooth gradient, with a painted detail
     texture on top (grass, dirt, sand, rock, snow, marble or forest floor;
     `res/bwbattle/arena`, built into the game). Rooms and towns cut it into
-    slabs, and the sea gets a moving swell instead.
+    slabs, polished in the rooms so that light lies on them as a soft sheen.
+  - Sea: open water. Its swell tilts the surface, which mirrors the horizon's
+    color (more of it the flatter the water is seen), the cloud banks and the
+    sun as glints on the crests. Foam laps around the platforms in a ragged,
+    lacy band, and rings run out from them and fade.
   - Sky: smoothed, with cloud banks drifting along the horizon on the grass
     field, town, mountain and sea, and their shadows crossing the ground.
   - Platforms: smoothed, with a detail texture where one fits.
@@ -229,9 +234,18 @@ flickering TV screen.
 
   `src/port/battle_arena.c` lists how each BW2 field and stage is drawn; one
   that is not listed (the starry arena, the desert and beach) stays as BW2
-  draws it. The shading is libntr's field effects 30 to 34 (`SIM_SetArena`).
+  draws it. The shading is libntr's field effects 30 to 35 (`SIM_SetArena`).
   The detail paintings were generated for this project and made tileable with
   `tools/scripts/make_arena_texture.py`.
+
+- **Arena reflections** (with HD battle arenas) mirrors Pokémon and trainers
+  in the sea and in the rooms' polished floors and platforms. The view draws
+  each sprite a second time, turned over about the line where it stands
+  (`MCSSSys_DrawMirrored`), and libntr's field effect 35 blends it over the
+  ground before the sprite itself is drawn: it fades with the height of what
+  it shows, the sea's swell shifts and breaks it into streaks, and the sea's
+  platforms hide it. A move that fades the arena to a color fades the images
+  with it. Off, the water and floors stay as HD battle arenas draws them.
 
 - **Battle sprite lighting** (with BW2 battle visuals) tints Pokémon and
   trainers with about half of the light the arena's ground gets, so they dim

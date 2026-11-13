@@ -413,6 +413,10 @@ void BtlvMcss_SetArenaLook(BtlvMcss *work, BOOL shadows, GXRgb color) {
     MCSSSys_SetArenaShadows(work->mcssSys, shadows);
     MCSSSys_SetSpriteColor(work->mcssSys, color);
 }
+
+void BtlvMcss_DrawMirrored(BtlvMcss *work) {
+    MCSSSys_DrawMirrored(work->mcssSys);
+}
 #endif
 
 void BtlvMcss_AddPokemon(BtlvMcss *work, PartyPkm *pkm, int pos) {

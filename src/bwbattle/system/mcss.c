@@ -80,6 +80,8 @@ struct MCSSSystem {
     // bwbattle: the HD arena draws the shadows (MCSSSys_SetArenaShadows), and the sprites' color
     BOOL arenaShadows;
     GXRgb spriteColor;
+    // bwbattle: MCSSSys_Draw draws the sprites' images in the arena's ground (MCSSSys_DrawMirrored)
+    BOOL mirrored;
 #endif
     MCSSLoadCallback loadCallback;
     u32 loadCallbackWork;
@@ -481,6 +483,16 @@ int MCSSSys_GetArenaShadows(MCSSSystem *system, BwArenaShadow *shadows, int max)
 }
 #endif
 
+#ifdef BWBATTLE
+// bwbattle: the sprites of the arena as their images in its ground (y 0), for the HD arena to draw over the ground
+// before the sprites themselves (BwArena_BeginMirror): each turned over under where it stands, without its shadow
+void MCSSSys_DrawMirrored(MCSSSystem *system) {
+    system->mirrored = TRUE;
+    MCSSSys_Draw(system);
+    system->mirrored = FALSE;
+}
+#endif
+
 void MCSSSys_Draw(MCSSSystem *system) {
     MCSS *mcss;
     NNSG2dImageProxy *imageProxy;
@@ -521,6 +533,12 @@ void MCSSSys_Draw(MCSSSystem *system) {
         ortho = system->ortho ? system->mcss[i]->ortho : FALSE;
         mcss = system->mcss[i];
         imageProxy = &mcss->imageProxy;
+#ifdef BWBATTLE
+        // bwbattle: only what stands in the arena has an image in its ground
+        if (system->mirrored && mcss->alpha == 0) {
+            continue;
+        }
+#endif
         if (ortho == FALSE) {
             G3i_LookAt_(&NNS_G3dGlb.camPos, &NNS_G3dGlb.camUp, &NNS_G3dGlb.camTarget, TRUE, NULL);
         } else {
@@ -549,6 +567,14 @@ void MCSSSys_Draw(MCSSSystem *system) {
         pos.x = mcss->pos.x + mcss->posOffset.x;
         pos.y = mcss->pos.y + mcss->posOffset.y;
         pos.z = mcss->pos.z + mcss->posOffset.z;
+#ifdef BWBATTLE
+        // bwbattle: an image in the ground hangs from where the sprite stands, as far below it as a move has
+        // lifted the sprite
+        if (system->mirrored) {
+            pos.y = mcss->pos.y - mcss->posOffset.y;
+            BwArena_MirrorSprite(pos.x, mcss->pos.y, pos.z);
+        }
+#endif
         if (ortho == FALSE) {
             x = FX_Mul(mcSrt.px << 8, system->offsetScale);
             y = FX_Mul(-mcSrt.py << 8, system->offsetScale);
@@ -580,6 +606,11 @@ void MCSSSys_Draw(MCSSSystem *system) {
         if (ortho == FALSE) {
             G3_MultMtx44(&billboard);
         }
+#ifdef BWBATTLE
+        if (system->mirrored) {
+            G3_Scale(FX32_ONE, -FX32_ONE, FX32_ONE);
+        }
+#endif
         rot = mcSrt.rotZ + (mcss->rotation.z >> FX32_SHIFT);
         G3_Translate(x, y, 0);
         flip = 0;
@@ -639,6 +670,9 @@ void MCSSSys_Draw(MCSSSystem *system) {
             if (mcss->trainerBack != BW_TRAINER_BACK_NONE) {
                 node = MCSS_TrainerBackNode(mcss->trainerBack,
                     mcss->mcAnim.pMultiCellDataBank->pMultiCellDataArray[mcSrt.index].numNodes, j, &z);
+            } else if (system->mirrored) {
+                // The nearest cell first: the image's cells blend once where they overlap
+                node = j;
             } else
 #endif
             if (mcss->alpha != MCSS_ALPHA_MAX || mcss->reverse) {
@@ -729,6 +763,12 @@ static void MCSS_DrawQuad(MCSSSystem *system, MCSS *mcss, fx32 x, fx32 y, fx32 w
     G3_RestoreMtx(29);
     G3_TexPlttBase(mcss->plttProxy.vramLocation.baseAddrOfVram[NNS_G2D_VRAM_TYPE_3DMAIN], mcss->plttProxy.fmt);
     G3_PolygonAttr(GX_LIGHTMASK_NONE, GX_POLYGONMODE_MODULATE, GX_CULL_NONE, polygonId, mcss->alpha, 0);
+#ifdef BWBATTLE
+    // bwbattle: an image in the ground is one polygon ID's, which no cell of a sprite takes
+    if (system->mirrored) {
+        G3_PolygonAttr(GX_LIGHTMASK_NONE, GX_POLYGONMODE_MODULATE, GX_CULL_NONE, 62, mcss->alpha, 0);
+    }
+#endif
     nodeX =
         (cellSrt->px + mcss->mcAnim.pMultiCellDataBank->pMultiCellDataArray[mcSrt->index].pHierDataArray[node].posX)
         << 8;
@@ -783,8 +823,8 @@ static void MCSS_DrawQuad(MCSSSystem *system, MCSS *mcss, fx32 x, fx32 y, fx32 w
     G3_RestoreMtx(30);
 
 #ifdef BWBATTLE
-    // bwbattle: the HD arena draws the shadow
-    if (system->arenaShadows) {
+    // bwbattle: the HD arena draws the shadow, and an image in the ground has none
+    if (system->arenaShadows || system->mirrored) {
         shadowAlpha = 0;
     }
 #endif

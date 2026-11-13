@@ -68,6 +68,7 @@ void BtlvMcss_Draw(BtlvMcss *work);
 // sprites' color
 void BtlvMcss_GetArena(BtlvMcss *work, BwArenaFrame *frame);
 void BtlvMcss_SetArenaLook(BtlvMcss *work, BOOL shadows, GXRgb color);
+void BtlvMcss_DrawMirrored(BtlvMcss *work);
 #endif
 void BtlvMcss_AddPokemon(BtlvMcss *work, PartyPkm *pkm, int pos);
 void BtlvMcss_AddTrainer(BtlvMcss *work, u32 trainerType, int pos);

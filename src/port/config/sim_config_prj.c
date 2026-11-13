@@ -151,6 +151,8 @@ static int IniHandler(void* user, const char* section, const char* name,
 
     if (MATCH("Graphics", "HDBattleArenas"))
         SET_BOOL(config->hdBattleArenas);
+    if (MATCH("Graphics", "ArenaReflections"))
+        SET_BOOL(config->arenaReflections);
     if (MATCH("Graphics", "BattleSpriteLighting"))
         SET_BOOL(config->battleSpriteLighting);
 
@@ -265,6 +267,7 @@ void SIM_Config_prj_LoadDefaults(SIM_Config_prj_type * aConfig)
   aConfig->nightGlows = TRUE;
   aConfig->emissiveBloom = TRUE;
   aConfig->hdBattleArenas = TRUE;
+  aConfig->arenaReflections = TRUE;
   aConfig->battleSpriteLighting = TRUE;
 
   // Cheats section
@@ -348,6 +351,7 @@ static void WriteConfig(SIM_ConfigText *configFile, const SIM_Config_prj_type *a
     SIM_ConfigText_Printf(configFile, "NightGlows=%s\n", BoolToString(aConfig->nightGlows));
     SIM_ConfigText_Printf(configFile, "EmissiveBloom=%s\n", BoolToString(aConfig->emissiveBloom));
     SIM_ConfigText_Printf(configFile, "HDBattleArenas=%s\n", BoolToString(aConfig->hdBattleArenas));
+    SIM_ConfigText_Printf(configFile, "ArenaReflections=%s\n", BoolToString(aConfig->arenaReflections));
     SIM_ConfigText_Printf(configFile, "BattleSpriteLighting=%s\n\n", BoolToString(aConfig->battleSpriteLighting));
 
     SIM_ConfigText_Printf(configFile, "[Developer]\n");

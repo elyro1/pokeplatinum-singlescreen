@@ -456,6 +456,7 @@ void BtlvEffect_Main(void) {
             BtlvField_GetArena(sBtlvEffect->field, &arena);
             BtlvMcss_GetArena(sBtlvEffect->mcss, &arena);
             arena.daySeconds = sArenaDaySeconds;
+            arena.fieldFade = BtlvField_GetPaletteFade(sBtlvEffect->field);
             shadows = BwArena_BeginFrame(&arena);
             BtlvMcss_SetArenaLook(sBtlvEffect->mcss, shadows,
                 BwArena_SpriteColor(sArenaLight, sArenaDaySeconds >= 0));
@@ -465,6 +466,11 @@ void BtlvEffect_Main(void) {
         BtlvField_Draw(sBtlvEffect->field);
 #ifdef BWBATTLE
         BwArena_EndFrame();
+        // bwbattle: the sprites' images in a ground that mirrors them, under the sprites
+        if (BwArena_BeginMirror()) {
+            BtlvMcss_DrawMirrored(sBtlvEffect->mcss);
+            BwArena_EndMirror();
+        }
 #endif
         BtlvMcss_Draw(sBtlvEffect->mcss);
         // The game reads the polygon list RAM count before each of these and drops it, likely what is left of a debug

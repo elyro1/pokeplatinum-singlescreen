@@ -140,6 +140,9 @@ BtlvField *BtlvField_Create(BOOL arg0, u8 fieldId, u8 variant, HeapID heapId, u3
     field->palFade.resources[0] = field->res;
     field->palFade.palettes[0] = GFL_HeapAllocate(field->heapId, palSize, FALSE, "btlv_field.c", 0xee);
     field->palFade.active = FALSE;
+#ifdef BWBATTLE
+    field->palFade.evy = 0; // bwbattle: read before the first fade (BtlvField_GetPaletteFade)
+#endif
     field->palFade.count = 1;
 
     GFL_HeapFree(table);
@@ -222,6 +225,9 @@ void BtlvField_Reload(BtlvField *field, s32 fieldParam) {
     field->palFade.resources[0] = field->res;
     field->palFade.palettes[0] = GFL_HeapAllocate(field->heapId, palSize, FALSE, "btlv_field.c", 0x1f8);
     field->palFade.active = FALSE;
+#ifdef BWBATTLE
+    field->palFade.evy = 0; // bwbattle: read before the first fade (BtlvField_GetPaletteFade)
+#endif
     field->palFade.count = 1;
 
     GFL_HeapFree(table);
@@ -299,6 +305,11 @@ void BtlvField_Draw(BtlvField *field) {
 void BtlvField_GetArena(BtlvField *field, BwArenaFrame *frame) {
     frame->fieldId = field->fieldId;
     frame->fieldModel = field->hidden ? NULL : GFL_G3DMdlGetEngineModel(GFL_G3DActorGetMdl(field->actor));
+}
+
+// bwbattle: how far the field's palette is faded towards a color (a move darkening the arena), 0 to 16
+int BtlvField_GetPaletteFade(BtlvField *field) {
+    return field->palFade.evy;
 }
 #endif
 

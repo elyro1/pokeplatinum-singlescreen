@@ -133,6 +133,7 @@ typedef struct BwArenaFrame {
     int stagePos[2][3];    // fx32
     int stageScale[2];     // fx32
     int daySeconds;        // The time of day that lights the battle, -1 for a battle that it doesn't
+    int fieldFade;         // How far the field's palette is faded towards a color, 0 to 16
     int shadowCount;
     BwArenaShadow shadows[BW_ARENA_SHADOWS];
 } BwArenaFrame;
@@ -140,6 +141,12 @@ typedef struct BwArenaFrame {
 // TRUE when the arena draws the sprites' shadows itself this frame, in place of BW2's
 bool BwArena_BeginFrame(const BwArenaFrame *frame);
 void BwArena_EndFrame(void);
+// After EndFrame: TRUE when the arena's ground mirrors what stands on it ("Arena reflections"). The sprites are then
+// drawn as their images in the ground (MCSSSys_DrawMirrored) up to BwArena_EndMirror, before they are drawn themselves
+bool BwArena_BeginMirror(void);
+// Before each sprite's image: where the sprite stands (fx32)
+void BwArena_MirrorSprite(int x, int y, int z);
+void BwArena_EndMirror(void);
 // The color to draw the sprites in (a GXRgb) for the battle's light, the "Battle sprite lighting" setting
 unsigned short BwArena_SpriteColor(unsigned short light, bool lit);
 

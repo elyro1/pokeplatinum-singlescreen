@@ -3,9 +3,14 @@
 // 32x32 ones. Here libntr's arena field effects (SIM_SetArena) shade those same polygons: the textures' colors,
 // smoothed, with painted detail textures on top (res/bwbattle/arena), clouds in the sky and their shadows on the
 // ground. Grass grows on grassy ground, around the platforms and across the field, and sways in the wind. The
+// sea is water that mirrors its sky, with foam around the platforms, and the rooms' slabs are polished. The
 // models' palettes and lighting still give all the colors, so BW2's palette fades, day times and weathers carry over.
 // The Pokémon's and trainers' shadows are soft ones that the ground, the platforms and the grass are shaded with, in
 // place of BW2's, which are the sprites drawn again, dark and flat on the ground.
+//
+// "Arena reflections" is a setting of its own: the sea and the rooms' floors mirror the sprites that stand on them.
+// BW2's view draws the sprites a second time for it, turned over below the ground, between BwArena_BeginMirror and
+// BwArena_EndMirror, and libntr shows them where the ground is (field effect 35).
 //
 // "Battle sprite lighting" is a setting of its own: the sprites take some of the light the arena is lit with.
 //
@@ -46,6 +51,7 @@ typedef struct ArenaImage {
 #define ARENA_EFFECT_PLATFORM 32
 #define ARENA_EFFECT_GRASS 33
 #define ARENA_EFFECT_PLAIN 34 // As BW2 draws it, with the sprites' shadows
+#define ARENA_EFFECT_MIRROR 35 // A sprite's image in the ground
 
 // The grounds' models are discs of this radius at scale 1 (archive 11's batt_stage*), and the backdrops' ground one of
 // this radius (batt_bg*)
@@ -94,6 +100,9 @@ typedef struct ArenaField {
     BOOL mapped;
     // The model's shapes, for a model whose textures' names don't tell (enum ArenaRole)
     u8 shapes[ARENA_MAX_SHAPES];
+    // A ground that mirrors (SIMArena.mirror): how much of an image it shows, up to which height of what stands on
+    // it, how much ripples break the image up, and 1 if the platforms mirror too
+    float mirror[4];
 } ArenaField;
 
 static const ArenaField sFields[] = {
@@ -110,13 +119,19 @@ static const ArenaField sFields[] = {
     { 7, SIM_ARENA_GROUND_DETAIL, "dirt", 15, 1.00f, SIM_ARENA_SKY_CLOUDS, 0.40f, 3.0f, ARENA_GRASS_SPARSE, { 0.80f, 0.74f, 0.42f, 0.45f } },
     { 16, SIM_ARENA_GROUND_DETAIL, "dirt", 15, 1.00f, SIM_ARENA_SKY_CLOUDS, 0.40f, 3.0f, ARENA_GRASS_SPARSE, { 0.80f, 0.74f, 0.42f, 0.45f } },
     // The sea
-    { 8, SIM_ARENA_GROUND_WATER, NULL, 0, 0, SIM_ARENA_SKY_CLOUDS, 0.50f, 1.0f, ARENA_GRASS_NONE, { 0 } },
-    // Rooms: purple, gold, red, grey, and a hall
-    { 12, SIM_ARENA_GROUND_TILES, "marble", 13, 0.70f, SIM_ARENA_SKY_PLAIN, 0, 0, ARENA_GRASS_NONE, { 0 } },
-    { 13, SIM_ARENA_GROUND_TILES, "marble", 13, 0.70f, SIM_ARENA_SKY_PLAIN, 0, 0, ARENA_GRASS_NONE, { 0 } },
-    { 14, SIM_ARENA_GROUND_TILES, "marble", 13, 0.70f, SIM_ARENA_SKY_PLAIN, 0, 0, ARENA_GRASS_NONE, { 0 } },
-    { 15, SIM_ARENA_GROUND_TILES, "marble", 13, 0.70f, SIM_ARENA_SKY_PLAIN, 0, 0, ARENA_GRASS_NONE, { 0 } },
-    { 46, SIM_ARENA_GROUND_TILES, "marble", 13, 0.70f, SIM_ARENA_SKY_PLAIN, 0, 0, ARENA_GRASS_NONE, { 0 } },
+    { 8, SIM_ARENA_GROUND_WATER, NULL, 0, 0, SIM_ARENA_SKY_CLOUDS, 0.50f, 1.0f, ARENA_GRASS_NONE, { 0 },
+        .mirror = { 0.70f, 10.0f, 1.0f, 0 } },
+    // Rooms: purple, gold, red, grey, and a hall. Their floors and platforms are polished
+    { 12, SIM_ARENA_GROUND_TILES, "marble", 13, 0.70f, SIM_ARENA_SKY_PLAIN, 0, 0, ARENA_GRASS_NONE, { 0 },
+        .mirror = { 0.38f, 7.0f, 0, 1 } },
+    { 13, SIM_ARENA_GROUND_TILES, "marble", 13, 0.70f, SIM_ARENA_SKY_PLAIN, 0, 0, ARENA_GRASS_NONE, { 0 },
+        .mirror = { 0.38f, 7.0f, 0, 1 } },
+    { 14, SIM_ARENA_GROUND_TILES, "marble", 13, 0.70f, SIM_ARENA_SKY_PLAIN, 0, 0, ARENA_GRASS_NONE, { 0 },
+        .mirror = { 0.38f, 7.0f, 0, 1 } },
+    { 15, SIM_ARENA_GROUND_TILES, "marble", 13, 0.70f, SIM_ARENA_SKY_PLAIN, 0, 0, ARENA_GRASS_NONE, { 0 },
+        .mirror = { 0.38f, 7.0f, 0, 1 } },
+    { 46, SIM_ARENA_GROUND_TILES, "marble", 13, 0.70f, SIM_ARENA_SKY_PLAIN, 0, 0, ARENA_GRASS_NONE, { 0 },
+        .mirror = { 0.38f, 7.0f, 0, 1 } },
     // Snow: one texture for the sky's wall and the ground, and lines of falling snow between them
     { 19, SIM_ARENA_GROUND_DETAIL, "snow", 15, 0.90f, SIM_ARENA_SKY_PLAIN, 0, 0, ARENA_GRASS_NONE, { 0 }, TRUE,
         { ARENA_ROLE_SMOOTH, ARENA_ROLE_NONE, ARENA_ROLE_GROUND } },
@@ -145,7 +160,7 @@ static const ArenaStage sStages[] = {
 };
 
 #define ARENA_MAX_MATERIALS 16
-#define ARENA_MAX_TUFTS 2600
+#define ARENA_MAX_TUFTS 6000
 // The ground texture's row under a tuft goes into the texture coordinate's whole part, which reaches from -32 to 31
 #define ARENA_ROW_BIAS 32
 
@@ -168,6 +183,7 @@ static struct {
     u8 roles[3][ARENA_MAX_MATERIALS];
     const NNSG3dResMdl *groundOf;
     BOOL ring; // Grass stands around the platforms
+    BOOL mirror; // The ground mirrors the sprites this frame
     // The ground material as the model last set it, for the grass, which is drawn in its texture and light
     BOOL groundSeen;
     u32 groundDiffAmb, groundSpecEmi, groundPolygonAttr, groundTexImage, groundTexPltt;
@@ -433,12 +449,16 @@ static void Arena_PlantGrass(BOOL ring)
         return;
     }
     for (int i = 0; ring && i < 2; i++) {
-        // Four rows from the patch's edge outwards: by its radius, the blades' height, and the room a tuft takes
-        static const float sRows[4][3] = {
+        // Rows from the patch's edge outwards: by its radius, the blades' height, and the room a tuft takes. The
+        // outer ones thin out into the field's grass
+        static const float sRows[7][3] = {
             { ARENA_PATCH_EDGE + 0.04f, 0.80f, 0.50f },
             { ARENA_PATCH_EDGE + 0.15f, 1.20f, 0.55f },
-            { ARENA_PATCH_EDGE + 0.28f, 1.00f, 0.62f },
-            { ARENA_PATCH_EDGE + 0.42f, 0.70f, 0.75f },
+            { ARENA_PATCH_EDGE + 0.28f, 1.10f, 0.58f },
+            { ARENA_PATCH_EDGE + 0.42f, 0.95f, 0.65f },
+            { ARENA_PATCH_EDGE + 0.57f, 0.80f, 0.85f },
+            { ARENA_PATCH_EDGE + 0.74f, 0.65f, 1.20f },
+            { ARENA_PATCH_EDGE + 0.94f, 0.50f, 1.80f },
         };
         float radius = sArena.platforms[i][2];
 
@@ -460,8 +480,8 @@ static void Arena_PlantGrass(BOOL ring)
         }
     }
     // A cell holds a tuft or none: most do near the middle of the arena, fewer and fewer further out. The grass
-    // grows in patches, taller in their middle, with clearings between them
-    float cell = field->grass == ARENA_GRASS_LUSH ? 1.6f : 3.0f;
+    // grows in patches, taller in their middle and clumped there, with clearings between them
+    float cell = field->grass == ARENA_GRASS_LUSH ? 1.3f : 2.4f;
     float most = field->grass == ARENA_GRASS_LUSH ? 1.00f : 0.70f;
 
     for (float z = -64; z < 26; z += cell) {
@@ -470,14 +490,25 @@ static void Arena_PlantGrass(BOOL ring)
             float chance = Arena_Random(&random), size = Arena_Random(&random);
             float away = sqrtf(px * px + (pz + 4) * (pz + 4));
             float patch = Arena_Noise(px + 40, pz + 70, 6.5f) * 0.65f + Arena_Noise(px, pz, 2.6f) * 0.35f;
-            float thick = (patch - 0.36f) / 0.30f;
+            float thick = (patch - 0.30f) / 0.30f;
 
             thick = thick < 0 ? 0 : thick > 1 ? 1 : thick;
-            if (chance > most * thick * (1 - (away - 14) / 46) || Arena_OnPlatform(px, pz, ring ? 1.30f : 1.04f)) {
+            if (chance > most * thick * (1 - (away - 14) / 46) || Arena_OnPlatform(px, pz, ring ? 1.55f : 1.04f)) {
                 continue;
             }
             size = size * 0.6f + thick * 0.4f;
             Arena_AddTuft(&random, px, pz, 0.9f + 0.6f * size, 0.36f + 0.55f * size);
+            // A thick patch's tufts grow in clumps
+            for (int n = thick > 0.6f ? 2 : 0; n > 0; n--) {
+                float angle = Arena_Random(&random) * 2 * 3.14159265f;
+                float reach = (0.3f + 0.4f * Arena_Random(&random)) * cell;
+                float qx = px + cosf(angle) * reach, qz = pz + sinf(angle) * reach;
+                float scale = 0.8f + 0.3f * Arena_Random(&random);
+
+                if (!Arena_OnPlatform(qx, qz, ring ? 1.55f : 1.04f)) {
+                    Arena_AddTuft(&random, qx, qz, 0.8f + 0.6f * size, (0.30f + 0.50f * size) * scale);
+                }
+            }
         }
     }
 }
@@ -667,11 +698,13 @@ bool BwArena_BeginFrame(const BwArenaFrame *frame)
     BOOL shadows = TRUE;
 
     sArena.active = FALSE;
+    sArena.mirror = FALSE;
     // The arena's shading follows each pixel's world position, which only a perspective view gives
     if (!SIM_Config_prj_GetConfig()->hdBattleArenas || projection->_33 != 0 || projection->_23 == 0) {
         return FALSE;
     }
     sArena.active = TRUE;
+    sArena.fieldModel = NULL;
     sArena.field = frame->fieldModel != NULL ? Arena_FindField(frame->fieldId) : NULL;
     sArena.stage = Arena_FindStage(frame->stageId);
 
@@ -732,7 +765,13 @@ bool BwArena_BeginFrame(const BwArenaFrame *frame)
         arena.sky[1] = sArena.field->cover;
         arena.sky[2] = sArena.field->cloudBase;
         memcpy(arena.grass, sArena.field->tip, sizeof(arena.grass));
+        memcpy(arena.mirror, sArena.field->mirror, sizeof(arena.mirror));
+        // A move that fades the arena to a color fades what its ground mirrors
+        arena.mirror[0] *= 1 - (frame->fieldFade < 0 ? 0 : frame->fieldFade > 16 ? 16 : frame->fieldFade) / 16.0f;
     }
+    arena.depth[0] = (float)projection->_22 / (float)projection->_23;
+    arena.depth[1] = projection->_32 / (float)FX32_ONE;
+    sArena.mirror = sArena.fieldModel != NULL && arena.mirror[0] > 0 && SIM_Config_prj_GetConfig()->arenaReflections;
     if (sArena.stage != NULL) {
         Arena_LoadImage(1, sArena.stage->image);
         arena.platform[0] = sArena.stage->image != NULL ? 1 : 0;
@@ -772,6 +811,40 @@ unsigned short BwArena_SpriteColor(unsigned short light, bool lit)
         color[i] = (int)((1 + (ground - 1) * ARENA_SPRITE_LIGHT) * 31 + 0.5f);
     }
     return GX_RGB(color[0], color[1], color[2]);
+}
+
+bool BwArena_BeginMirror(void)
+{
+    if (!sArena.mirror) {
+        return FALSE;
+    }
+    Arena_SetEffect(ARENA_EFFECT_MIRROR, 0);
+    return TRUE;
+}
+
+// The image is the sprite turned over about the line on the screen where it stands: BW2 stands its sprites a little
+// above the ground, where their feet look right, so that line is the ground's as far as the image goes. libntr takes that
+// line's height on the screen (-1 to 1) as the effect's phase: from it and each pixel's place on the ground it tells
+// how high up the sprite the pixel's part of the image is
+void BwArena_MirrorSprite(int x, int y, int z)
+{
+    const MtxFx43 *camera = NNS_G3dGlbGetCameraMtx();
+    const MtxFx44 *projection = NNS_G3dGlbGetProjectionMtx();
+    VecFx32 world = { x, y, z }, view;
+    float clipY, clipW;
+
+    MTX_MultVec43(&world, camera, &view);
+    clipY = (float)view.x * projection->_01 + (float)view.y * projection->_11 + (float)view.z * projection->_21
+        + (float)projection->_31 * FX32_ONE;
+    clipW = (float)view.x * projection->_03 + (float)view.y * projection->_13 + (float)view.z * projection->_23
+        + (float)projection->_33 * FX32_ONE;
+    Arena_SetEffect(ARENA_EFFECT_MIRROR, clipW > 0 ? clipY / clipW : -2);
+}
+
+void BwArena_EndMirror(void)
+{
+    sArena.mirror = FALSE;
+    Arena_SetEffect(0, 0);
 }
 
 void BwArena_EndFrame(void)

@@ -64,6 +64,8 @@ void MCSSSys_Draw(MCSSSystem *system);
 int MCSSSys_GetArenaShadows(MCSSSystem *system, BwArenaShadow *shadows, int max);
 void MCSSSys_SetArenaShadows(MCSSSystem *system, BOOL drawn);
 void MCSSSys_SetSpriteColor(MCSSSystem *system, GXRgb color);
+// The sprites that stand in the arena, drawn as their images in its ground
+void MCSSSys_DrawMirrored(MCSSSystem *system);
 #endif
 MCSS *MCSSSys_Add(MCSSSystem *system, fx32 x, fx32 y, fx32 z, const MCSSLoadInfo *info);
 void MCSSSys_Remove(MCSSSystem *system, MCSS *mcss);

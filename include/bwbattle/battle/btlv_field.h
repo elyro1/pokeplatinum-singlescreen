@@ -19,6 +19,7 @@ void BtlvField_SetHidden(BtlvField *field, BOOL hide);
 #ifdef BWBATTLE
 #include "bwbattle.h"
 void BtlvField_GetArena(BtlvField *field, BwArenaFrame *frame);
+int BtlvField_GetPaletteFade(BtlvField *field);
 #endif
 
 #endif // POKEBW2_BATTLE_BTLV_FIELD_H
