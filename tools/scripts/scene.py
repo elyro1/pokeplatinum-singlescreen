@@ -476,7 +476,8 @@ class Bridge:
                 if self.trace:
                     self.trace.write(json.dumps(state, separators=(',', ':')) + '\n')
                 self.collect_shot()
-                history.append(state)
+                if index < len(self.steps):
+                    history.append(state)
                 shot = 0
                 # Steps run in order. Each one looks for its condition from the frame where the previous one's
                 # condition held, so "--key field:x --shot menu=field+40" both count from the same field frame.
@@ -492,7 +493,9 @@ class Bridge:
                         found = next((i for i in range(scan, len(history)) if step.cond.test(history[i], self.ctx)),
                                      None)
                         if found is None:
-                            scan = len(history)
+                            # Scanned frames are never looked at again. Keeping them makes Python's full GC
+                            # passes grow with run length, and the game waits on the bridge through each one.
+                            history, scan = [], 0
                             if frame - wait_from > self.args.wait_limit:
                                 self.dump('wait_failed', state, step.cond.label)
                                 raise SceneError(f'waited {self.args.wait_limit} frames for {step.cond.label!r} '
