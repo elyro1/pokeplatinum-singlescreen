@@ -12,6 +12,7 @@
 #include "system_flags.h"
 #include "vars_flags.h"
 
+#include <SDL2/SDL.h>
 #include <dirent.h>
 #include <errno.h>
 #include <stdio.h>
@@ -186,6 +187,82 @@ cleanup:
     return ok;
 }
 
+// Everything a commit needs, owned by the worker once handed over. The game
+// thread only builds the temporary file; durability and retention run off it.
+typedef struct AutosaveJob {
+    char *path;
+    char *base;
+    char *directory;
+    char *temporary;
+    char *backup;
+    size_t capacity;
+} AutosaveJob;
+
+static SDL_Thread *sWorker;
+static SDL_atomic_t sWorkerDone;
+
+static char *Autosave_Dup(const char *text)
+{
+    size_t size = strlen(text) + 1;
+    char *copy = malloc(size);
+    if (copy) memcpy(copy, text, size);
+    return copy;
+}
+
+static void AutosaveJob_Free(AutosaveJob *job)
+{
+    if (!job) return;
+    free(job->backup);
+    free(job->temporary);
+    free(job->directory);
+    free(job->base);
+    free(job->path);
+    free(job);
+}
+
+// fsync of the temporary file and the archive rename; at worst tens of ms,
+// which is why this runs on its own thread.
+static int SDLCALL Autosave_Commit(void *data)
+{
+    AutosaveJob *job = data;
+    FILE *target = fopen(job->temporary, "rb+");
+    BOOL ok = target != NULL;
+    if (target) {
+        if (!PC_FileSync(target)) ok = FALSE;
+        if (fclose(target) != 0) ok = FALSE;
+    }
+    if (ok) ok = Autosave_Archive(job->temporary, job->directory, job->base, job->backup, job->capacity);
+    if (ok) {
+        fprintf(stderr, "[autosave] Saved %s\n", job->backup);
+        if (!Autosave_Prune(job->directory, job->base, job->capacity)) {
+            fprintf(stderr, "[autosave] Could not remove oldest archives for %s\n", job->path);
+        }
+    } else {
+        fprintf(stderr, "[autosave] Failed; previous save preserved\n");
+    }
+    remove(job->temporary);
+    AutosaveJob_Free(job);
+    SDL_AtomicSet(&sWorkerDone, 1);
+    return ok;
+}
+
+// Joins a finished commit. With wait, blocks until a running one is done.
+static BOOL Autosave_Reap(BOOL wait)
+{
+    if (!sWorker) return TRUE;
+    if (!wait && !SDL_AtomicGet(&sWorkerDone)) return FALSE;
+    SDL_WaitThread(sWorker, NULL);
+    sWorker = NULL;
+    return TRUE;
+}
+
+// exit() comes from the render thread when the window closes; let a running
+// commit finish so its temporary file is published or removed.
+static void Autosave_WaitAtExit(void)
+{
+    Autosave_Reap(TRUE);
+}
+
 static BOOL Autosave_Write(FieldSystem *fieldSystem)
 {
     const char *path = CARD_PortSavePath;
@@ -196,32 +273,39 @@ static BOOL Autosave_Write(FieldSystem *fieldSystem)
 #endif
     base = base ? base + 1 : path;
     size_t capacity = strlen(path) + 100;
-    char *directory = malloc(capacity);
-    char *temporary = malloc(capacity);
-    char *backup = calloc(capacity, 1);
+    AutosaveJob *job = calloc(1, sizeof(*job));
     SaveData *snapshot = malloc(sizeof(*snapshot));
     BOOL ok = FALSE;
     BOOL saved = FALSE;
-    if (!directory || !temporary || !backup || !snapshot) goto cleanup;
+    BOOL created = FALSE;
+    if (!job || !snapshot) goto cleanup;
+    job->capacity = capacity;
+    job->path = Autosave_Dup(path);
+    job->base = Autosave_Dup(base);
+    job->directory = malloc(capacity);
+    job->temporary = malloc(capacity);
+    job->backup = calloc(capacity, 1);
+    if (!job->path || !job->base || !job->directory || !job->temporary || !job->backup) goto cleanup;
     memcpy(snapshot, fieldSystem->saveData, sizeof(*snapshot));
-    snprintf(directory, capacity, "%.*sautosave", (int)(base - path), path);
+    snprintf(job->directory, capacity, "%.*sautosave", (int)(base - path), path);
 #ifdef _WIN32
-    int result = _mkdir(directory);
+    int result = _mkdir(job->directory);
 #else
-    int result = mkdir(directory, 0700);
+    int result = mkdir(job->directory, 0700);
 #endif
     if (result != 0 && errno != EEXIST) goto cleanup;
 
-    snprintf(temporary, capacity, "%s/%s.autosave-XXXXXX", directory, base);
-    int fd = mkstemp(temporary);
+    snprintf(job->temporary, capacity, "%s/%s.autosave-XXXXXX", job->directory, base);
+    int fd = mkstemp(job->temporary);
     if (fd < 0) goto cleanup;
+    created = TRUE;
 #ifdef _WIN32
     _setmode(fd, _O_BINARY);
 #endif
     FILE *target = fdopen(fd, "wb");
     if (!target) {
         close(fd);
-        goto remove_temporary;
+        goto cleanup;
     }
     FILE *source = fopen(path, "rb");
     ok = source != NULL || errno == ENOENT;
@@ -230,39 +314,36 @@ static BOOL Autosave_Write(FieldSystem *fieldSystem)
         if (fclose(source) != 0) ok = FALSE;
     }
     if (fclose(target) != 0) ok = FALSE;
-    if (!ok) goto remove_temporary;
+    if (!ok) goto cleanup;
 
     // The normal save updates objects, location, Poketch and save counters.
     // Restore live data afterwards so its counters, block offsets and dirty
     // state continue to describe the normal slot, even after a successful autosave.
-    CARD_PortSavePath = temporary;
+    CARD_PortSavePath = job->temporary;
     saved = TRUE;
     ok = FieldSystem_Save(fieldSystem);
     CARD_PortSavePath = path;
-    if (ok) {
-        target = fopen(temporary, "rb+");
-        ok = target != NULL;
-        if (target) {
-            if (!PC_FileSync(target)) ok = FALSE;
-            if (fclose(target) != 0) ok = FALSE;
-        }
-    }
-    if (ok) ok = Autosave_Archive(temporary, directory, base, backup, capacity);
-    if (ok) {
-        fprintf(stderr, "[autosave] Saved %s\n", backup);
-        if (!Autosave_Prune(directory, base, capacity)) {
-            fprintf(stderr, "[autosave] Could not remove oldest archives for %s\n", path);
-        }
+    if (!ok) goto cleanup;
+
+    static BOOL registered;
+    if (!registered) registered = atexit(Autosave_WaitAtExit) == 0;
+    SDL_AtomicSet(&sWorkerDone, 0);
+    sWorker = SDL_CreateThread(Autosave_Commit, "autosave", job);
+    if (sWorker) {
+        job = NULL;
+    } else {
+        // No thread: commit here rather than lose the snapshot. It reports
+        // its own outcome.
+        Autosave_Commit(job);
+        job = NULL;
+        created = FALSE;
     }
 
-remove_temporary:
-    if (saved) memcpy(fieldSystem->saveData, snapshot, sizeof(*snapshot));
-    remove(temporary);
 cleanup:
+    if (saved) memcpy(fieldSystem->saveData, snapshot, sizeof(*snapshot));
+    if (job && created) remove(job->temporary);
+    AutosaveJob_Free(job);
     free(snapshot);
-    free(backup);
-    free(temporary);
-    free(directory);
     return ok;
 }
 
@@ -273,7 +354,8 @@ void PC_AutosaveUpdate(FieldSystem *fieldSystem)
     if (clock_gettime(CLOCK_MONOTONIC, &now) != 0) return;
     double elapsed = (double)(now.tv_sec - sLastAttempt.tv_sec)
         + (double)(now.tv_nsec - sLastAttempt.tv_nsec) / 1000000000.0;
-    if (elapsed < 120.0 || !Autosave_IsSafe(fieldSystem)) return;
+    // A slow disk may still be committing the last one; try again next frame.
+    if (elapsed < 120.0 || !Autosave_Reap(FALSE) || !Autosave_IsSafe(fieldSystem)) return;
     sLastAttempt = now;
     if (!Autosave_Write(fieldSystem)) {
         fprintf(stderr, "[autosave] Failed; previous save preserved\n");
