@@ -21,6 +21,7 @@ void SurfMountRenderer_SelectPokemon(FieldSystem *fieldSystem, int partySlot);
 OverworldAnimManager *SurfMountRenderer_HandleSurfBegin(MapObject *playerMapObj, int tileX, int tileZ, int dir, BOOL syncPos);
 void SurfMountRenderer_SetSyncPos(OverworldAnimManager *animMan, BOOL syncPos);
 // Borrowed for this render only; mount replacement can delete the billboard.
-Billboard *SurfMountRenderer_GetReflection(FieldSystem *fieldSystem);
+// riderBehind: the rider sits behind the mount's head (facing south), so the mount draws in front.
+Billboard *SurfMountRenderer_GetReflection(FieldSystem *fieldSystem, BOOL *riderBehind);
 
 #endif // POKEPLATINUM_SURF_MOUNT_RENDERER_H

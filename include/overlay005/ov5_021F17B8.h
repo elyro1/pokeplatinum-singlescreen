@@ -17,7 +17,6 @@ void ov5_021F1800(MapObject *param0, int param1);
 Billboard *PokemonReflection_New(FieldEffectManager *manager, const BillboardResources *resources, const VecFx32 *position);
 BOOL PokemonReflection_IsSurface(u8 tile);
 void PokemonReflection_Update(Billboard *reflection, const Billboard *source, const VecFx32 *position, BOOL large);
-void PokemonReflection_SetRiderLayer(Billboard *rider, Billboard *mount, const MtxFx43 *view, const MtxFx44 *projection);
 // Puts billboard just in front of (or behind) reference in depth, for this draw only.
 void PokemonReflection_SetLayer(Billboard *billboard, Billboard *reference, BOOL front, const MtxFx43 *view, const MtxFx44 *projection);
 BOOL PokemonReflection_GetWaterPosition(FieldSystem *fieldSystem, const Billboard *source, const VecFx32 *anchor, VecFx32 *position);

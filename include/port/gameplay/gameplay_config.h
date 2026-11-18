@@ -26,6 +26,7 @@ typedef struct {
     BOOL infiniteTMs;
     BOOL levelUpHeldItemEvolutions;
     BOOL instantSpiritomb;
+    BOOL regisWithoutEventRegigigas; // Ruins statues skip the event Regigigas party check.
     BOOL feebasWaterStoneEvolution;
     BOOL disableOverworldPoisonDamage;
     u8 tradeEvolutionLevel; // Plain trade evolutions: 1-100; 0 disables level-up evolution.

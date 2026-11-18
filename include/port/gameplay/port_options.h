@@ -56,6 +56,12 @@ static inline BOOL PortOptions_FollowersEnabled(void)
     return SIM_Config_prj_GetConfig()->pokemonFollower && FollowerAssets_Ready();
 }
 
+// Surf and Rock Climb ride the Pokemon instead of the original blob and rock.
+static inline BOOL PortOptions_PokemonMountsEnabled(void)
+{
+    return SIM_Config_prj_GetConfig()->pokemonMounts && FollowerAssets_Ready();
+}
+
 static inline BOOL PortOptions_OverworldEncountersEnabled(void)
 {
     return SIM_Config_prj_GetConfig()->overworldEncounters && FollowerAssets_Ready()
@@ -99,6 +105,11 @@ static inline BOOL PortOptions_Bw2BattleVisuals(void)
 }
 
 static inline BOOL PortOptions_FollowersEnabled(void)
+{
+    return FALSE;
+}
+
+static inline BOOL PortOptions_PokemonMountsEnabled(void)
 {
     return FALSE;
 }

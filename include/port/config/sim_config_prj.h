@@ -63,6 +63,7 @@ typedef struct {
     int overworldEncounterCount; // Maximum visible wild Pokemon, 0-30.
     BOOL autosave; // Periodically archive progress separately from manual saves.
     BOOL pokemonFollower;
+    BOOL pokemonMounts; // Ride the party Pokemon when surfing and rock climbing, with the BW2 overworld sprites.
     BOOL enableAsserts; // Should asserts cause a communication error?
     BOOL breakDebuggerOnGfAssert; // When true, break the debugger when a GF_ASSERT fails
     BOOL enhancedDayNight;

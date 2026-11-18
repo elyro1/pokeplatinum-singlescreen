@@ -43,7 +43,7 @@ static void AssertDefaults(void)
     assert(SameValues(config, &preset));
     assert(config->forgettableHMs && config->infiniteTMs && config->levelUpHeldItemEvolutions);
     assert(config->feebasWaterStoneEvolution && config->instantHoneyTrees && config->guaranteedFishing);
-    assert(config->instantSpiritomb && config->unlimitedVitaminEVs);
+    assert(config->instantSpiritomb && config->regisWithoutEventRegigigas && config->unlimitedVitaminEVs);
     assert(!config->unlearnedHMs && !config->freeMoveTutors && !config->prohibitBattleItems);
     assert(config->tradeEvolutionLevel == 40 && config->eggHatchSpeedMultiplier == 5);
     assert(config->shinyRolls == 16 && config->rareCandyBPPrice == 1 && config->bpPricePercent == 25);
@@ -99,6 +99,7 @@ static void TestConfigFile(void)
                 "infiniteTMs=true\n"
                 "levelUpHeldItemEvolutions=TRUE\n"
                 "instantSpiritomb=1\n"
+                "regisWithoutEventRegigigas=false\n"
                 "feebasWaterStoneEvolution=true\n"
                 "disableOverworldPoisonDamage=TRUE\n"
                 "tradeEvolutionLevel=100\n"
@@ -126,6 +127,7 @@ static void TestConfigFile(void)
     assert(config->infiniteTMs == TRUE);
     assert(config->levelUpHeldItemEvolutions == TRUE);
     assert(config->instantSpiritomb == TRUE);
+    assert(config->regisWithoutEventRegigigas == FALSE);
     assert(config->feebasWaterStoneEvolution == TRUE);
     assert(config->disableOverworldPoisonDamage == TRUE);
     assert(config->tradeEvolutionLevel == 100);

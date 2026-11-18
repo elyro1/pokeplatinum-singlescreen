@@ -7330,6 +7330,11 @@ static BOOL ScrCmd_CheckPartyHasFatefulEncounterRegigigas(ScriptContext *ctx)
     u16 *destVar = ScriptContext_GetVarPointer(ctx);
 
     *destVar = FALSE;
+    if (GameplayConfig_Get()->regisWithoutEventRegigigas) {
+        *destVar = TRUE;
+        return FALSE;
+    }
+
     int partyCount = Party_GetCurrentCount(SaveData_GetParty(ctx->fieldSystem->saveData));
 
     for (int i = 0; i < partyCount; i++) {

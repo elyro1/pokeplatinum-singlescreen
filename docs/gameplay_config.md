@@ -80,6 +80,7 @@ Set an option to `true` to enable the described behavior. **Default** is the Sin
 | `infiniteTMs` | `true` | Teaching a move does not consume its TM. Selling or discarding it still removes it. HMs remain reusable either way. |
 | `levelUpHeldItemEvolutions` | `true` | Held-item evolutions, including held-item trade evolutions, trigger on the next level-up with the required item at any time of day. The item is consumed. Normal trade evolution remains available. |
 | `instantSpiritomb` | `true` | Skips Underground conversations when encountering Spiritomb. An Odd Keystone is still required; already-inserted Keystones work, and each successful encounter still uses one. |
+| `regisWithoutEventRegigigas` | `true` | The Rock Peak, Iceberg and Iron Ruins statues no longer require an event (fateful encounter) Regigigas in the party, which breaks the loop with Snowpoint Temple's Regigigas needing all three Regis. The game must still be completed and each ruins' floor dots stepped on. |
 | `feebasWaterStoneEvolution` | `true` | Feebas evolves with a Water Stone instead of leveling up with sufficient Beauty. Disabling it restores Beauty evolution and removes the Water Stone alternative. |
 | `disableOverworldPoisonDamage` | `false` | Skips walking poison damage and its visual/survival effects. Poison status and battle damage remain. |
 

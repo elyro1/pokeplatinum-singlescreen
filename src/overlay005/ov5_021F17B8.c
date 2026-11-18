@@ -129,11 +129,6 @@ static void ReflectionClipDepth(const VecFx32 *position, const MtxFx43 *view, co
     *w = FX_Mul(camera.x, projection->_03) + FX_Mul(camera.y, projection->_13) + FX_Mul(camera.z, projection->_23) + projection->_33;
 }
 
-void PokemonReflection_SetRiderLayer(Billboard *rider, Billboard *mount, const MtxFx43 *view, const MtxFx44 *projection)
-{
-    PokemonReflection_SetLayer(rider, mount, TRUE, view, projection);
-}
-
 void PokemonReflection_SetLayer(Billboard *rider, Billboard *mount, BOOL front, const MtxFx43 *view, const MtxFx44 *projection)
 {
     if (rider == NULL) {
@@ -166,8 +161,10 @@ static void UpdateSurfRiderReflectionDepth(Billboard *rider, void *context)
     FieldSystem *field = context;
     // Field effects may update their poses in either order. Resolve depth at
     // draw time, after the mount's current movement/bob position is available.
-    PokemonReflection_SetRiderLayer(rider, SurfMountRenderer_GetReflection(field),
-        NNS_G3dGlbGetCameraMtx(), NNS_G3dGlbGetProjectionMtx());
+    // Mirror the sprites' order: facing south the mount's head covers the rider.
+    BOOL riderBehind;
+    Billboard *mount = SurfMountRenderer_GetReflection(field, &riderBehind);
+    PokemonReflection_SetLayer(rider, mount, !riderBehind, NNS_G3dGlbGetCameraMtx(), NNS_G3dGlbGetProjectionMtx());
 }
 
 BOOL PokemonReflection_GetWaterPosition(FieldSystem *fieldSystem, const Billboard *source, const VecFx32 *anchor, VecFx32 *position)
@@ -420,7 +417,7 @@ static void ov5_021F1978(OverworldAnimManager *param0, void *param1)
         // Reflection effects may have been created before the Surf mount, or
         // before its appearance changed. Keep the rider over the current mount
         // without moving either sprite or retaining a pointer to an old mount.
-        Billboard_DrawAfter(v0->unk_24, SurfMountRenderer_GetReflection(field));
+        Billboard_DrawAfter(v0->unk_24, SurfMountRenderer_GetReflection(field, NULL));
         Billboard_SetCallback(v0->unk_24, UpdateSurfRiderReflectionDepth, field);
     }
 }

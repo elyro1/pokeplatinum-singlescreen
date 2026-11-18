@@ -26,12 +26,12 @@
 #include "overworld_pokemon.h"
 #include "party.h"
 #include "player_avatar.h"
+#include "port/gameplay/port_options.h"
 #include "pokemon.h"
 #include "simple3d.h"
 #include "sys_task_manager.h"
 #include "unk_02054884.h"
 #ifdef SDK_PORT
-#include "port/assets/follower_assets.h"
 #include "port/visuals/frame_rate.h"
 #endif
 
@@ -305,11 +305,9 @@ static void SurfPokemonVisual_Upload(SysTask *task, void *context)
 
 PokemonMountVisual *PokemonMountVisual_New(MapObject *player, u16 graphicsID, BOOL surf)
 {
-#ifdef SDK_PORT
-    if (!FollowerAssets_Ready()) {
+    if (!PortOptions_PokemonMountsEnabled()) {
         return NULL;
     }
-#endif
     if (!OverworldPokemonAssets_IsGraphicsID(graphicsID)) {
         return NULL;
     }
@@ -433,7 +431,9 @@ static void SurfMountRenderer_RefreshPokemon(SurfMountRenderer *renderer)
 {
     OverworldPokemonAppearance appearance;
     SurfMountPokemon_GetAppearance(renderer->userData.fieldEffMan->fieldSystem, &appearance);
-    u16 graphicsID = OverworldPokemonAssets_Resolve(&appearance);
+    u16 graphicsID = PortOptions_PokemonMountsEnabled()
+        ? OverworldPokemonAssets_Resolve(&appearance)
+        : OVERWORLD_POKEMON_INVALID_GFX;
     if (graphicsID != renderer->selectedGraphicsID) {
         renderer->selectedGraphicsID = graphicsID;
         PokemonMountVisual_Free(renderer->pendingPokemon);
@@ -687,8 +687,11 @@ void SurfMountRenderer_SetSyncPos(OverworldAnimManager *animMan, BOOL syncPos)
     renderer->yDelta = RENDERER_INITIAL_Y_DELTA;
 }
 
-Billboard *SurfMountRenderer_GetReflection(FieldSystem *fieldSystem)
+Billboard *SurfMountRenderer_GetReflection(FieldSystem *fieldSystem, BOOL *riderBehind)
 {
+    if (riderBehind != NULL) {
+        *riderBehind = FALSE;
+    }
     PlayerAvatar *avatar = fieldSystem->playerAvatar;
     if (avatar == NULL || PlayerAvatar_GetPlayerState(avatar) != PLAYER_AVATAR_SURFING
         || PlayerAvatar_MapDistortionState(avatar) != AVATAR_DISTORTION_STATE_NONE) {
@@ -699,7 +702,13 @@ Billboard *SurfMountRenderer_GetReflection(FieldSystem *fieldSystem)
         return NULL;
     }
     SurfMountRenderer *renderer = OverworldAnimManager_GetFuncsContext(manager);
-    return renderer->pokemon != NULL ? renderer->pokemon->reflection : NULL;
+    if (renderer->pokemon == NULL) {
+        return NULL;
+    }
+    if (riderBehind != NULL) {
+        *riderBehind = renderer->pokemon->riderBehind;
+    }
+    return renderer->pokemon->reflection;
 }
 
 static const OverworldAnimManagerFuncs sSurfMountRendererAnimFuncs = {

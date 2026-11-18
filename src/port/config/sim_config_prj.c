@@ -125,6 +125,7 @@ static int IniHandler(void* user, const char* section, const char* name,
     }
     if (MATCH("General", "OverworldEncounters")) SET_BOOL(config->overworldEncounters);
     if (MATCH("General", "PokemonFollower")) SET_BOOL(config->pokemonFollower);
+    if (MATCH("General", "PokemonMounts")) SET_BOOL(config->pokemonMounts);
     if(MATCH("General", "EnableAsserts")) {
         SET_BOOL(config->enableAsserts);
     }
@@ -241,6 +242,7 @@ void SIM_Config_prj_LoadDefaults(SIM_Config_prj_type * aConfig)
   aConfig->overworldEncounterCount = OVERWORLD_ENCOUNTER_DEFAULT_COUNT;
   aConfig->autosave = TRUE;
   aConfig->pokemonFollower = TRUE;
+  aConfig->pokemonMounts = TRUE;
   aConfig->enableAsserts = FALSE;
   aConfig->breakDebuggerOnGfAssert = FALSE;
   aConfig->enhancedDayNight = TRUE;
@@ -317,6 +319,7 @@ static void WriteConfig(SIM_ConfigText *configFile, const SIM_Config_prj_type *a
     SIM_ConfigText_Printf(configFile, "BWMonSprites=%s\n", BoolToString(aConfig->bwMonSprites));
     SIM_ConfigText_Printf(configFile, "OverworldEncounters=%s\n", BoolToString(aConfig->overworldEncounters));
     SIM_ConfigText_Printf(configFile, "PokemonFollower=%s\n", BoolToString(aConfig->pokemonFollower));
+    SIM_ConfigText_Printf(configFile, "PokemonMounts=%s\n", BoolToString(aConfig->pokemonMounts));
     SIM_ConfigText_Printf(configFile, "EnableAsserts=%s\n", BoolToString(aConfig->enableAsserts));
     SIM_ConfigText_Printf(configFile, "BreakDebuggerOnAssert=%s\n", BoolToString(aConfig->breakDebuggerOnGfAssert));
     SIM_ConfigText_Printf(configFile, "\n");

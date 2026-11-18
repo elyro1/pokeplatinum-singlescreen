@@ -207,6 +207,9 @@ void GeneralContentsPrj()
         ImGui::BeginDisabled(!overworldReady);
         ConfigCheckBox("Overworld encounters", &myConfig->overworldEncounters, configChanged, overworldReady);
         ConfigCheckBox("Pokémon follower", &myConfig->pokemonFollower, configChanged, overworldReady);
+        ConfigCheckBox("Surf / Rock Climb mounts", &myConfig->pokemonMounts, configChanged, overworldReady);
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+            ImGui::SetTooltip("Ride the Pok\xC3\xA9" "mon itself when surfing and rock climbing instead of the original blob and rock.");
         ImGui::EndDisabled();
         bool monSpritesReady = BwMonSprites_Ready();
         ImGui::BeginDisabled(!monSpritesReady);
@@ -219,7 +222,7 @@ void GeneralContentsPrj()
     if (!sBw2ExtractMessage.empty()) ImGui::TextWrapped("%s", sBw2ExtractMessage.c_str());
     if (!ready) ImGui::TextWrapped("BW2 graphics not extracted.");
     else if (!FollowerAssets_Ready())
-        ImGui::TextWrapped("Re-extract your BW2 ROM to enable followers and overworld encounters.");
+        ImGui::TextWrapped("Re-extract your BW2 ROM to enable followers, mounts and overworld encounters.");
     else if (!BwMonSprites_Ready())
         ImGui::TextWrapped("Re-extract your BW2 ROM to enable BW sprites.");
     else if (!BwBattle_IrisAssetsReady() || !BwBattle_IrisVsReady())
