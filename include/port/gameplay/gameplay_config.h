@@ -27,6 +27,7 @@ typedef struct {
     BOOL levelUpHeldItemEvolutions;
     BOOL instantSpiritomb;
     BOOL regisWithoutEventRegigigas; // Ruins statues skip the event Regigigas party check.
+    BOOL gbaSlotAllGames; // Acts as if every GBA game were inserted; real cartridges still take precedence.
     BOOL feebasWaterStoneEvolution;
     BOOL disableOverworldPoisonDamage;
     u8 tradeEvolutionLevel; // Plain trade evolutions: 1-100; 0 disables level-up evolution.

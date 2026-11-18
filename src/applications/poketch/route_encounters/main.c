@@ -7,6 +7,7 @@
 #include "applications/poketch/route_encounters/data.h"
 #include "applications/poketch/route_encounters/graphics.h"
 #include "field/field_system.h"
+#include "port/gameplay/gameplay_config.h"
 
 #include "bg_window.h"
 #include "heap.h"
@@ -77,7 +78,10 @@ static void BuildView(PoketchRouteEncounters *appData, RouteEncountersView *view
 
     memset(view, 0, sizeof(*view));
     view->isCave = MapHeader_IsCave(mapHeaderID);
-    view->methods = MapHeader_HasWildEncounters(mapHeaderID) ? RouteEncounters_AvailableMethods(encounters) : 0;
+    // Real cartridges are never present on PC, so only the all-games setting fills these slots.
+    BOOL gbaSlots = GameplayConfig_Get()->gbaSlotAllGames && Pokedex_IsNationalDexObtained(pokedex);
+
+    view->methods = MapHeader_HasWildEncounters(mapHeaderID) ? RouteEncounters_AvailableMethods(encounters, gbaSlots) : 0;
     view->method = preferredMethod;
 
     if (view->methods == 0) {
@@ -89,7 +93,7 @@ static void BuildView(PoketchRouteEncounters *appData, RouteEncountersView *view
         view->method = RouteEncounters_StepMethod(view->methods, ROUTE_ENCOUNTER_METHOD_COUNT - 1, 1);
     }
 
-    RouteEncounters_BuildList(encounters, view->method, GetTimeOfDay(), HasSeen, HasCaught, pokedex, &view->list);
+    RouteEncounters_BuildList(encounters, view->method, GetTimeOfDay(), gbaSlots, HasSeen, HasCaught, pokedex, &view->list);
 }
 
 static BOOL Init(PoketchRouteEncounters *appData, PoketchSystem *poketchSys, BgConfig *bgConfig)

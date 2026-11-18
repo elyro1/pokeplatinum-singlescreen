@@ -19,6 +19,9 @@
 #include "constants/scrcmd.h"
 #include "constants/species.h"
 #include "constants/string.h"
+#include "constants/versions.h"
+#include "generated/accessories.h"
+#include "generated/backdrops.h"
 #include "generated/comm_club_ret_codes.h"
 #include "generated/first_arrival_to_zones.h"
 #include "generated/journal_location_events.h"
@@ -6136,11 +6139,45 @@ static BOOL ScrCmd_TryGetRandomMassageGirlAccessory(ScriptContext *ctx)
     return FALSE;
 }
 
+// With every GBA game "inserted", the Pal Park lobby gift lady reports the
+// first game whose gift is still missing, so each visit hands out a new one.
+static int GetMissingGBASlotGiftVersion(FieldSystem *fieldSystem)
+{
+    const FashionCase *fashionCase = ImageClips_GetFashionCase(SaveData_GetImageClips(fieldSystem->saveData));
+
+    if (FashionCase_GetAccessoryCount(fashionCase, ACCESSORY_CROWN) == 0) {
+        return VERSION_FIRERED;
+    }
+
+    if (FashionCase_GetAccessoryCount(fashionCase, ACCESSORY_TIARA) == 0) {
+        return VERSION_LEAFGREEN;
+    }
+
+    if (!FashionCase_HasBackdrop(fashionCase, BACKDROP_SEAFLOOR)) {
+        return VERSION_SAPPHIRE;
+    }
+
+    if (!FashionCase_HasBackdrop(fashionCase, BACKDROP_UNDERGROUND)) {
+        return VERSION_RUBY;
+    }
+
+    if (!FashionCase_HasBackdrop(fashionCase, BACKDROP_SKY)) {
+        return VERSION_EMERALD;
+    }
+
+    return VERSION_NONE;
+}
+
 static BOOL ScrCmd_GetGBACartridgeVersion(ScriptContext *ctx)
 {
     u16 *destVar = ScriptContext_GetVarPointer(ctx);
 
     *destVar = gSystem.gbaCartridgeVersion;
+
+    if (*destVar == VERSION_NONE && GameplayConfig_Get()->gbaSlotAllGames) {
+        *destVar = GetMissingGBASlotGiftVersion(ctx->fieldSystem);
+    }
+
     return TRUE;
 }
 

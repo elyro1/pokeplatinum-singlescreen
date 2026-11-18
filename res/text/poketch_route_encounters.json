@@ -32,6 +32,10 @@
     {
       "id": "PoketchRouteEncounters_Text_PageSeparator",
       "en_US": "/"
+    },
+    {
+      "id": "PoketchRouteEncounters_Text_GBASlot",
+      "en_US": "GBA SLOT"
     }
   ]
 }

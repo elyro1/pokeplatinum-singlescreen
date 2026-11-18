@@ -349,6 +349,8 @@ static int MethodTitle(const RouteEncountersView *view)
     switch (view->method) {
     case ROUTE_ENCOUNTER_METHOD_WALK:
         return view->isCave ? PoketchRouteEncounters_Text_Cave : PoketchRouteEncounters_Text_Grass;
+    case ROUTE_ENCOUNTER_METHOD_GBA_SLOT:
+        return PoketchRouteEncounters_Text_GBASlot;
     case ROUTE_ENCOUNTER_METHOD_SURF:
         return PoketchRouteEncounters_Text_Surf;
     case ROUTE_ENCOUNTER_METHOD_OLD_ROD:
