@@ -233,6 +233,7 @@
 #ifdef SDK_PORT
 #include "port/visuals/scripted_npc_scene.h"
 #include "port/gameplay/gameplay_config.h"
+#include "port/gameplay/starter_randomizer.h"
 #include "port/gameplay/port_options.h"
 #endif
 
@@ -246,6 +247,7 @@ typedef struct {
 static BOOL ScrCmd_CheckInstantSpiritomb(ScriptContext *ctx);
 static BOOL ScrCmd_CheckIrisAssets(ScriptContext *ctx);
 static BOOL ScrCmd_GetNicknameMode(ScriptContext *ctx);
+static BOOL ScrCmd_GetPlayerStarterGiftSpecies(ScriptContext *ctx);
 static BOOL ScrCmd_CheckFreeMoveRelearning(ScriptContext *ctx);
 static BOOL ScrCmd_CheckUnlimitedGreatMarshSteps(ScriptContext *ctx);
 static BOOL ScrCmd_Noop(ScriptContext *ctx);
@@ -798,6 +800,14 @@ static BOOL ScrCmd_GetNicknameMode(ScriptContext *ctx)
 #ifdef SDK_PORT
     *dest = PortOptions_NicknameMode();
 #endif
+    return FALSE;
+}
+
+static BOOL ScrCmd_GetPlayerStarterGiftSpecies(ScriptContext *ctx)
+{
+    u16 *dest = ScriptContext_GetVarPointer(ctx);
+    SaveData *saveData = ctx->fieldSystem->saveData;
+    *dest = StarterRandomizer_MapSpecies(saveData, SystemVars_GetPlayerStarter(SaveData_GetVarsFlags(saveData)));
     return FALSE;
 }
 
@@ -3612,6 +3622,10 @@ static BOOL ScrCmd_StartChooseStarterScene(ScriptContext *ctx)
     ChooseStarterData *chooseStarterData = *fieldSysDataPtr;
 
     chooseStarterData->options = SaveData_GetOptions(ctx->fieldSystem->saveData);
+    static const u16 sSlotSpecies[] = { SPECIES_TURTWIG, SPECIES_CHIMCHAR, SPECIES_PIPLUP };
+    for (int i = 0; i < NELEMS(sSlotSpecies); i++) {
+        chooseStarterData->displaySpecies[i] = StarterRandomizer_MapSpecies(ctx->fieldSystem->saveData, sSlotSpecies[i]);
+    }
 
     FieldSystem_LaunchChooseStarterApp(ctx->fieldSystem, *fieldSysDataPtr);
     ScriptContext_Pause(ctx, ScriptContext_WaitForApplicationExit);

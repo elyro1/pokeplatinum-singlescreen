@@ -85,6 +85,7 @@ Set an option to `true` to enable the described behavior. **Default** is the Sin
 | `raisedRareEncounterRates` | `true` | No encounter slot is below 4%. Grass slots become 13/13/10/10/10/10/5/5/6/6/6/6% (retail 20/20/10/10/10/10/5/5/4/4/1/1). Surf and the Old Rod become 57/30/5/4/4% (retail 60/30/5/4/1), the Good and Super Rods 37/40/15/4/4% (retail 40/40/15/4/1). Magnet Pull, Static and the Poké Radar are unaffected. |
 | `feebasWaterStoneEvolution` | `true` | Feebas evolves with a Water Stone instead of leveling up with sufficient Beauty. Disabling it restores Beauty evolution and removes the Water Stone alternative. |
 | `disableOverworldPoisonDamage` | `false` | Skips walking poison damage and its visual/survival effects. Poison status and battle damage remain. |
+| `randomizedStarters` | `false` | Rowan's briefcase holds a grass, fire and water starter from Gen 1-4, each type picked separately (Bulbasaur/Chikorita/Treecko/Turtwig, Charmander/Cyndaquil/Torchic/Chimchar, Squirtle/Totodile/Mudkip/Piplup). The pick comes from the trainer ID, so a save always gets the same three. Barry's and Lucas's/Dawn's starter lines in every battle (and Dawn's/Lucas's Pokémon in the catching tutorial) become the matching lines with their level-up moves. Story events keyed to the starter (masks, dolls, rival teams) use the type slot. Toggling it mid-game changes the rival's teams but not your Pokémon; Gardenia's, Flint's and other trainers' Sinnoh starters stay. Amity Square still only admits the Sinnoh lines. |
 
 ## Nickname offers
 

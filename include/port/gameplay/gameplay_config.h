@@ -31,6 +31,7 @@ typedef struct {
     BOOL raisedRareEncounterRates; // Lifts the 1% grass and water slots to 4-6%, taken from the most common slot.
     BOOL feebasWaterStoneEvolution;
     BOOL disableOverworldPoisonDamage;
+    BOOL randomizedStarters; // Each type's starter line comes from Gen 1-4, fixed per save by the trainer ID.
     u8 tradeEvolutionLevel; // Plain trade evolutions: 1-100; 0 disables level-up evolution.
     u16 shinyRolls; // Total rolls for new eligible Pokemon; 0 and 1 preserve original odds.
     u8 friendshipGainMultiplier; // Positive friendship gains only; 0 and 1 preserve original gains.

@@ -9,6 +9,9 @@
 +    AddObject LOCALID_COUNTERPART
 @@ -212 +211,0 @@
 -    WaitMovement
+@@ -286 +285 @@
+-    GetPlayerStarterGiftSpecies VAR_0x8000
++    GetPlayerStarterSpecies VAR_0x8000
 @@ -298 +297 @@
 -    ApplyMovementSafeExit LOCALID_PROF_ROWAN, Route201_Movement_ProfRowanLeave
 +    ApplyMovement LOCALID_PROF_ROWAN, Route201_Movement_ProfRowanLeave

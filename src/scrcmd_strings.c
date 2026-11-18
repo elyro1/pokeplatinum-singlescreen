@@ -30,6 +30,8 @@
 #include "unk_0205DFC4.h"
 #include "vars_flags.h"
 
+#include "port/gameplay/starter_randomizer.h"
+
 static String *GetSpeciesNameString(u16 speciesId, enum HeapID heapID);
 
 BOOL ScrCmd_BufferStatName(ScriptContext *ctx)
@@ -279,7 +281,7 @@ BOOL ScrCmd_BufferPlayerStarterSpeciesName(ScriptContext *ctx)
 {
     StringTemplate **stringTemplate = FieldSystem_GetScriptMemberPtr(ctx->fieldSystem, SCRIPT_MANAGER_STR_TEMPLATE);
     u8 templateArg = ScriptContext_ReadByte(ctx);
-    u16 species = SystemVars_GetPlayerStarter(SaveData_GetVarsFlags(ctx->fieldSystem->saveData));
+    u16 species = StarterRandomizer_MapSpecies(ctx->fieldSystem->saveData, SystemVars_GetPlayerStarter(SaveData_GetVarsFlags(ctx->fieldSystem->saveData)));
     String *speciesName = GetSpeciesNameString(species, HEAP_ID_FIELD1);
 
     StringTemplate_SetString(*stringTemplate, templateArg, speciesName, 0, 1, GAME_LANGUAGE);
@@ -292,7 +294,7 @@ BOOL ScrCmd_BufferRivalStarterSpeciesName(ScriptContext *ctx)
 {
     StringTemplate **stringTemplate = FieldSystem_GetScriptMemberPtr(ctx->fieldSystem, SCRIPT_MANAGER_STR_TEMPLATE);
     u8 templateArg = ScriptContext_ReadByte(ctx);
-    u16 species = SystemVars_GetRivalStarter(SaveData_GetVarsFlags(ctx->fieldSystem->saveData));
+    u16 species = StarterRandomizer_MapSpecies(ctx->fieldSystem->saveData, SystemVars_GetRivalStarter(SaveData_GetVarsFlags(ctx->fieldSystem->saveData)));
     String *speciesName = GetSpeciesNameString(species, HEAP_ID_FIELD1);
 
     StringTemplate_SetString(*stringTemplate, templateArg, speciesName, 0, 1, GAME_LANGUAGE);
@@ -305,7 +307,7 @@ BOOL ScrCmd_BufferPlayerCounterpartStarterSpeciesName(ScriptContext *ctx)
 {
     StringTemplate **stringTemplate = FieldSystem_GetScriptMemberPtr(ctx->fieldSystem, SCRIPT_MANAGER_STR_TEMPLATE);
     u8 templateArg = ScriptContext_ReadByte(ctx);
-    u16 species = SystemVars_GetPlayerCounterpartStarter(SaveData_GetVarsFlags(ctx->fieldSystem->saveData));
+    u16 species = StarterRandomizer_MapSpecies(ctx->fieldSystem->saveData, SystemVars_GetPlayerCounterpartStarter(SaveData_GetVarsFlags(ctx->fieldSystem->saveData)));
     String *speciesName = GetSpeciesNameString(species, HEAP_ID_FIELD1);
 
     StringTemplate_SetString(*stringTemplate, templateArg, speciesName, 0, 1, GAME_LANGUAGE);
@@ -534,7 +536,7 @@ BOOL ScrCmd_BufferPlayerCounterpartStarterSpeciesNameWithArticle(ScriptContext *
 {
     StringTemplate **stringTemplate = FieldSystem_GetScriptMemberPtr(ctx->fieldSystem, SCRIPT_MANAGER_STR_TEMPLATE);
     u8 templateArg = ScriptContext_ReadByte(ctx);
-    u16 species = SystemVars_GetPlayerCounterpartStarter(SaveData_GetVarsFlags(ctx->fieldSystem->saveData));
+    u16 species = StarterRandomizer_MapSpecies(ctx->fieldSystem->saveData, SystemVars_GetPlayerCounterpartStarter(SaveData_GetVarsFlags(ctx->fieldSystem->saveData)));
 
     StringTemplate_SetSpeciesNameWithArticleByID(*stringTemplate, templateArg, species);
     return FALSE;

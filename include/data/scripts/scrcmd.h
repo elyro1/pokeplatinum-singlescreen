@@ -867,6 +867,8 @@ ScriptCommand(SCRCMD_CHECKIRISASSETS,                                      ScrCm
 
 ScriptCommand(SCRCMD_GETNICKNAMEMODE,                                     ScrCmd_GetNicknameMode)
 
+ScriptCommand(SCRCMD_GETPLAYERSTARTERGIFTSPECIES,                         ScrCmd_GetPlayerStarterGiftSpecies)
+
 // clang-format on
 
 #endif // POKEPLATINUM_DATA_SCRIPTS_SCRCMD_H

@@ -5461,3 +5461,9 @@ _nickname_never_\@:
     SetVar \destVarID, MENU_NO
 _nickname_done_\@:
     .endm
+
+    @ The species to give for the chosen starter; differs from GetPlayerStarterSpecies with randomizedStarters.
+    .macro GetPlayerStarterGiftSpecies destVarID
+    .short SCRCMD_GETPLAYERSTARTERGIFTSPECIES
+    .short \destVarID
+    .endm

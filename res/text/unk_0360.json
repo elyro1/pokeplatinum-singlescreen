@@ -47,6 +47,27 @@
         "Now choose!\n",
         "Which Pokémon will it be?"
       ]
+    },
+    {
+      "id": "pl_msg_00000360_00008",
+      "en_US": [
+        "{COLOR 3}{STRVAR_1 0, 1, 0} {STRVAR_1 0, 0, 0}{COLOR 0}!\n",
+        "Will you take this Pokémon?"
+      ]
+    },
+    {
+      "id": "pl_msg_00000360_00009",
+      "en_US": [
+        "{COLOR 1}{STRVAR_1 0, 1, 0} {STRVAR_1 0, 0, 0}{COLOR 0}!\n",
+        "Do you choose this Pokémon?"
+      ]
+    },
+    {
+      "id": "pl_msg_00000360_00010",
+      "en_US": [
+        "{COLOR 2}{STRVAR_1 0, 1, 0} {STRVAR_1 0, 0, 0}{COLOR 0}!\n",
+        "Is this Pokémon the one for you?"
+      ]
     }
   ]
 }

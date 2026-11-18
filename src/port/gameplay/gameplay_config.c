@@ -107,6 +107,7 @@ static const ConfigField sConfigFields[] = {
     FIELD(raisedRareEncounterRates, CONFIG_BOOL, 1, "Grass: 13/13/10/10/10/10/5/5/6/6/6/6%. Surf and rods: the 1% slot becomes 4%.", "Raise rare encounter rates", "Encounters & events"),
     FIELD(feebasWaterStoneEvolution, CONFIG_BOOL, 1, "Replaces the Beauty requirement.", "Evolve Feebas with a Water Stone", "Evolution & eggs"),
     FIELD(disableOverworldPoisonDamage, CONFIG_BOOL, 1, NULL, "Disable walking poison damage", "Progression & prices"),
+    FIELD(randomizedStarters, CONFIG_BOOL, 1, "The grass, fire and water starters each come from Gen 1-4, fixed per save. Barry's and Lucas/Dawn's starters follow.", "Randomized starters", "Encounters & events"),
     FIELD(tradeEvolutionLevel, CONFIG_U8, 100, "Trade evolutions without an item also happen on level-up from this level. 0 = off.", "Trade evolution level", "Evolution & eggs"),
     FIELD(shinyRolls, CONFIG_U16, 100, "Each roll has a 1 in 8192 chance. 1 = original odds.", "Shiny rolls", "Encounters & events"),
     FIELD(friendshipGainMultiplier, CONFIG_U8, 10, NULL, "Friendship gain multiplier", "Progression & prices"),

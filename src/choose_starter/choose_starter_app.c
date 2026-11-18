@@ -8,6 +8,7 @@
 #include "constants/heap.h"
 #include "constants/narc.h"
 #include "constants/species.h"
+#include "generated/text_banks.h"
 
 #include "struct_defs/choose_starter_data.h"
 
@@ -26,6 +27,8 @@
 #include "pltt_transfer.h"
 #include "pokemon.h"
 #include "pokemon_sprite.h"
+#include "message_util.h"
+#include "string_template.h"
 #include "render_oam.h"
 #include "render_text.h"
 #include "render_window.h"
@@ -230,6 +233,7 @@ typedef struct ChooseStarterApp {
     u32 textFrameDelay;
     u8 messagePrinterID;
     u8 unk_709[3];
+    u16 displaySpecies[NUM_STARTER_OPTIONS]; // Port: randomizedStarters; the save keeps the Sinnoh slot species
 } ChooseStarterApp;
 
 static void ChooseStarterAppMainCallback(void *data);
@@ -252,6 +256,7 @@ static void MakeMessageWindow(ChooseStarterApp *app, enum HeapID heapID);
 static void DeleteMessageWindow(ChooseStarterApp *app);
 static u8 SetMessageWindowText(Window *window, enum HeapID heapID, int bankID, int entryID, TextColor textColor, u32 renderDelay);
 static u8 PrintMessageToWindow(Window *window, enum HeapID heapID, int bankID, int entryID, TextColor textColor, u32 renderDelay, String **string);
+static void SetStarterQuestionText(Window *window, enum HeapID heapID, int slot, u16 species);
 static void DeleteStringBuffer(ChooseStarterApp *app);
 static void MakeSubplaneWindows(ChooseStarterApp *app, enum HeapID heapID);
 static void DeleteSubplaneWindows(ChooseStarterApp *app);
@@ -334,6 +339,9 @@ BOOL ChooseStarter_Init(ApplicationManager *appMan, int *param1)
     ChooseStarterData *data = ApplicationManager_Args(appMan);
     app->messageFrame = Options_Frame(data->options);
     app->textFrameDelay = Options_TextFrameDelay(data->options);
+    for (int i = 0; i < NUM_STARTER_OPTIONS; i++) {
+        app->displaySpecies[i] = data->displaySpecies[i] != SPECIES_NONE ? data->displaySpecies[i] : GetSelectedSpecies(i);
+    }
 
     VramTransfer_New(8, HEAP_ID_CHOOSE_STARTER_APP);
     SetVBlankCallback(ChooseStarterAppMainCallback, app);
@@ -688,9 +696,9 @@ static void MakePokemonSprites(ChooseStarterApp *app, enum HeapID heapID)
     PokemonSpriteManager_SetCharBaseAddrAndSize(app->spriteManager, NNS_GfdGetTexKeyAddr(texture), NNS_GfdGetTexKeySize(texture));
     PokemonSpriteManager_SetPlttBaseAddrAndSize(app->spriteManager, NNS_GfdGetPlttKeyAddr(palette), NNS_GfdGetPlttKeySize(palette));
 
-    MakePokemonSprite(&app->sprites[0], app, STARTER_OPTION_0);
-    MakePokemonSprite(&app->sprites[1], app, STARTER_OPTION_1);
-    MakePokemonSprite(&app->sprites[2], app, STARTER_OPTION_2);
+    MakePokemonSprite(&app->sprites[0], app, app->displaySpecies[0]);
+    MakePokemonSprite(&app->sprites[1], app, app->displaySpecies[1]);
+    MakePokemonSprite(&app->sprites[2], app, app->displaySpecies[2]);
 
     for (int i = 0; i < NUM_STARTER_OPTIONS; i++) {
         PokemonSprite_SetAttribute(app->sprites[i], MON_SPRITE_HIDE, TRUE);
@@ -1235,13 +1243,17 @@ static void AdvancePokeballConfirmGraphics(ChooseStarterApp *app, enum HeapID he
         PokemonSprite_SetAttribute(app->sprites[app->cursorPosition], MON_SPRITE_HIDE, FALSE);
 
         if (HasAppPreviewWindowMovementFinished(app)) {
-            Sound_PlayPokemonCry(GetSelectedSpecies(app->cursorPosition), 0);
+            Sound_PlayPokemonCry(app->displaySpecies[app->cursorPosition], 0);
 
             app->chooseStarterStep++;
         }
         break;
     case CHOOSE_STARTER_STEP_UPDATE_CURSOR_POSITION:
-        SetMessageWindowText(app->messageWindow, heapID, 360, 1 + app->cursorPosition, TEXT_COLOR(1, 2, 15), TEXT_SPEED_NO_TRANSFER);
+        if (app->displaySpecies[app->cursorPosition] != GetSelectedSpecies(app->cursorPosition)) {
+            SetStarterQuestionText(app->messageWindow, heapID, app->cursorPosition, app->displaySpecies[app->cursorPosition]);
+        } else {
+            SetMessageWindowText(app->messageWindow, heapID, 360, 1 + app->cursorPosition, TEXT_COLOR(1, 2, 15), TEXT_SPEED_NO_TRANSFER);
+        }
         app->confirmationMenu = Menu_MakeYesNoChoice(app->bgConfig, &app->confirmationMenuWindowTemplate, 512 + (18 + 12) + 128, 1, heapID);
         app->disableCursorMovement = FALSE;
         app->chooseStarterStep++;
@@ -1293,6 +1305,34 @@ static u8 SetMessageWindowText(Window *window, enum HeapID heapID, int bankID, i
     MessageLoader_Free(msgLoader);
 
     return printerID;
+}
+
+// Port: the retail questions name the Sinnoh starters; messages 8-10 take the species and category instead.
+static void SetStarterQuestionText(Window *window, enum HeapID heapID, int slot, u16 species)
+{
+    MessageLoader *msgLoader = MessageLoader_Init(MSG_LOADER_PRELOAD_ENTIRE_BANK, NARC_INDEX_MSGDATA__PL_MSG, 360, heapID);
+    String *format = MessageLoader_GetNewString(msgLoader, 8 + slot);
+    String *string = String_Init(256, heapID);
+    StringTemplate *template = StringTemplate_Default(heapID);
+    String *name = MessageUtil_SpeciesName(species, heapID);
+    MessageLoader *categoryLoader = MessageLoader_Init(MSG_LOADER_LOAD_ON_DEMAND, NARC_INDEX_MSGDATA__PL_MSG, TEXT_BANK_SPECIES_CATEGORY, heapID);
+    String *category = MessageLoader_GetNewString(categoryLoader, species);
+    MessageLoader_Free(categoryLoader);
+
+    StringTemplate_SetString(template, 0, name, 0, TRUE, GAME_LANGUAGE);
+    StringTemplate_SetString(template, 1, category, 0, TRUE, GAME_LANGUAGE);
+    StringTemplate_Format(template, string, format);
+
+    Window_FillTilemap(window, 15);
+    Text_AddPrinterWithParamsAndColor(window, FONT_MESSAGE, string, 0, 0, TEXT_SPEED_NO_TRANSFER, TEXT_COLOR(1, 2, 15), NULL);
+    Window_DrawMessageBoxWithScrollCursor(window, FALSE, FRAME_TEXT_START, FRAME_TEXT_PALETTE_INDEX);
+
+    String_Free(category);
+    String_Free(name);
+    StringTemplate_Free(template);
+    String_Free(string);
+    String_Free(format);
+    MessageLoader_Free(msgLoader);
 }
 
 static u8 PrintMessageToWindow(Window *window, enum HeapID heapID, int bankID, int entryID, TextColor textColor, u32 renderDelay, String **string)

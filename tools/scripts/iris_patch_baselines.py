@@ -22,6 +22,7 @@ APPENDED_TEXT_BANKS = (
 # Tracked text banks that only append messages, with their retail message counts.
 APPENDED_MESSAGE_BANKS = {
     'iron_island': 6,
+    'unk_0360': 8,
     'scratch_off_cards_app': 13,
     'trainer_class_names': 105,
     'trainer_class_names_with_articles': 105,

@@ -104,6 +104,7 @@ static void TestConfigFile(void)
                 "raisedRareEncounterRates=false\n"
                 "feebasWaterStoneEvolution=true\n"
                 "disableOverworldPoisonDamage=TRUE\n"
+                "randomizedStarters=true\n"
                 "tradeEvolutionLevel=100\n"
                 "shinyRolls=100\n"
                 "friendshipGainMultiplier=10\n"
@@ -134,6 +135,7 @@ static void TestConfigFile(void)
     assert(config->raisedRareEncounterRates == FALSE);
     assert(config->feebasWaterStoneEvolution == TRUE);
     assert(config->disableOverworldPoisonDamage == TRUE);
+    assert(config->randomizedStarters == TRUE);
     assert(config->tradeEvolutionLevel == 100);
     assert(config->shinyRolls == 100);
     assert(config->friendshipGainMultiplier == 10);
