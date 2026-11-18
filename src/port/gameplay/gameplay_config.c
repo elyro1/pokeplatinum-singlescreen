@@ -53,6 +53,7 @@ void GameplayConfig_LoadPreset(GameplayConfig *config, enum GameplayPreset prese
     config->instantSpiritomb = TRUE;
     config->regisWithoutEventRegigigas = TRUE;
     config->gbaSlotAllGames = TRUE;
+    config->raisedRareEncounterRates = TRUE;
     config->feebasWaterStoneEvolution = TRUE;
     config->tradeEvolutionLevel = 40;
     config->shinyRolls = 16;
@@ -102,7 +103,8 @@ static const ConfigField sConfigFields[] = {
     FIELD(levelUpHeldItemEvolutions, CONFIG_BOOL, 1, "Trade and time-of-day item evolutions happen on level-up while holding the item; the item is used up.", "Held-item evolutions on level-up", "Evolution & eggs"),
     FIELD(instantSpiritomb, CONFIG_BOOL, 1, NULL, "Skip Spiritomb conversations", "Encounters & events"),
     FIELD(regisWithoutEventRegigigas, CONFIG_BOOL, 1, "The post-game and the floor dots are still required.", "Regis without event Regigigas", "Encounters & events"),
-    FIELD(gbaSlotAllGames, CONFIG_BOOL, 1, "With the National Dex, grass encounters include the Pokemon of all five GBA games, and the Pal Park lobby hands out their gifts.", "GBA slot: all games", "Encounters & events"),
+    FIELD(gbaSlotAllGames, CONFIG_BOOL, 1, "A different GBA game counts as inserted each day: with the National Dex, its Pokemon appear in grass. The Pal Park lobby hands out all five games' gifts.", "GBA slot: all games", "Encounters & events"),
+    FIELD(raisedRareEncounterRates, CONFIG_BOOL, 1, "Grass: 13/13/10/10/10/10/5/5/6/6/6/6%. Surf and rods: the 1% slot becomes 4%.", "Raise rare encounter rates", "Encounters & events"),
     FIELD(feebasWaterStoneEvolution, CONFIG_BOOL, 1, "Replaces the Beauty requirement.", "Evolve Feebas with a Water Stone", "Evolution & eggs"),
     FIELD(disableOverworldPoisonDamage, CONFIG_BOOL, 1, NULL, "Disable walking poison damage", "Progression & prices"),
     FIELD(tradeEvolutionLevel, CONFIG_U8, 100, "Trade evolutions without an item also happen on level-up from this level. 0 = off.", "Trade evolution level", "Evolution & eggs"),

@@ -34,8 +34,24 @@
       "en_US": "/"
     },
     {
-      "id": "PoketchRouteEncounters_Text_GBASlot",
-      "en_US": "GBA SLOT"
+      "id": "PoketchRouteEncounters_Text_GBASapphire",
+      "en_US": "GBA: SAPPHIRE"
+    },
+    {
+      "id": "PoketchRouteEncounters_Text_GBARuby",
+      "en_US": "GBA: RUBY"
+    },
+    {
+      "id": "PoketchRouteEncounters_Text_GBAEmerald",
+      "en_US": "GBA: EMERALD"
+    },
+    {
+      "id": "PoketchRouteEncounters_Text_GBAFireRed",
+      "en_US": "GBA: FIRERED"
+    },
+    {
+      "id": "PoketchRouteEncounters_Text_GBALeafGreen",
+      "en_US": "GBA: LEAFGREEN"
     }
   ]
 }

@@ -37,23 +37,11 @@ static void GetWalkingSpecies(const WildEncounters *encounters, enum TimeOfDay t
     }
 }
 
-static int GetGBASlotSpecies(const WildEncounters *encounters, int *species)
+static int GetGBASlotSpecies(const int *gbaPair, int *species)
 {
-    const int *pairs[] = {
-        encounters->dualSlotRubyEncounters,
-        encounters->dualSlotSapphireEncounters,
-        encounters->dualSlotEmeraldEncouters,
-        encounters->dualSlotFireredEncounters,
-        encounters->dualSlotLeafgreenEncounters,
-    };
-    int count = 0;
-
-    for (int i = 0; i < (int)(sizeof(pairs) / sizeof(pairs[0])); i++) {
-        species[count++] = pairs[i][0];
-        species[count++] = pairs[i][1];
-    }
-
-    return count;
+    species[0] = gbaPair[0];
+    species[1] = gbaPair[1];
+    return 2;
 }
 
 static BOOL HasSpecies(const int *species, int count)
@@ -67,7 +55,7 @@ static BOOL HasSpecies(const int *species, int count)
     return FALSE;
 }
 
-static int GetMethodSpecies(const WildEncounters *encounters, enum RouteEncounterMethod method, enum TimeOfDay timeOfDay, BOOL gbaSlots, int *species)
+static int GetMethodSpecies(const WildEncounters *encounters, enum RouteEncounterMethod method, enum TimeOfDay timeOfDay, const int *gbaPair, int *species)
 {
     if (method == ROUTE_ENCOUNTER_METHOD_WALK) {
         if (encounters->grassEncounters.encounterRate == 0) {
@@ -77,7 +65,7 @@ static int GetMethodSpecies(const WildEncounters *encounters, enum RouteEncounte
         GetWalkingSpecies(encounters, timeOfDay, species);
 
         // The GBA slot page lists what replaces these.
-        if (gbaSlots) {
+        if (gbaPair != NULL) {
             species[8] = SPECIES_NONE;
             species[9] = SPECIES_NONE;
         }
@@ -86,11 +74,11 @@ static int GetMethodSpecies(const WildEncounters *encounters, enum RouteEncounte
     }
 
     if (method == ROUTE_ENCOUNTER_METHOD_GBA_SLOT) {
-        if (encounters->grassEncounters.encounterRate == 0) {
+        if (encounters->grassEncounters.encounterRate == 0 || gbaPair == NULL) {
             return 0;
         }
 
-        return GetGBASlotSpecies(encounters, species);
+        return GetGBASlotSpecies(gbaPair, species);
     }
 
     const WaterEncounters *water = GetWaterEncounters(encounters, method);
@@ -106,18 +94,18 @@ static int GetMethodSpecies(const WildEncounters *encounters, enum RouteEncounte
     return MAX_WATER_ENCOUNTERS;
 }
 
-u32 RouteEncounters_AvailableMethods(const WildEncounters *encounters, BOOL gbaSlots)
+u32 RouteEncounters_AvailableMethods(const WildEncounters *encounters, const int *gbaPair)
 {
     u32 methods = 0;
     int species[MAX_GRASS_ENCOUNTERS];
 
     for (int method = 0; method < ROUTE_ENCOUNTER_METHOD_COUNT; method++) {
-        if (method == ROUTE_ENCOUNTER_METHOD_GBA_SLOT && !gbaSlots) {
+        if (method == ROUTE_ENCOUNTER_METHOD_GBA_SLOT && gbaPair == NULL) {
             continue;
         }
 
         // Day and night only swap slots, so the morning table decides availability.
-        int count = GetMethodSpecies(encounters, method, TIMEOFDAY_MORNING, gbaSlots, species);
+        int count = GetMethodSpecies(encounters, method, TIMEOFDAY_MORNING, gbaPair, species);
 
         if (HasSpecies(species, count)) {
             methods |= 1 << method;
@@ -142,10 +130,10 @@ enum RouteEncounterMethod RouteEncounters_StepMethod(u32 methods, enum RouteEnco
     return current;
 }
 
-void RouteEncounters_BuildList(const WildEncounters *encounters, enum RouteEncounterMethod method, enum TimeOfDay timeOfDay, BOOL gbaSlots, RouteEncounterDexCheck hasSeen, RouteEncounterDexCheck hasCaught, void *context, RouteEncounterList *list)
+void RouteEncounters_BuildList(const WildEncounters *encounters, enum RouteEncounterMethod method, enum TimeOfDay timeOfDay, const int *gbaPair, RouteEncounterDexCheck hasSeen, RouteEncounterDexCheck hasCaught, void *context, RouteEncounterList *list)
 {
     int species[MAX_GRASS_ENCOUNTERS];
-    int count = GetMethodSpecies(encounters, method, timeOfDay, gbaSlots, species);
+    int count = GetMethodSpecies(encounters, method, timeOfDay, gbaPair, species);
 
     memset(list, 0, sizeof(*list));
 

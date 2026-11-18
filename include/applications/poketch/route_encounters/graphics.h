@@ -14,6 +14,7 @@ typedef struct RouteEncountersView {
     u32 methods;
     enum RouteEncounterMethod method;
     BOOL isCave;
+    int gbaVersion; // Names the GBA slot page.
 } RouteEncountersView;
 
 typedef struct RouteEncountersGraphics {

@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "constants/species.h"
+#include "constants/versions.h"
 
 #include "applications/poketch/poketch_animation.h"
 #include "applications/poketch/poketch_graphics.h"
@@ -344,13 +345,29 @@ static void UnloadSprites(RouteEncountersGraphics *graphics)
     PoketchAnimation_FreeSpriteData(&graphics->spriteData);
 }
 
+static int GBAGameTitle(int version)
+{
+    switch (version) {
+    case VERSION_SAPPHIRE:
+        return PoketchRouteEncounters_Text_GBASapphire;
+    case VERSION_RUBY:
+        return PoketchRouteEncounters_Text_GBARuby;
+    case VERSION_EMERALD:
+        return PoketchRouteEncounters_Text_GBAEmerald;
+    case VERSION_FIRERED:
+        return PoketchRouteEncounters_Text_GBAFireRed;
+    default:
+        return PoketchRouteEncounters_Text_GBALeafGreen;
+    }
+}
+
 static int MethodTitle(const RouteEncountersView *view)
 {
     switch (view->method) {
     case ROUTE_ENCOUNTER_METHOD_WALK:
         return view->isCave ? PoketchRouteEncounters_Text_Cave : PoketchRouteEncounters_Text_Grass;
     case ROUTE_ENCOUNTER_METHOD_GBA_SLOT:
-        return PoketchRouteEncounters_Text_GBASlot;
+        return GBAGameTitle(view->gbaVersion);
     case ROUTE_ENCOUNTER_METHOD_SURF:
         return PoketchRouteEncounters_Text_Surf;
     case ROUTE_ENCOUNTER_METHOD_OLD_ROD:

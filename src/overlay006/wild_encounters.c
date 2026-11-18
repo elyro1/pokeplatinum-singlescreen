@@ -900,9 +900,31 @@ static BOOL CheckEncounterRateSuccess(FieldSystem *fieldSystem, u32 encounterRat
     }
 }
 
+// raisedRareEncounterRates: no slot below 4%, paid for by slot 0 (and slot 1 in grass).
+static const u8 sRaisedGrassRates[MAX_GRASS_ENCOUNTERS] = { 13, 13, 10, 10, 10, 10, 5, 5, 6, 6, 6, 6 };
+static const u8 sRaisedSurfOldRodRates[MAX_WATER_ENCOUNTERS] = { 57, 30, 5, 4, 4 };
+static const u8 sRaisedGoodSuperRodRates[MAX_WATER_ENCOUNTERS] = { 37, 40, 15, 4, 4 };
+
+static u8 GetSlotForRoll(u8 roll, const u8 *rates, u8 count)
+{
+    for (u8 slot = 0; slot < count - 1; slot++) {
+        if (roll < rates[slot]) {
+            return slot;
+        }
+
+        roll -= rates[slot];
+    }
+
+    return count - 1;
+}
+
 static u8 GetGroundEncounterSlot(void)
 {
     u8 roll = LCRNG_RandMod(100);
+
+    if (GameplayConfig_Get()->raisedRareEncounterRates) {
+        return GetSlotForRoll(roll, sRaisedGrassRates, MAX_GRASS_ENCOUNTERS);
+    }
 
     if (roll < 20) {
         return 0;
@@ -935,6 +957,10 @@ static u8 GetWaterEncounterSlot(void)
 {
     u8 roll = LCRNG_RandMod(100);
 
+    if (GameplayConfig_Get()->raisedRareEncounterRates) {
+        return GetSlotForRoll(roll, sRaisedSurfOldRodRates, MAX_WATER_ENCOUNTERS);
+    }
+
     if (roll < 60) {
         return 0;
     } else if (roll >= 60 && roll < 90) {
@@ -953,6 +979,11 @@ static u8 GetRodEncounterSlot(const int fishingRodType)
     u8 encSlot = 0;
 
     u8 roll = LCRNG_RandMod(100);
+
+    if (GameplayConfig_Get()->raisedRareEncounterRates) {
+        const u8 *rates = fishingRodType == FISHING_TYPE_OLD_ROD ? sRaisedSurfOldRodRates : sRaisedGoodSuperRodRates;
+        return GetSlotForRoll(roll, rates, MAX_WATER_ENCOUNTERS);
+    }
 
     switch (fishingRodType) {
     case FISHING_TYPE_OLD_ROD:

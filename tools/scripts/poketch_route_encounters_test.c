@@ -46,12 +46,12 @@ static void TestNoEncounters(void)
 {
     WildEncounters data;
     memset(&data, 0, sizeof(data));
-    assert(RouteEncounters_AvailableMethods(&data, FALSE) == 0);
+    assert(RouteEncounters_AvailableMethods(&data, NULL) == 0);
 
     // A rate without species, or species without a rate, is not a method.
     data.surfEncounters.encounterRate = 10;
     data.oldRodEncounters.encounters[0].species = SPECIES_MAGIKARP;
-    assert(RouteEncounters_AvailableMethods(&data, FALSE) == 0);
+    assert(RouteEncounters_AvailableMethods(&data, NULL) == 0);
 }
 
 static void TestDedupeAndTime(void)
@@ -63,14 +63,14 @@ static void TestDedupeAndTime(void)
     u16 seen[] = { SPECIES_BIDOOF, SPECIES_HOOTHOOT, SPECIES_NONE };
     RouteEncounterList list;
 
-    RouteEncounters_BuildList(&data, ROUTE_ENCOUNTER_METHOD_WALK, TIMEOFDAY_MORNING, FALSE, SeenSet, CaughtSet, seen, &list);
+    RouteEncounters_BuildList(&data, ROUTE_ENCOUNTER_METHOD_WALK, TIMEOFDAY_MORNING, NULL, SeenSet, CaughtSet, seen, &list);
     assert(list.count == 3);
     assert(list.mons[0].species == SPECIES_STARLY && list.mons[0].caught && list.mons[0].seen);
     assert(list.mons[1].species == SPECIES_BIDOOF && !list.mons[1].caught && list.mons[1].seen);
     assert(list.mons[2].species == SPECIES_KRICKETOT && !list.mons[2].seen);
 
     // Night replaces slots 2 and 3, adding Hoothoot ahead of Kricketot.
-    RouteEncounters_BuildList(&data, ROUTE_ENCOUNTER_METHOD_WALK, TIMEOFDAY_LATE_NIGHT, FALSE, SeenSet, CaughtSet, seen, &list);
+    RouteEncounters_BuildList(&data, ROUTE_ENCOUNTER_METHOD_WALK, TIMEOFDAY_LATE_NIGHT, NULL, SeenSet, CaughtSet, seen, &list);
     assert(list.count == 4);
     assert(list.mons[2].species == SPECIES_HOOTHOOT && list.mons[2].seen);
     assert(list.mons[3].species == SPECIES_KRICKETOT);
@@ -90,41 +90,32 @@ static void TestGBASlots(void)
     data.grassEncounters.encounters[5].species = SPECIES_SHINX;
     data.grassEncounters.encounters[6].species = SPECIES_SHINX;
     data.grassEncounters.encounters[7].species = SPECIES_SHINX;
-    data.dualSlotRubyEncounters[0] = SPECIES_SEVIPER;
-    data.dualSlotRubyEncounters[1] = SPECIES_SEVIPER;
-    data.dualSlotSapphireEncounters[0] = SPECIES_ZANGOOSE;
-    data.dualSlotSapphireEncounters[1] = SPECIES_ZANGOOSE;
-    data.dualSlotEmeraldEncouters[0] = SPECIES_SEVIPER;
-    data.dualSlotEmeraldEncouters[1] = SPECIES_ZANGOOSE;
-    data.dualSlotFireredEncounters[0] = SPECIES_GROWLITHE;
-    data.dualSlotFireredEncounters[1] = SPECIES_GROWLITHE;
-    data.dualSlotLeafgreenEncounters[0] = SPECIES_VULPIX;
-    data.dualSlotLeafgreenEncounters[1] = SPECIES_VULPIX;
+    const int pair[] = { SPECIES_SEEDOT, SPECIES_LOTAD };
 
     u32 walk = 1 << ROUTE_ENCOUNTER_METHOD_WALK;
     u32 gba = 1 << ROUTE_ENCOUNTER_METHOD_GBA_SLOT;
-    assert(RouteEncounters_AvailableMethods(&data, FALSE) == walk);
-    assert(RouteEncounters_AvailableMethods(&data, TRUE) == (walk | gba));
+    assert(RouteEncounters_AvailableMethods(&data, NULL) == walk);
+    assert(RouteEncounters_AvailableMethods(&data, pair) == (walk | gba));
     assert(RouteEncounters_StepMethod(walk | gba, ROUTE_ENCOUNTER_METHOD_WALK, 1) == ROUTE_ENCOUNTER_METHOD_GBA_SLOT);
 
-    u16 seen[] = { SPECIES_VULPIX, SPECIES_NONE };
+    u16 seen[] = { SPECIES_LOTAD, SPECIES_NONE };
     RouteEncounterList list;
 
-    RouteEncounters_BuildList(&data, ROUTE_ENCOUNTER_METHOD_GBA_SLOT, TIMEOFDAY_DAY, TRUE, SeenSet, CaughtSet, seen, &list);
-    assert(list.count == 4);
-    assert(list.mons[0].species == SPECIES_SEVIPER && list.mons[1].species == SPECIES_ZANGOOSE);
-    assert(list.mons[2].species == SPECIES_GROWLITHE && list.mons[3].species == SPECIES_VULPIX && list.mons[3].seen);
+    RouteEncounters_BuildList(&data, ROUTE_ENCOUNTER_METHOD_GBA_SLOT, TIMEOFDAY_DAY, pair, SeenSet, CaughtSet, seen, &list);
+    assert(list.count == 2);
+    assert(list.mons[0].species == SPECIES_SEEDOT && !list.mons[0].seen);
+    assert(list.mons[1].species == SPECIES_LOTAD && list.mons[1].seen);
 
     // Slots 8 and 9 leave the walking page while the GBA page replaces them.
-    RouteEncounters_BuildList(&data, ROUTE_ENCOUNTER_METHOD_WALK, TIMEOFDAY_MORNING, FALSE, SeenSet, CaughtSet, seen, &list);
+    RouteEncounters_BuildList(&data, ROUTE_ENCOUNTER_METHOD_WALK, TIMEOFDAY_MORNING, NULL, SeenSet, CaughtSet, seen, &list);
     assert(list.count == 4);
-    RouteEncounters_BuildList(&data, ROUTE_ENCOUNTER_METHOD_WALK, TIMEOFDAY_MORNING, TRUE, SeenSet, CaughtSet, seen, &list);
+    RouteEncounters_BuildList(&data, ROUTE_ENCOUNTER_METHOD_WALK, TIMEOFDAY_MORNING, pair, SeenSet, CaughtSet, seen, &list);
     assert(list.count == 3);
     assert(list.mons[0].species == SPECIES_SHINX && list.mons[1].species == SPECIES_STARLY && list.mons[2].species == SPECIES_KRICKETOT);
 
     // No grass, no GBA page.
     data.grassEncounters.encounterRate = 0;
-    assert(RouteEncounters_AvailableMethods(&data, TRUE) == 0);
+    assert(RouteEncounters_AvailableMethods(&data, pair) == 0);
 }
 
 static void TestMethods(void)
@@ -139,7 +130,7 @@ static void TestMethods(void)
     data.superRodEncounters.encounterRate = 40;
     data.superRodEncounters.encounters[4].species = SPECIES_GYARADOS;
 
-    u32 methods = RouteEncounters_AvailableMethods(&data, FALSE);
+    u32 methods = RouteEncounters_AvailableMethods(&data, NULL);
     assert(methods == ((1 << ROUTE_ENCOUNTER_METHOD_WALK) | (1 << ROUTE_ENCOUNTER_METHOD_SURF) | (1 << ROUTE_ENCOUNTER_METHOD_SUPER_ROD)));
 
     assert(RouteEncounters_StepMethod(methods, ROUTE_ENCOUNTER_METHOD_WALK, 1) == ROUTE_ENCOUNTER_METHOD_SURF);
@@ -151,10 +142,10 @@ static void TestMethods(void)
     u16 seen[] = { SPECIES_NONE };
     RouteEncounterList list;
 
-    RouteEncounters_BuildList(&data, ROUTE_ENCOUNTER_METHOD_SURF, TIMEOFDAY_DAY, FALSE, SeenSet, CaughtSet, seen, &list);
+    RouteEncounters_BuildList(&data, ROUTE_ENCOUNTER_METHOD_SURF, TIMEOFDAY_DAY, NULL, SeenSet, CaughtSet, seen, &list);
     assert(list.count == 1 && list.mons[0].species == SPECIES_TENTACOOL && !list.mons[0].seen);
 
-    RouteEncounters_BuildList(&data, ROUTE_ENCOUNTER_METHOD_OLD_ROD, TIMEOFDAY_DAY, FALSE, SeenSet, CaughtSet, seen, &list);
+    RouteEncounters_BuildList(&data, ROUTE_ENCOUNTER_METHOD_OLD_ROD, TIMEOFDAY_DAY, NULL, SeenSet, CaughtSet, seen, &list);
     assert(list.count == 0);
 }
 

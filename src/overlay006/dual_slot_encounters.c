@@ -7,17 +7,39 @@
 #include "overlay006/wild_encounters.h"
 #include "port/gameplay/gameplay_config.h"
 
-#include "inlines.h"
+#include "rtc.h"
 #include "system.h"
 
-static int GetGBASlotVersion(void)
+int DualSlotEncounters_GetGBAVersion(void)
 {
     if (gSystem.gbaCartridgeVersion != VERSION_NONE || !GameplayConfig_Get()->gbaSlotAllGames) {
         return gSystem.gbaCartridgeVersion;
     }
 
-    // Any GBA game, rolled each time the encounter table is built.
-    return VERSION_SAPPHIRE + LCRNG_RandMod(VERSION_LEAFGREEN - VERSION_SAPPHIRE + 1);
+    // One game per calendar day, like swapping the cartridge, so its pair keeps
+    // the retail 4% + 4% instead of sharing that with the other four games.
+    RTCDate date;
+    GetCurrentDate(&date);
+
+    return VERSION_SAPPHIRE + RTC_ConvertDateToDay(&date) % (VERSION_LEAFGREEN - VERSION_SAPPHIRE + 1);
+}
+
+const int *DualSlotEncounters_GetPair(const WildEncounters *encounterData, int version)
+{
+    switch (version) {
+    case VERSION_SAPPHIRE:
+        return encounterData->dualSlotSapphireEncounters;
+    case VERSION_RUBY:
+        return encounterData->dualSlotRubyEncounters;
+    case VERSION_EMERALD:
+        return encounterData->dualSlotEmeraldEncouters;
+    case VERSION_FIRERED:
+        return encounterData->dualSlotFireredEncounters;
+    case VERSION_LEAFGREEN:
+        return encounterData->dualSlotLeafgreenEncounters;
+    default:
+        return NULL;
+    }
 }
 
 void WildEncounters_ReplaceDualSlotEncounters(const WildEncounters *encounterData, const BOOL nationalDexObtained, int *param2, int *param3)
@@ -26,26 +48,10 @@ void WildEncounters_ReplaceDualSlotEncounters(const WildEncounters *encounterDat
         return;
     }
 
-    switch (GetGBASlotVersion()) {
-    case VERSION_SAPPHIRE:
-        (*param2) = encounterData->dualSlotSapphireEncounters[0];
-        (*param3) = encounterData->dualSlotSapphireEncounters[1];
-        break;
-    case VERSION_RUBY:
-        (*param2) = encounterData->dualSlotRubyEncounters[0];
-        (*param3) = encounterData->dualSlotRubyEncounters[1];
-        break;
-    case VERSION_EMERALD:
-        (*param2) = encounterData->dualSlotEmeraldEncouters[0];
-        (*param3) = encounterData->dualSlotEmeraldEncouters[1];
-        break;
-    case VERSION_FIRERED:
-        (*param2) = encounterData->dualSlotFireredEncounters[0];
-        (*param3) = encounterData->dualSlotFireredEncounters[1];
-        break;
-    case VERSION_LEAFGREEN:
-        (*param2) = encounterData->dualSlotLeafgreenEncounters[0];
-        (*param3) = encounterData->dualSlotLeafgreenEncounters[1];
-        break;
+    const int *pair = DualSlotEncounters_GetPair(encounterData, DualSlotEncounters_GetGBAVersion());
+
+    if (pair != NULL) {
+        (*param2) = pair[0];
+        (*param3) = pair[1];
     }
 }
