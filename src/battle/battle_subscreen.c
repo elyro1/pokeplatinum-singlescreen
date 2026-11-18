@@ -3,6 +3,7 @@
 
 #ifdef SDK_PORT
 #include "bwbattle/bw_adapter.h"
+#include "port/visuals/frame_rate.h"
 #endif
 
 #include <nitro.h>
@@ -2625,6 +2626,15 @@ static ManagedSprite *BattleSubscreen_NewPokeIconSprite(BattleSubscreen *btlSubs
 static void SysTask_TickPokeIconAnim(SysTask *task, void *sprite)
 {
     ManagedSprite *manSprite = sprite;
+
+#ifdef SDK_PORT
+    // Keep the icon animation at its 30 Hz speed.
+    if (FrameRate_Is60Fps()) {
+        Sprite_UpdateAnim(manSprite->sprite, FX32_ONE / 2);
+        return;
+    }
+#endif
+
     ManagedSprite_TickFrame(manSprite);
 }
 
