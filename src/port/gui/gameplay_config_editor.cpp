@@ -67,6 +67,7 @@ std::string Value(const GameplayConfig &config, unsigned index)
     GameplayConfigOption option;
     GameplayConfig_GetOption(index, &option);
     const unsigned value = GameplayConfig_GetOptionValue(&config, index);
+    if (option.valueNames) return option.valueNames[value];
     return option.isBoolean ? (value ? "true" : "false") : std::to_string(value);
 }
 

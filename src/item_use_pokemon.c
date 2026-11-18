@@ -13,6 +13,7 @@
 #include "generated/species.h"
 
 #include "port/gameplay/gameplay_config.h"
+#include "port/gameplay/level_cap.h"
 
 #include "heap.h"
 #include "item.h"
@@ -172,7 +173,8 @@ u8 Pokemon_CheckItemEffects(Pokemon *mon, u16 itemId, u16 moveSlot, enum HeapID 
     }
 
     if (Item_Get(item, ITEM_PARAM_LEVEL_UP)) {
-        if (Pokemon_GetValue(mon, MON_DATA_LEVEL, NULL) < MAX_POKEMON_LEVEL) {
+        if (Pokemon_GetValue(mon, MON_DATA_LEVEL, NULL) < MAX_POKEMON_LEVEL
+            && !LevelCap_BlocksRareCandy(Pokemon_GetValue(mon, MON_DATA_LEVEL, NULL))) {
             Heap_Free(item);
             return TRUE;
         }
@@ -292,7 +294,7 @@ static u8 ApplyItemEffects(Pokemon *mon, u16 itemId, u16 moveSlot, u16 location,
     vApplyLevel = Pokemon_GetValue(mon, MON_DATA_LEVEL, NULL);
 
     if (Item_Get(item, ITEM_PARAM_LEVEL_UP)) {
-        if (vApplyLevel < MAX_POKEMON_LEVEL) {
+        if (vApplyLevel < MAX_POKEMON_LEVEL && !LevelCap_BlocksRareCandy(vApplyLevel)) {
             Pokemon_IncreaseValue(mon, MON_DATA_EXPERIENCE, Pokemon_GetExpToNextLevel(mon));
             Pokemon_CalcLevelAndStats(mon);
 

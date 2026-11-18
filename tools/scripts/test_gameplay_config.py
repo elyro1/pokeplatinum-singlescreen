@@ -38,6 +38,7 @@ def main():
             subprocess.run(flags + defines + [f'-DGAMEPLAY_CONFIG_EXAMPLE_PATH="{ROOT / "gameplay_config.example.ini"}"', "-UNDEBUG", "-ffunction-sections", "-fdata-sections",
                                               str(ROOT / "tools/scripts/gameplay_config_test.c"),
                                               str(config_source),
+                                              str(ROOT / "src/port/gameplay/level_cap.c"),
                                               str(ROOT / "subprojects/libntr/libraries/sim/src/config/ini.c"),
                                               str(ROOT / "subprojects/libntr/libraries/sim/src/config/config_check.c"),
                                               "-Wl,--gc-sections", "-o", str(executable)], cwd=build, check=True)

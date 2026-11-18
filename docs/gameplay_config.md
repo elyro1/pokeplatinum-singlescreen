@@ -4,14 +4,14 @@ The PC port creates `gameplay_config.ini` with its built-in defaults on first st
 
 ## Edit through the TAB menu
 
-Open **Tab → Gameplay** to change all 24 options. The page groups them into evolution and eggs, encounters and events, progression and prices, moves and tutors, and battle rules. Options whose label doesn't say everything have a short explanation below it. Numeric options use sliders; hover one for its range, drag to adjust, or Ctrl+click to type an exact value.
+Open **Tab → Gameplay** to change all 31 options. The page groups them into evolution and eggs, encounters and events, progression and prices, moves and tutors, and battle rules. Options whose label doesn't say everything have a short explanation below it. Choice options use a drop-down; numeric options use sliders; hover one for its range, drag to adjust, or Ctrl+click to type an exact value.
 
 Changes save to `gameplay_config.ini` immediately (a slider when you release it) and apply after you restart the game. The page shows a yellow reminder while the file differs from the running game.
 
 Two presets at the top replace every option at once:
 
 - **Single-screen mod** (the built-in default): the mod's quality-of-life rules, the same values as `gameplay_config.example.ini`. The tables below list them.
-- **Classic Platinum**: the original rules. Every boolean option is off, BP prices are unchanged, Rare Candy costs 48 BP, trade evolution is trade-only, and all multipliers and shiny rolls are 1.
+- **Classic Platinum**: the original rules. Every boolean option is off, there is no level cap, BP prices are unchanged, Rare Candy costs 48 BP, trade evolution is trade-only, and all multipliers and shiny rolls are 1.
 
 The button for the preset that matches the current values is greyed out. If you changed options yourself, choosing a preset asks before replacing them. The presets stay visible while the options scroll.
 
@@ -84,8 +84,25 @@ Set an option to `true` to enable the described behavior. **Default** is the Sin
 | `gbaSlotAllGames` | `true` | Acts as if a GBA game (Ruby, Sapphire, Emerald, FireRed or LeafGreen) were in the DS's GBA slot, a different one each day by the system date. Once you have the National Dex, that game's species fill grass slots 8 and 9 (4% each) at the retail rate, covering normal grass, the Great Marsh and its binoculars, and visible encounters. The route encounters Pokétch app shows them on a separate page titled with today's game. The Pal Park lobby gift lady hands out every game's gift regardless of the day (Crown, Tiara, then the Seafloor, Underground and Sky backdrops), one per visit, until you own them all. |
 | `raisedRareEncounterRates` | `true` | No encounter slot is below 4%. Grass slots become 13/13/10/10/10/10/5/5/6/6/6/6% (retail 20/20/10/10/10/10/5/5/4/4/1/1). Surf and the Old Rod become 57/30/5/4/4% (retail 60/30/5/4/1), the Good and Super Rods 37/40/15/4/4% (retail 40/40/15/4/1). Magnet Pull, Static and the Poké Radar are unaffected. |
 | `feebasWaterStoneEvolution` | `true` | Feebas evolves with a Water Stone instead of leveling up with sufficient Beauty. Disabling it restores Beauty evolution and removes the Water Stone alternative. |
+| `levelCapExpBoost` | `false` | Only with a level cap (see below). Pokémon below the cap gain extra exp: +1/16 one level under it, +1/8 two levels under, +1/4, +1/2, and double exp five or more levels under. |
+| `rareCandyRespectsCap` | `true` | Only with a level cap. Rare Candy has no effect on a Pokémon at or above the cap ("It won't have any effect"); the candy isn't used up. |
 | `disableOverworldPoisonDamage` | `false` | Skips walking poison damage and its visual/survival effects. Poison status and battle damage remain. |
 | `randomizedStarters` | `false` | Rowan's briefcase holds a grass, fire and water starter from Gen 1-4, each type picked separately (Bulbasaur/Chikorita/Treecko/Turtwig, Charmander/Cyndaquil/Torchic/Chimchar, Squirtle/Totodile/Mudkip/Piplup). The pick comes from the trainer ID, so a save always gets the same three. Barry's and Lucas's/Dawn's starter lines in every battle (and Dawn's/Lucas's Pokémon in the catching tutorial) become the matching lines with their level-up moves. Story events keyed to the starter (masks, dolls, rival teams) use the type slot. Toggling it mid-game changes the rival's teams but not your Pokémon; Gardenia's, Flint's and other trainers' Sinnoh starters stay. Amity Square still only admits the Sinnoh lines. |
+
+## Level cap
+
+`expCap` takes `none` (default and Classic Platinum), `hard` or `soft`, the same variants as pokeemerald-expansion's `B_EXP_CAP_TYPE`. Only these names are accepted; anything else is ignored.
+
+The cap is the strongest Pokémon of the next gym leader, by badge count. After eight badges it is Cynthia's, which also covers the Elite Four. It lifts once you enter the Hall of Fame:
+
+| Badges | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | Hall of Fame |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Cap | 14 | 22 | 26 | 32 | 37 | 41 | 44 | 50 | 62 | 100 |
+
+- **hard**: a Pokémon at or above the cap gains no exp, and no "gained Exp. Points" message appears. As in Expansion, one exp gain can still carry a Pokémon below the cap past it.
+- **soft**: a Pokémon at or above the cap gains 1/4 of the exp at the cap, 1/8 one level over it, then 1/16, 1/32, and 1/64 from four levels over.
+
+The cap applies to the final battle exp, after the Lucky Egg, trainer-battle and traded-Pokémon bonuses, including Exp. Share. Effort values are still gained. Day Care exp is not capped. `levelCapExpBoost` and `rareCandyRespectsCap` above only take effect while a cap is set.
 
 ## Nickname offers
 
@@ -119,7 +136,7 @@ The nickname prompt uses the Black 2 / White 2 Pokédex backdrop when **BW2 batt
 
 ## Numeric options
 
-Classic Platinum uses `100`, `48`, `0`, and `1` for every other numeric option.
+Classic Platinum uses `100`, `48`, `0`, and `1` for every other numeric option. `expCap` is described under [Level cap](#level-cap).
 
 | Option | Default | Accepted range | Effect |
 | --- | --- | --- | --- |

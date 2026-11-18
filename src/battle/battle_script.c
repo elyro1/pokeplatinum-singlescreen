@@ -79,6 +79,7 @@
 #include "port/gameplay/port_options.h"
 #include "bwbattle/bw_adapter.h"
 #include "port/gameplay/gameplay_config.h"
+#include "port/gameplay/level_cap.h"
 #endif
 
 #include "res/battle/scripts/sub_seq.naix"
@@ -9839,6 +9840,10 @@ static void BattleScript_GetExpTask(SysTask *task, void *inData)
 
                 msg.id = BattleStrings_Text_PokemonGainedABoostedExpPoints; // "{0} gained a boosted {1} Exp. Points!"
             }
+
+#ifdef SDK_PORT
+            totalExp = LevelCap_ScaleExp(Pokemon_GetValue(mon, MON_DATA_LEVEL, NULL), totalExp);
+#endif
 
             u32 newExp = Pokemon_GetValue(mon, MON_DATA_EXPERIENCE, NULL);
             data->tmpData[GET_EXP_NEW_EXP] = newExp - Pokemon_GetCurrentLevelBaseExp(mon);

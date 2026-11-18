@@ -3,6 +3,7 @@
 
 // Include the item implementation to exercise its internal EV update calculation.
 #include "../../src/item_use_pokemon.c"
+#include "port/gameplay/level_cap.h"
 
 static void WriteConfig(const char *contents)
 {
@@ -48,6 +49,7 @@ static void AssertDefaults(void)
     assert(config->tradeEvolutionLevel == 40 && config->eggHatchSpeedMultiplier == 5);
     assert(config->shinyRolls == 16 && config->rareCandyBPPrice == 1 && config->bpPricePercent == 25);
     assert(config->friendshipGainMultiplier == 1 && config->catchRateMultiplier == 1);
+    assert(config->expCap == EXP_CAP_NONE && !config->levelCapExpBoost && config->rareCandyRespectsCap);
 }
 
 static void TestConfigFile(void)
@@ -70,7 +72,9 @@ static void TestConfigFile(void)
         char line[96];
         assert(GameplayConfig_GetOption(i, &option));
         unsigned int value = GameplayConfig_GetOptionValue(GameplayConfig_Get(), i);
-        if (option.isBoolean) {
+        if (option.valueNames) {
+            snprintf(line, sizeof(line), "\n%s=%s\n", option.name, option.valueNames[value]);
+        } else if (option.isBoolean) {
             snprintf(line, sizeof(line), "\n%s=%s\n", option.name, value ? "true" : "false");
         } else {
             snprintf(line, sizeof(line), "\n%s=%u\n", option.name, value);
@@ -105,6 +109,9 @@ static void TestConfigFile(void)
                 "feebasWaterStoneEvolution=true\n"
                 "disableOverworldPoisonDamage=TRUE\n"
                 "randomizedStarters=true\n"
+                "expCap=soft\n"
+                "levelCapExpBoost=true\n"
+                "rareCandyRespectsCap=false\n"
                 "tradeEvolutionLevel=100\n"
                 "shinyRolls=100\n"
                 "friendshipGainMultiplier=10\n"
@@ -136,6 +143,9 @@ static void TestConfigFile(void)
     assert(config->feebasWaterStoneEvolution == TRUE);
     assert(config->disableOverworldPoisonDamage == TRUE);
     assert(config->randomizedStarters == TRUE);
+    assert(config->expCap == EXP_CAP_SOFT);
+    assert(config->levelCapExpBoost == TRUE);
+    assert(config->rareCandyRespectsCap == FALSE);
     assert(config->tradeEvolutionLevel == 100);
     assert(config->shinyRolls == 100);
     assert(config->friendshipGainMultiplier == 10);
@@ -154,6 +164,7 @@ static void TestConfigFile(void)
                 "shinyRolls=999999999999999999999999999999999999\n"
                 "friendshipGainMultiplier=11\neggHatchSpeedMultiplier=2.5\n"
                 "catchRateMultiplier=2oops\nunknownOption=false\n"
+                "expCap=hard\nexpCap=2\nexpCap=Soft\n"
                 "[Other]\nprohibitBattleItems=false\n");
     GameplayConfig_Init();
     assert(config->prohibitBattleItems == TRUE);
@@ -167,6 +178,7 @@ static void TestConfigFile(void)
     assert(config->friendshipGainMultiplier == 1);
     assert(config->eggHatchSpeedMultiplier == 5);
     assert(config->catchRateMultiplier == 1);
+    assert(config->expCap == EXP_CAP_HARD); // only names are accepted
 
     WriteConfig("[Gameplay]\nprohibitBattleItems=true\n");
     GameplayConfig_Init();
@@ -272,6 +284,25 @@ int main(void)
     assert(GameplayConfig_GetBPPrice(ITEM_RARE_CANDY, 48) == 0);
     config->bpPricePercent = 65535;
     assert(GameplayConfig_GetBPPrice(ITEM_CHOICE_BAND, 65535) == 65535);
+    // Level caps follow the badge count; Expansion's scaling tables.
+    assert(LevelCap_ForProgress(0, FALSE) == 14);
+    assert(LevelCap_ForProgress(2, FALSE) == 26);
+    assert(LevelCap_ForProgress(7, FALSE) == 50);
+    assert(LevelCap_ForProgress(8, FALSE) == 62);
+    assert(LevelCap_ForProgress(8, TRUE) == MAX_POKEMON_LEVEL);
+    assert(LevelCap_ScaleExpWith(EXP_CAP_NONE, TRUE, 14, 50, 100) == 100);
+    assert(LevelCap_ScaleExpWith(EXP_CAP_HARD, FALSE, 14, 13, 100) == 100);
+    assert(LevelCap_ScaleExpWith(EXP_CAP_HARD, FALSE, 14, 14, 100) == 0);
+    assert(LevelCap_ScaleExpWith(EXP_CAP_HARD, FALSE, 14, 30, 100) == 0);
+    assert(LevelCap_ScaleExpWith(EXP_CAP_SOFT, FALSE, 14, 14, 100) == 25);
+    assert(LevelCap_ScaleExpWith(EXP_CAP_SOFT, FALSE, 14, 15, 100) == 12);
+    assert(LevelCap_ScaleExpWith(EXP_CAP_SOFT, FALSE, 14, 18, 640) == 10);
+    assert(LevelCap_ScaleExpWith(EXP_CAP_SOFT, FALSE, 14, 40, 640) == 10);
+    assert(LevelCap_ScaleExpWith(EXP_CAP_SOFT, TRUE, 14, 13, 160) == 180);
+    assert(LevelCap_ScaleExpWith(EXP_CAP_HARD, TRUE, 14, 10, 100) == 200);
+    assert(LevelCap_ScaleExpWith(EXP_CAP_HARD, TRUE, 14, 2, 100) == 200);
+    assert(LevelCap_ScaleExpWith(EXP_CAP_HARD, TRUE, 14, 14, 100) == 0);
+
     puts("Gameplay config file, BP price, and vitamin EV checks passed.");
     return 0;
 }

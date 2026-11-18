@@ -55,6 +55,7 @@ void GameplayConfig_LoadPreset(GameplayConfig *config, enum GameplayPreset prese
     config->gbaSlotAllGames = TRUE;
     config->raisedRareEncounterRates = TRUE;
     config->feebasWaterStoneEvolution = TRUE;
+    config->rareCandyRespectsCap = TRUE;
     config->tradeEvolutionLevel = 40;
     config->shinyRolls = 16;
     config->eggHatchSpeedMultiplier = 5;
@@ -69,6 +70,7 @@ typedef enum {
     CONFIG_BOOL,
     CONFIG_U8,
     CONFIG_U16,
+    CONFIG_ENUM, // u8 written and read by name
 } ConfigFieldType;
 
 typedef struct {
@@ -79,9 +81,13 @@ typedef struct {
     const char *description;
     const char *label;
     const char *group;
+    const char *const *valueNames;
 } ConfigField;
 
-#define FIELD(name, type, maximum, description, label, group) { #name, offsetof(GameplayConfig, name), type, maximum, description, label, group }
+#define FIELD(name, type, maximum, description, label, group) { #name, offsetof(GameplayConfig, name), type, maximum, description, label, group, NULL }
+#define ENUM_FIELD(name, names, description, label, group) { #name, offsetof(GameplayConfig, name), CONFIG_ENUM, EXP_CAP_COUNT - 1, description, label, group, names }
+
+static const char *const sExpCapNames[EXP_CAP_COUNT] = { "none", "hard", "soft" };
 
 // Shared by the reader and template writer so every option has the same name and range.
 static const ConfigField sConfigFields[] = {
@@ -106,6 +112,9 @@ static const ConfigField sConfigFields[] = {
     FIELD(gbaSlotAllGames, CONFIG_BOOL, 1, "A different GBA game counts as inserted each day: with the National Dex, its Pokemon appear in grass. The Pal Park lobby hands out all five games' gifts.", "GBA slot: all games", "Encounters & events"),
     FIELD(raisedRareEncounterRates, CONFIG_BOOL, 1, "Grass: 13/13/10/10/10/10/5/5/6/6/6/6%. Surf and rods: the 1% slot becomes 4%.", "Raise rare encounter rates", "Encounters & events"),
     FIELD(feebasWaterStoneEvolution, CONFIG_BOOL, 1, "Replaces the Beauty requirement.", "Evolve Feebas with a Water Stone", "Evolution & eggs"),
+    ENUM_FIELD(expCap, sExpCapNames, "The cap is the next gym leader's or Cynthia's top level; it lifts after the Hall of Fame. hard: no exp at the cap. soft: exp shrinks the further a Pokemon is over it.", "Level cap", "Progression & prices"),
+    FIELD(levelCapExpBoost, CONFIG_BOOL, 1, "Needs a level cap. Up to double exp the further a Pokemon is below the cap.", "More exp below the level cap", "Progression & prices"),
+    FIELD(rareCandyRespectsCap, CONFIG_BOOL, 1, "Needs a level cap. Rare Candy has no effect at or above the cap.", "Rare Candy respects the level cap", "Progression & prices"),
     FIELD(disableOverworldPoisonDamage, CONFIG_BOOL, 1, NULL, "Disable walking poison damage", "Progression & prices"),
     FIELD(randomizedStarters, CONFIG_BOOL, 1, "The grass, fire and water starters each come from Gen 1-4, fixed per save. Barry's and Lucas/Dawn's starters follow.", "Randomized starters", "Encounters & events"),
     FIELD(tradeEvolutionLevel, CONFIG_U8, 100, "Trade evolutions without an item also happen on level-up from this level. 0 = off.", "Trade evolution level", "Evolution & eggs"),
@@ -116,6 +125,7 @@ static const ConfigField sConfigFields[] = {
 };
 
 #undef FIELD
+#undef ENUM_FIELD
 
 unsigned int GameplayConfig_OptionCount(void)
 {
@@ -132,6 +142,7 @@ BOOL GameplayConfig_GetOption(unsigned int index, GameplayConfigOption *option)
     option->description = field->description;
     option->maximum = field->maximum;
     option->isBoolean = field->type == CONFIG_BOOL;
+    option->valueNames = field->valueNames;
     return TRUE;
 }
 
@@ -142,7 +153,8 @@ unsigned int GameplayConfig_GetOptionValue(const GameplayConfig *config, unsigne
     const char *source = (const char *)config + field->offset;
     switch (field->type) {
     case CONFIG_BOOL: return *(const BOOL *)source ? 1 : 0;
-    case CONFIG_U8: return *(const u8 *)source;
+    case CONFIG_U8:
+    case CONFIG_ENUM: return *(const u8 *)source;
     case CONFIG_U16: return *(const u16 *)source;
     }
     return 0;
@@ -156,7 +168,8 @@ BOOL GameplayConfig_SetOptionValue(GameplayConfig *config, unsigned int index, u
     char *destination = (char *)config + field->offset;
     switch (field->type) {
     case CONFIG_BOOL: *(BOOL *)destination = value ? TRUE : FALSE; break;
-    case CONFIG_U8: *(u8 *)destination = (u8)value; break;
+    case CONFIG_U8:
+    case CONFIG_ENUM: *(u8 *)destination = (u8)value; break;
     case CONFIG_U16: *(u16 *)destination = (u16)value; break;
     }
     return TRUE;
@@ -197,6 +210,21 @@ static int GameplayConfig_IniHandler(void *user, const char *section, const char
                 }
                 return 1;
             }
+        } else if (field->type == CONFIG_ENUM) {
+            for (number = 0; number <= field->maximum; number++) {
+                if (strcmp(value, field->valueNames[number]) == 0) break;
+            }
+            if (number > field->maximum) {
+                if (context->check != NULL) {
+                    char expected[64] = "one of";
+                    for (unsigned int n = 0; n <= field->maximum; n++) {
+                        strncat(expected, n == 0 ? " " : ", ", sizeof(expected) - strlen(expected) - 1);
+                        strncat(expected, field->valueNames[n], sizeof(expected) - strlen(expected) - 1);
+                    }
+                    SIM_ConfigCheck_BadValue(context->check, section, name, value, line, expected);
+                }
+                return 1;
+            }
         } else {
             char *end = NULL;
             errno = 0;
@@ -219,6 +247,7 @@ static int GameplayConfig_IniHandler(void *user, const char *section, const char
             *(BOOL *)destination = number ? TRUE : FALSE;
             break;
         case CONFIG_U8:
+        case CONFIG_ENUM:
             *(u8 *)destination = (u8)number;
             break;
         case CONFIG_U16:
@@ -269,6 +298,13 @@ static BOOL GameplayConfig_GenerateFile(void)
         case CONFIG_U16:
             fprintf(file, "; Range: 0-%u\n%s=%u\n", field->maximum, field->name, (unsigned int)*(const u16 *)source);
             break;
+        case CONFIG_ENUM:
+            fprintf(file, "; Values:");
+            for (unsigned int n = 0; n <= field->maximum; n++) {
+                fprintf(file, "%s%s", n == 0 ? " " : ", ", field->valueNames[n]);
+            }
+            fprintf(file, "\n%s=%s\n", field->name, field->valueNames[*(const u8 *)source]);
+            break;
         }
     }
     BOOL success = !ferror(file);
@@ -289,6 +325,8 @@ static void GameplayConfig_WriteValues(SIM_ConfigText *text, const GameplayConfi
         unsigned int value = GameplayConfig_GetOptionValue(config, i);
         if (sConfigFields[i].type == CONFIG_BOOL) {
             SIM_ConfigText_Printf(text, "%s=%s\n", sConfigFields[i].name, value ? "true" : "false");
+        } else if (sConfigFields[i].type == CONFIG_ENUM) {
+            SIM_ConfigText_Printf(text, "%s=%s\n", sConfigFields[i].name, sConfigFields[i].valueNames[value]);
         } else {
             SIM_ConfigText_Printf(text, "%s=%u\n", sConfigFields[i].name, value);
         }

@@ -86,6 +86,14 @@ void GameplayContents()
                 bool checked = value != 0;
                 if (ImGui::Checkbox("##Value", &checked))
                     changed = GameplayConfig_SetOptionValue(&editor.values, i, checked);
+            } else if (option.valueNames) {
+                if (ImGui::BeginCombo("##Value", option.valueNames[value])) {
+                    for (unsigned n = 0; n <= option.maximum; ++n) {
+                        if (ImGui::Selectable(option.valueNames[n], n == value))
+                            changed = GameplayConfig_SetOptionValue(&editor.values, i, n);
+                    }
+                    ImGui::EndCombo();
+                }
             } else {
                 int number = static_cast<int>(value);
                 const int maximum = static_cast<int>(option.maximum);

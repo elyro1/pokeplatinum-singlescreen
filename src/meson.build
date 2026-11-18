@@ -1042,6 +1042,7 @@ port_c += files(
     'port/gameplay/autosave.c',
     'port/gameplay/battle_timing.c',
     'port/gameplay/starter_randomizer.c',
+    'port/gameplay/level_cap.c',
     'port/visuals/battle_smoothing.c',
     'port/visuals/bw_mon_anim.c',
     'port/visuals/bw_mon_sprites.c',

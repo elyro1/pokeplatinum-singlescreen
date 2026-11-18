@@ -8,6 +8,13 @@
 extern "C" {
 #endif
 
+enum ExpCapMode {
+    EXP_CAP_NONE, // Original exp gain
+    EXP_CAP_HARD, // No exp at or above the level cap
+    EXP_CAP_SOFT, // Reduced exp at or above the level cap
+    EXP_CAP_COUNT,
+};
+
 typedef struct {
     BOOL prohibitBattleItems; // Player Bag items except Poke Balls; held items and trainer items are unaffected.
     BOOL forceSetBattleStyle;
@@ -32,6 +39,9 @@ typedef struct {
     BOOL feebasWaterStoneEvolution;
     BOOL disableOverworldPoisonDamage;
     BOOL randomizedStarters; // Each type's starter line comes from Gen 1-4, fixed per save by the trainer ID.
+    BOOL levelCapExpBoost; // With a cap: more exp below it, as Expansion's B_LEVEL_CAP_EXP_UP.
+    BOOL rareCandyRespectsCap; // With a cap: Rare Candy has no effect at or above it.
+    u8 expCap; // enum ExpCapMode; the cap follows the badge count (see level_cap.c).
     u8 tradeEvolutionLevel; // Plain trade evolutions: 1-100; 0 disables level-up evolution.
     u16 shinyRolls; // Total rolls for new eligible Pokemon; 0 and 1 preserve original odds.
     u8 friendshipGainMultiplier; // Positive friendship gains only; 0 and 1 preserve original gains.
@@ -69,6 +79,7 @@ typedef struct {
     const char *description; // NULL when the label says enough
     unsigned int maximum;
     BOOL isBoolean;
+    const char *const *valueNames; // Named values 0..maximum for choice options, else NULL
 } GameplayConfigOption;
 
 unsigned int GameplayConfig_OptionCount(void);
