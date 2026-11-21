@@ -39,6 +39,7 @@ typedef struct {
     BOOL feebasWaterStoneEvolution;
     BOOL disableOverworldPoisonDamage;
     BOOL randomizedStarters; // Each type's starter line comes from Gen 1-4, fixed per save by the trainer ID.
+    BOOL shuffledGymLeaders; // Gyms host a permutation of the leaders (per trainer ID), teams scaled by badge count.
     BOOL levelCapExpBoost; // With a cap: more exp below it, as Expansion's B_LEVEL_CAP_EXP_UP.
     BOOL rareCandyRespectsCap; // With a cap: Rare Candy has no effect at or above it.
     u8 expCap; // enum ExpCapMode; the cap follows the badge count (see level_cap.c).

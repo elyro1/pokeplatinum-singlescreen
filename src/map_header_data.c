@@ -20,6 +20,8 @@
 #include "narc.h"
 #include "script_manager.h"
 
+#include "port/gameplay/gym_leader_shuffle.h"
+
 static void MapHeaderData_LoadEvents(MapHeaderData *data, enum MapHeaderID mapHeaderID);
 static void MapHeaderData_ParseEvents(MapHeaderData *data);
 static void MapHeaderData_LoadInitScripts(MapHeaderData *data, int headerID);
@@ -43,6 +45,11 @@ void MapHeaderData_Load(FieldSystem *fieldSystem, enum MapHeaderID mapHeaderID)
     MapHeaderData_LoadEvents(fieldSystem->mapHeaderData, mapHeaderID);
     MapHeaderData_ParseEvents(fieldSystem->mapHeaderData);
 #ifdef SDK_PORT
+    // shuffledGymLeaders: the gym's leader object shows the hosted leader. The events live in tmpEventsBuf.
+    for (u32 i = 0; i < fieldSystem->mapHeaderData->numObjectEvents; i++) {
+        ObjectEvent *event = (ObjectEvent *)&fieldSystem->mapHeaderData->objectEvents[i];
+        event->graphicsID = GymLeaderShuffle_LeaderGraphics(fieldSystem->saveData, mapHeaderID, event->graphicsID);
+    }
     fieldSystem->mapHeaderData->originalObjectEventCount = fieldSystem->mapHeaderData->numObjectEvents;
 #endif
     MapHeaderData_LoadWildEncounters(&fieldSystem->mapHeaderData->wildEncounters, mapHeaderID);

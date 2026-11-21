@@ -79,6 +79,7 @@
 #include "port/gameplay/port_options.h"
 #include "bwbattle/bw_adapter.h"
 #include "port/gameplay/gameplay_config.h"
+#include "port/gameplay/gym_leader_shuffle.h"
 #include "port/gameplay/level_cap.h"
 #endif
 
@@ -3745,6 +3746,16 @@ static u32 BattleScript_CalcPrizeMoney(BattleSystem *battleSys, BattleContext *b
         lastLevel = party[trainer.header.partySize - 1].level;
         break;
     }
+    }
+
+    // shuffledGymLeaders: the stored party is the leader's retail team; the stage's ace is the highest level.
+    if (GameplayConfig_Get()->shuffledGymLeaders && GymLeaderShuffle_GymOfLeader(battleSys->trainerIDs[battler]) >= 0) {
+        Party *party = BattleSystem_GetParty(battleSys, battler);
+        lastLevel = 0;
+        for (int i = 0; i < Party_GetCurrentCount(party); i++) {
+            u8 level = Pokemon_GetValue(Party_GetPokemonBySlotIndex(party, i), MON_DATA_LEVEL, NULL);
+            lastLevel = level > lastLevel ? level : lastLevel;
+        }
     }
 
     u32 prize;

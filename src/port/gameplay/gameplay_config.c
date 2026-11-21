@@ -117,6 +117,7 @@ static const ConfigField sConfigFields[] = {
     FIELD(rareCandyRespectsCap, CONFIG_BOOL, 1, "Needs a level cap. Rare Candy has no effect at or above the cap.", "Rare Candy respects the level cap", "Progression & prices"),
     FIELD(disableOverworldPoisonDamage, CONFIG_BOOL, 1, NULL, "Disable walking poison damage", "Progression & prices"),
     FIELD(randomizedStarters, CONFIG_BOOL, 1, "The grass, fire and water starters each come from Gen 1-4, fixed per save. Barry's and Lucas/Dawn's starters follow.", "Randomized starters", "Encounters & events"),
+    FIELD(shuffledGymLeaders, CONFIG_BOOL, 1, "Each gym hosts a different leader, fixed per save, with a team for your badge count. The gym trainers take that leader's type.", "Shuffled gym leaders", "Battle rules"),
     FIELD(tradeEvolutionLevel, CONFIG_U8, 100, "Trade evolutions without an item also happen on level-up from this level. 0 = off.", "Trade evolution level", "Evolution & eggs"),
     FIELD(shinyRolls, CONFIG_U16, 100, "Each roll has a 1 in 8192 chance. 1 = original odds.", "Shiny rolls", "Encounters & events"),
     FIELD(friendshipGainMultiplier, CONFIG_U8, 10, NULL, "Friendship gain multiplier", "Progression & prices"),
