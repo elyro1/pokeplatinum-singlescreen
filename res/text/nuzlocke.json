@@ -1,0 +1,207 @@
+{
+  "key": 31339,
+  "messages": [
+    {
+      "id": "RunSetup_Text_Rules",
+      "en_US": "Rules"
+    },
+    {
+      "id": "RunSetup_Text_Wild",
+      "en_US": "Wild Pokémon"
+    },
+    {
+      "id": "RunSetup_Text_Starters",
+      "en_US": "Starters"
+    },
+    {
+      "id": "RunSetup_Text_GymLeaders",
+      "en_US": "Gym Leaders"
+    },
+    {
+      "id": "RunSetup_Text_LevelCap",
+      "en_US": "Level cap"
+    },
+    {
+      "id": "RunSetup_Text_Mode",
+      "en_US": "Mode"
+    },
+    {
+      "id": "RunSetup_Text_Dupes",
+      "en_US": "Dupes clause"
+    },
+    {
+      "id": "RunSetup_Text_Start",
+      "en_US": "Start"
+    },
+    {
+      "id": "RunSetup_Text_RulesCurrent",
+      "en_US": "Current settings"
+    },
+    {
+      "id": "RunSetup_Text_RulesSingleScreen",
+      "en_US": "Single-screen mod"
+    },
+    {
+      "id": "RunSetup_Text_RulesClassic",
+      "en_US": "Classic Platinum"
+    },
+    {
+      "id": "RunSetup_Text_Normal",
+      "en_US": "Normal"
+    },
+    {
+      "id": "RunSetup_Text_Randomized",
+      "en_US": "Randomized"
+    },
+    {
+      "id": "RunSetup_Text_Shuffled",
+      "en_US": "Shuffled"
+    },
+    {
+      "id": "RunSetup_Text_CapNone",
+      "en_US": "None"
+    },
+    {
+      "id": "RunSetup_Text_CapHard",
+      "en_US": "Hard"
+    },
+    {
+      "id": "RunSetup_Text_CapSoft",
+      "en_US": "Soft"
+    },
+    {
+      "id": "RunSetup_Text_Nuzlocke",
+      "en_US": "Nuzlocke"
+    },
+    {
+      "id": "RunSetup_Text_On",
+      "en_US": "On"
+    },
+    {
+      "id": "RunSetup_Text_Off",
+      "en_US": "Off"
+    },
+    {
+      "id": "RunSetup_Text_RulesDescription",
+      "en_US": [
+        "The other gameplay rules. Current\n",
+        "settings: gameplay_config.ini."
+      ]
+    },
+    {
+      "id": "RunSetup_Text_WildDescription",
+      "en_US": [
+        "Wild, static and gift Pokémon\n",
+        "become others of similar strength."
+      ]
+    },
+    {
+      "id": "RunSetup_Text_StartersDescription",
+      "en_US": [
+        "Each type’s starter comes from\n",
+        "Generations 1 to 4."
+      ]
+    },
+    {
+      "id": "RunSetup_Text_GymLeadersDescription",
+      "en_US": [
+        "Each Gym hosts another Leader,\n",
+        "with a team for your badges."
+      ]
+    },
+    {
+      "id": "RunSetup_Text_LevelCapDescription",
+      "en_US": [
+        "Hard: no Exp. Points at the cap.\n",
+        "Soft: less Exp. Points above it."
+      ]
+    },
+    {
+      "id": "RunSetup_Text_ModeDescription",
+      "en_US": [
+        "Nuzlocke: one catch per area,\n",
+        "and fainted Pokémon are lost."
+      ]
+    },
+    {
+      "id": "RunSetup_Text_DupesDescription",
+      "en_US": [
+        "First encounters skip evolution\n",
+        "lines you already caught."
+      ]
+    },
+    {
+      "id": "RunSetup_Text_StartDescription",
+      "en_US": [
+        "Begin the adventure. These rules\n",
+        "stay with this save."
+      ]
+    },
+    {
+      "id": "Nuzlocke_Text_SlotTag",
+      "en_US": "Nuzlocke"
+    },
+    {
+      "id": "Nuzlocke_Text_SlotTagFailed",
+      "en_US": "Nuzlocke: failed"
+    },
+    {
+      "id": "Nuzlocke_Text_CantCatch",
+      "en_US": [
+        "You can’t catch this one!\n",
+        "This area’s encounter is used up."
+      ]
+    },
+    {
+      "id": "Nuzlocke_Text_GraveyardBox",
+      "en_US": "Graveyard"
+    },
+    {
+      "id": "Nuzlocke_Text_DeadCantLeave",
+      "en_US": [
+        "This Pokémon has fainted for good.\n",
+        "It can’t leave the Graveyard."
+      ]
+    },
+    {
+      "id": "Nuzlocke_Text_DeadCantDeposit",
+      "en_US": "A Pokémon that has fainted for good can’t go there."
+    },
+    {
+      "id": "Nuzlocke_Text_FailedBody",
+      "en_US": [
+        "NUZLOCKE FAILED\n",
+        "\n",
+        "Your whole party fainted,\n",
+        "so the Nuzlocke is over.\n",
+        "\n",
+        "The save plays on\n",
+        "with the normal rules."
+      ]
+    },
+    {
+      "id": "Nuzlocke_Text_PoketchOpen",
+      "en_US": "FIRST: OPEN"
+    },
+    {
+      "id": "Nuzlocke_Text_PoketchCaught",
+      "en_US": "CAUGHT: {STRVAR_1 0, 0, 0}"
+    },
+    {
+      "id": "Nuzlocke_Text_PoketchFailed",
+      "en_US": "FIRST: FAILED"
+    },
+    {
+      "id": "Nuzlocke_Text_PoketchNoBalls",
+      "en_US": "FIRST: NO BALLS YET"
+    },
+    {
+      "id": "Nuzlocke_Text_PoketchDead",
+      "en_US": "DEAD: {STRVAR_1 50, 0, 0}"
+    },
+    {
+      "id": "Nuzlocke_Text_PoketchRunFailed",
+      "en_US": "NUZLOCKE FAILED"
+    }
+  ]
+}

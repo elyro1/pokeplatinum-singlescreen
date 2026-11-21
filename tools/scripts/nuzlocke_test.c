@@ -1,0 +1,269 @@
+// Checks the run file and the Nuzlocke bookkeeping (run_config.c) for test_nuzlocke.py.
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+#include "constants/battle.h"
+#include "port/gameplay/run_config.h"
+#include "port/gameplay/run_setup.h"
+
+static char *ReadAll(const char *path)
+{
+    static char buffer[65536];
+    FILE *file = fopen(path, "rb");
+    if (file == NULL) {
+        return NULL;
+    }
+    size_t length = fread(buffer, 1, sizeof(buffer) - 1, file);
+    fclose(file);
+    buffer[length] = '\0';
+    return buffer;
+}
+
+static void WriteAll(const char *path, const char *text)
+{
+    FILE *file = fopen(path, "wb");
+    assert(file != NULL);
+    assert(fputs(text, file) >= 0);
+    assert(fclose(file) == 0);
+}
+
+static BOOL SameGameplay(const GameplayConfig *a, const GameplayConfig *b)
+{
+    for (unsigned i = 0; i < GameplayConfig_OptionCount(); i++) {
+        if (GameplayConfig_GetOptionValue(a, i) != GameplayConfig_GetOptionValue(b, i)) {
+            return FALSE;
+        }
+    }
+    return TRUE;
+}
+
+static void TestRoundTrip(void)
+{
+    GameplayConfig gameplay;
+    GameplayConfig_LoadPreset(&gameplay, GAMEPLAY_PRESET_CLASSIC);
+    gameplay.randomizedWildEncounters = TRUE;
+    gameplay.expCap = EXP_CAP_SOFT;
+    RunConfig run, parsed;
+    RunConfig_Init(&run, &gameplay);
+    run.nuzlocke.enabled = TRUE;
+    run.nuzlocke.dupes = TRUE;
+    run.nuzlocke.ballsObtained = TRUE;
+    assert(NuzlockeRun_CloseArea(&run.nuzlocke, 20, TRUE, 399));
+    assert(NuzlockeRun_CloseArea(&run.nuzlocke, 50, FALSE, 0));
+    assert(NuzlockeRun_CloseArea(&run.nuzlocke, 255, TRUE, 493));
+    assert(NuzlockeRun_AddDead(&run.nuzlocke, 0xDEADBEEF, 0x0001E240, RUN_DEAD_FAINTED));
+    assert(NuzlockeRun_AddDead(&run.nuzlocke, 0x00000001, 0xFFFFFFFF, RUN_DEAD_INELIGIBLE));
+
+    SIM_ConfigText text = { 0 };
+    RunConfig_Write(&text, &run);
+    assert(RunConfig_Parse(SIM_ConfigText_Get(&text), &parsed));
+    SIM_ConfigText_Free(&text);
+    assert(SameGameplay(&run.gameplay, &parsed.gameplay));
+    assert(memcmp(&run.nuzlocke, &parsed.nuzlocke, sizeof(run.nuzlocke)) == 0);
+
+    // Damaged lines lose only themselves; unknown sections and keys are skipped.
+    assert(RunConfig_Parse("[Gameplay]\nexpCap=hard\n[Nuzlocke]\nenabled=true\nstate=failed\ndupes=maybe\n"
+                           "[Areas]\n20=caught:399\n999=failed\n-1=failed\nx=failed\n21=caught:\n22=open\n"
+                           "[Dead]\nzz-1=fainted\n1-2=gone\n0000000a-0000000b=fainted\n[Future]\nkey=value\n",
+        &parsed));
+    assert(parsed.gameplay.expCap == EXP_CAP_HARD);
+    assert(parsed.nuzlocke.enabled && parsed.nuzlocke.failed && !parsed.nuzlocke.dupes);
+    u16 species;
+    assert(NuzlockeRun_AreaState(&parsed.nuzlocke, 20, &species) == RUN_AREA_CAUGHT && species == 399);
+    assert(NuzlockeRun_AreaState(&parsed.nuzlocke, 21, NULL) == RUN_AREA_OPEN);
+    assert(parsed.nuzlocke.deadCount == 1 && NuzlockeRun_FindDead(&parsed.nuzlocke, 10, 11, NULL));
+    // A malformed line (no '=') rejects the whole file, as gameplay_config.ini does.
+    assert(!RunConfig_Parse("[Nuzlocke]\nenabled\n", &parsed));
+}
+
+static void TestBattleResults(void)
+{
+    static const struct {
+        u32 result;
+        enum RunAreaState state;
+    } cases[] = {
+        { BATTLE_RESULT_CAPTURED_MON, RUN_AREA_CAUGHT },
+        { BATTLE_RESULT_WIN, RUN_AREA_FAILED }, // KO
+        { BATTLE_RESULT_PLAYER_FLED, RUN_AREA_FAILED },
+        { BATTLE_RESULT_ENEMY_FLED, RUN_AREA_FAILED }, // Roar, Teleport, a fleeing Pokemon
+        { BATTLE_RESULT_LOSE, RUN_AREA_FAILED },
+        { BATTLE_RESULT_DRAW, RUN_AREA_FAILED },
+    };
+    for (unsigned i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        NuzlockeRun run = { .enabled = TRUE, .ballsObtained = TRUE };
+        u16 species;
+        assert(NuzlockeRun_RecordBattle(&run, 30, cases[i].result, 396));
+        assert(NuzlockeRun_AreaState(&run, 30, &species) == cases[i].state);
+        assert(species == (cases[i].state == RUN_AREA_CAUGHT ? 396 : 0));
+        // A used area stays as it is, whatever comes next.
+        assert(!NuzlockeRun_RecordBattle(&run, 30, BATTLE_RESULT_CAPTURED_MON, 25));
+        assert(!NuzlockeRun_CloseArea(&run, 30, FALSE, 0));
+        assert(NuzlockeRun_AreaState(&run, 30, &species) == cases[i].state);
+    }
+    NuzlockeRun run = { 0 };
+    assert(!NuzlockeRun_CloseArea(&run, RUN_AREA_COUNT, TRUE, 1));
+    assert(NuzlockeRun_AreaState(&run, RUN_AREA_COUNT + 5, NULL) == RUN_AREA_OPEN);
+}
+
+static void TestDupes(void)
+{
+    u8 families[NUZLOCKE_FAMILY_BYTES] = { 0 };
+    NuzlockeRun run = { .enabled = TRUE, .dupes = TRUE, .ballsObtained = TRUE };
+    NuzlockeRun_AddFamily(families, 396); // Starly's line
+    NuzlockeRun_AddFamily(families, 511); // Past the dex, still fits
+    NuzlockeRun_AddFamily(families, 9999); // Ignored
+    assert(NuzlockeRun_HasFamily(families, 396) && NuzlockeRun_HasFamily(families, 511) && !NuzlockeRun_HasFamily(families, 399));
+
+    for (int tries = 0; tries < NUZLOCKE_REROLL_LIMIT; tries++) {
+        assert(NuzlockeRun_ShouldReroll(&run, 20, 396, tries, families));
+    }
+    assert(!NuzlockeRun_ShouldReroll(&run, 20, 396, NUZLOCKE_REROLL_LIMIT, families));
+    assert(!NuzlockeRun_ShouldReroll(&run, 20, 399, 0, families));
+    // Only open areas, only with the clause, only from the first balls on, only while the run is on.
+    NuzlockeRun_CloseArea(&run, 21, FALSE, 0);
+    assert(!NuzlockeRun_ShouldReroll(&run, 21, 396, 0, families));
+    run.dupes = FALSE;
+    assert(!NuzlockeRun_ShouldReroll(&run, 20, 396, 0, families));
+    run.dupes = TRUE;
+    run.ballsObtained = FALSE;
+    assert(!NuzlockeRun_ShouldReroll(&run, 20, 396, 0, families));
+    run.ballsObtained = TRUE;
+    run.failed = TRUE;
+    assert(!NuzlockeRun_ShouldReroll(&run, 20, 396, 0, families));
+}
+
+static void TestGraveyard(void)
+{
+    u8 free[18];
+    memset(free, 30, sizeof(free));
+    assert(NuzlockeRun_GraveyardBox(free, 18) == 17);
+    free[17] = 0;
+    assert(NuzlockeRun_GraveyardBox(free, 18) == 0);
+    free[0] = 0;
+    free[1] = 0;
+    assert(NuzlockeRun_GraveyardBox(free, 18) == 2);
+    memset(free, 0, sizeof(free));
+    assert(NuzlockeRun_GraveyardBox(free, 18) == -1);
+
+    NuzlockeRun run = { 0 };
+    for (u32 i = 0; i < RUN_DEAD_MAX; i++) {
+        assert(NuzlockeRun_AddDead(&run, i, 7, i % 2));
+    }
+    assert(NuzlockeRun_AddDead(&run, 3, 7, RUN_DEAD_FAINTED)); // Already listed
+    assert(!NuzlockeRun_AddDead(&run, RUN_DEAD_MAX, 7, RUN_DEAD_FAINTED));
+    assert(NuzlockeRun_CountDead(&run, RUN_DEAD_FAINTED) == RUN_DEAD_MAX / 2);
+    u8 kind;
+    assert(NuzlockeRun_FindDead(&run, 5, 7, &kind) && kind == RUN_DEAD_INELIGIBLE);
+    assert(!NuzlockeRun_FindDead(&run, 5, 8, NULL));
+}
+
+static void TestSetup(void)
+{
+    u8 values[ROW_COUNT] = { 0 };
+    RunConfig run;
+    values[ROW_RULES] = RULES_CLASSIC;
+    values[ROW_WILD] = 1;
+    values[ROW_GYM_LEADERS] = 1;
+    values[ROW_LEVEL_CAP] = EXP_CAP_HARD;
+    values[ROW_MODE] = 1;
+    RunSetup_BuildConfig(values, &run);
+    GameplayConfig expected;
+    GameplayConfig_LoadPreset(&expected, GAMEPLAY_PRESET_CLASSIC);
+    expected.randomizedWildEncounters = TRUE;
+    expected.shuffledGymLeaders = TRUE;
+    expected.expCap = EXP_CAP_HARD;
+    assert(SameGameplay(&run.gameplay, &expected));
+    assert(run.nuzlocke.enabled && run.nuzlocke.dupes && !run.nuzlocke.ballsObtained && run.nuzlocke.deadCount == 0);
+
+    values[ROW_DUPES] = 1; // Off
+    values[ROW_RULES] = RULES_SINGLE_SCREEN;
+    RunSetup_BuildConfig(values, &run);
+    assert(run.nuzlocke.enabled && !run.nuzlocke.dupes && run.gameplay.unlimitedVitaminEVs);
+    values[ROW_MODE] = 0;
+    values[ROW_DUPES] = 0;
+    RunSetup_BuildConfig(values, &run);
+    assert(!run.nuzlocke.enabled && !run.nuzlocke.dupes);
+
+    // Current settings: the ini's values, then the rows.
+    GameplayConfig *file = (GameplayConfig *)GameplayConfig_GetFile();
+    file->catchRateMultiplier = 7;
+    values[ROW_RULES] = RULES_CURRENT;
+    RunSetup_BuildConfig(values, &run);
+    assert(run.gameplay.catchRateMultiplier == 7 && run.gameplay.randomizedWildEncounters);
+}
+
+static void TestSession(void)
+{
+    GameplayConfig gameplay;
+    GameplayConfig_LoadPreset(&gameplay, GAMEPLAY_PRESET_CLASSIC);
+    gameplay.catchRateMultiplier = 9;
+    RunConfig run;
+    RunConfig_Init(&run, &gameplay);
+    run.nuzlocke.enabled = TRUE;
+
+    remove("save1.bin.run.ini");
+    remove("save2.bin.run.ini");
+    WriteAll("save2.bin.run.ini", "[Nuzlocke]\nenabled=true\n");
+
+    // Nothing is written until the save is: quitting before rolls both back.
+    RunConfig_Begin(&run, "save1.bin");
+    assert(RunConfig_IsActive() && GameplayConfig_Get()->catchRateMultiplier == 9);
+    assert(access("save1.bin.run.ini", F_OK) != 0);
+    // Another slot's save (e.g. a menu save) leaves its run file alone.
+    RunConfig_OnSaveWritten("save2.bin");
+    assert(strcmp(ReadAll("save2.bin.run.ini"), "[Nuzlocke]\nenabled=true\n") == 0);
+    RunConfig_OnSaveWritten("save1.bin");
+    RunConfig loaded;
+    assert(RunConfig_ReadForSave("save1.bin", &loaded) && loaded.nuzlocke.enabled && loaded.gameplay.catchRateMultiplier == 9);
+    assert(access("save1.bin.run.ini.tmp", F_OK) != 0);
+
+    // The autosave copy gets its own; the next manual save the latest state.
+    RunConfig_SetSaveAlias("autosave/tmp.bin");
+    assert(access("autosave", F_OK) == 0 || mkdir("autosave", 0700) == 0);
+    RunConfig_Get()->nuzlocke.ballsObtained = TRUE;
+    RunConfig_OnSaveWritten("autosave/tmp.bin");
+    RunConfig_SetSaveAlias(NULL);
+    assert(RunConfig_ReadForSave("autosave/tmp.bin", &loaded) && loaded.nuzlocke.ballsObtained);
+    assert(RunConfig_MoveSidecar("autosave/tmp.bin", "autosave/backup.bak"));
+    assert(RunConfig_ReadForSave("autosave/backup.bak", &loaded) && access("autosave/tmp.bin.run.ini", F_OK) != 0);
+    assert(RunConfig_MoveSidecar("autosave/missing.bin", "autosave/other.bak")); // Nothing to move
+    RunConfig_RemoveSidecar("autosave/backup.bak");
+
+    // Back at the menu: the ini rules, and no writes.
+    RunConfig_EndSession();
+    assert(!RunConfig_IsActive() && GameplayConfig_Get() == GameplayConfig_GetFile());
+    RunConfig_OnSaveWritten("save1.bin");
+    assert(RunConfig_ReadForSave("save1.bin", &loaded) && !loaded.nuzlocke.ballsObtained);
+
+    // Continuing loads it; a save without one runs on the ini and drops a stale file on its next save.
+    assert(RunConfig_LoadForSave("save1.bin") && GameplayConfig_Get()->catchRateMultiplier == 9);
+    remove("save3.bin.run.ini");
+    assert(!RunConfig_LoadForSave("save3.bin") && GameplayConfig_Get() == GameplayConfig_GetFile());
+    WriteAll("save3.bin.run.ini", "[Nuzlocke]\nenabled=true\n");
+    RunConfig_OnSaveWritten("save3.bin");
+    assert(access("save3.bin.run.ini", F_OK) != 0);
+    // An unreadable run file is never overwritten by the session that couldn't read it.
+    WriteAll("save3.bin.run.ini", "[Nuzlocke]\nbroken\n");
+    assert(!RunConfig_LoadForSave("save3.bin"));
+    RunConfig_OnSaveWritten("save3.bin");
+    assert(strcmp(ReadAll("save3.bin.run.ini"), "[Nuzlocke]\nbroken\n") == 0);
+    RunConfig_EndSession();
+}
+
+int main(void)
+{
+    GameplayConfig defaults;
+    GameplayConfig_LoadDefaults(&defaults);
+    *(GameplayConfig *)GameplayConfig_GetFile() = defaults;
+    TestRoundTrip();
+    TestBattleResults();
+    TestDupes();
+    TestGraveyard();
+    TestSetup();
+    TestSession();
+    puts("Nuzlocke: run file round trip, sessions, area states, dupes, graveyard and setup checked.");
+    return 0;
+}

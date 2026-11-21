@@ -1,0 +1,494 @@
+#include "port/gameplay/run_config.h"
+
+#include <ctype.h>
+#include <errno.h>
+#include <simulator/config/ini.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "port/assets/file_commit.h"
+#include "port/gameplay/run_setup.h"
+
+#include "constants/battle.h"
+
+static RunConfig sRun;
+static BOOL sActive; // sRun holds the session's run settings
+static char *sOwner; // The save the session belongs to; NULL at the main menu
+static char *sAlias;
+
+void RunConfig_Init(RunConfig *run, const GameplayConfig *gameplay)
+{
+    memset(run, 0, sizeof(*run));
+    run->gameplay = *gameplay;
+}
+
+void RunSetup_BuildConfig(const u8 *values, RunConfig *run)
+{
+    GameplayConfig gameplay;
+    switch (values[ROW_RULES]) {
+    case RULES_SINGLE_SCREEN:
+        GameplayConfig_LoadPreset(&gameplay, GAMEPLAY_PRESET_SINGLE_SCREEN_MOD);
+        break;
+    case RULES_CLASSIC:
+        GameplayConfig_LoadPreset(&gameplay, GAMEPLAY_PRESET_CLASSIC);
+        break;
+    default:
+        gameplay = *GameplayConfig_GetFile();
+        break;
+    }
+    gameplay.randomizedWildEncounters = values[ROW_WILD] != 0;
+    gameplay.randomizedStarters = values[ROW_STARTERS] != 0;
+    gameplay.shuffledGymLeaders = values[ROW_GYM_LEADERS] != 0;
+    gameplay.expCap = values[ROW_LEVEL_CAP];
+    RunConfig_Init(run, &gameplay);
+    run->nuzlocke.enabled = values[ROW_MODE] != 0;
+    run->nuzlocke.dupes = run->nuzlocke.enabled && values[ROW_DUPES] == 0;
+}
+
+BOOL NuzlockeRun_RecordBattle(NuzlockeRun *run, u32 area, u32 resultMask, u16 caughtSpecies)
+{
+    // Any end but a catch uses the area up: a KO, either side fleeing, Roar or a whiteout.
+    BOOL caught = resultMask == BATTLE_RESULT_CAPTURED_MON;
+    return NuzlockeRun_CloseArea(run, area, caught, caught ? caughtSpecies : 0);
+}
+
+BOOL NuzlockeRun_RulesActive(const NuzlockeRun *run)
+{
+    return run->enabled && !run->failed;
+}
+
+enum RunAreaState NuzlockeRun_AreaState(const NuzlockeRun *run, u32 area, u16 *species)
+{
+    if (species != NULL) {
+        *species = 0;
+    }
+    if (area >= RUN_AREA_COUNT) {
+        return RUN_AREA_OPEN;
+    }
+    if (species != NULL && run->areaState[area] == RUN_AREA_CAUGHT) {
+        *species = run->areaSpecies[area];
+    }
+    return run->areaState[area];
+}
+
+BOOL NuzlockeRun_CloseArea(NuzlockeRun *run, u32 area, BOOL caught, u16 species)
+{
+    if (area >= RUN_AREA_COUNT || run->areaState[area] != RUN_AREA_OPEN) {
+        return FALSE;
+    }
+    run->areaState[area] = caught ? RUN_AREA_CAUGHT : RUN_AREA_FAILED;
+    run->areaSpecies[area] = caught ? species : 0;
+    return TRUE;
+}
+
+BOOL NuzlockeRun_FindDead(const NuzlockeRun *run, u32 personality, u32 otID, u8 *kind)
+{
+    for (u32 i = 0; i < run->deadCount; i++) {
+        if (run->dead[i].personality == personality && run->dead[i].otID == otID) {
+            if (kind != NULL) {
+                *kind = run->dead[i].kind;
+            }
+            return TRUE;
+        }
+    }
+    return FALSE;
+}
+
+BOOL NuzlockeRun_AddDead(NuzlockeRun *run, u32 personality, u32 otID, u8 kind)
+{
+    if (NuzlockeRun_FindDead(run, personality, otID, NULL)) {
+        return TRUE;
+    }
+    if (run->deadCount >= RUN_DEAD_MAX) {
+        return FALSE;
+    }
+    RunDeadMon *mon = &run->dead[run->deadCount++];
+    mon->personality = personality;
+    mon->otID = otID;
+    mon->kind = kind;
+    return TRUE;
+}
+
+u32 NuzlockeRun_CountDead(const NuzlockeRun *run, u8 kind)
+{
+    u32 count = 0;
+    for (u32 i = 0; i < run->deadCount; i++) {
+        count += run->dead[i].kind == kind;
+    }
+    return count;
+}
+
+void NuzlockeRun_AddFamily(u8 *families, u16 baseSpecies)
+{
+    if (baseSpecies < NUZLOCKE_FAMILY_BYTES * 8) {
+        families[baseSpecies / 8] |= 1 << (baseSpecies % 8);
+    }
+}
+
+BOOL NuzlockeRun_HasFamily(const u8 *families, u16 baseSpecies)
+{
+    return baseSpecies < NUZLOCKE_FAMILY_BYTES * 8 && (families[baseSpecies / 8] & (1 << (baseSpecies % 8))) != 0;
+}
+
+BOOL NuzlockeRun_ShouldReroll(const NuzlockeRun *run, u32 area, u16 baseSpecies, int tries, const u8 *families)
+{
+    // Past the limit the encounter stands, so a table of only caught lines still has encounters.
+    return NuzlockeRun_RulesActive(run) && run->dupes && run->ballsObtained && tries < NUZLOCKE_REROLL_LIMIT
+        && NuzlockeRun_AreaState(run, area, NULL) == RUN_AREA_OPEN && NuzlockeRun_HasFamily(families, baseSpecies);
+}
+
+int NuzlockeRun_GraveyardBox(const u8 *freeSlots, int boxCount)
+{
+    if (boxCount <= 0) {
+        return -1;
+    }
+    if (freeSlots[boxCount - 1] != 0) {
+        return boxCount - 1;
+    }
+    for (int box = 0; box < boxCount - 1; box++) {
+        if (freeSlots[box] != 0) {
+            return box;
+        }
+    }
+    return -1;
+}
+
+static BOOL ParseBool(const char *value, BOOL *out)
+{
+    if (strcmp(value, "true") == 0 || strcmp(value, "1") == 0) {
+        *out = TRUE;
+    } else if (strcmp(value, "false") == 0 || strcmp(value, "0") == 0) {
+        *out = FALSE;
+    } else {
+        return FALSE;
+    }
+    return TRUE;
+}
+
+static BOOL ParseNumber(const char *text, int base, unsigned long maximum, unsigned long *out, const char **end)
+{
+    char *stop = NULL;
+    errno = 0;
+    // strtoul would also take signs and spaces.
+    if (base == 16 ? !isxdigit((unsigned char)text[0]) : !isdigit((unsigned char)text[0])) {
+        return FALSE;
+    }
+    unsigned long number = strtoul(text, &stop, base);
+    if (stop == text || errno == ERANGE || number > maximum) {
+        return FALSE;
+    }
+    *out = number;
+    if (end != NULL) {
+        *end = stop;
+    } else if (*stop != '\0') {
+        return FALSE;
+    }
+    return TRUE;
+}
+
+// Unknown keys and bad values are skipped: a damaged line loses only itself.
+static int RunConfig_IniHandler(void *user, const char *section, const char *name, const char *value, int line)
+{
+    NuzlockeRun *run = &((RunConfig *)user)->nuzlocke;
+    (void)line;
+
+    if (strcmp(section, "Nuzlocke") == 0) {
+        if (strcmp(name, "enabled") == 0) {
+            ParseBool(value, &run->enabled);
+        } else if (strcmp(name, "dupes") == 0) {
+            ParseBool(value, &run->dupes);
+        } else if (strcmp(name, "ballsObtained") == 0) {
+            ParseBool(value, &run->ballsObtained);
+        } else if (strcmp(name, "state") == 0) {
+            if (strcmp(value, "failed") == 0) {
+                run->failed = TRUE;
+            } else if (strcmp(value, "active") == 0) {
+                run->failed = FALSE;
+            }
+        }
+    } else if (strcmp(section, "Areas") == 0) {
+        unsigned long area, species;
+        if (!ParseNumber(name, 10, RUN_AREA_COUNT - 1, &area, NULL)) {
+            return 1;
+        }
+        if (strcmp(value, "failed") == 0) {
+            run->areaState[area] = RUN_AREA_FAILED;
+            run->areaSpecies[area] = 0;
+        } else if (strcmp(value, "open") == 0) {
+            run->areaState[area] = RUN_AREA_OPEN;
+            run->areaSpecies[area] = 0;
+        } else if (strncmp(value, "caught:", 7) == 0 && ParseNumber(value + 7, 10, 0xFFFF, &species, NULL)) {
+            run->areaState[area] = RUN_AREA_CAUGHT;
+            run->areaSpecies[area] = (u16)species;
+        }
+    } else if (strcmp(section, "Dead") == 0) {
+        unsigned long personality, otID;
+        const char *end;
+        if (!ParseNumber(name, 16, 0xFFFFFFFFul, &personality, &end) || *end != '-'
+            || !ParseNumber(end + 1, 16, 0xFFFFFFFFul, &otID, NULL)) {
+            return 1;
+        }
+        u8 kind;
+        if (strcmp(value, "fainted") == 0) {
+            kind = RUN_DEAD_FAINTED;
+        } else if (strcmp(value, "ineligible") == 0) {
+            kind = RUN_DEAD_INELIGIBLE;
+        } else {
+            return 1;
+        }
+        NuzlockeRun_AddDead(run, (u32)personality, (u32)otID, kind);
+    }
+    return 1;
+}
+
+BOOL RunConfig_Parse(const char *text, RunConfig *run)
+{
+    RunConfig parsed;
+    memset(&parsed, 0, sizeof(parsed));
+    // [Gameplay] reads like gameplay_config.ini: options a newer game added keep their defaults.
+    if (text == NULL || !GameplayConfig_ParseText(text, &parsed.gameplay)) {
+        return FALSE;
+    }
+    if (ini_parse_string(text, RunConfig_IniHandler, &parsed) != 0) {
+        return FALSE;
+    }
+    *run = parsed;
+    return TRUE;
+}
+
+void RunConfig_Write(SIM_ConfigText *text, const RunConfig *run)
+{
+    const NuzlockeRun *nuzlocke = &run->nuzlocke;
+    SIM_ConfigText_Printf(text, "; Run settings of the save next to this file, chosen at New Game.\n"
+                                "; The game rewrites this file whenever it saves; keep it with the save when copying.\n\n");
+    GameplayConfig_WriteText(text, &run->gameplay);
+    SIM_ConfigText_Printf(text, "\n[Nuzlocke]\nenabled=%s\ndupes=%s\nstate=%s\nballsObtained=%s\n",
+        nuzlocke->enabled ? "true" : "false", nuzlocke->dupes ? "true" : "false",
+        nuzlocke->failed ? "failed" : "active", nuzlocke->ballsObtained ? "true" : "false");
+    // Areas by location name text ID; open areas are left out.
+    SIM_ConfigText_Printf(text, "\n[Areas]\n");
+    for (u32 area = 0; area < RUN_AREA_COUNT; area++) {
+        if (nuzlocke->areaState[area] == RUN_AREA_CAUGHT) {
+            SIM_ConfigText_Printf(text, "%u=caught:%u\n", (unsigned)area, (unsigned)nuzlocke->areaSpecies[area]);
+        } else if (nuzlocke->areaState[area] == RUN_AREA_FAILED) {
+            SIM_ConfigText_Printf(text, "%u=failed\n", (unsigned)area);
+        }
+    }
+    // Personality-OT ID, both hex.
+    SIM_ConfigText_Printf(text, "\n[Dead]\n");
+    for (u32 i = 0; i < nuzlocke->deadCount; i++) {
+        const RunDeadMon *mon = &nuzlocke->dead[i];
+        SIM_ConfigText_Printf(text, "%08lx-%08lx=%s\n", (unsigned long)mon->personality, (unsigned long)mon->otID,
+            mon->kind == RUN_DEAD_INELIGIBLE ? "ineligible" : "fainted");
+    }
+}
+
+void RunConfig_SidecarPath(const char *savePath, char *out, size_t capacity)
+{
+    snprintf(out, capacity, "%s" RUN_CONFIG_SUFFIX, savePath);
+}
+
+static char *RunConfig_SidecarAlloc(const char *savePath)
+{
+    size_t size = strlen(savePath) + sizeof(RUN_CONFIG_SUFFIX);
+    char *path = malloc(size);
+    if (path != NULL) {
+        RunConfig_SidecarPath(savePath, path, size);
+    }
+    return path;
+}
+
+static char *RunConfig_ReadText(const char *path)
+{
+    FILE *file = fopen(path, "rb");
+    if (file == NULL) {
+        return NULL;
+    }
+    char *text = NULL;
+    size_t length = 0, capacity = 0;
+    char buffer[4096];
+    size_t count;
+    BOOL ok = TRUE;
+    while (ok && (count = fread(buffer, 1, sizeof(buffer), file)) != 0) {
+        if (length + count + 1 > capacity) {
+            capacity = (length + count + 1) * 2;
+            char *grown = realloc(text, capacity);
+            if (grown == NULL) {
+                ok = FALSE;
+                break;
+            }
+            text = grown;
+        }
+        memcpy(text + length, buffer, count);
+        length += count;
+    }
+    if (ferror(file)) {
+        ok = FALSE;
+    }
+    fclose(file);
+    if (!ok || text == NULL || memchr(text, '\0', length) != NULL) {
+        free(text);
+        return NULL;
+    }
+    text[length] = '\0';
+    return text;
+}
+
+BOOL RunConfig_ReadForSave(const char *savePath, RunConfig *run)
+{
+    char *path = RunConfig_SidecarAlloc(savePath);
+    char *text = path != NULL ? RunConfig_ReadText(path) : NULL;
+    BOOL ok = text != NULL && RunConfig_Parse(text, run);
+    free(text);
+    free(path);
+    return ok;
+}
+
+static void RunConfig_SetOwner(const char *savePath)
+{
+    free(sOwner);
+    sOwner = NULL;
+    if (savePath != NULL) {
+        sOwner = malloc(strlen(savePath) + 1);
+        if (sOwner != NULL) {
+            strcpy(sOwner, savePath);
+        }
+    }
+}
+
+BOOL RunConfig_LoadForSave(const char *savePath)
+{
+    RunConfig_SetOwner(savePath);
+    sActive = RunConfig_ReadForSave(savePath, &sRun);
+    if (!sActive) {
+        char *path = RunConfig_SidecarAlloc(savePath);
+        FILE *probe = path != NULL ? fopen(path, "rb") : NULL;
+        if (probe != NULL) {
+            // Keep the session from overwriting a file it couldn't read.
+            fclose(probe);
+            fprintf(stderr, "[run] %s can't be read; this session uses gameplay_config.ini and won't touch it\n", path);
+            RunConfig_SetOwner(NULL);
+        }
+        free(path);
+    }
+    GameplayConfig_SetActive(sActive ? &sRun.gameplay : NULL);
+    return sActive;
+}
+
+void RunConfig_Begin(const RunConfig *run, const char *savePath)
+{
+    RunConfig_SetOwner(savePath);
+    sRun = *run;
+    sActive = TRUE;
+    GameplayConfig_SetActive(&sRun.gameplay);
+}
+
+void RunConfig_EndSession(void)
+{
+    RunConfig_SetOwner(NULL);
+    sActive = FALSE;
+    GameplayConfig_SetActive(NULL);
+}
+
+BOOL RunConfig_IsActive(void)
+{
+    return sActive;
+}
+
+RunConfig *RunConfig_Get(void)
+{
+    return &sRun;
+}
+
+void RunConfig_SetSaveAlias(const char *savePath)
+{
+    free(sAlias);
+    sAlias = NULL;
+    if (savePath != NULL) {
+        sAlias = malloc(strlen(savePath) + 1);
+        if (sAlias != NULL) {
+            strcpy(sAlias, savePath);
+        }
+    }
+}
+
+static BOOL RunConfig_WriteFile(const char *path, const RunConfig *run)
+{
+    size_t size = strlen(path) + 8;
+    char *temporary = malloc(size);
+    if (temporary == NULL) {
+        return FALSE;
+    }
+    snprintf(temporary, size, "%s.tmp", path);
+    SIM_ConfigText text = { 0 };
+    RunConfig_Write(&text, run);
+    const char *data = SIM_ConfigText_Get(&text);
+    size_t length = strlen(data);
+    FILE *file = fopen(temporary, "wb");
+    BOOL ok = file != NULL;
+    if (file != NULL) {
+        ok = fwrite(data, 1, length, file) == length;
+        if (!PC_FileSync(file)) {
+            ok = FALSE;
+        }
+        if (fclose(file) != 0) {
+            ok = FALSE;
+        }
+    }
+    if (ok) {
+        ok = PC_FileReplace(temporary, path);
+    }
+    if (!ok) {
+        remove(temporary);
+        fprintf(stderr, "[run] Could not write %s\n", path);
+    }
+    SIM_ConfigText_Free(&text);
+    free(temporary);
+    return ok;
+}
+
+void RunConfig_OnSaveWritten(const char *savePath)
+{
+    if (savePath == NULL || ((sOwner == NULL || strcmp(savePath, sOwner) != 0) && (sAlias == NULL || strcmp(savePath, sAlias) != 0))) {
+        return;
+    }
+    if (sActive) {
+        char *path = RunConfig_SidecarAlloc(savePath);
+        if (path != NULL) {
+            RunConfig_WriteFile(path, &sRun);
+        }
+        free(path);
+    } else {
+        // A new game without run settings over an old run's save.
+        RunConfig_RemoveSidecar(savePath);
+    }
+}
+
+BOOL RunConfig_MoveSidecar(const char *fromSavePath, const char *toSavePath)
+{
+    char *from = RunConfig_SidecarAlloc(fromSavePath);
+    char *to = RunConfig_SidecarAlloc(toSavePath);
+    BOOL ok = FALSE;
+    if (from != NULL && to != NULL) {
+        FILE *probe = fopen(from, "rb");
+        if (probe == NULL) {
+            ok = TRUE; // Nothing to move
+        } else {
+            fclose(probe);
+            ok = PC_FileReplace(from, to);
+        }
+    }
+    free(to);
+    free(from);
+    return ok;
+}
+
+void RunConfig_RemoveSidecar(const char *savePath)
+{
+    char *path = RunConfig_SidecarAlloc(savePath);
+    if (path != NULL) {
+        remove(path);
+    }
+    free(path);
+}

@@ -1,0 +1,104 @@
+#ifndef POKEPLATINUM_PORT_GAMEPLAY_RUN_CONFIG_H
+#define POKEPLATINUM_PORT_GAMEPLAY_RUN_CONFIG_H
+
+#include <nitro/types.h>
+#include <simulator/config/config_check.h>
+#include <stddef.h>
+
+#include "port/gameplay/gameplay_config.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+// A save's run settings live in a sidecar file next to it (save1.bin.run.ini), never in the
+// .sav, so saves stay DS-compatible. The file is rewritten whenever the game writes the save,
+// so quitting without saving rolls both back together.
+
+#define RUN_CONFIG_SUFFIX ".run.ini"
+#define RUN_AREA_COUNT    256 // Location name text IDs (MapHeader_GetMapLabelTextID)
+#define RUN_DEAD_MAX      1024
+
+enum RunAreaState {
+    RUN_AREA_OPEN,
+    RUN_AREA_CAUGHT,
+    RUN_AREA_FAILED,
+};
+
+enum RunDeadKind {
+    RUN_DEAD_FAINTED,
+    RUN_DEAD_INELIGIBLE, // A gift received in a used area
+};
+
+typedef struct {
+    u32 personality;
+    u32 otID;
+    u8 kind; // enum RunDeadKind
+} RunDeadMon;
+
+typedef struct {
+    BOOL enabled;
+    BOOL dupes;
+    BOOL failed;
+    BOOL ballsObtained; // First encounters only count from the first Poke Ball on
+    u8 areaState[RUN_AREA_COUNT]; // enum RunAreaState
+    u16 areaSpecies[RUN_AREA_COUNT]; // The catch of a RUN_AREA_CAUGHT area
+    u16 deadCount;
+    RunDeadMon dead[RUN_DEAD_MAX];
+} NuzlockeRun;
+
+typedef struct {
+    GameplayConfig gameplay;
+    NuzlockeRun nuzlocke;
+} RunConfig;
+
+void RunConfig_Init(RunConfig *run, const GameplayConfig *gameplay);
+BOOL RunConfig_Parse(const char *text, RunConfig *run);
+void RunConfig_Write(SIM_ConfigText *text, const RunConfig *run);
+void RunConfig_SidecarPath(const char *savePath, char *out, size_t capacity);
+// Reads a save's sidecar; FALSE when there is none or it can't be parsed.
+BOOL RunConfig_ReadForSave(const char *savePath, RunConfig *run);
+
+// The session: which save the run belongs to and whether it has run settings.
+// Continuing a save loads its sidecar; a save without one uses gameplay_config.ini.
+BOOL RunConfig_LoadForSave(const char *savePath);
+void RunConfig_Begin(const RunConfig *run, const char *savePath);
+// Back at the main menu: no save is loaded, the ini rules apply again.
+void RunConfig_EndSession(void);
+BOOL RunConfig_IsActive(void);
+RunConfig *RunConfig_Get(void);
+
+// Called after the game wrote savePath. Writes the session's sidecar next to it, or removes a
+// stale one, but only for the session's own save (or the autosave alias).
+void RunConfig_OnSaveWritten(const char *savePath);
+// Autosave writes a temporary copy; its sidecar goes along with it.
+void RunConfig_SetSaveAlias(const char *savePath);
+BOOL RunConfig_MoveSidecar(const char *fromSavePath, const char *toSavePath);
+void RunConfig_RemoveSidecar(const char *savePath);
+
+// Nuzlocke bookkeeping, independent of the game state so the tests can drive it.
+BOOL NuzlockeRun_RulesActive(const NuzlockeRun *run);
+enum RunAreaState NuzlockeRun_AreaState(const NuzlockeRun *run, u32 area, u16 *species);
+// Only an open area changes: a catch marks it caught, anything else failed. TRUE if it changed.
+BOOL NuzlockeRun_CloseArea(NuzlockeRun *run, u32 area, BOOL caught, u16 species);
+// The same for a wild battle's FieldBattleDTO resultMask.
+BOOL NuzlockeRun_RecordBattle(NuzlockeRun *run, u32 area, u32 resultMask, u16 caughtSpecies);
+BOOL NuzlockeRun_FindDead(const NuzlockeRun *run, u32 personality, u32 otID, u8 *kind);
+BOOL NuzlockeRun_AddDead(NuzlockeRun *run, u32 personality, u32 otID, u8 kind);
+u32 NuzlockeRun_CountDead(const NuzlockeRun *run, u8 kind);
+
+// Dupes clause: an open area's encounter is rerolled while its evolution line (base species) was
+// already caught, up to NUZLOCKE_REROLL_LIMIT times.
+#define NUZLOCKE_REROLL_LIMIT 16
+#define NUZLOCKE_FAMILY_BYTES 64 // One bit per base species up to 511
+void NuzlockeRun_AddFamily(u8 *families, u16 baseSpecies);
+BOOL NuzlockeRun_HasFamily(const u8 *families, u16 baseSpecies);
+BOOL NuzlockeRun_ShouldReroll(const NuzlockeRun *run, u32 area, u16 baseSpecies, int tries, const u8 *families);
+// The box a dead Pokemon goes to: the last one, else the first with room; -1 when all are full.
+int NuzlockeRun_GraveyardBox(const u8 *freeSlots, int boxCount);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif
