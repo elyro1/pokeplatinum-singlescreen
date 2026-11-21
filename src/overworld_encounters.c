@@ -5,6 +5,7 @@
 #include "constants/field/map.h"
 #include "constants/field/map_load.h"
 #include "generated/movement_types.h"
+#include "generated/species.h"
 
 #include "field/field_system.h"
 #include "overlay005/land_data.h"
@@ -30,6 +31,7 @@
 #include "unk_020655F4.h"
 
 #ifdef SDK_PORT
+#include "port/gameplay/nuzlocke.h"
 #include "port/gameplay/port_options.h"
 #include "port/visuals/frame_rate.h"
 #endif
@@ -54,6 +56,9 @@ typedef struct WildSprite {
     u16 ownerMap;
     u8 habitat;
     BOOL stepping;
+    // A Nuzlocke area's first encounter: an invisible actor whose steps rustle
+    // the grass. Its Pokemon is only rolled on contact.
+    BOOL placeholder;
 } WildSprite;
 
 typedef struct ZoneTable {
@@ -68,6 +73,7 @@ typedef struct OverworldEncounterManager {
     u32 context;
     ZoneTable tables[ZONE_TABLE_CACHE_SIZE];
     int nextTable;
+    u32 nuzlockeVersion;
 } OverworldEncounterManager;
 
 static int FrameTicks(int ticks)
@@ -233,7 +239,7 @@ static BOOL HabitatTile(FieldSystem *field, int x, int z, BOOL water, u16 mapID)
 
 static BOOL Repelled(FieldSystem *field, const WildSprite *sprite)
 {
-    if (SpecialEncounter_RepelStepsEmpty(SaveData_GetSpecialEncounters(field->saveData))) {
+    if (sprite->placeholder || SpecialEncounter_RepelStepsEmpty(SaveData_GetSpecialEncounters(field->saveData))) {
         return FALSE;
     }
     Pokemon *lead = Party_FindFirstEligibleBattler(SaveData_GetParty(field->saveData));
@@ -311,6 +317,40 @@ static BOOL Spawn(FieldSystem *field, WildSprite *sprite, int slot)
         if (occupied) {
             continue;
         }
+#ifdef SDK_PORT
+        sprite->placeholder = Nuzlocke_IsActive() && Nuzlocke_MapCounts(zone);
+        if (sprite->placeholder) {
+            // Any species of the table loads the actor; it is never shown.
+            memset(&sprite->encounter, 0, sizeof(sprite->encounter));
+            u16 species = water ? table->surfEncounters.encounters[0].species : table->grassEncounters.encounters[0].species;
+            OverworldPokemonSpawn spawn = {
+                .appearance = { .species = species != 0 ? species : SPECIES_BIDOOF },
+                .ownerMap = zone,
+                .ownerID = slot,
+                .x = x,
+                .y = MapObject_GetY(player),
+                .z = z,
+                .direction = LCRNG_RandMod(4),
+                .movementType = MOVEMENT_TYPE_NONE,
+                .rangeX = 2,
+                .rangeZ = 2,
+                .role = OVERWORLD_POKEMON_WILD,
+            };
+            sprite->handle = OverworldPokemon_Spawn(field, &spawn);
+            MapObject *object = OverworldPokemon_GetObject(field, sprite->handle);
+            if (object == NULL) {
+                memset(sprite, 0, sizeof(*sprite));
+                return FALSE;
+            }
+            MapObject_SetHidden(object, TRUE);
+            sprite->anchorX = x;
+            sprite->anchorZ = z;
+            sprite->ownerMap = zone;
+            sprite->habitat = TerrainCollisionManager_GetTileBehavior(field, x, z);
+            sprite->wanderTicks = FrameTicks(30 + LCRNG_RandMod(60));
+            return TRUE;
+        }
+#endif
         if (!WildEncounters_GenerateVisiblePokemon(field, x, z, zone, table, &sprite->encounter)) {
             return FALSE;
         }
@@ -414,6 +454,14 @@ void OverworldEncounters_Update(FieldSystem *field)
         OverworldEncounters_Clear(field);
         manager->context = Context(field);
     }
+#ifdef SDK_PORT
+    // An area's first encounter happened (or the first balls arrived): its
+    // spawns come back as real Pokemon, or as placeholders.
+    if (manager->nuzlockeVersion != Nuzlocke_AreaVersion()) {
+        OverworldEncounters_Clear(field);
+        manager->nuzlockeVersion = Nuzlocke_AreaVersion();
+    }
+#endif
     if (manager->mapID != field->location->mapHeaderID) {
         // Zone ownership of tiles is only known on the main matrix; elsewhere
         // a zone change still starts over.
@@ -443,7 +491,7 @@ void OverworldEncounters_Update(FieldSystem *field)
             sprite->age++;
             if (Offscreen(field, object, CULL_MARGIN)
                 || !LandDataManager_GetRelativeLoadedMapsQuadrantOfTile(field->landDataMan, MapObject_GetX(object), MapObject_GetZ(object), NULL)
-                || (sprite->age > FrameTicks(45 * 30) && !Pokemon_IsShiny(&sprite->encounter.mons[0]) && dx + dz > 2)) {
+                || (sprite->age > FrameTicks(45 * 30) && (sprite->placeholder || !Pokemon_IsShiny(&sprite->encounter.mons[0])) && dx + dz > 2)) {
                 RemoveSprite(field, sprite);
                 object = NULL;
             }
@@ -514,6 +562,21 @@ BOOL OverworldEncounters_TryContact(FieldSystem *field)
         int x = MapObject_GetX(player), z = MapObject_GetZ(player);
         if ((MapObject_GetX(object) == x && MapObject_GetZ(object) == z)
             || (sprite->stepping && MapObject_GetXPrev(object) == x && MapObject_GetZPrev(object) == z)) {
+#ifdef SDK_PORT
+            if (sprite->placeholder) {
+                // Rolled now, so the dupes clause sees the latest catches.
+                WildEncounters *table = ZoneEncounters(field, manager, sprite->ownerMap);
+                if (table == NULL || !WildEncounters_GenerateVisiblePokemon(field, MapObject_GetX(object), MapObject_GetZ(object), sprite->ownerMap, table, &sprite->encounter)) {
+                    RemoveSprite(field, sprite);
+                    continue;
+                }
+                sprite->placeholder = FALSE;
+                if (Repelled(field, sprite)) {
+                    RemoveSprite(field, sprite);
+                    continue;
+                }
+            }
+#endif
             // The battle function copies opponents before this record is
             // cleared. Clearing all spawns also invalidates stale roamers.
             WildEncounters_StartVisibleBattle(field, &sprite->encounter);

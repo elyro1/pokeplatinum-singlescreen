@@ -95,6 +95,8 @@ fails, scene.py takes `failed.png`, writes `wait_failed.json` or `expect_failed.
 - `heaps`: every live heap with `name`, `size`, `used`, `free` in bytes.
 - `party`, `mons` (`[species, level, HP, max HP, personality, egg]`), `money`, `inventory`, `boxed`, `vars` and a few
   story flags the gym runners use.
+- `run`: the loaded save's run file, or null: Nuzlocke `failed`, `balls`, the current `area` with `area_state` (0 open,
+  1 caught, 2 failed) and `area_species`, `dead`, `ineligible` and `balls_blocked` (in a battle).
 
 `--trace` writes every frame's raw snapshot to `trace.jsonl`.
 
@@ -121,6 +123,8 @@ It exits non-zero when the game crashed or timed out, a step failed, or a shot i
 | `--wide` | 2160x1000 window. Widescreen-only bugs don't show in the default 1024x768 |
 | `--set FILE.Section.Key=value` | Ini override; `FILE` is `sim`, `prj` or `gameplay`, e.g. `prj.General.GridBag=false`. Naming the section avoids the "key landed in `[Cheats]`" trap |
 | `--user-ini` | Starts from the build's own three ini files instead of the defaults below |
+| `--run-file nuzlocke` / `--run-file FILE` | Writes the save's run file (`save1.bin.run.ini`, [nuzlocke.md](nuzlocke.md)): a Nuzlocke run with Poké Balls obtained, or a copy of FILE. Without it the save has none |
+| `--run Section.key=value` | One run file entry, e.g. `Areas.20=failed` or `Gameplay.catchRateMultiplier=10`; implies `--run-file nuzlocke`. The run file's `[Gameplay]` replaces `gameplay_config.ini`, so `--set gameplay...` has no effect with one |
 | `--env NAME=value` | Any other variable, e.g. `--env PLATINUM_BWBATTLE_MOVE_CYCLE=38,90` |
 | `--asan` / `--exe PATH` | Runs `build_linux_asan/main` (with `detect_leaks=0`) or another executable, with the build's assets. Bridge mode needs that executable built with the bridge too |
 | `--frames` | Frame mode even when the build has the bridge |
@@ -137,7 +141,8 @@ Without `--user-ini` the run gets only these keys, and the game's defaults for t
 - `sim_config.ini`: `InternalResolutionScale=2`, 1024x768 window, `ScreenLayout=top_only`, `VsyncInterval=0`,
   `CapFrameRate=true`, `MasterVolume=0`, log file and crash handler on.
 - `sim_config_prj.ini`: `60Fps=true`, `EnableAsserts=true`, `Autosave=false`, `WalkThroughWalls=false`,
-  `DisableRandomEncounters=true`.
+  `DisableRandomEncounters=true`. That also turns off the visible overworld encounters; pass
+  `--set prj.Cheats.DisableRandomEncounters=false` to see them.
 
 `CapFrameRate=true`, `FullScreen=false`, `Autosave=false` and `WalkThroughWalls=false` are applied last, even over
 `--set` and `--user-ini`: uncapped, frame mode's numbers mean nothing, and walking through walls makes collision tests

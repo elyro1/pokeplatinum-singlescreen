@@ -15,6 +15,10 @@ typedef struct RouteEncountersView {
     enum RouteEncounterMethod method;
     BOOL isCave;
     int gbaVersion; // Names the GBA slot page.
+    // Nuzlocke runs: a bottom line with the area's first encounter and the dead count.
+    u16 nuzlockeMessage; // 0 without a run
+    u16 nuzlockeSpecies;
+    u16 nuzlockeDead;
 } RouteEncountersView;
 
 typedef struct RouteEncountersGraphics {

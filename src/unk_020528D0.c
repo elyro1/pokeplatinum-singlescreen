@@ -35,6 +35,12 @@
 #include "system.h"
 #include "text.h"
 
+#ifdef SDK_PORT
+#include "port/gameplay/nuzlocke.h"
+
+#include "res/text/bank/nuzlocke.h"
+#endif
+
 typedef struct {
     int unk_00;
     FieldSystem *fieldSystem;
@@ -99,7 +105,20 @@ static void sub_020528D0(BgConfig *param0)
     Graphics_LoadPalette(NARC_INDEX_GRAPHIC__PL_FONT, 6, 0, 13 * 0x20, 0x20, HEAP_ID_FIELD2);
 }
 
+#ifdef SDK_PORT
+static void ShowBlackOutText(FieldSystem *fieldSystem, FieldTask *task, u32 bank, u16 entry);
+
 static void sub_02052914(FieldSystem *fieldSystem, FieldTask *task)
+{
+    ShowBlackOutText(fieldSystem, task, TEXT_BANK_BLACK_OUT_SCENE,
+        fieldSystem->location->mapHeaderID == MAP_HEADER_TWINLEAF_TOWN_PLAYER_HOUSE_1F ? 4 : 3);
+}
+
+// The blackout screen's black page with any message; the Nuzlocke run's end uses it too.
+static void ShowBlackOutText(FieldSystem *fieldSystem, FieldTask *task, u32 bank, u16 entry)
+#else
+static void sub_02052914(FieldSystem *fieldSystem, FieldTask *task)
+#endif
 {
     UnkStruct_02052AA4 *v0 = Heap_Alloc(HEAP_ID_FIELD2, sizeof(UnkStruct_02052AA4));
 
@@ -115,17 +134,25 @@ static void sub_02052914(FieldSystem *fieldSystem, FieldTask *task)
 
     sub_020528D0(v0->unk_08);
 
+#ifdef SDK_PORT
+    v0->unk_1C = MessageLoader_Init(MSG_LOADER_LOAD_ON_DEMAND, NARC_INDEX_MSGDATA__PL_MSG, bank, HEAP_ID_FIELD2);
+#else
     v0->unk_1C = MessageLoader_Init(MSG_LOADER_LOAD_ON_DEMAND, NARC_INDEX_MSGDATA__PL_MSG, TEXT_BANK_BLACK_OUT_SCENE, HEAP_ID_FIELD2);
+#endif
     v0->unk_20 = StringTemplate_Default(HEAP_ID_FIELD2);
 
     Window_AddFromTemplate(v0->unk_08, &v0->unk_0C, &Unk_020EC2F0);
     StringTemplate_SetPlayerName(v0->unk_20, 0, SaveData_GetTrainerInfo(FieldSystem_GetSaveData(fieldSystem)));
 
+#ifdef SDK_PORT
+    sub_02052AA4(v0, entry, 0, 0);
+#else
     if (fieldSystem->location->mapHeaderID == MAP_HEADER_TWINLEAF_TOWN_PLAYER_HOUSE_1F) {
         sub_02052AA4(v0, 4, 0, 0);
     } else {
         sub_02052AA4(v0, 3, 0, 0);
     }
+#endif
 
     Window_CopyToVRAM(&v0->unk_0C);
     FieldTask_InitCall(task, sub_020529C4, v0);
@@ -205,6 +232,9 @@ BOOL FieldTask_BlackOutFromBattle(FieldTask *task)
         if ((fieldSystem != NULL) && (fieldSystem->saveData != NULL)) {
             Party_SetGiratinaForm(SaveData_GetParty(fieldSystem->saveData), GIRATINA_FORM_ALTERED);
         }
+#ifdef SDK_PORT
+        Nuzlocke_OnBlackOut();
+#endif
 
         Location location;
         FieldOverworldState *fieldState = SaveData_GetFieldOverworldState(fieldSystem->saveData);
@@ -230,6 +260,13 @@ BOOL FieldTask_BlackOutFromBattle(FieldTask *task)
     case 3:
         BrightnessController_SetScreenBrightness(-16, (GX_BLEND_PLANEMASK_BG0 | GX_BLEND_PLANEMASK_BG1 | GX_BLEND_PLANEMASK_BG2 | GX_BLEND_PLANEMASK_BG3 | GX_BLEND_PLANEMASK_OBJ | GX_BLEND_PLANEMASK_BD) ^ GX_BLEND_PLANEMASK_BG3, BRIGHTNESS_MAIN_SCREEN);
         BrightnessController_SetScreenBrightness(-16, GX_BLEND_PLANEMASK_BG0 | GX_BLEND_PLANEMASK_BG1 | GX_BLEND_PLANEMASK_BG2 | GX_BLEND_PLANEMASK_BG3 | GX_BLEND_PLANEMASK_OBJ | GX_BLEND_PLANEMASK_BD, BRIGHTNESS_SUB_SCREEN);
+#ifdef SDK_PORT
+        // A failed Nuzlocke says so first; this state runs again for the usual message.
+        if (Nuzlocke_TakeFailedScreen()) {
+            ShowBlackOutText(fieldSystem, task, TEXT_BANK_NUZLOCKE, Nuzlocke_Text_FailedBody);
+            break;
+        }
+#endif
         sub_02052914(fieldSystem, task);
         (*state)++;
         break;

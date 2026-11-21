@@ -40,6 +40,43 @@ static int TestSync(int fd)
 #undef rename
 #undef fsync
 
+// The archive commit runs on a worker thread; the checks below expect it done.
+static void UpdateAndWait(FieldSystem *field)
+{
+    PC_AutosaveUpdate(field);
+    Autosave_Reap(TRUE);
+}
+#define PC_AutosaveUpdate UpdateAndWait
+
+// Run files (run_config.c) as plain files next to each save, enough for autosave's use.
+static char sAlias[256];
+static BOOL sSessionHasRun;
+
+static void SidecarPath(const char *save, char *out, size_t size)
+{
+    snprintf(out, size, "%s.run.ini", save);
+}
+
+void RunConfig_SetSaveAlias(const char *savePath)
+{
+    snprintf(sAlias, sizeof(sAlias), "%s", savePath ? savePath : "");
+}
+
+BOOL RunConfig_MoveSidecar(const char *from, const char *to)
+{
+    char a[512], b[512];
+    SidecarPath(from, a, sizeof(a));
+    SidecarPath(to, b, sizeof(b));
+    return access(a, F_OK) != 0 || rename(a, b) == 0;
+}
+
+void RunConfig_RemoveSidecar(const char *savePath)
+{
+    char path[512];
+    SidecarPath(savePath, path, sizeof(path));
+    remove(path);
+}
+
 const char *CARD_PortSavePath = "save2.bin";
 static BOOL fadeFinished = TRUE, forcedMovement, communication;
 static BOOL safari, palPark, failSave;
@@ -68,6 +105,15 @@ BOOL FieldSystem_Save(FieldSystem *field)
     assert(file);
     assert(fprintf(file, "new save %u", field->saveData->body.data[0]) >= 0);
     assert(fclose(file) == 0);
+    // As SaveDataState_End does: the run file commits with the save, to the alias only.
+    if (sSessionHasRun && strcmp(CARD_PortSavePath, sAlias) == 0) {
+        char path[512];
+        SidecarPath(CARD_PortSavePath, path, sizeof(path));
+        file = fopen(path, "wb");
+        assert(file);
+        assert(fprintf(file, "run %u", field->saveData->body.data[0]) >= 0);
+        assert(fclose(file) == 0);
+    }
     return !failSave;
 }
 
@@ -329,6 +375,32 @@ int main(void)
     dir = opendir("nested/autosave");
     while ((entry = readdir(dir))) assert(strstr(entry->d_name, ".autosave-") == NULL);
     closedir(dir);
+    // A save with run settings: each archive gets its run file, and retention removes them with it.
+    sSessionHasRun = TRUE;
+    CARD_PortSavePath = "save2.bin";
+    for (int i = 0; i < 12; i++) {
+        seconds += 120;
+        save.body.data[0] = 100 + i;
+        PC_AutosaveUpdate(&field);
+    }
+    int archives = 0, runFiles = 0;
+    dir = opendir("autosave");
+    while ((entry = readdir(dir))) {
+        size_t length = strlen(entry->d_name);
+        if (strncmp(entry->d_name, "save2.bin.", 10) != 0) continue;
+        if (length > 8 && strcmp(entry->d_name + length - 8, ".run.ini") == 0) {
+            char archive[512];
+            snprintf(archive, sizeof(archive), "autosave/%.*s", (int)(length - 8), entry->d_name);
+            assert(access(archive, F_OK) == 0);
+            runFiles++;
+        } else {
+            archives++;
+        }
+        assert(strstr(entry->d_name, ".autosave-") == NULL);
+    }
+    closedir(dir);
+    assert(archives == 10 && runFiles == 10);
+    assert(access("save2.bin.run.ini", F_OK) != 0);
     puts("PASS: separate autosaves, manual save preservation, timing, field safety, retention, collisions and failure recovery");
     return 0;
 }

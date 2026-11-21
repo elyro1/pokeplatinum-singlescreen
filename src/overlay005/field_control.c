@@ -5,6 +5,7 @@
 
 #ifdef SDK_PORT
 #include "port/gameplay/gameplay_config.h"
+#include "port/gameplay/nuzlocke.h"
 #endif
 
 #include "constants/field/dynamic_map_features.h"
@@ -754,6 +755,11 @@ static BOOL Field_ProcessStep(FieldSystem *fieldSystem)
     }
 
     FieldSystem_SendPoketchEvent(fieldSystem, POKETCH_EVENT_PEDOMETER, 1);
+
+#ifdef SDK_PORT
+    // Poison faints and ineligible gifts go to the Graveyard once their script is over.
+    Nuzlocke_CheckParty();
+#endif
 
     if (Field_UpdatePoison(fieldSystem) == TRUE) {
         return TRUE;

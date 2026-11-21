@@ -1,6 +1,7 @@
 #include "port/gameplay/autosave.h"
 #include "port/assets/file_commit.h"
 #include "port/config/sim_config_prj.h"
+#include "port/gameplay/run_config.h"
 
 #include "constants/field/map_load.h"
 #include "constants/player_avatar.h"
@@ -129,12 +130,14 @@ static BOOL Autosave_Archive(const char *temporary, const char *directory, const
         }
         reserved = TRUE;
         // Publish the completed snapshot atomically, replacing only our own
-        // reserved archive name, never the normal slot file.
-        if (fclose(target) == 0) ok = PC_FileReplace(temporary, backup);
+        // reserved archive name, never the normal slot file. The run sidecar
+        // goes first so a published archive always has its own.
+        if (fclose(target) == 0) ok = RunConfig_MoveSidecar(temporary, backup) && PC_FileReplace(temporary, backup);
         break;
     }
 cleanup:
     if (!ok && backup[0]) {
+        RunConfig_RemoveSidecar(backup);
         if (reserved) remove(backup);
         backup[0] = '\0';
     }
@@ -180,6 +183,7 @@ static BOOL Autosave_Prune(const char *directory, const char *base, size_t capac
             break;
         }
         if (remove(oldest) != 0) break;
+        RunConfig_RemoveSidecar(oldest);
     }
 cleanup:
     free(candidate);
@@ -241,6 +245,7 @@ static int SDLCALL Autosave_Commit(void *data)
         fprintf(stderr, "[autosave] Failed; previous save preserved\n");
     }
     remove(job->temporary);
+    RunConfig_RemoveSidecar(job->temporary);
     AutosaveJob_Free(job);
     SDL_AtomicSet(&sWorkerDone, 1);
     return ok;
@@ -320,8 +325,10 @@ static BOOL Autosave_Write(FieldSystem *fieldSystem)
     // Restore live data afterwards so its counters, block offsets and dirty
     // state continue to describe the normal slot, even after a successful autosave.
     CARD_PortSavePath = job->temporary;
+    RunConfig_SetSaveAlias(job->temporary);
     saved = TRUE;
     ok = FieldSystem_Save(fieldSystem);
+    RunConfig_SetSaveAlias(NULL);
     CARD_PortSavePath = path;
     if (!ok) goto cleanup;
 
@@ -341,7 +348,10 @@ static BOOL Autosave_Write(FieldSystem *fieldSystem)
 
 cleanup:
     if (saved) memcpy(fieldSystem->saveData, snapshot, sizeof(*snapshot));
-    if (job && created) remove(job->temporary);
+    if (job && created) {
+        remove(job->temporary);
+        RunConfig_RemoveSidecar(job->temporary);
+    }
     AutosaveJob_Free(job);
     free(snapshot);
     return ok;

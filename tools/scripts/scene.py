@@ -608,7 +608,31 @@ def resolve_save(spec, runtime_src):
     return path
 
 
-def prepare_run_dir(run, runtime_src, exe, save, inis):
+# --run-file nuzlocke: a Nuzlocke run past the Route 202 tutorial, with the default gameplay rules.
+NUZLOCKE_RUN = {'Nuzlocke': {'enabled': 'true', 'dupes': 'true', 'state': 'active', 'ballsObtained': 'true'}}
+
+
+def build_run_file(args):
+    """The save's run file (save1.bin.run.ini) as {section: {key: value}}, or None for a save without one."""
+    if args.run_file is None and not args.run:
+        return None
+    if args.run_file in (None, 'nuzlocke'):
+        sections = {name: dict(keys) for name, keys in NUZLOCKE_RUN.items()}
+    else:
+        path = Path(args.run_file)
+        if not path.is_file():
+            raise SceneError(f'run file {args.run_file!r} not found')
+        sections = read_ini(path.read_text(errors='replace'))
+    for item in args.run:
+        target, sep, value = item.partition('=')
+        section, dot, key = target.partition('.')
+        if not sep or not dot:
+            raise SceneError(f'bad --run {item!r}: use Section.key=value, e.g. Areas.20=failed')
+        sections.setdefault(section, {})[key] = value
+    return sections
+
+
+def prepare_run_dir(run, runtime_src, exe, save, inis, run_file=None):
     for entry in runtime_src.iterdir():
         if PRIVATE.match(entry.name):
             continue
@@ -617,6 +641,8 @@ def prepare_run_dir(run, runtime_src, exe, save, inis):
     shutil.copy2(exe, run / 'main')
     if save is not None:
         shutil.copy2(save, run / 'save1.bin')
+    if run_file is not None:
+        write_ini(run / 'save1.bin.run.ini', run_file)
     for name, sections in inis.items():
         write_ini(run / name, sections)
 
@@ -657,6 +683,10 @@ def build_parser():
                    help='ini override, e.g. prj.General.BW2BattleVisuals=true (repeatable)')
     p.add_argument('--user-ini', action='store_true', help="start from the build's own ini files instead of defaults")
     p.add_argument('--env', action='append', default=[], help='extra environment variable NAME=value (repeatable)')
+    p.add_argument('--run-file', help="the save's run file (save1.bin.run.ini): a path, or nuzlocke for a Nuzlocke run "
+                   'with Poke Balls obtained. Default: none, so the ini rules apply')
+    p.add_argument('--run', action='append', default=[], help='run file entry Section.key=value, e.g. Areas.20=failed '
+                   'or Gameplay.expCap=hard (repeatable; implies --run-file nuzlocke)')
     p.add_argument('--shot', action=StepAction, const='shot', dest='steps', default=[],
                    help='[name=]WHEN: screenshot (and, with the bridge, a state dump)')
     p.add_argument('--key', action=StepAction, const='key', dest='steps',
@@ -718,6 +748,7 @@ def main(argv=None):
         if not exe.is_file():
             raise SceneError(f'{exe} missing: build it first')
         save = resolve_save(args.save, runtime_src)
+        run_file = build_run_file(args)
     except SceneError as e:
         p.error(str(e))
 
@@ -725,7 +756,7 @@ def main(argv=None):
     out.mkdir(parents=True, exist_ok=True)
     run = Path(tempfile.mkdtemp(prefix='platinum-scene-'))
     try:
-        prepare_run_dir(run, runtime_src, exe, save, inis)
+        prepare_run_dir(run, runtime_src, exe, save, inis, run_file)
         config_text, settings = effective_settings(run, env)
         (out / 'settings.ini').write_text(config_text)
         if bridge_names is None:

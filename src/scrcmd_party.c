@@ -26,6 +26,7 @@
 #include "unk_02054884.h"
 #include "unk_0205DFC4.h"
 
+#include "port/gameplay/nuzlocke.h"
 #include "port/gameplay/wild_randomizer.h"
 
 BOOL ScrCmd_GivePokemon(ScriptContext *ctx)
@@ -45,7 +46,9 @@ BOOL ScrCmd_GivePokemon(ScriptContext *ctx)
     }
 
     Party *unused = SaveData_GetParty(fieldSystem->saveData);
+    Nuzlocke_BeginGift();
     *success = Pokemon_GiveMonFromScript(HEAP_ID_FIELD2, fieldSystem->saveData, species, level, heldItem, metLocation, metTerrain);
+    Nuzlocke_EndGift();
 
     return FALSE;
 }
@@ -105,7 +108,9 @@ BOOL ScrCmd_GiveEgg(ScriptContext *ctx)
         species = WildRandomizer_MapSpecies(species, 1); // Lv. 1 fits the line's base form
         Egg_CreateEgg(egg, species, 1, trainer, 3, specialMetLoc);
 
+        Nuzlocke_BeginGift();
         Party_AddPokemon(party, egg);
+        Nuzlocke_EndGift();
         Heap_Free(egg);
     }
 

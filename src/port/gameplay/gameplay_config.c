@@ -11,6 +11,8 @@
 #include "constants/items.h"
 
 static GameplayConfig sGameplayConfig;
+static GameplayConfig sActiveConfig; // A save's run settings while sActiveOverride is set
+static BOOL sActiveOverride;
 static BOOL sUsesFileOverrides;
 static SIM_ConfigCheck sCheck;
 
@@ -280,6 +282,29 @@ BOOL GameplayConfig_ParseText(const char *text, GameplayConfig *config)
     return TRUE;
 }
 
+// inih reads lines of up to 200 bytes; a longer comment would spill into a bad line.
+static void GameplayConfig_WriteComment(FILE *file, const char *text)
+{
+    const size_t width = 100;
+    while (*text != '\0') {
+        size_t length = strlen(text);
+        if (length > width) {
+            length = width;
+            while (length > 0 && text[length] != ' ') {
+                length--;
+            }
+            if (length == 0) {
+                length = width;
+            }
+        }
+        fprintf(file, "; %.*s\n", (int)length, text);
+        text += length;
+        while (*text == ' ') {
+            text++;
+        }
+    }
+}
+
 static BOOL GameplayConfig_GenerateFile(void)
 {
     // Exclusive creation preserves a player's existing overrides.
@@ -297,7 +322,8 @@ static BOOL GameplayConfig_GenerateFile(void)
     for (size_t i = 0; i < sizeof(sConfigFields) / sizeof(sConfigFields[0]); i++) {
         const ConfigField *field = &sConfigFields[i];
         const char *source = (const char *)&defaults + field->offset;
-        fprintf(file, "\n; %s\n", field->description != NULL ? field->description : field->label);
+        fprintf(file, "\n");
+        GameplayConfig_WriteComment(file, field->description != NULL ? field->description : field->label);
         switch (field->type) {
         case CONFIG_BOOL:
             fprintf(file, "%s=%s\n", field->name, *(const BOOL *)source ? "true" : "false");
@@ -327,8 +353,8 @@ static BOOL GameplayConfig_GenerateFile(void)
     return success;
 }
 
-// Every key with its value, for SIM_ConfigCheck and --print-config
-static void GameplayConfig_WriteValues(SIM_ConfigText *text, const GameplayConfig *config)
+// Every key with its value, for SIM_ConfigCheck, --print-config and run files
+void GameplayConfig_WriteText(SIM_ConfigText *text, const GameplayConfig *config)
 {
     SIM_ConfigText_Printf(text, "[Gameplay]\n");
     for (unsigned int i = 0; i < GameplayConfig_OptionCount(); i++) {
@@ -352,7 +378,7 @@ static void GameplayConfig_LoadFile(void)
     }
     GameplayConfig overrides = sGameplayConfig;
     SIM_ConfigText text = { 0 };
-    GameplayConfig_WriteValues(&text, &overrides);
+    GameplayConfig_WriteText(&text, &overrides);
     SIM_ConfigCheck_Init(&sCheck, GAMEPLAY_CONFIG_FILE_PATH, SIM_ConfigText_Get(&text), NULL, 0);
     SIM_ConfigText_Free(&text);
 
@@ -373,7 +399,7 @@ static void GameplayConfig_LoadFile(void)
 void GameplayConfig_PrintEffective(FILE *out)
 {
     SIM_ConfigText text = { 0 };
-    GameplayConfig_WriteValues(&text, &sGameplayConfig);
+    GameplayConfig_WriteText(&text, &sGameplayConfig);
     fprintf(out, "; %s%s\n", GAMEPLAY_CONFIG_FILE_PATH + 2,
         sUsesFileOverrides ? "" : " (not read: this build uses only its built-in defaults)");
     SIM_ConfigCheck_Print(&sCheck, SIM_ConfigText_Get(&text), out);
@@ -392,7 +418,20 @@ void GameplayConfig_Init(void)
 
 GameplayConfig *GameplayConfig_Get(void)
 {
+    return sActiveOverride ? &sActiveConfig : &sGameplayConfig;
+}
+
+const GameplayConfig *GameplayConfig_GetFile(void)
+{
     return &sGameplayConfig;
+}
+
+void GameplayConfig_SetActive(const GameplayConfig *config)
+{
+    sActiveOverride = config != NULL;
+    if (config != NULL) {
+        sActiveConfig = *config;
+    }
 }
 
 // Shared by price display, affordability checks, and payment through the shop lookup.

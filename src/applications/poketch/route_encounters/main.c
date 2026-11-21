@@ -22,6 +22,12 @@
 
 #include "res/sound/pl_sound_data.naix"
 
+#ifdef SDK_PORT
+#include "port/gameplay/nuzlocke.h"
+
+#include "res/text/bank/nuzlocke.h"
+#endif
+
 // The list is rebuilt on a timer, not hooked, so it follows the player across
 // zone borders, the time of day and new Pokedex entries while the app is open.
 #define REFRESH_POLL_FRAMES 15
@@ -69,6 +75,36 @@ static BOOL HasCaught(void *pokedex, u16 species)
     return Pokedex_HasCaughtSpecies(pokedex, species);
 }
 
+#ifdef SDK_PORT
+static void SetNuzlockeStatus(RouteEncountersView *view)
+{
+    if (!RunConfig_IsActive() || !RunConfig_Get()->nuzlocke.enabled) {
+        return;
+    }
+    const NuzlockeRun *run = &RunConfig_Get()->nuzlocke;
+    view->nuzlockeDead = NuzlockeRun_CountDead(run, RUN_DEAD_FAINTED);
+    u16 species;
+    if (run->failed) {
+        view->nuzlockeMessage = Nuzlocke_Text_PoketchRunFailed;
+    } else if (!run->ballsObtained) {
+        view->nuzlockeMessage = Nuzlocke_Text_PoketchNoBalls;
+    } else {
+        switch (Nuzlocke_CurrentAreaState(&species)) {
+        case RUN_AREA_CAUGHT:
+            view->nuzlockeMessage = Nuzlocke_Text_PoketchCaught;
+            view->nuzlockeSpecies = species;
+            break;
+        case RUN_AREA_FAILED:
+            view->nuzlockeMessage = Nuzlocke_Text_PoketchFailed;
+            break;
+        default:
+            view->nuzlockeMessage = Nuzlocke_Text_PoketchOpen;
+            break;
+        }
+    }
+}
+#endif
+
 static void BuildView(PoketchRouteEncounters *appData, RouteEncountersView *view, enum RouteEncounterMethod preferredMethod)
 {
     FieldSystem *fieldSystem = PoketchSystem_GetFieldSystem(appData->poketchSys);
@@ -85,6 +121,9 @@ static void BuildView(PoketchRouteEncounters *appData, RouteEncountersView *view
         gbaPair = DualSlotEncounters_GetPair(encounters, view->gbaVersion);
     }
 
+#ifdef SDK_PORT
+    SetNuzlockeStatus(view);
+#endif
     view->methods = MapHeader_HasWildEncounters(mapHeaderID) ? RouteEncounters_AvailableMethods(encounters, gbaPair) : 0;
     view->method = preferredMethod;
 

@@ -81,6 +81,7 @@
 #include "port/gameplay/gameplay_config.h"
 #include "port/gameplay/gym_leader_shuffle.h"
 #include "port/gameplay/level_cap.h"
+#include "port/gameplay/nuzlocke.h"
 #endif
 
 #include "res/battle/scripts/sub_seq.naix"
@@ -11304,6 +11305,13 @@ static int BattleScript_CalcCatchShakes(BattleSystem *battleSys, BattleContext *
             shakes = BALL_3_SHAKES_SUCCESS;
         }
     }
+
+#ifdef SDK_PORT
+    // Safari Balls skip the Bag's check: a used Nuzlocke area's Pokemon always breaks free.
+    if (Nuzlocke_BallsBlocked()) {
+        shakes = 0;
+    }
+#endif
 
     return shakes;
 }

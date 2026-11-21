@@ -14,6 +14,7 @@
 #include "font.h"
 #include "heap.h"
 #include "message.h"
+#include "message_util.h"
 #include "pokemon_icon.h"
 #include "string_gf.h"
 #include "sys_task_manager.h"
@@ -21,6 +22,11 @@
 
 #include "res/graphics/poketch/poketch.naix"
 #include "res/text/bank/poketch_route_encounters.h"
+
+#include "generated/text_banks.h"
+#include "string_template.h"
+
+#include "res/text/bank/nuzlocke.h"
 
 // Same grid as the Pokemon History app.
 #define ICON_COLUMNS 4
@@ -34,6 +40,8 @@
 #define MESSAGE_BASE_TILE  (TITLE_BASE_TILE + 24 * 2)
 #define QUESTION_TILE      (MESSAGE_BASE_TILE + 24 * 2)
 #define QUESTION_SIZE      4 // Tiles per side, the size of an icon.
+#define STATUS_BASE_TILE   (QUESTION_TILE + QUESTION_SIZE * QUESTION_SIZE)
+#define STATUS_TILE_Y      20
 #define TEXT_WINDOW_WIDTH  24
 #define TEXT_WINDOW_HEIGHT 2
 
@@ -457,6 +465,12 @@ static void SetTilemap(RouteEncountersGraphics *graphics, const RouteEncountersV
     Window_PutToTilemap(&window);
     Window_Remove(&window);
 
+    if (view->nuzlockeMessage != 0) {
+        Window_Add(bgConfig, &window, BG_LAYER, 2, STATUS_TILE_Y, TEXT_WINDOW_WIDTH, TEXT_WINDOW_HEIGHT, 0, STATUS_BASE_TILE);
+        Window_PutToTilemap(&window);
+        Window_Remove(&window);
+    }
+
     for (u32 i = 0; i < view->list.count; i++) {
         u32 column = i % ICON_COLUMNS;
         u32 row = i / ICON_COLUMNS;
@@ -471,6 +485,38 @@ static void SetTilemap(RouteEncountersGraphics *graphics, const RouteEncountersV
     }
 
     Bg_CopyTilemapBufferToVRAM(bgConfig, BG_LAYER);
+}
+
+// "CAUGHT: STARLY" on the left, "DEAD: 2" on the right.
+static void LoadNuzlockeTiles(BgConfig *bgConfig, const RouteEncountersView *view)
+{
+    MessageLoader *loader = MessageLoader_Init(MSG_LOADER_LOAD_ON_DEMAND, NARC_INDEX_MSGDATA__PL_MSG, TEXT_BANK_NUZLOCKE, HEAP_ID_POKETCH_APP);
+    StringTemplate *template = StringTemplate_Default(HEAP_ID_POKETCH_APP);
+    Window window;
+
+    Window_Add(bgConfig, &window, BG_LAYER, 2, STATUS_TILE_Y, TEXT_WINDOW_WIDTH, TEXT_WINDOW_HEIGHT, 0, STATUS_BASE_TILE);
+    Window_FillTilemap(&window, 4);
+
+    if (view->nuzlockeSpecies != 0) {
+        String *name = MessageUtil_SpeciesName(view->nuzlockeSpecies, HEAP_ID_POKETCH_APP);
+        StringTemplate_SetString(template, 0, name, 0, TRUE, GAME_LANGUAGE);
+        String_Free(name);
+    }
+    String *string = MessageUtil_ExpandedString(template, loader, view->nuzlockeMessage, HEAP_ID_POKETCH_APP);
+    Text_AddPrinterWithParamsAndColor(&window, FONT_SYSTEM, string, 4, 0, TEXT_SPEED_NO_TRANSFER, TEXT_COLOR(1, 8, 4), NULL);
+    String_Free(string);
+
+    if (view->nuzlockeMessage != Nuzlocke_Text_PoketchRunFailed) {
+        StringTemplate_SetNumber(template, 0, view->nuzlockeDead, 3, PADDING_MODE_NONE, CHARSET_MODE_EN);
+        string = MessageUtil_ExpandedString(template, loader, Nuzlocke_Text_PoketchDead, HEAP_ID_POKETCH_APP);
+        Text_AddPrinterWithParamsAndColor(&window, FONT_SYSTEM, string, TEXT_WINDOW_WIDTH * 8 - 4 - Font_CalcStringWidth(FONT_SYSTEM, string, 0), 0, TEXT_SPEED_NO_TRANSFER, TEXT_COLOR(1, 8, 4), NULL);
+        String_Free(string);
+    }
+
+    Window_LoadTiles(&window);
+    Window_Remove(&window);
+    StringTemplate_Free(template);
+    MessageLoader_Free(loader);
 }
 
 static void LoadTiles(RouteEncountersGraphics *graphics, const RouteEncountersView *view)
@@ -497,6 +543,10 @@ static void LoadTiles(RouteEncountersGraphics *graphics, const RouteEncountersVi
     Window_LoadTiles(&window);
     Window_Remove(&window);
     MessageLoader_Free(loader);
+
+    if (view->nuzlockeMessage != 0) {
+        LoadNuzlockeTiles(graphics->bgConfig, view);
+    }
 
     PoketchTask_LoadPokemonIcons(0, graphics->iconIndices, view->list.count, FALSE);
 }

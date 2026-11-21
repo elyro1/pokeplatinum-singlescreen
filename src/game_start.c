@@ -27,6 +27,10 @@
 #include "constdata/const_020EA10C.h"
 #include "constdata/const_020EA11C.h"
 
+#ifdef SDK_PORT
+#include "port/gameplay/run_config.h"
+#endif
+
 static int GameStartRowanIntro_Init(ApplicationManager *appMan, int *state);
 static int GameStartRowanIntro_Main(ApplicationManager *appMan, int *state);
 static int GameStartRowanIntro_Exit(ApplicationManager *appMan, int *state);
@@ -120,6 +124,10 @@ static int GameStartLoadSave_Main(ApplicationManager *appMan, int *state)
     SystemData *systemData = SaveData_GetSystemData(saveData);
 
     TryLoadingSave(HEAP_ID_GAME_START, saveData);
+#ifdef SDK_PORT
+    // The save's run settings replace gameplay_config.ini for this session.
+    RunConfig_LoadForSave(CARD_PortSavePath);
+#endif
     Options_SetSystemButtonMode(saveData, OPTIONS_BUTTON_MODE_NORMAL);
 
     if (!SystemData_MatchesCurrentSystem(systemData) || !SystemData_MatchesCurrentRTCOffset(systemData)) {

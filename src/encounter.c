@@ -48,6 +48,10 @@
 #include "unk_0202F1D4.h"
 #include "unk_0203D1B8.h"
 #include "unk_020528D0.h"
+
+#ifdef SDK_PORT
+#include "port/gameplay/nuzlocke.h"
+#endif
 #include "vars_flags.h"
 
 typedef struct Encounter {
@@ -165,6 +169,9 @@ static BOOL FieldTask_Encounter(FieldTask *task)
 
     switch (*state) {
     case 0:
+#ifdef SDK_PORT
+        Nuzlocke_BattleStart(encounter->dto);
+#endif
         MapObjectMan_PauseAllMovement(fieldSystem->mapObjMan);
         FieldTransition_StartEncounterEffect(task, encounter->introEffectID, encounter->battleBGM);
         (*state)++;
@@ -182,6 +189,9 @@ static BOOL FieldTask_Encounter(FieldTask *task)
 
     case 3:
         UpdateFieldSystemFromDTO(encounter->dto, fieldSystem);
+#ifdef SDK_PORT
+        Nuzlocke_BattleEnd(encounter->dto);
+#endif
 
         if (encounter->dto->battleType == BATTLE_TYPE_WILD_MON
             || encounter->dto->battleType == BATTLE_TYPE_ROAMER
@@ -368,6 +378,9 @@ static BOOL FieldTask_WildEncounter(FieldTask *task)
 
     switch (encounter->state) {
     case 0:
+#ifdef SDK_PORT
+        Nuzlocke_BattleStart(encounter->dto);
+#endif
         MapObjectMan_PauseAllMovement(fieldSystem->mapObjMan);
         GameRecords_IncrementRecordValue(SaveData_GetGameRecords(fieldSystem->saveData), RECORD_WILD_BATTLES_FOUGHT);
         FieldTransition_StartEncounterEffect(task, encounter->introEffectID, encounter->battleBGM);
@@ -386,6 +399,9 @@ static BOOL FieldTask_WildEncounter(FieldTask *task)
 
     case 3:
         UpdateFieldSystemFromDTO(encounter->dto, fieldSystem);
+#ifdef SDK_PORT
+        Nuzlocke_BattleEnd(encounter->dto);
+#endif
         FieldSystem_SaveTVSegment_CatchThatPokemonShow(fieldSystem, encounter->dto->captureAttempt, encounter->dto->resultMask);
 
         if (CheckPlayerWonBattle(encounter->dto->resultMask) == 0) {
@@ -453,6 +469,9 @@ static BOOL FieldTask_SafariEncounter(FieldTask *task)
 
     switch (*state) {
     case 0:
+#ifdef SDK_PORT
+        Nuzlocke_BattleStart(encounter->dto);
+#endif
         MapObjectMan_PauseAllMovement(fieldSystem->mapObjMan);
         GameRecords_IncrementRecordValue(SaveData_GetGameRecords(fieldSystem->saveData), RECORD_WILD_BATTLES_FOUGHT);
         FieldTransition_StartEncounterEffect(task, encounter->introEffectID, encounter->battleBGM);
@@ -471,6 +490,9 @@ static BOOL FieldTask_SafariEncounter(FieldTask *task)
 
     case 3:
         UpdateFieldSystemFromDTO(encounter->dto, fieldSystem);
+#ifdef SDK_PORT
+        Nuzlocke_BattleEnd(encounter->dto);
+#endif
 
         if (encounter->dto->resultMask == BATTLE_RESULT_CAPTURED_MON) {
             TVBroadcast *broadcast = SaveData_GetTVBroadcast(fieldSystem->saveData);
@@ -611,6 +633,9 @@ static BOOL FieldTask_PalParkEncounter(FieldTask *task)
 
     switch (*state) {
     case 0:
+#ifdef SDK_PORT
+        Nuzlocke_BattleStart(encounter->dto);
+#endif
         MapObjectMan_PauseAllMovement(fieldSystem->mapObjMan);
         GameRecords_IncrementRecordValue(SaveData_GetGameRecords(fieldSystem->saveData), RECORD_WILD_BATTLES_FOUGHT);
         FieldTransition_StartEncounterEffect(task, encounter->introEffectID, encounter->battleBGM);
@@ -629,6 +654,9 @@ static BOOL FieldTask_PalParkEncounter(FieldTask *task)
 
     case 3:
         UpdateFieldSystemFromDTO(encounter->dto, fieldSystem);
+#ifdef SDK_PORT
+        Nuzlocke_BattleEnd(encounter->dto);
+#endif
         FieldSystem_UpdateCatchingShowResult(fieldSystem, encounter->dto);
         UpdateGameRecords(fieldSystem, encounter->dto);
         (*state)++;
@@ -689,6 +717,9 @@ static BOOL FieldTask_CatchingTutorialEncounter(FieldTask *task)
 
     switch (*state) {
     case 0:
+#ifdef SDK_PORT
+        Nuzlocke_BattleStart(encounter->dto);
+#endif
         MapObjectMan_PauseAllMovement(fieldSystem->mapObjMan);
         FieldTransition_StartEncounterEffect(task, encounter->introEffectID, encounter->battleBGM);
         (*state)++;

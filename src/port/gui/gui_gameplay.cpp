@@ -1,5 +1,6 @@
 #include <simulator/sim_gui.hpp>
 #include <simulator/imgui/imgui.hpp>
+#include "port/gameplay/run_config.h"
 #include "port/gui/gameplay_config_editor.hpp"
 #include "sim_gui_prj.hpp"
 
@@ -60,6 +61,14 @@ void GameplayContents()
     }
     if (!editor.IsLoaded()) return;
 
+    // A loaded save with run settings uses its own rules; the ini waits for the next save without them.
+    const bool locked = RunConfig_IsActive();
+    if (locked) {
+        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.82f, 0.25f, 1.0f));
+        ImGui::TextWrapped("Locked by this save's run settings. Changes here apply to saves without them and to new games' \"Current settings\".");
+        ImGui::PopStyleColor();
+    }
+    ImGui::BeginDisabled(locked);
     const bool restart = editor.NeedsRestart();
     if (restart) ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.82f, 0.25f, 1.0f));
     ImGui::TextWrapped("%s", restart ? "Saved. Restart the game to apply the changes." :
@@ -110,5 +119,6 @@ void GameplayContents()
         ImGui::EndTable();
     }
     ImGui::EndChild();
+    ImGui::EndDisabled();
 }
 }

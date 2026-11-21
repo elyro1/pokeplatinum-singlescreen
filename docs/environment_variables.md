@@ -93,7 +93,7 @@ frame), so set them before launching the game.
 | `PLATINUM_DEBUG_CRASH` | `segv`, `nullcall`, `abort` or `stall`, optionally `:<frame>` (default 60) | Crashes on purpose at that main-loop frame (an invalid write, a call through a null pointer, `abort()`), or stops presenting frames for 2 s longer than the stall report waits, to test the reports in `log.txt`, see [crash_reports.md](crash_reports.md) |
 | `PLATINUM_DEBUG_MAP` | `<header>:<x>:<z>` | Flies to that map and tile once the field is first shown. Lasts until the game is saved |
 | `PLATINUM_DEBUG_WILD` | `<species>:<level>` | Starts a wild battle 180 field frames (3 seconds at 60 FPS) after the field is first shown |
-| `PLATINUM_DEBUG_WILD_KIND` | `safari` or `palpark` | Makes the `PLATINUM_DEBUG_WILD` battle a Safari Zone or Pal Park battle |
+| `PLATINUM_DEBUG_WILD_KIND` | `safari`, `palpark` or `walk` | Makes the `PLATINUM_DEBUG_WILD` battle a Safari Zone or Pal Park battle, or one as if walked into in grass, so that a loss whites out (the default scripted battle just ends) |
 | `PLATINUM_DEBUG_TRAINER` | `<id>[,<id>[,<id>]]` | Starts that trainer battle instead (up to three trainer IDs, for double and tag battles). Sets the battle style to Set, so a script's presses don't answer the switch prompt |
 | `PLATINUM_DEBUG_LEVEL_UP` | level, or any value | With a debug battle: puts the first party Pokémon one experience point short of that level (2–100), or of its next level, so the battle levels it up |
 | `PLATINUM_DEBUG_MOVE` | move ID | With a debug battle: puts that move in the first party Pokémon's first move slot |

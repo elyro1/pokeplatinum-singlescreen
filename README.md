@@ -32,6 +32,7 @@ Press **Tab** for settings.
 - **Pokétch in the in-game menu:** once you have it, switch apps with L/R, leave with B or X
 - **Better graphics:** richer day/night lighting, improved model lighting, regional haze, smooth 3D edges, post-processing, soft character shadows
 - **[Gameplay config](docs/gameplay_config.md):** independent gameplay overrides, so you can play how you want
+- **[New-game setup and Nuzlocke](docs/nuzlocke.md):** pick each save's rules at New Game, including a Nuzlocke mode
 
 Visual upgrades are **on by default**. Toggle them under **Tab → Graphics** ([graphics notes](docs/visual_upgrades.md)).
 

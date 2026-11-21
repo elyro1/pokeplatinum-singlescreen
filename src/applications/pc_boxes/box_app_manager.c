@@ -44,6 +44,7 @@
 #include "party.h"
 #include "pc_boxes.h"
 #include "port/debug/autoplay_test.h"
+#include "port/gameplay/nuzlocke.h"
 #include "pokemon.h"
 #include "ribbon_save_data.h"
 #include "save_player.h"
@@ -133,6 +134,9 @@ static void BoxAppMan_ShiftMonAction(BoxApplicationManager *boxAppMan, u32 *stat
 static void BoxAppMan_WithdrawMonAction(BoxApplicationManager *boxAppMan, u32 *state);
 static void BoxAppMan_StoreMonAction(BoxApplicationManager *boxAppMan, u32 *state);
 static BOOL BoxAppMan_OnLastAliveMon(BoxApplicationManager *boxAppMan);
+#ifdef SDK_PORT
+static BOOL BoxAppMan_IsCursorMonDead(BoxApplicationManager *boxAppMan);
+#endif
 static BOOL BoxAppMan_CheckReleaseMonValid(BoxApplicationManager *boxAppMan, int *destBoxMessageID);
 static void BoxAppMan_ReleaseMonAction(BoxApplicationManager *boxAppMan, u32 *state);
 static void BoxAppMan_CheckShouldMonReturn(BoxApplicationManager *boxAppMan);
@@ -1748,6 +1752,15 @@ static void BoxAppMan_PickUpMonAction(BoxApplicationManager *boxAppMan, u32 *sta
 {
     switch (*state) {
     case PICK_UP_MON_START:
+#ifdef SDK_PORT
+        if (BoxAppMan_IsCursorMonDead(boxAppMan)) {
+            Sound_PlayEffect(SEQ_SE_DP_BOX03_sseq);
+            BoxApp_SetBoxMessage(&boxAppMan->boxApp, NUZLOCKE_BOX_TEXT_DEAD);
+            BoxGraphics_TaskHandler(boxAppMan->unk_114, FUNC_BoxGraphics_DisplayBoxMessage);
+            *state = PICK_UP_MON_CONFIRM_LAST_MON;
+            break;
+        }
+#endif
         if (BoxApp_GetCursorLocation(&boxAppMan->boxApp) == CURSOR_IN_PARTY) {
             if (BoxAppMan_OnLastAliveMon(boxAppMan) == FALSE) {
                 Sound_PlayEffect(SEQ_SE_DP_BOX02_sseq);
@@ -1831,6 +1844,19 @@ static void BoxAppMan_PlaceMonAction(BoxApplicationManager *boxAppMan, u32 *stat
     }
 }
 
+#ifdef SDK_PORT
+// A Nuzlocke run's dead Pokemon stay where they are: no withdrawing, moving or shifting them.
+static BOOL BoxAppMan_IsCursorMonDead(BoxApplicationManager *boxAppMan)
+{
+    if (!Nuzlocke_IsActive() || BoxApp_GetCursorLocation(&boxAppMan->boxApp) == CURSOR_IN_PARTY
+        || BoxApp_GetPreviewMonSource(&boxAppMan->boxApp) != PREVIEW_MON_UNDER_CURSOR) {
+        return FALSE;
+    }
+    return Nuzlocke_IsDeadMon(BoxApp_GetPreviewedMonValue(&boxAppMan->boxApp, MON_DATA_PERSONALITY, NULL),
+        BoxApp_GetPreviewedMonValue(&boxAppMan->boxApp, MON_DATA_OT_ID, NULL));
+}
+#endif
+
 static BOOL BoxAppMan_CheckLastAliveMonReason(BoxApplicationManager *boxAppMan, u32 *destMessageID)
 {
     if (BoxAppMan_OnLastAliveMon(boxAppMan)) {
@@ -1862,6 +1888,15 @@ static void BoxAppMan_ShiftMonAction(BoxApplicationManager *boxAppMan, u32 *stat
     case SHIFT_START: {
         u32 messageID;
 
+#ifdef SDK_PORT
+        if (BoxAppMan_IsCursorMonDead(boxAppMan)) {
+            Sound_PlayEffect(SEQ_SE_DP_BOX03_sseq);
+            BoxApp_SetBoxMessage(&boxAppMan->boxApp, NUZLOCKE_BOX_TEXT_DEAD);
+            BoxGraphics_TaskHandler(boxAppMan->unk_114, FUNC_BoxGraphics_DisplayBoxMessage);
+            *state = SHIFT_CONFIRM_MESSAGE;
+            break;
+        }
+#endif
         if (BoxAppMan_CheckLastAliveMonReason(boxAppMan, &messageID)) {
             Sound_PlayEffect(SEQ_SE_DP_BOX03_sseq);
             BoxApp_SetBoxMessage(&boxAppMan->boxApp, messageID);
@@ -1910,6 +1945,15 @@ static void BoxAppMan_WithdrawMonAction(BoxApplicationManager *boxAppMan, u32 *s
 {
     switch (*state) {
     case WITHDRAW_START:
+#ifdef SDK_PORT
+        if (BoxAppMan_IsCursorMonDead(boxAppMan)) {
+            BoxGraphics_TaskHandler(boxAppMan->unk_114, FUNC_ov19_021D6EC0);
+            BoxApp_SetBoxMessage(&boxAppMan->boxApp, NUZLOCKE_BOX_TEXT_DEAD);
+            BoxGraphics_TaskHandler(boxAppMan->unk_114, FUNC_BoxGraphics_DisplayBoxMessage);
+            *state = WITHDRAW_CONFIRM_PARTY_FULL;
+            break;
+        }
+#endif
         if (Party_GetCurrentCount(boxAppMan->party) != MAX_PARTY_SIZE) {
             BoxGraphics_TaskHandler(boxAppMan->unk_114, FUNC_BoxGraphics_CloseMessageBox);
 

@@ -13,6 +13,10 @@
 #include "overlay005/save_info_window.h"
 
 #include "encounter.h"
+#include "field_battle_data_transfer.h"
+#include "overlay006/wild_encounters.h"
+#include "constants/battle.h"
+#include "constants/heap.h"
 #include "game_options.h"
 #include "save_player.h"
 #include "party.h"
@@ -90,7 +94,7 @@ BOOL DEBUG_UnlockAllPoketchApps(void)
 // party one experience point short of its next level, so that the battle's experience levels it up
 // (PLATINUM_DEBUG_LEVEL_UP=<level> above 1: one point short of that level, e.g. an evolution level), and
 // PLATINUM_DEBUG_MOVE=<move> puts that move in its first move slot. PLATINUM_DEBUG_WILD_KIND=safari or palpark makes
-// the wild battle the Safari Zone's or Pal Park's
+// the wild battle the Safari Zone's or Pal Park's, and walk one walked into in grass (a loss whites out)
 #define DEBUG_WILD_DELAY_FRAMES 180
 static u16 sDebugWildSpecies;
 static u8 sDebugWildLevel;
@@ -109,6 +113,13 @@ static BOOL FieldTask_DebugWildBattle(FieldTask *task)
 
             if (kind != NULL && (strcmp(kind, "safari") == 0 || strcmp(kind, "palpark") == 0)) {
                 Encounter_NewDebugVsSpeciesAtLevel(task, sDebugWildSpecies, sDebugWildLevel, kind[0] == 'p');
+            } else if (kind != NULL && strcmp(kind, "walk") == 0) {
+                // As if walked into in grass: a loss whites out, unlike the scripted battle below.
+                FieldSystem *fieldSystem = FieldTask_GetFieldSystem(task);
+                FieldBattleDTO *dto = FieldBattleDTO_New(HEAP_ID_FIELD2, BATTLE_TYPE_WILD_MON);
+                FieldBattleDTO_Init(dto, fieldSystem);
+                CreateWildMon_Scripted(fieldSystem, sDebugWildSpecies, sDebugWildLevel, dto);
+                Encounter_StartVsWild(fieldSystem, task, dto);
             } else {
                 Encounter_NewVsSpeciesAtLevel(task, sDebugWildSpecies, sDebugWildLevel, NULL, FALSE);
             }

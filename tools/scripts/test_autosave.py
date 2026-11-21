@@ -23,11 +23,14 @@ def main():
     # Test-only defines can invalidate the game's precompiled header.
     flags.remove('-fpch-preprocess')
     flags[flags.index('-include') + 1] = str(ROOT / 'include/pch/global_pch.h')
+    # The archive commit runs on an SDL thread.
+    sdl = shlex.split(subprocess.run(['pkg-config', '--cflags', '--libs', 'sdl2'], capture_output=True, text=True,
+                                     check=True).stdout)
     with tempfile.TemporaryDirectory(prefix='platinum-autosave-') as directory:
         executable = Path(directory) / 'test'
         subprocess.run(flags + ['-D_POSIX_C_SOURCE=200809L', '-UNDEBUG', '-Werror=implicit-function-declaration',
                                 str(ROOT / 'tools/scripts/autosave_test.c'),
-                                '-o', str(executable)], cwd=build, check=True)
+                                '-o', str(executable)] + sdl, cwd=build, check=True)
         subprocess.run([str(executable)], cwd=directory, check=True)
 
 

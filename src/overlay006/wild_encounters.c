@@ -26,6 +26,7 @@
 #include "overlay006/swarm.h"
 #include "overlay006/wild_encounters.h"
 #include "port/gameplay/gameplay_config.h"
+#include "port/gameplay/nuzlocke.h"
 #include "port/gameplay/wild_randomizer.h"
 
 #include "encounter.h"
@@ -1208,6 +1209,10 @@ static BOOL TryGenerateWildMon(Pokemon *firstPartyMon, const int fishingRodType,
     u8 encounterSlot = 0;
     u8 level = 0;
 
+#ifdef SDK_PORT
+    int rerolls = 0;
+reroll:
+#endif
     switch (encounterType) {
     case ENCOUNTER_TYPE_GRASS:
         forcedSlot = TryGetSlotForTypeMatchAbility(firstPartyMon, encounterFieldParams, encounterTable, MAX_GRASS_ENCOUNTERS, TYPE_STEEL, ABILITY_MAGNET_PULL, &encounterSlot);
@@ -1248,6 +1253,13 @@ static BOOL TryGenerateWildMon(Pokemon *firstPartyMon, const int fishingRodType,
     default:
         GF_ASSERT(FALSE);
     }
+
+#ifdef SDK_PORT
+    // Nuzlocke dupes clause: roll the slot again while it's an evolution line already caught.
+    if (Nuzlocke_ShouldRerollSpecies(encounterTable[encounterSlot].species, rerolls++)) {
+        goto reroll;
+    }
+#endif
 
     if (FirstMonAbilityPreventsEncounter(encounterFieldParams, firstPartyMon, level)) {
         return FALSE;

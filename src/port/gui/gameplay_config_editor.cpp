@@ -218,7 +218,7 @@ bool GameplayConfigEditor::IsDirty() const
 
 bool GameplayConfigEditor::NeedsRestart() const
 {
-    return loaded && !Equal(saved, *GameplayConfig_Get());
+    return loaded && !Equal(saved, *GameplayConfig_GetFile());
 }
 
 bool GameplayConfigEditor::ApplyPreset(GameplayPreset preset)

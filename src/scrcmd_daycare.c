@@ -18,6 +18,10 @@
 #include "script_manager.h"
 #include "trainer_info.h"
 
+#ifdef SDK_PORT
+#include "port/gameplay/nuzlocke.h"
+#endif
+
 BOOL ScrCmd_BufferDaycareMonNicknames(ScriptContext *ctx)
 {
     FieldSystem *fieldSystem = ctx->fieldSystem;
@@ -61,7 +65,13 @@ BOOL ScrCmd_GiveEggFromDaycare(ScriptContext *ctx)
     Party *party = SaveData_GetParty(fieldSystem->saveData);
     TrainerInfo *trainerInfo = SaveData_GetTrainerInfo(FieldSystem_GetSaveData(ctx->fieldSystem));
 
+#ifdef SDK_PORT
+    Nuzlocke_BeginGift();
+#endif
     Daycare_GiveEggFromDaycare(daycare, party, trainerInfo);
+#ifdef SDK_PORT
+    Nuzlocke_EndGift();
+#endif
     return FALSE;
 }
 

@@ -3,6 +3,9 @@
 
 #ifdef SDK_PORT
 #include <simulator/sim.h>
+
+#include "port/gameplay/run_config.h"
+#include "port/gameplay/run_setup.h"
 #endif
 
 #include "constants/communication/comm_available_connections.h"
@@ -56,6 +59,9 @@
 #include "res/graphics/main_menu/main_menu_graphics.naix"
 #include "res/text/bank/main_menu_alerts.h"
 #include "res/text/bank/main_menu_options.h"
+#ifdef SDK_PORT
+#include "res/text/bank/nuzlocke.h"
+#endif
 #include "res/text/bank/unk_0695.h"
 
 FS_EXTERN_OVERLAY(game_start);
@@ -792,6 +798,20 @@ static void PrintSlotText(MainMenuWindow *window, MessageLoader *loader, StringT
     String_Free(text);
 }
 
+// "Nuzlocke" next to the slot number, from the save's run file.
+static void PrintRunTag(MainMenuWindow *window)
+{
+    static RunConfig run;
+    if (!RunConfig_ReadForSave(CARD_PortSavePath, &run) || !run.nuzlocke.enabled) {
+        return;
+    }
+    MessageLoader *loader = MessageLoader_Init(MSG_LOADER_LOAD_ON_DEMAND, NARC_INDEX_MSGDATA__PL_MSG, TEXT_BANK_NUZLOCKE, HEAP_ID_MAIN_MENU);
+    String *text = MessageLoader_GetNewString(loader, run.nuzlocke.failed ? Nuzlocke_Text_SlotTagFailed : Nuzlocke_Text_SlotTag);
+    Text_AddPrinterWithParamsAndColor(window->window, FONT_SYSTEM, text, 120, TEXT_LINES(0), TEXT_SPEED_NO_TRANSFER, TEXT_COLOR(3, 4, 15), NULL);
+    String_Free(text);
+    MessageLoader_Free(loader);
+}
+
 static BOOL RenderSaveSlot(MainMenuAppData *appData, enum MainMenuOption option, MainMenuWindow *window, int yPos)
 {
     SaveData *snapshot = Heap_AllocAtEnd(HEAP_ID_APPLICATION, sizeof(SaveData));
@@ -826,6 +846,7 @@ static BOOL RenderSaveSlot(MainMenuAppData *appData, enum MainMenuOption option,
         PrintSlotText(window, loader, template, MainMenuOptions_Text_SlotTime, 0, 2, color);
         StringTemplate_SetNumber(template, 0, Pokedex_CountSeen(dex), 3, PADDING_MODE_NONE, CHARSET_MODE_EN);
         PrintSlotText(window, loader, template, MainMenuOptions_Text_SlotPokedex, 120, 2, color);
+        PrintRunTag(window);
         appData->optionApps[option] = NEXT_APP_LOAD_SAVE;
     }
     Window_DrawStandardFrame(window->window, FALSE, window->frameBaseTile, window->framePltt);
@@ -1168,6 +1189,10 @@ static void MainMenuVBlankCallback(void *data)
 static BOOL MainMenu_Init(ApplicationManager *appMan, int *unused)
 {
     Heap_Create(HEAP_ID_APPLICATION, HEAP_ID_MAIN_MENU, HEAP_SIZE_MAIN_MENU);
+#ifdef SDK_PORT
+    // No save is loaded here; menu saves (Mystery Gift) leave the sidecars alone.
+    RunConfig_EndSession();
+#endif
 
     MainMenuAppData *appData = ApplicationManager_NewData(appMan, sizeof(MainMenuAppData), HEAP_ID_MAIN_MENU);
     memset(appData, 0, sizeof(MainMenuAppData));
@@ -1376,7 +1401,12 @@ static void EnqueueNextApplication(MainMenuAppData *appData)
         EnqueueApplication(FS_OVERLAY_ID(game_start), &gGameStartLoadSaveAppTemplate);
         break;
     case NEXT_APP_GAME_INTRO:
+#ifdef SDK_PORT
+        // Rules for the new save first; the setup screen continues to the intro.
+        EnqueueApplication(FS_OVERLAY_ID_NONE, &gRunSetupAppTemplate);
+#else
         EnqueueApplication(FS_OVERLAY_ID(game_start), &gGameStartRowanIntroAppTemplate);
+#endif
         break;
     case NEXT_APP_MYSTERY_GIFT:
         EnqueueApplication(FS_OVERLAY_ID(main_menu), &gMysteryGiftAppTemplate);

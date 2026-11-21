@@ -2,6 +2,7 @@
 #define POKEPLATINUM_PORT_GAMEPLAY_CONFIG_H
 
 #include <nitro/types.h>
+#include <simulator/config/config_check.h>
 #include <stdio.h>
 
 #ifdef __cplusplus
@@ -72,7 +73,14 @@ const char *GameplayConfig_PresetName(enum GameplayPreset preset);
 // Load defaults, create a missing config file, and apply file overrides.
 // See GameplayConfig_Init's implementation to disable all file overrides for a ROM hack.
 void GameplayConfig_Init(void);
+// The rules in effect: a loaded save's run settings (run_config.h), else the ini.
 GameplayConfig *GameplayConfig_Get(void);
+// The values read from gameplay_config.ini at startup, whatever the active save uses.
+const GameplayConfig *GameplayConfig_GetFile(void);
+// Replaces the active rules for this session; NULL goes back to the ini values.
+void GameplayConfig_SetActive(const GameplayConfig *config);
+// Appends "[Gameplay]" and every key=value, in the ini format GameplayConfig_ParseText reads.
+void GameplayConfig_WriteText(SIM_ConfigText *text, const GameplayConfig *config);
 // Lists every gameplay setting with where its value came from (--print-config)
 void GameplayConfig_PrintEffective(FILE *out);
 u16 GameplayConfig_GetBPPrice(u16 item, u16 originalPrice);

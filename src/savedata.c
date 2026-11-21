@@ -17,6 +17,7 @@
 
 #ifdef SDK_PORT
 #include "port/assets/save_migration.h"
+#include "port/gameplay/run_config.h"
 #endif
 
 static void SaveTable_Clear(SaveDataBody *body, const SavePageInfo *pageInfo);
@@ -157,6 +158,9 @@ BOOL SaveData_Erase(SaveData *saveData)
 
     Heap_Free(saveBuffer);
     SaveData_Clear(saveData);
+#ifdef SDK_PORT
+    RunConfig_RemoveSidecar(CARD_PortSavePath);
+#endif
 
     saveData->dataExists = FALSE;
     SleepUnlock(SLEEP_TYPE_SAVE_DATA);
@@ -824,6 +828,10 @@ static void SaveDataState_End(SaveData *saveData, SaveDataState *state, int save
         saveData->dataExists = TRUE;
         saveData->isNewGameData = FALSE;
         saveData->fullSaveRequired = FALSE;
+#ifdef SDK_PORT
+        // The run's sidecar commits together with the save.
+        RunConfig_OnSaveWritten(CARD_PortSavePath);
+#endif
     }
 
     SleepUnlock(SLEEP_TYPE_SAVE_DATA);

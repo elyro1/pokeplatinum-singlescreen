@@ -24,6 +24,8 @@ extern int fileno(FILE *stream);
 #include "port/debug/autoplay_test.h"
 #include "port/debug/debug_field.h"
 #include "port/gameplay/gameplay_config.h"
+#include "port/gameplay/nuzlocke.h"
+#include "port/gameplay/run_config.h"
 #include "savedata/save_table.h"
 
 #include "bag.h"
@@ -271,6 +273,18 @@ static void Snapshot(void)
         fprintf(sWrite, ",\"ui\":%s", sUIFrame + 1 >= sFrame && sUI[0] ? sUI : "null");
         fprintf(sWrite, ",\"battle_order\":%s", sPartyOrderFrame + 1 >= sFrame && sPartyOrder[0] ? sPartyOrder : "null");
         fprintf(sWrite, ",\"battle_items_prohibited\":%d", GameplayConfig_Get()->prohibitBattleItems);
+        // The save's run file (port/gameplay/run_config.h) and the Nuzlocke state of the current area
+        if (RunConfig_IsActive()) {
+            const NuzlockeRun *run = &RunConfig_Get()->nuzlocke;
+            u16 species;
+            enum RunAreaState areaState = Nuzlocke_CurrentAreaState(&species);
+            fprintf(sWrite, ",\"run\":{\"nuzlocke\":%d,\"dupes\":%d,\"failed\":%d,\"balls\":%d,\"area\":%u,\"area_state\":%d,\"area_species\":%u,\"dead\":%u,\"ineligible\":%u,\"balls_blocked\":%d,\"wild_randomizer\":%d,\"exp_cap\":%d}",
+                run->enabled, run->dupes, run->failed, run->ballsObtained, Nuzlocke_CurrentArea(), areaState, species,
+                NuzlockeRun_CountDead(run, RUN_DEAD_FAINTED), NuzlockeRun_CountDead(run, RUN_DEAD_INELIGIBLE), Nuzlocke_BallsBlocked(),
+                GameplayConfig_Get()->randomizedWildEncounters, GameplayConfig_Get()->expCap);
+        } else {
+            fprintf(sWrite, ",\"run\":null");
+        }
         Bag *bag = SaveData_GetBag(f->saveData);
         const BagItem *pockets[] = { bag->items, bag->keyItems, bag->tmHms, bag->mail, bag->medicine, bag->berries, bag->pokeballs, bag->battleItems };
         const int sizes[] = { ITEM_POCKET_SIZE, KEY_ITEM_POCKET_SIZE, TMHM_POCKET_SIZE, MAIL_POCKET_SIZE, MEDICINE_POCKET_SIZE, BERRY_POCKET_SIZE, POKEBALL_POCKET_SIZE, BATTLE_ITEM_POCKET_SIZE };

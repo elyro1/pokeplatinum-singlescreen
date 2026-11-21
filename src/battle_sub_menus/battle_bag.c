@@ -13,6 +13,7 @@
 #include "battle_sub_menus/battle_bag_utils.h"
 #include "battle_sub_menus/battle_sub_menu_cursor.h"
 #include "port/gameplay/gameplay_config.h"
+#include "port/gameplay/nuzlocke.h"
 #include "port/debug/autoplay_test.h"
 
 #include "bag.h"
@@ -42,6 +43,7 @@
 
 #include "res/text/bank/battle_bag.h"
 #include "res/text/bank/common_strings.h"
+#include "res/text/bank/nuzlocke.h"
 
 #define TASK_STATE_INITIALIZE               0
 #define TASK_STATE_MENU_SCREEN              1
@@ -463,6 +465,15 @@ static u8 TryUseItem(BattleBag *battleBag)
             return TASK_STATE_AWAITING_TEXT_FINISH;
         }
     } else if (battleBag->currentBattlePocket == ITEM_BATTLE_CATEGORY_POKE_BALLS) {
+        if (Nuzlocke_BallsBlocked()) {
+            MessageLoader *messageLoader = MessageLoader_Init(MSG_LOADER_LOAD_ON_DEMAND, NARC_INDEX_MSGDATA__PL_MSG, TEXT_BANK_NUZLOCKE, context->heapID);
+            MessageLoader_GetString(messageLoader, Nuzlocke_Text_CantCatch, battleBag->string);
+            MessageLoader_Free(messageLoader);
+            BattleBagText_DisplayMessage(battleBag);
+            battleBag->queuedState = TASK_STATE_CLEAR_ERROR_MESSAGE;
+            return TASK_STATE_AWAITING_TEXT_FINISH;
+        }
+
         if (context->hasTwoOpponents == TRUE) {
             MessageLoader_GetString(battleBag->messageLoader, BattleBag_Text_CantUseBallTwoPokemon, battleBag->string);
             BattleBagText_DisplayMessage(battleBag);

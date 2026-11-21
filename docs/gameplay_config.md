@@ -19,6 +19,13 @@ If another program changed the file since the page loaded it, or the file can't 
 
 Saving updates known options while preserving comments, unknown options, unrelated sections, and line endings. It updates duplicate known keys consistently and adds missing options. If another program changes the file after it was loaded, saving stops and asks you to reload. A malformed file remains intact and must be repaired before editing through the menu. A failed save keeps the previous file.
 
+## Saves with their own rules
+
+New games choose their rules on a setup screen, and those rules are kept in a run file next to the save
+(`save1.bin.run.ini`). While such a save is loaded, its rules replace `gameplay_config.ini` and the Gameplay page shows
+"Locked by this save's run settings" with its options greyed out. Changes to the file then apply to saves without a run
+file and to the setup screen's **Current settings**. See [nuzlocke.md](nuzlocke.md).
+
 ## Create and use a config
 
 1. Start the game once to generate `gameplay_config.ini` in the game's **working directory**, alongside `sim_config_prj.ini` and your saves. This is normally the game folder. If you launch from a terminal, it is the directory you launch from, which can differ from the executable's directory.
