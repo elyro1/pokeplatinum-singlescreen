@@ -44,7 +44,8 @@ static void AssertDefaults(void)
     assert(SameValues(config, &preset));
     assert(config->forgettableHMs && config->infiniteTMs && config->levelUpHeldItemEvolutions);
     assert(config->feebasWaterStoneEvolution && config->instantHoneyTrees && config->guaranteedFishing);
-    assert(config->instantSpiritomb && config->regisWithoutEventRegigigas && config->gbaSlotAllGames && config->raisedRareEncounterRates && config->unlimitedVitaminEVs);
+    assert(config->instantSpiritomb && config->regisWithoutEventRegigigas && config->gbaSlotAllGames && config->raisedRareEncounterRates && config->missingWildSpecies && config->unlimitedVitaminEVs);
+    assert(config->bpShopStarters && config->bpShopLegendaries && config->bpShopMythicals);
     assert(!config->unlearnedHMs && !config->freeMoveTutors && !config->prohibitBattleItems);
     assert(config->tradeEvolutionLevel == 40 && config->eggHatchSpeedMultiplier == 5);
     assert(config->shinyRolls == 16 && config->rareCandyBPPrice == 1 && config->bpPricePercent == 25);
@@ -106,8 +107,12 @@ static void TestConfigFile(void)
                 "regisWithoutEventRegigigas=false\n"
                 "gbaSlotAllGames=false\n"
                 "raisedRareEncounterRates=false\n"
+                "missingWildSpecies=false\n"
                 "feebasWaterStoneEvolution=true\n"
                 "disableOverworldPoisonDamage=TRUE\n"
+                "bpShopStarters=false\n"
+                "bpShopLegendaries=false\n"
+                "bpShopMythicals=false\n"
                 "randomizedStarters=true\n"
                 "expCap=soft\n"
                 "levelCapExpBoost=true\n"
@@ -140,8 +145,10 @@ static void TestConfigFile(void)
     assert(config->regisWithoutEventRegigigas == FALSE);
     assert(config->gbaSlotAllGames == FALSE);
     assert(config->raisedRareEncounterRates == FALSE);
+    assert(config->missingWildSpecies == FALSE);
     assert(config->feebasWaterStoneEvolution == TRUE);
     assert(config->disableOverworldPoisonDamage == TRUE);
+    assert(!config->bpShopStarters && !config->bpShopLegendaries && !config->bpShopMythicals);
     assert(config->randomizedStarters == TRUE);
     assert(config->expCap == EXP_CAP_SOFT);
     assert(config->levelCapExpBoost == TRUE);

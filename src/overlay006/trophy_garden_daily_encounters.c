@@ -11,6 +11,8 @@
 #include "savedata.h"
 #include "special_encounter.h"
 
+#include "port/gameplay/wild_randomizer.h"
+
 void TrophyGarden_AddNewMon(SaveData *saveData)
 {
     u16 newMonIndex;
@@ -55,7 +57,7 @@ int TrophyGarden_GetSlot1Species(SaveData *saveData)
     GF_ASSERT(slot1 != TROPHY_GARDEN_SLOT_NONE);
 
     encData = NARC_AllocAtEndAndReadWholeMemberByIndexPair(NARC_INDEX_ARC__ENCDATA_EX, 8, HEAP_ID_FIELD1);
-    species = encData[slot1];
+    species = WildRandomizer_MapSpecies(encData[slot1], WILD_RANDOMIZER_NO_LEVEL);
 
     Heap_Free(encData);
 

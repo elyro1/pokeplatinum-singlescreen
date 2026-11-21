@@ -20,7 +20,10 @@
 #include "narc.h"
 #include "script_manager.h"
 
+#include "port/gameplay/gameplay_config.h"
 #include "port/gameplay/gym_leader_shuffle.h"
+#include "port/gameplay/wild_randomizer.h"
+#include "port/gameplay/wild_species_patch.h"
 
 static void MapHeaderData_LoadEvents(MapHeaderData *data, enum MapHeaderID mapHeaderID);
 static void MapHeaderData_ParseEvents(MapHeaderData *data);
@@ -395,6 +398,12 @@ void MapHeaderData_LoadWildEncounters(WildEncounters *data, enum MapHeaderID map
             ? NARC_INDEX_FIELDDATA__ENCOUNTDATA__PL_ENC_DATA
             : NARC_INDEX_FIELDDATA__ENCOUNTDATA__P_ENC_DATA;
         NARC_ReadWholeMemberByIndexPair(data, narcID, MapHeader_GetWildEncountersArchiveID(mapHeaderID));
+
+        if (GameplayConfig_Get()->missingWildSpecies) {
+            WildSpeciesPatch_Apply(data, MapHeader_GetWildEncountersArchiveID(mapHeaderID));
+        }
+
+        WildRandomizer_ApplyToTable(data);
     }
 }
 

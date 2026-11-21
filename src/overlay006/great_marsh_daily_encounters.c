@@ -6,6 +6,8 @@
 #include "heap.h"
 #include "narc.h"
 
+#include "port/gameplay/wild_randomizer.h"
+
 static u8 GreatMarsh_GetAreaNumFromMapId(const enum MapHeaderID mapHeaderID);
 
 void ReplaceGreatMarshDailyEncounters(const int dailyMon, const BOOL nationalDexObtained, const enum MapHeaderID mapHeaderID, int *encounterSlot1, int *encounterSlot2)
@@ -23,8 +25,8 @@ void ReplaceGreatMarshDailyEncounters(const int dailyMon, const BOOL nationalDex
     u8 encounterIndex = ((dailyMon >> (5 * areaNum)) & 0x1f);
     encounterIndex %= 32;
 
-    (*encounterSlot1) = narc[encounterIndex];
-    (*encounterSlot2) = narc[encounterIndex];
+    (*encounterSlot1) = WildRandomizer_MapSpecies(narc[encounterIndex], WILD_RANDOMIZER_NO_LEVEL);
+    (*encounterSlot2) = *encounterSlot1;
 
     Heap_Free(narc);
 }

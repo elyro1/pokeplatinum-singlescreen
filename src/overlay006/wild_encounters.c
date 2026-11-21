@@ -26,6 +26,7 @@
 #include "overlay006/swarm.h"
 #include "overlay006/wild_encounters.h"
 #include "port/gameplay/gameplay_config.h"
+#include "port/gameplay/wild_randomizer.h"
 
 #include "encounter.h"
 #include "field_battle_data_transfer.h"
@@ -222,11 +223,11 @@ static void WildEncounters_ReplaceTrophyGardenEncounters(FieldSystem *fieldSyste
             int *trophyGardenData = NARC_AllocAtEndAndReadWholeMemberByIndexPair(NARC_INDEX_ARC__ENCDATA_EX, 8, HEAP_ID_FIELD1);
 
             if (index1 != TROPHY_GARDEN_SLOT_NONE) {
-                *trophySlot1 = trophyGardenData[index1];
+                *trophySlot1 = WildRandomizer_MapSpecies(trophyGardenData[index1], WILD_RANDOMIZER_NO_LEVEL);
             }
 
             if (index2 != TROPHY_GARDEN_SLOT_NONE) {
-                *trophySlot2 = trophyGardenData[index2];
+                *trophySlot2 = WildRandomizer_MapSpecies(trophyGardenData[index2], WILD_RANDOMIZER_NO_LEVEL);
             }
 
             Heap_Free(trophyGardenData);
@@ -481,6 +482,7 @@ BOOL WildEncounters_TryFishingEncounter(FieldSystem *fieldSystem, enum Encounter
 
         LoadFeebasLevelRange(&maxLevel, &minLevel); // 10-20
         LoadFeebasFromNARC(&species);
+        species = WildRandomizer_MapSpecies(species, minLevel);
 
         for (u8 i = 0; i < MAX_WATER_ENCOUNTERS; i++) { // guaranteed to find Feebas if the above checks pass.
             encounterTable[i].species = species;
@@ -1333,6 +1335,7 @@ void CreateWildMon_HoneyTree(FieldSystem *fieldSystem, FieldBattleDTO *battlePar
 
     HoneyTree_Unslather(fieldSystem);
     battleParams->battleStatusMask |= BATTLE_STATUS_HONEY_TREE;
+    species = WildRandomizer_MapSpecies(species, level);
     CreateWildMon(species, level, 1, &encounterFieldParams, firstPartyMon, battleParams);
 
     return;

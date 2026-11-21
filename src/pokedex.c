@@ -12,6 +12,8 @@
 #include "pokemon.h"
 #include "savedata.h"
 
+#include "port/gameplay/wild_randomizer.h"
+
 static const u16 sExcludedMonsNational[] = {
     SPECIES_MEW,
     SPECIES_LUGIA,
@@ -756,7 +758,7 @@ u16 Pokedex_CountSeen_National(const Pokedex *pokedex)
 
 u16 Pokedex_CountSeen(const Pokedex *pokedex)
 {
-    if (Pokedex_IsNationalDexObtained(pokedex)) {
+    if (WildRandomizer_ShowsNationalDex(pokedex)) {
         return Pokedex_CountSeen_National(pokedex);
     }
 

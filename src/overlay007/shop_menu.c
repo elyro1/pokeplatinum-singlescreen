@@ -244,9 +244,11 @@ static ShopMenu *Shop_Alloc(void)
     return shopMenu;
 }
 
-void Shop_Start(FieldTask *task, FieldSystem *fieldSystem, u16 *shopItems, u8 martType, BOOL incBuyCount)
+static void StartShop(FieldTask *task, FieldSystem *fieldSystem, u16 *shopItems, u8 martType, BOOL incBuyCount, BOOL atBuyList)
 {
     ShopMenu *shopMenu = Shop_Alloc();
+
+    shopMenu->atBuyList = atBuyList;
 
     shopMenu->bgConfig = fieldSystem->bgConfig;
 
@@ -276,6 +278,16 @@ void Shop_Start(FieldTask *task, FieldSystem *fieldSystem, u16 *shopItems, u8 ma
     FieldTask_InitCall(task, FieldTask_InitShop, shopMenu);
 }
 
+void Shop_Start(FieldTask *task, FieldSystem *fieldSystem, u16 *shopItems, u8 martType, BOOL incBuyCount)
+{
+    StartShop(task, fieldSystem, shopItems, martType, incBuyCount, FALSE);
+}
+
+void Shop_StartFrontierAtBuyList(FieldTask *task, FieldSystem *fieldSystem, u16 *shopItems)
+{
+    StartShop(task, fieldSystem, shopItems, MART_TYPE_FRONTIER, FALSE, TRUE);
+}
+
 static u8 Shop_GetCameraPosDest(FieldSystem *fieldSystem)
 {
     int dir = PlayerAvatar_GetFacingDir(fieldSystem->playerAvatar);
@@ -296,6 +308,11 @@ BOOL FieldTask_InitShop(FieldTask *task)
 
     switch (shopMenu->state) {
     case SHOP_STATE_SHOW_CONTEXT_MENU:
+        if (shopMenu->atBuyList) {
+            Shop_InitStringUtil(shopMenu);
+            shopMenu->state = SHOP_STATE_INIT_CAMERA;
+            break;
+        }
         Shop_ShowContextMenu(shopMenu);
         shopMenu->state = SHOP_STATE_SELECT_CONTEXT_MENU;
         break;
@@ -500,7 +517,11 @@ static void Shop_InitCamera(FieldSystem *fieldSystem, ShopMenu *shopMenu)
 {
     Bg_FillTilemapRect(shopMenu->bgConfig, BG_LAYER_MAIN_3, 0, 0, 18, 32, 6, 0);
 
-    Shop_CloseContextMenu(shopMenu);
+    if (shopMenu->atBuyList) {
+        shopMenu->atBuyList = FALSE; // later visits to the buy list come from the context menu
+    } else {
+        Shop_CloseContextMenu(shopMenu);
+    }
     Shop_LoadWindows(shopMenu);
 
     shopMenu->camera = Camera_Alloc(HEAP_ID_FIELD2);

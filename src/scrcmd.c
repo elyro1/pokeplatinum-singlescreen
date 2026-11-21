@@ -200,6 +200,7 @@
 #include "trainer_case.h"
 #include "trainer_data.h"
 #include "trainer_info.h"
+#include "save_catchrecords.h"
 #include "tv_segment.h"
 #include "underground.h"
 #include "unk_020298BC.h"
@@ -232,8 +233,10 @@
 
 #ifdef SDK_PORT
 #include "port/visuals/scripted_npc_scene.h"
+#include "port/gameplay/bp_shop_mons.h"
 #include "port/gameplay/gameplay_config.h"
 #include "port/gameplay/starter_randomizer.h"
+#include "port/gameplay/wild_randomizer.h"
 #include "port/gameplay/port_options.h"
 #endif
 
@@ -248,6 +251,10 @@ static BOOL ScrCmd_CheckInstantSpiritomb(ScriptContext *ctx);
 static BOOL ScrCmd_CheckIrisAssets(ScriptContext *ctx);
 static BOOL ScrCmd_GetNicknameMode(ScriptContext *ctx);
 static BOOL ScrCmd_GetPlayerStarterGiftSpecies(ScriptContext *ctx);
+static BOOL ScrCmd_CheckBPShopMonGroup(ScriptContext *ctx);
+static BOOL ScrCmd_AddBPShopMonEntries(ScriptContext *ctx);
+static BOOL ScrCmd_GetBPShopMon(ScriptContext *ctx);
+static BOOL ScrCmd_GiveBPShopMon(ScriptContext *ctx);
 static BOOL ScrCmd_CheckFreeMoveRelearning(ScriptContext *ctx);
 static BOOL ScrCmd_CheckUnlimitedGreatMarshSteps(ScriptContext *ctx);
 static BOOL ScrCmd_Noop(ScriptContext *ctx);
@@ -736,6 +743,8 @@ static BOOL ScrCmd_Unused_2CE(ScriptContext *ctx);
 static BOOL ScrCmd_SaveExtraData(ScriptContext *ctx);
 static BOOL ScrCmd_CheckIsMiscSaveInit(ScriptContext *ctx);
 static BOOL ScrCmd_PokeMartFrontier(ScriptContext *ctx);
+static BOOL ScrCmd_PokeMartFrontierBuyList(ScriptContext *ctx);
+static BOOL StartFrontierMart(ScriptContext *ctx, BOOL atBuyList);
 static BOOL ScrCmd_OpenFrontierRecordsApp(ScriptContext *ctx);
 BOOL ScrCmd_OpenScratchOffCardsApp(ScriptContext *ctx);
 BOOL ScrCmd_FreeScratchOffCardsArgs(ScriptContext *ctx);
@@ -808,6 +817,85 @@ static BOOL ScrCmd_GetPlayerStarterGiftSpecies(ScriptContext *ctx)
     u16 *dest = ScriptContext_GetVarPointer(ctx);
     SaveData *saveData = ctx->fieldSystem->saveData;
     *dest = StarterRandomizer_MapSpecies(saveData, SystemVars_GetPlayerStarter(SaveData_GetVarsFlags(saveData)));
+    return FALSE;
+}
+
+static BOOL ScrCmd_CheckBPShopMonGroup(ScriptContext *ctx)
+{
+    u16 group = ScriptContext_GetVar(ctx);
+    u16 *dest = ScriptContext_GetVarPointer(ctx);
+    *dest = BPShopMons_GroupEnabled(GameplayConfig_Get(), group);
+    return FALSE;
+}
+
+// Each entry formats entryStringID with the species name in buffer 0 and the price in buffer 1;
+// its list index is the species' index in the group.
+static BOOL ScrCmd_AddBPShopMonEntries(ScriptContext *ctx)
+{
+    FieldMenuManager **fieldMenuMan = FieldSystem_GetScriptMemberPtr(ctx->fieldSystem, SCRIPT_MANAGER_FIELD_MENU_MANAGER);
+    StringTemplate **template = FieldSystem_GetScriptMemberPtr(ctx->fieldSystem, SCRIPT_MANAGER_STR_TEMPLATE);
+    u16 group = ScriptContext_GetVar(ctx);
+    u16 entryStringID = ScriptContext_GetVar(ctx);
+    u16 price = BPShopMons_Price(GameplayConfig_Get(), group);
+    MessageLoader *speciesNames = MessageLoader_Init(MSG_LOADER_LOAD_ON_DEMAND, NARC_INDEX_MSGDATA__PL_MSG, TEXT_BANK_SPECIES_NAME, HEAP_ID_FIELD3);
+    String *name = String_Init(32, HEAP_ID_FIELD3);
+
+    for (u32 i = 0; i < BPShopMons_Count(group); i++) {
+        MessageLoader_GetString(speciesNames, BPShopMons_Species(group, i), name);
+        StringTemplate_SetString(*template, 0, name, 0, FALSE, GAME_LANGUAGE);
+        StringTemplate_SetNumber(*template, 1, price, 3, PADDING_MODE_SPACES, CHARSET_MODE_EN);
+        FieldMenuManager_AddListMenuEntry(*fieldMenuMan, entryStringID, LIST_MENU_ENTRY_NO_ALT_TEXT, i);
+    }
+
+    String_Free(name);
+    MessageLoader_Free(speciesNames);
+    return FALSE;
+}
+
+static BOOL ScrCmd_GetBPShopMon(ScriptContext *ctx)
+{
+    u16 group = ScriptContext_GetVar(ctx);
+    u16 index = ScriptContext_GetVar(ctx);
+    u16 *species = ScriptContext_GetVarPointer(ctx);
+    u16 *price = ScriptContext_GetVarPointer(ctx);
+
+    *species = BPShopMons_Species(group, index);
+    *price = BPShopMons_Price(GameplayConfig_Get(), group);
+    return FALSE;
+}
+
+// Like GivePokemon, plus the fateful encounter flag for mythicals.
+static BOOL ScrCmd_GiveBPShopMon(ScriptContext *ctx)
+{
+    SaveData *saveData = ctx->fieldSystem->saveData;
+    u16 group = ScriptContext_GetVar(ctx);
+    u16 index = ScriptContext_GetVar(ctx);
+    u16 *success = ScriptContext_GetVarPointer(ctx);
+    u16 species = BPShopMons_Species(group, index);
+    TrainerInfo *trainerInfo = SaveData_GetTrainerInfo(saveData);
+
+    *success = FALSE;
+    if (species == SPECIES_NONE) {
+        return FALSE;
+    }
+
+    Pokemon *mon = Pokemon_New(HEAP_ID_FIELD2);
+    Pokemon_Init(mon);
+    Pokemon_InitWith(mon, species, BPShopMons_Level(group), INIT_IVS_RANDOM, FALSE, 0, OTID_NOT_SET, 0);
+    Pokemon_SetCatchData(mon, trainerInfo, ITEM_POKE_BALL, MapHeader_GetMapLabelTextID(ctx->fieldSystem->location->mapHeaderID), TERRAIN_MAX, HEAP_ID_FIELD2);
+    Pokemon_ApplyShinyRolls(mon, TrainerInfo_ID(trainerInfo));
+
+    if (BPShopMons_IsFateful(group)) {
+        u8 fateful = TRUE;
+        Pokemon_SetValue(mon, MON_DATA_FATEFUL_ENCOUNTER, &fateful);
+    }
+
+    *success = Party_AddPokemon(SaveData_GetParty(saveData), mon);
+    if (*success) {
+        SaveData_UpdateCatchRecords(saveData, mon);
+    }
+
+    Heap_Free(mon);
     return FALSE;
 }
 
@@ -4232,6 +4320,8 @@ static BOOL ScrCmd_StartWildBattle(ScriptContext *ctx)
     u16 species = ScriptContext_GetVar(ctx);
     u8 level = (u8)ScriptContext_GetVar(ctx);
 
+    // Drifloon, Rotom and Spiritomb; legendaries map to themselves.
+    species = WildRandomizer_MapSpecies(species, level);
     Encounter_NewVsSpeciesAtLevel(ctx->task, species, level, battleResultMaskPtr, FALSE);
     return TRUE;
 }
@@ -4242,6 +4332,8 @@ static BOOL ScrCmd_StartLegendaryBattle(ScriptContext *ctx)
     u16 species = ScriptContext_GetVar(ctx);
     u8 level = (u8)ScriptContext_GetVar(ctx);
 
+    // Drifloon, Rotom and Spiritomb; legendaries map to themselves.
+    species = WildRandomizer_MapSpecies(species, level);
     Encounter_NewVsSpeciesAtLevel(ctx->task, species, level, battleResultMaskPtr, TRUE);
     return TRUE;
 }
@@ -5379,7 +5471,8 @@ static BOOL ScrCmd_CheckLocalDexCompleted(ScriptContext *ctx)
 
     *destVar = FALSE;
 
-    if (Pokedex_LocalDexCompleted(pokedex) == TRUE) {
+    if (Pokedex_LocalDexCompleted(pokedex) == TRUE
+        || WildRandomizer_LocalDexCountsAsComplete(SystemFlag_CheckGameCompleted(SaveData_GetVarsFlags(ctx->fieldSystem->saveData)))) {
         *destVar = TRUE;
     }
 
@@ -6899,6 +6992,17 @@ static BOOL ScrCmd_Unused_2CE(ScriptContext *ctx)
 
 static BOOL ScrCmd_PokeMartFrontier(ScriptContext *ctx)
 {
+    return StartFrontierMart(ctx, FALSE);
+}
+
+static BOOL ScrCmd_PokeMartFrontierBuyList(ScriptContext *ctx)
+{
+    return StartFrontierMart(ctx, TRUE);
+}
+
+// atBuyList skips the "trade BP for prizes?" Yes/No, for when the script already asked.
+static BOOL StartFrontierMart(ScriptContext *ctx, BOOL atBuyList)
+{
     u8 martID = ScriptContext_ReadByte(ctx);
     static const u16 BattleFrontierRightExchangeServiceCorner[] = {
         ITEM_TM06,
@@ -6951,6 +7055,11 @@ static BOOL ScrCmd_PokeMartFrontier(ScriptContext *ctx)
         BattleFrontierRightExchangeServiceCorner,
         BattleFrontierLeftExchangeServiceCorner,
     };
+
+    if (atBuyList) {
+        Shop_StartFrontierAtBuyList(ctx->task, ctx->fieldSystem, (u16 *)BattleFrontierExchangeServiceCorners[martID]);
+        return TRUE;
+    }
 
     Shop_Start(ctx->task, ctx->fieldSystem, (u16 *)BattleFrontierExchangeServiceCorners[martID], MART_TYPE_FRONTIER, FALSE);
     return TRUE;

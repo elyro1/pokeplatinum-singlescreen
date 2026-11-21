@@ -869,6 +869,12 @@ ScriptCommand(SCRCMD_GETNICKNAMEMODE,                                     ScrCmd
 
 ScriptCommand(SCRCMD_GETPLAYERSTARTERGIFTSPECIES,                         ScrCmd_GetPlayerStarterGiftSpecies)
 
+ScriptCommand(SCRCMD_CHECKBPSHOPMONGROUP,                                 ScrCmd_CheckBPShopMonGroup)
+ScriptCommand(SCRCMD_ADDBPSHOPMONENTRIES,                                 ScrCmd_AddBPShopMonEntries)
+ScriptCommand(SCRCMD_GETBPSHOPMON,                                        ScrCmd_GetBPShopMon)
+ScriptCommand(SCRCMD_GIVEBPSHOPMON,                                       ScrCmd_GiveBPShopMon)
+ScriptCommand(SCRCMD_POKEMARTFRONTIERBUYLIST,                             ScrCmd_PokeMartFrontierBuyList)
+
 // clang-format on
 
 #endif // POKEPLATINUM_DATA_SCRIPTS_SCRCMD_H

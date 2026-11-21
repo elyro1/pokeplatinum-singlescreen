@@ -5467,3 +5467,38 @@ _nickname_done_\@:
     .short SCRCMD_GETPLAYERSTARTERGIFTSPECIES
     .short \destVarID
     .endm
+
+    @ bpShopStarters/Legendaries/Mythicals (BP_SHOP_MON_* groups; BP_SHOP_MON_ANY_GROUP checks all three).
+    .macro CheckBPShopMonGroup group, destVarID
+    .short SCRCMD_CHECKBPSHOPMONGROUP
+    .short \group
+    .short \destVarID
+    .endm
+
+    @ Adds the group's species to the list menu: entryStringID gets the name in buffer 0, the price in buffer 1.
+    .macro AddBPShopMonEntries group, entryStringID
+    .short SCRCMD_ADDBPSHOPMONENTRIES
+    .short \group
+    .short \entryStringID
+    .endm
+
+    .macro GetBPShopMon group, index, speciesVarID, priceVarID
+    .short SCRCMD_GETBPSHOPMON
+    .short \group
+    .short \index
+    .short \speciesVarID
+    .short \priceVarID
+    .endm
+
+    .macro GiveBPShopMon group, index, destVarID
+    .short SCRCMD_GIVEBPSHOPMON
+    .short \group
+    .short \index
+    .short \destVarID
+    .endm
+
+    @ PokeMartFrontier without its opening Yes/No, for a script that already asked.
+    .macro PokeMartFrontierBuyList martID
+    .short SCRCMD_POKEMARTFRONTIERBUYLIST
+    .byte \martID
+    .endm

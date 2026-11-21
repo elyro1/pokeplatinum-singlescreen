@@ -8,6 +8,8 @@
 #include "narc.h"
 #include "sprite.h"
 
+#include "port/gameplay/wild_randomizer.h"
+
 enum PokedexEncFileIndex {
     PEFI_DUNGEONMORNING = 4,
     PEFI_DUNGEONDAY = (4 + MAX_SPECIES),
@@ -59,6 +61,8 @@ void PokedexEncData_PopulateEncounterLocations(EncounterLocations *encounterLoca
         break;
     }
 
+    // randomizedWildEncounters: a species lives where the one it replaces did.
+    species = WildRandomizer_SourceSpecies(species);
     encounterLocations->locations = LoadMemberFromNARC_OutFileSize(NARC_INDEX_APPLICATION__ZUKANLIST__ZKN_DATA__ZUKAN_ENC_PLATINUM, fileIndex + species, 0, heapID, 0, &fileSize);
     encounterLocations->numLocations = fileSize / sizeof(int);
 }

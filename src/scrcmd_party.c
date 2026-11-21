@@ -26,15 +26,23 @@
 #include "unk_02054884.h"
 #include "unk_0205DFC4.h"
 
+#include "port/gameplay/wild_randomizer.h"
+
 BOOL ScrCmd_GivePokemon(ScriptContext *ctx)
 {
     int metLocation = MapHeader_GetMapLabelTextID(ctx->fieldSystem->location->mapHeaderID);
     int metTerrain = TERRAIN_MAX;
     FieldSystem *fieldSystem = ctx->fieldSystem;
-    u16 species = ScriptContext_GetVar(ctx);
+    u16 speciesArg = ScriptContext_ReadHalfWord(ctx);
+    u16 species = FieldSystem_TryGetVar(fieldSystem, speciesArg);
     u16 level = ScriptContext_GetVar(ctx);
     u16 heldItem = ScriptContext_GetVar(ctx);
     u16 *success = ScriptContext_GetVarPointer(ctx);
+
+    // Only literal gifts (Eevee, Porygon): the starter comes from a var, and so do fossils, mapped when looked up.
+    if (FieldSystem_GetVarPointer(fieldSystem, speciesArg) == NULL) {
+        species = WildRandomizer_MapSpecies(species, level);
+    }
 
     Party *unused = SaveData_GetParty(fieldSystem->saveData);
     *success = Pokemon_GiveMonFromScript(HEAP_ID_FIELD2, fieldSystem->saveData, species, level, heldItem, metLocation, metTerrain);
@@ -94,6 +102,7 @@ BOOL ScrCmd_GiveEgg(ScriptContext *ctx)
         Pokemon_Init(egg);
 
         int specialMetLoc = SpecialMetLoc_GetId(1, eggGiver);
+        species = WildRandomizer_MapSpecies(species, 1); // Lv. 1 fits the line's base form
         Egg_CreateEgg(egg, species, 1, trainer, 3, specialMetLoc);
 
         Party_AddPokemon(party, egg);

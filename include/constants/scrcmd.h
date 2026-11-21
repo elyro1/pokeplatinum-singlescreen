@@ -29,4 +29,11 @@
 #define FIELD_MOVE_FUNC_SET_ACTIVE   1
 #define FIELD_MOVE_FUNC_CHECK_ACTIVE 2
 
+// bpShopStarters/Legendaries/Mythicals groups (port/gameplay/bp_shop_mons.h)
+#define BP_SHOP_MON_STARTERS    0
+#define BP_SHOP_MON_LEGENDARIES 1
+#define BP_SHOP_MON_MYTHICALS   2
+#define BP_SHOP_MON_GROUP_COUNT 3
+#define BP_SHOP_MON_ANY_GROUP   0xFF
+
 #endif // POKEPLATINUM_CONSTANTS_SCRCMD_H

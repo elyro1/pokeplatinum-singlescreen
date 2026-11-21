@@ -11,6 +11,8 @@
 #include "field_script_context.h"
 #include "inlines.h"
 
+#include "port/gameplay/wild_randomizer.h"
+
 static const struct {
     u16 item;
     u16 species;
@@ -49,7 +51,8 @@ BOOL ScrCmd_GetSpeciesFromFossil(ScriptContext *ctx)
 
     for (i = 0; i < NELEMS(sFossilItemToSpeciesMapping); i++) {
         if (sFossilItemToSpeciesMapping[i].item == inputItemID) {
-            *destVar = sFossilItemToSpeciesMapping[i].species;
+            // The revived Pokemon is Lv. 20 (mining_museum.s).
+            *destVar = WildRandomizer_MapSpecies(sFossilItemToSpeciesMapping[i].species, 20);
             break;
         }
     }

@@ -102,6 +102,7 @@ typedef struct {
     u8 itemsCount;
     u8 unused[2];
     u8 state;
+    BOOL atBuyList; // Shop_StartFrontierAtBuyList: no context menu before the first buy list
     String *string;
     u8 bgPriorities[4];
     int engineALayers;
@@ -119,6 +120,7 @@ typedef struct {
 } ShopMenu;
 
 void Shop_Start(FieldTask *task, FieldSystem *fieldSystem, u16 *shopItems, u8 martType, BOOL incBuyCount);
+void Shop_StartFrontierAtBuyList(FieldTask *task, FieldSystem *fieldSystem, u16 *shopItems);
 BOOL FieldTask_InitShop(FieldTask *task);
 
 #endif // POKEPLATINUM_SHOP_MENU_H

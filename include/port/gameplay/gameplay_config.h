@@ -36,10 +36,15 @@ typedef struct {
     BOOL regisWithoutEventRegigigas; // Ruins statues skip the event Regigigas party check.
     BOOL gbaSlotAllGames; // Inserts a different GBA game each day; real cartridges still take precedence.
     BOOL raisedRareEncounterRates; // Lifts the 1% grass and water slots to 4-6%, taken from the most common slot.
+    BOOL missingWildSpecies; // Adds Stunky, Glameow, Clamperl, Trapinch, Misdreavus, Murkrow and evolutions to wild slots.
     BOOL feebasWaterStoneEvolution;
     BOOL disableOverworldPoisonDamage;
+    BOOL bpShopStarters; // The Battle Frontier attendant sells the Gen 1-4 starters for BP.
+    BOOL bpShopLegendaries; // ... and the legendaries Platinum has no encounter for.
+    BOOL bpShopMythicals; // ... and Mew, Celebi, Jirachi, Deoxys and Manaphy.
     BOOL randomizedStarters; // Each type's starter line comes from Gen 1-4, fixed per save by the trainer ID.
     BOOL shuffledGymLeaders; // Gyms host a permutation of the leaders (per trainer ID), teams scaled by badge count.
+    BOOL randomizedWildEncounters; // Wild, static and gift species map to others of similar strength (per trainer ID).
     BOOL levelCapExpBoost; // With a cap: more exp below it, as Expansion's B_LEVEL_CAP_EXP_UP.
     BOOL rareCandyRespectsCap; // With a cap: Rare Candy has no effect at or above it.
     u8 expCap; // enum ExpCapMode; the cap follows the badge count (see level_cap.c).

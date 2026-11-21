@@ -1,5 +1,6 @@
 #include "macros/scrcmd.inc"
 #include "res/text/bank/battle_frontier.h"
+#include "res/text/bank/menu_entries.h"
 #include "res/field/events/events_battle_frontier.h"
 
 
@@ -147,8 +148,123 @@ BattleFrontier_AttendantSouthwest:
     LockAll
     FacePlayer
     Message BattleFrontier_Text_TradeBPForPrizes
+    CheckBPShopMonGroup BP_SHOP_MON_ANY_GROUP, VAR_RESULT
+    GoToIfEq VAR_RESULT, TRUE, BattleFrontier_ItemsOrPokemon
     CloseMessageWithoutErasing
     PokeMartFrontier MART_FRONTIER_ID_EXCHANGE_SERVICE_CORNER_LEFT
+    ReleaseAll
+    End
+
+@ bpShopStarters/Legendaries/Mythicals
+BattleFrontier_ItemsOrPokemon:
+    InitLocalTextMenu 31, 9, 0, VAR_RESULT
+    SetMenuXOriginToRight
+    AddMenuEntryImm BattleFrontier_Text_MenuItems, 0
+    AddMenuEntryImm BattleFrontier_Text_MenuPokemon, 1
+    AddMenuEntryImm BattleFrontier_Text_MenuExit, 2
+    ShowMenu
+    GoToIfEq VAR_RESULT, 0, BattleFrontier_ExchangeItems
+    GoToIfEq VAR_RESULT, 1, BattleFrontier_ExchangePokemon
+    GoTo BattleFrontier_PleaseComeAgain
+
+BattleFrontier_ExchangeItems:
+    CloseMessageWithoutErasing
+    PokeMartFrontierBuyList MART_FRONTIER_ID_EXCHANGE_SERVICE_CORNER_LEFT
+    ReleaseAll
+    End
+
+BattleFrontier_ExchangePokemon:
+    ShowBattlePoints 1, 1
+BattleFrontier_PokemonGroupMenu:
+    Message BattleFrontier_Text_WhichKindOfPokemon
+    InitLocalTextMenu 31, 9, 0, VAR_RESULT
+    SetMenuXOriginToRight
+    CheckBPShopMonGroup BP_SHOP_MON_STARTERS, VAR_0x8008
+    CallIfEq VAR_0x8008, TRUE, BattleFrontier_AddStartersEntry
+    CheckBPShopMonGroup BP_SHOP_MON_LEGENDARIES, VAR_0x8008
+    CallIfEq VAR_0x8008, TRUE, BattleFrontier_AddLegendariesEntry
+    CheckBPShopMonGroup BP_SHOP_MON_MYTHICALS, VAR_0x8008
+    CallIfEq VAR_0x8008, TRUE, BattleFrontier_AddMythicalsEntry
+    AddMenuEntryImm BattleFrontier_Text_MenuExit, BP_SHOP_MON_GROUP_COUNT
+    ShowMenu
+    GoToIfGe VAR_RESULT, BP_SHOP_MON_GROUP_COUNT, BattleFrontier_HideBPPleaseComeAgain
+    SetVar VAR_0x8004, VAR_RESULT
+BattleFrontier_PokemonListMenu:
+    Message BattleFrontier_Text_WhichPokemon
+    InitGlobalTextListMenu 31, 1, 0, VAR_RESULT
+    SetMenuXOriginToRight
+    AddBPShopMonEntries VAR_0x8004, MenuEntries_Text_UnusedPrizeExchange_Prize
+    AddListMenuEntry MenuEntries_Text_UnusedPrizeExchange_NoThanks, 100
+    ShowListMenu
+    GoToIfGe VAR_RESULT, 100, BattleFrontier_PokemonGroupMenu
+    SetVar VAR_0x8005, VAR_RESULT
+    GetBPShopMon VAR_0x8004, VAR_0x8005, VAR_0x8006, VAR_0x8007
+    BufferSpeciesNameFromVar 0, VAR_0x8006, 0, 0
+    BufferVarPaddingDigits 1, VAR_0x8007, PADDING_MODE_NONE, 3
+    Message BattleFrontier_Text_YouveChosenPokemon
+    ShowYesNoMenu VAR_RESULT
+    GoToIfEq VAR_RESULT, MENU_NO, BattleFrontier_PokemonListMenu
+    CheckBattlePoints VAR_0x8007, VAR_RESULT
+    GoToIfEq VAR_RESULT, FALSE, BattleFrontier_NotEnoughBPForPokemon
+    GetPartyCount VAR_RESULT
+    GoToIfEq VAR_RESULT, 6, BattleFrontier_NoRoomForPokemon
+    GiveBPShopMon VAR_0x8004, VAR_0x8005, VAR_RESULT
+    GoToIfEq VAR_RESULT, FALSE, BattleFrontier_NoRoomForPokemon
+    RemoveBattlePoints VAR_0x8007
+    UpdateBPDisplay
+    PlayFanfare SEQ_FANFA4_sseq
+    BufferSpeciesNameFromVar 0, VAR_0x8006, 0, 0
+    BufferPlayerName 1
+    Message BattleFrontier_Text_PlayerReceivedPokemon
+    WaitFanfare
+    AskForNickname BattleFrontier_Text_NicknamePokemon, VAR_RESULT
+    GoToIfEq VAR_RESULT, MENU_YES, BattleFrontier_NicknamePokemon
+    GoTo BattleFrontier_PokemonListMenu
+
+BattleFrontier_NicknamePokemon:
+    CloseMessage
+    HideBattlePoints
+    GetPartyCount VAR_0x8008
+    SubVar VAR_0x8008, 1
+    FadeScreenOut
+    WaitFadeScreen
+    OpenPokemonNamingScreen VAR_0x8008, VAR_RESULT
+    CallIfNe VAR_RESULT, 1, BattleFrontier_IncrementRecordPokemonNicknamed
+    FadeScreenIn
+    WaitFadeScreen
+    ReleaseAll
+    End
+
+BattleFrontier_IncrementRecordPokemonNicknamed:
+    IncrementGameRecord RECORD_POKEMON_NICKNAMED
+    Return
+
+BattleFrontier_AddStartersEntry:
+    AddMenuEntryImm BattleFrontier_Text_MenuStarters, BP_SHOP_MON_STARTERS
+    Return
+
+BattleFrontier_AddLegendariesEntry:
+    AddMenuEntryImm BattleFrontier_Text_MenuLegendaries, BP_SHOP_MON_LEGENDARIES
+    Return
+
+BattleFrontier_AddMythicalsEntry:
+    AddMenuEntryImm BattleFrontier_Text_MenuMythicals, BP_SHOP_MON_MYTHICALS
+    Return
+
+BattleFrontier_NotEnoughBPForPokemon:
+    Message BattleFrontier_Text_NotEnoughBPForPokemon
+    WaitButton
+    GoTo BattleFrontier_PokemonListMenu
+
+BattleFrontier_NoRoomForPokemon:
+    Message BattleFrontier_Text_NoRoomForPokemon
+    WaitButton
+BattleFrontier_HideBPPleaseComeAgain:
+    HideBattlePoints
+BattleFrontier_PleaseComeAgain:
+    Message BattleFrontier_Text_PleaseComeAgain
+    WaitButton
+    CloseMessage
     ReleaseAll
     End
 

@@ -19,6 +19,8 @@
 #include "system.h"
 #include "trainer_info.h"
 
+#include "port/gameplay/wild_randomizer.h"
+
 #define NUMSTATFILES 11
 #define BLANKSPACE   (NATIONAL_DEX_COUNT + 1)
 
@@ -100,7 +102,7 @@ void PokedexSort_DefaultPokedexSort(PokedexSortData *param0, PokedexDefaultSortP
     param0->pokedex = param1->pokedex;
     param0->timeOfDay = param1->timeOfDay;
 
-    if (Pokedex_IsNationalDexObtained(param0->pokedex)) {
+    if (WildRandomizer_ShowsNationalDex(param0->pokedex)) {
         param0->isNationalDexUnlocked = TRUE;
     } else {
         param0->isNationalDexUnlocked = FALSE;
@@ -239,7 +241,7 @@ u32 PokedexSort_NumFormsSeen(const PokedexSortData *param0, u32 species)
 
 BOOL PokedexSort_IsNationalUnlocked(const PokedexSortData *param0)
 {
-    return Pokedex_IsNationalDexObtained(param0->pokedex);
+    return WildRandomizer_ShowsNationalDex(param0->pokedex);
 }
 
 void PokedexSort_SetCurrentSpecies(PokedexSortData *param0, u32 species)

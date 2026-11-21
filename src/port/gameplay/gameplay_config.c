@@ -54,7 +54,11 @@ void GameplayConfig_LoadPreset(GameplayConfig *config, enum GameplayPreset prese
     config->regisWithoutEventRegigigas = TRUE;
     config->gbaSlotAllGames = TRUE;
     config->raisedRareEncounterRates = TRUE;
+    config->missingWildSpecies = TRUE;
     config->feebasWaterStoneEvolution = TRUE;
+    config->bpShopStarters = TRUE;
+    config->bpShopLegendaries = TRUE;
+    config->bpShopMythicals = TRUE;
     config->rareCandyRespectsCap = TRUE;
     config->tradeEvolutionLevel = 40;
     config->shinyRolls = 16;
@@ -111,13 +115,18 @@ static const ConfigField sConfigFields[] = {
     FIELD(regisWithoutEventRegigigas, CONFIG_BOOL, 1, "The post-game and the floor dots are still required.", "Regis without event Regigigas", "Encounters & events"),
     FIELD(gbaSlotAllGames, CONFIG_BOOL, 1, "A different GBA game counts as inserted each day: with the National Dex, its Pokemon appear in grass. The Pal Park lobby hands out all five games' gifts.", "GBA slot: all games", "Encounters & events"),
     FIELD(raisedRareEncounterRates, CONFIG_BOOL, 1, "Grass: 13/13/10/10/10/10/5/5/6/6/6/6%. Surf and rods: the 1% slot becomes 4%.", "Raise rare encounter rates", "Encounters & events"),
+    FIELD(missingWildSpecies, CONFIG_BOOL, 1, "Stunky, Glameow, Clamperl, Trapinch, Misdreavus, Murkrow and some evolutions appear on Routes 206, 214, 218, 221-223, 228 and in Eterna Forest.", "Add missing wild Pokemon", "Encounters & events"),
     FIELD(feebasWaterStoneEvolution, CONFIG_BOOL, 1, "Replaces the Beauty requirement.", "Evolve Feebas with a Water Stone", "Evolution & eggs"),
     ENUM_FIELD(expCap, sExpCapNames, "The cap is the next gym leader's or Cynthia's top level; it lifts after the Hall of Fame. hard: no exp at the cap. soft: exp shrinks the further a Pokemon is over it.", "Level cap", "Progression & prices"),
     FIELD(levelCapExpBoost, CONFIG_BOOL, 1, "Needs a level cap. Up to double exp the further a Pokemon is below the cap.", "More exp below the level cap", "Progression & prices"),
     FIELD(rareCandyRespectsCap, CONFIG_BOOL, 1, "Needs a level cap. Rare Candy has no effect at or above the cap.", "Rare Candy respects the level cap", "Progression & prices"),
+    FIELD(bpShopStarters, CONFIG_BOOL, 1, "The southwest Exchange Service Corner attendant sells Bulbasaur through Piplup at Lv. 5 for 32 BP.", "Sell starters for BP", "Progression & prices"),
+    FIELD(bpShopLegendaries, CONFIG_BOOL, 1, "Mewtwo, Raikou, Entei, Suicune, Lugia, Ho-Oh, Latias, Latios, Kyogre, Groudon and Rayquaza at Lv. 50 for 100 BP.", "Sell legendaries for BP", "Progression & prices"),
+    FIELD(bpShopMythicals, CONFIG_BOOL, 1, "Mew, Celebi, Jirachi, Deoxys and Manaphy at Lv. 50 for 150 BP.", "Sell mythicals for BP", "Progression & prices"),
     FIELD(disableOverworldPoisonDamage, CONFIG_BOOL, 1, NULL, "Disable walking poison damage", "Progression & prices"),
     FIELD(randomizedStarters, CONFIG_BOOL, 1, "The grass, fire and water starters each come from Gen 1-4, fixed per save. Barry's and Lucas/Dawn's starters follow.", "Randomized starters", "Encounters & events"),
     FIELD(shuffledGymLeaders, CONFIG_BOOL, 1, "Each gym hosts a different leader, fixed per save, with a team for your badge count. The gym trainers take that leader's type.", "Shuffled gym leaders", "Battle rules"),
+    FIELD(randomizedWildEncounters, CONFIG_BOOL, 1, "Every wild, static and gift Pokemon becomes a Gen 1-4 species of similar strength, fixed per save. Legendaries stay. An early route always has learners for the story HMs. The Pokedex shows the National Dex.", "Randomized wild Pokemon", "Encounters & events"),
     FIELD(tradeEvolutionLevel, CONFIG_U8, 100, "Trade evolutions without an item also happen on level-up from this level. 0 = off.", "Trade evolution level", "Evolution & eggs"),
     FIELD(shinyRolls, CONFIG_U16, 100, "Each roll has a 1 in 8192 chance. 1 = original odds.", "Shiny rolls", "Encounters & events"),
     FIELD(friendshipGainMultiplier, CONFIG_U8, 10, NULL, "Friendship gain multiplier", "Progression & prices"),

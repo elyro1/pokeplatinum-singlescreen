@@ -7,6 +7,8 @@
 #include "pokemon.h"
 #include "savedata.h"
 
+#include "port/gameplay/wild_randomizer.h"
+
 u32 SaveData_GetDexMode(SaveData *saveData)
 {
     Pokedex *dex = SaveData_GetPokedex(saveData);
@@ -15,7 +17,7 @@ u32 SaveData_GetDexMode(SaveData *saveData)
 
 u32 IsNationalDexObtained(const Pokedex *dex)
 {
-    BOOL isNationalDexObtained = Pokedex_IsNationalDexObtained(dex);
+    BOOL isNationalDexObtained = WildRandomizer_ShowsNationalDex(dex);
 
     return isNationalDexObtained == 1;
 }

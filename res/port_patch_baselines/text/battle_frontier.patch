@@ -1,0 +1,77 @@
+# original-sha256: 58403e6863718a07d48f7eb8d00c017f08bbc3c52b161b1dc907c06a31371da6
+--- battle_frontier.json
++++ battle_frontier.json
+@@ -268,73 +267,0 @@
+-    },
+-    {
+-      "id": "BattleFrontier_Text_MenuItems",
+-      "en_US": "ITEMS"
+-    },
+-    {
+-      "id": "BattleFrontier_Text_MenuPokemon",
+-      "en_US": "POKéMON"
+-    },
+-    {
+-      "id": "BattleFrontier_Text_MenuExit",
+-      "en_US": "EXIT"
+-    },
+-    {
+-      "id": "BattleFrontier_Text_MenuStarters",
+-      "en_US": "STARTERS"
+-    },
+-    {
+-      "id": "BattleFrontier_Text_MenuLegendaries",
+-      "en_US": "LEGENDARIES"
+-    },
+-    {
+-      "id": "BattleFrontier_Text_MenuMythicals",
+-      "en_US": "MYTHICALS"
+-    },
+-    {
+-      "id": "BattleFrontier_Text_WhichKindOfPokemon",
+-      "en_US": [
+-        "We also trade BP for Pokémon.\n",
+-        "Which kind would you like?"
+-      ]
+-    },
+-    {
+-      "id": "BattleFrontier_Text_WhichPokemon",
+-      "en_US": "Which Pokémon would you like?"
+-    },
+-    {
+-      "id": "BattleFrontier_Text_YouveChosenPokemon",
+-      "en_US": [
+-        "You’ve chosen {STRVAR_1 2, 0, 0}.\n",
+-        "That will be {STRVAR_1 52, 1, 0} BP. Is that OK?"
+-      ]
+-    },
+-    {
+-      "id": "BattleFrontier_Text_NotEnoughBPForPokemon",
+-      "en_US": [
+-        "I’m sorry, but you don’t have\n",
+-        "enough BP."
+-      ]
+-    },
+-    {
+-      "id": "BattleFrontier_Text_NoRoomForPokemon",
+-      "en_US": [
+-        "I’m sorry, but there’s no room\n",
+-        "in your party.\r",
+-        "Please come back after making room\n",
+-        "for another Pokémon."
+-      ]
+-    },
+-    {
+-      "id": "BattleFrontier_Text_PlayerReceivedPokemon",
+-      "en_US": "{STRVAR_1 3, 1, 0} received {STRVAR_1 2, 0, 0}!"
+-    },
+-    {
+-      "id": "BattleFrontier_Text_NicknamePokemon",
+-      "en_US": [
+-        "Would you like to give a nickname\n",
+-        "to {STRVAR_1 2, 0, 0}?"
+-      ]
+-    },
+-    {
+-      "id": "BattleFrontier_Text_PleaseComeAgain",
+-      "en_US": "Please come again!"
