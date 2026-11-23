@@ -507,3 +507,40 @@ static const OverworldAnimManagerFuncs Unk_ov5_02200514 = {
     ov5_021F3244,
     ov5_021F326C
 };
+
+#ifdef SDK_PORT
+// The Radar keeps its patches until the chain ends; this soft shake removes
+// itself when its animation is done, so callers need not hold on to it.
+static void RadarPatch_UpdateOnce(OverworldAnimManager *animMan, void *data)
+{
+    ov5_021F3244(animMan, data);
+    if (ov5_021F31A8(animMan)) {
+        FieldEffectManager_FinishAnimManager(animMan);
+    }
+}
+
+static const OverworldAnimManagerFuncs sRadarPatchOnceFuncs = {
+    sizeof(UnkStruct_021F31A8),
+    ov5_021F31B4,
+    ov5_021F3238,
+    RadarPatch_UpdateOnce,
+    ov5_021F326C
+};
+
+void RadarPatch_ShakeOnce(FieldSystem *fieldSystem, int x, int z)
+{
+    FieldEffectManager *fieldEffMan = fieldSystem->fieldEffMan;
+    UnkStruct_021F3154 data;
+    data.unk_00 = x;
+    data.unk_04 = z;
+    data.unk_0C = fieldEffMan;
+    data.fieldSystem = fieldSystem;
+    data.unk_10 = FieldEffectManager_GetRendererContext(fieldEffMan, 19);
+
+    VecFx32 pos;
+    pos.x = ((x << 4) * FX32_ONE) + ((16 * FX32_ONE) >> 1);
+    pos.y = 0;
+    pos.z = ((z << 4) * FX32_ONE) + ((((16 * FX32_ONE) >> 1) + (FX32_ONE * 6) + (FX32_ONE * 4)) / 2);
+    FieldEffectManager_InitAnimManager(fieldEffMan, &sRadarPatchOnceFuncs, &pos, 0, &data, 0xff);
+}
+#endif

@@ -250,6 +250,14 @@ OverworldPokemonHandle OverworldPokemon_Spawn(FieldSystem *fieldSystem, const Ov
     MapObject_SetFlagIsPersistent(object, TRUE);
     MapObject_SetDynamicHeightCalculationEnabled(object, TRUE);
     MapObject_RecalculateObjectHeight(object);
+    if (spawn->hidden) {
+        // The sprite was created and updated visible above; update it again
+        // so it is not drawn this frame.
+        MapObject_SetHidden(object, TRUE);
+        if (MapObjectMan_IsDrawInitialized(fieldSystem->mapObjMan)) {
+            OverworldPokemon_DrawUpdate(object);
+        }
+    }
     if (spawn->role == OVERWORLD_POKEMON_PARTY_FOLLOWER) {
         manager->follower = handle;
         // Like the player, stay drawn on tiles without terrain height data.

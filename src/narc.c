@@ -608,7 +608,9 @@ static void *AllocAndReadFromNarcMemberByPathAndIndex(const char *path, int memb
         dest = Heap_AllocAtEnd(heapID, btafStart);
     }
 
-    NARC_ReadDisk(&file, dest, btafStart);
+    if (dest != NULL) {
+        NARC_ReadDisk(&file, dest, btafStart);
+    }
     FS_CloseFile(&file);
 
     return dest;

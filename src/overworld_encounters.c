@@ -7,8 +7,13 @@
 #include "generated/movement_types.h"
 #include "generated/species.h"
 
+#include "constants/field/field_effect_renderer.h"
 #include "field/field_system.h"
+#include "overlay005/field_effect_manager.h"
 #include "overlay005/land_data.h"
+#include "overlay005/ov5_021F2D20.h"
+#include "overlay005/ov5_021F3284.h"
+#include "overlay005/ov5_021F348C.h"
 #include "overlay006/wild_encounters.h"
 
 #include "field_system.h"
@@ -56,9 +61,10 @@ typedef struct WildSprite {
     u16 ownerMap;
     u8 habitat;
     BOOL stepping;
-    // A Nuzlocke area's first encounter: an invisible actor whose steps rustle
-    // the grass. Its Pokemon is only rolled on contact.
+    // A Nuzlocke area's first encounter: an invisible actor that stays put
+    // and keeps shaking its tile. Its Pokemon is only rolled on contact.
     BOOL placeholder;
+    int markerTicks;
 } WildSprite;
 
 typedef struct ZoneTable {
@@ -274,6 +280,36 @@ static void Wander(FieldSystem *field, WildSprite *sprite, MapObject *object)
     sprite->stepping = TRUE;
 }
 
+#ifdef SDK_PORT
+// The placeholder's tile shakes for as long as it lives: a Radar-style grass
+// shake, a shallow-water ring on water, a dust puff elsewhere (cave floors, sand).
+static void UpdateMarker(FieldSystem *field, WildSprite *sprite, MapObject *object)
+{
+    if (--sprite->markerTicks > 0) {
+        return;
+    }
+    FieldEffectManager *effects = field->fieldEffMan;
+    int x = MapObject_GetX(object), z = MapObject_GetZ(object);
+    u8 tile = TerrainCollisionManager_GetTileBehavior(field, x, z);
+    if (TileBehavior_IsSurfable(tile)) {
+        if (FieldEffectManager_HasRenderer(effects, FIELD_EFFECT_RENDERER_15)) {
+            ov5_021F331C(object, 0);
+        }
+        sprite->markerTicks = FrameTicks(36 + LCRNG_RandMod(24));
+    } else if (TileBehavior_IsTallGrass(tile) || TileBehavior_IsVeryTallGrass(tile)) {
+        if (FieldEffectManager_HasRenderer(effects, FIELD_EFFECT_RENDERER_13)) {
+            RadarPatch_ShakeOnce(field, x, z);
+        }
+        sprite->markerTicks = FrameTicks(40 + LCRNG_RandMod(20));
+    } else {
+        if (FieldEffectManager_HasRenderer(effects, FIELD_EFFECT_RENDERER_17)) {
+            ov5_021F3638(object);
+        }
+        sprite->markerTicks = FrameTicks(40 + LCRNG_RandMod(30));
+    }
+}
+#endif
+
 static BOOL Spawn(FieldSystem *field, WildSprite *sprite, int slot)
 {
     MapObject *player = PlayerAvatar_GetMapObject(field->playerAvatar);
@@ -335,19 +371,18 @@ static BOOL Spawn(FieldSystem *field, WildSprite *sprite, int slot)
                 .rangeX = 2,
                 .rangeZ = 2,
                 .role = OVERWORLD_POKEMON_WILD,
+                .hidden = TRUE,
             };
             sprite->handle = OverworldPokemon_Spawn(field, &spawn);
-            MapObject *object = OverworldPokemon_GetObject(field, sprite->handle);
-            if (object == NULL) {
+            if (OverworldPokemon_GetObject(field, sprite->handle) == NULL) {
                 memset(sprite, 0, sizeof(*sprite));
                 return FALSE;
             }
-            MapObject_SetHidden(object, TRUE);
             sprite->anchorX = x;
             sprite->anchorZ = z;
             sprite->ownerMap = zone;
             sprite->habitat = TerrainCollisionManager_GetTileBehavior(field, x, z);
-            sprite->wanderTicks = FrameTicks(30 + LCRNG_RandMod(60));
+            sprite->markerTicks = 1;
             return TRUE;
         }
 #endif
@@ -502,6 +537,12 @@ void OverworldEncounters_Update(FieldSystem *field)
             freeSlot = i;
         } else {
             count++;
+#ifdef SDK_PORT
+            if (sprite->placeholder) {
+                UpdateMarker(field, sprite, object);
+                continue;
+            }
+#endif
             Wander(field, sprite, object);
         }
     }

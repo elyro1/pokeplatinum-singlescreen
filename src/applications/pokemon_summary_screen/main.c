@@ -100,7 +100,13 @@ enum SummaryPageState {
 #define SMART_INCREASED    (1 << 3)
 #define TOUGH_INCREASED    (1 << 4)
 
+#ifdef SDK_PORT
+// Rebuilding the sprite manager needs room for the standard texture and shadow
+// data while the summary UI and its port graphics resources are still loaded.
+#define HEAP_ALLOCATION_SIZE 0x50000
+#else
 #define HEAP_ALLOCATION_SIZE 0x40000
+#endif
 
 #define SUMMARY_MOVE_NONE -1
 

@@ -250,6 +250,10 @@ static BOOL InitShadow(OverworldAnimManager *animManager, void *data)
 
 #ifdef SDK_PORT
     shadow->actorHandle = MapObject_GetPokemonActorHandle(shadow->params.mapObj);
+    // Drawn before its first update: don't flash under a hidden owner.
+    if (MapObject_CheckStatusFlag(shadow->params.mapObj, MAP_OBJ_STATUS_HIDE)) {
+        shadow->visibility = SHADOW_HIDDEN;
+    }
 #endif
 
     return TRUE;

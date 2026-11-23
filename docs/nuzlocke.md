@@ -65,7 +65,8 @@ move or shift dead Pokémon; releasing them works.
 message, the run file records `state=failed`, and the save plays on with the Nuzlocke rules off.
 
 **Overworld encounters** (the visible wild Pokémon setting): while an area's first encounter is still open, its spawns
-show only as grass rustling, and the Pokémon is rolled when the player touches one. Once the area is used, real
+show only as a spot that stays put and keeps moving: shaking grass (like the Poké Radar), a ring on water, a dust puff
+on cave floors and other ground. The Pokémon is rolled when the player steps onto it. Once the area is used, real
 sprites come back.
 
 **Pokétch.** The route encounters app shows the current area at the bottom (`FIRST: OPEN`, `CAUGHT: STARLY`,

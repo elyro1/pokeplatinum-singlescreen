@@ -35,6 +35,8 @@ typedef struct OverworldPokemonSpawn {
     int movementType;
     int rangeX, rangeZ;
     enum OverworldPokemonRole role;
+    // Never drawn, not even on the spawn frame.
+    BOOL hidden;
 } OverworldPokemonSpawn;
 
 // World/temporary actors are runtime objects. Their caller owns reconstruction
