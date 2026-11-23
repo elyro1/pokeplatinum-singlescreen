@@ -45,6 +45,7 @@ typedef struct {
     BOOL bpShopMythicals; // ... and Mew, Celebi, Jirachi, Deoxys and Manaphy.
     BOOL randomizedStarters; // Each type's starter line comes from Gen 1-4, fixed per save by the trainer ID.
     BOOL shuffledGymLeaders; // Gyms host a permutation of the leaders (per trainer ID), teams scaled by badge count.
+    BOOL randomizedTrainers; // Trainers' Pokemon follow the wild species mapping (not leaders, Elite Four, Cynthia).
     BOOL randomizedWildEncounters; // Wild, static and gift species map to others of similar strength (per trainer ID).
     BOOL levelCapExpBoost; // With a cap: more exp below it, as Expansion's B_LEVEL_CAP_EXP_UP.
     BOOL rareCandyRespectsCap; // With a cap: Rare Candy has no effect at or above it.

@@ -17,6 +17,8 @@
 // The replacement for species, evolved or devolved to fit level (WILD_RANDOMIZER_NO_LEVEL keeps its stage).
 // Returns species unchanged while the option is off.
 u16 WildRandomizer_MapSpecies(u16 species, u8 level);
+// WildRandomizer_MapSpecies for the current save whether or not randomizedWildEncounters is on (randomizedTrainers).
+u16 WildRandomizer_MapSpeciesAlways(u16 species, u8 level);
 // The species whose areas the Pokedex shows for species.
 u16 WildRandomizer_SourceSpecies(u16 species);
 // Rewrites every slot of a zone's table (grass, timed, swarm, radar, GBA, surf and rods).

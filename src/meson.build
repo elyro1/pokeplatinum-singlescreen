@@ -1047,6 +1047,7 @@ port_c += files(
     'port/gameplay/bp_shop_mons.c',
     'port/gameplay/gym_leader_shuffle.c',
     'port/gameplay/wild_randomizer.c',
+    'port/gameplay/trainer_randomizer.c',
     'port/gameplay/run_config.c',
     'port/gameplay/run_setup.c',
     'port/gameplay/nuzlocke.c',

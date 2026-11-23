@@ -299,6 +299,16 @@ BOOL GymLeaderShuffle_BuildParty(SaveData *saveData, u16 trainerID, Party *party
     return TRUE;
 }
 
+BOOL GymLeaderShuffle_IsGymTrainer(u16 trainerID)
+{
+    for (unsigned int i = 0; i < sizeof(sGymTrainerSpecies) / sizeof(sGymTrainerSpecies[0]); i++) {
+        if (sGymTrainerSpecies[i].trainerID == trainerID) {
+            return TRUE;
+        }
+    }
+    return FALSE;
+}
+
 u16 GymLeaderShuffle_GymTrainerSpecies(SaveData *saveData, u16 trainerID, int slot, u16 species)
 {
     if (!IsActive(saveData) || slot < 0 || slot >= GYM_TRAINER_MAX_SLOTS) {

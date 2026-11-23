@@ -29,6 +29,9 @@ int GymLeaderShuffle_TeamSize(int leader, int stage);
 // Returns FALSE past the team's size.
 BOOL GymLeaderShuffle_TeamMon(int leader, int stage, int slot, u16 *species, u8 *level);
 
+// Whether a trainer has a row in the gym trainer table (regardless of the option).
+BOOL GymLeaderShuffle_IsGymTrainer(u16 trainerID);
+
 // The remaining calls do nothing unless shuffledGymLeaders is on.
 
 // The leader to battle when a gym's story leader is challenged; other IDs are returned unchanged.

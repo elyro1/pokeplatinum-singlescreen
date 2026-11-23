@@ -25,9 +25,10 @@
 
 #include "port/gameplay/gym_leader_shuffle.h"
 #include "port/gameplay/starter_randomizer.h"
+#include "port/gameplay/trainer_randomizer.h"
 
 static void TrainerData_BuildParty(FieldBattleDTO *dto, int battler, SaveData *saveData, enum HeapID heapID);
-static u16 TrainerData_PartySpecies(SaveData *saveData, SaveData *starterSave, u16 trainerID, int slot, u16 species);
+static u16 TrainerData_PartySpecies(SaveData *saveData, SaveData *starterSave, u16 trainerID, u8 trainerClass, int slot, u16 species, u8 level);
 
 void Trainer_Encounter(FieldBattleDTO *dto, const SaveData *saveData, enum HeapID heapID)
 {
@@ -187,9 +188,11 @@ u8 TrainerClass_Gender(int trclass)
 // randomizedStarters: the rival's and counterpart's starter lines follow the player's mapping.
 // shuffledGymLeaders: gym trainers take the hosted leader's type.
 // A remapped Pokemon keeps the level-up moves InitWith gave it; the stored moves belong to the original species.
-static u16 TrainerData_PartySpecies(SaveData *saveData, SaveData *starterSave, u16 trainerID, int slot, u16 species)
+// randomizedTrainers: last, so the rival's remapped starter line is already one of the save's starters and stays.
+static u16 TrainerData_PartySpecies(SaveData *saveData, SaveData *starterSave, u16 trainerID, u8 trainerClass, int slot, u16 species, u8 level)
 {
-    return StarterRandomizer_MapSpecies(starterSave, GymLeaderShuffle_GymTrainerSpecies(saveData, trainerID, slot, species));
+    u16 mapped = StarterRandomizer_MapSpecies(starterSave, GymLeaderShuffle_GymTrainerSpecies(saveData, trainerID, slot, species));
+    return TrainerRandomizer_MapSpecies(trainerID, trainerClass, mapped, level);
 }
 
 /**
@@ -237,16 +240,16 @@ static void TrainerData_BuildParty(FieldBattleDTO *dto, int battler, SaveData *s
             rnd = LCRNG_Next();
             rnd = rnd - rnd % 25 + trmon[i].nature;
             ivs = base->ivScale * MAX_IVS_SINGLE_STAT / MAX_IV_SCALE;
-            Pokemon_InitWith(mon, TrainerData_PartySpecies(saveData, starterSave, dto->trainerIDs[battler], i, species), base->level, ivs, TRUE, rnd, OTID_NOT_SHINY, 0);
+            Pokemon_InitWith(mon, TrainerData_PartySpecies(saveData, starterSave, dto->trainerIDs[battler], trainerClass, i, species, base->level), base->level, ivs, TRUE, rnd, OTID_NOT_SHINY, 0);
             Pokemon_SetValue(mon, MON_DATA_HELD_ITEM, &base->item);
-            if (TrainerData_PartySpecies(saveData, starterSave, dto->trainerIDs[battler], i, species) == species) {
+            if (TrainerData_PartySpecies(saveData, starterSave, dto->trainerIDs[battler], trainerClass, i, species, base->level) == species) {
                 Pokemon_SetValue(mon, MON_DATA_ABILITY, &trmon[i].ability);
             }
             Pokemon_SetValue(mon, MON_DATA_FORM, &form);
             for (j = 0; j < 6; j++) {
                 Pokemon_SetValue(mon, MON_DATA_HP_EV + j, &trmon[i].evs[j]);
             }
-            for (j = 0; j < LEARNED_MOVES_MAX && TrainerData_PartySpecies(saveData, starterSave, dto->trainerIDs[battler], i, species) == species; j++) {
+            for (j = 0; j < LEARNED_MOVES_MAX && TrainerData_PartySpecies(saveData, starterSave, dto->trainerIDs[battler], trainerClass, i, species, base->level) == species; j++) {
                 Pokemon_SetMoveSlot(mon, base->moves[j], j);
             }
             Pokemon_SetArceusForm(mon);
@@ -273,7 +276,7 @@ static void TrainerData_BuildParty(FieldBattleDTO *dto, int battler, SaveData *s
             rnd = (rnd << 8) + genderMod;
             ivs = trmon[i].ivScale * MAX_IVS_SINGLE_STAT / MAX_IV_SCALE;
 
-            Pokemon_InitWith(mon, TrainerData_PartySpecies(saveData, starterSave, dto->trainerIDs[battler], i, species), trmon[i].level, ivs, TRUE, rnd, OTID_NOT_SHINY, 0);
+            Pokemon_InitWith(mon, TrainerData_PartySpecies(saveData, starterSave, dto->trainerIDs[battler], trainerClass, i, species, trmon[i].level), trmon[i].level, ivs, TRUE, rnd, OTID_NOT_SHINY, 0);
             Pokemon_SetBallSeal(trmon[i].cbSeal, mon, heapID);
             Pokemon_SetValue(mon, MON_DATA_FORM, &form);
             Party_AddPokemon(dto->parties[battler], mon);
@@ -298,9 +301,9 @@ static void TrainerData_BuildParty(FieldBattleDTO *dto, int battler, SaveData *s
             rnd = (rnd << 8) + genderMod;
             ivs = trmon[i].ivScale * MAX_IVS_SINGLE_STAT / MAX_IV_SCALE;
 
-            Pokemon_InitWith(mon, TrainerData_PartySpecies(saveData, starterSave, dto->trainerIDs[battler], i, species), trmon[i].level, ivs, TRUE, rnd, OTID_NOT_SHINY, 0);
+            Pokemon_InitWith(mon, TrainerData_PartySpecies(saveData, starterSave, dto->trainerIDs[battler], trainerClass, i, species, trmon[i].level), trmon[i].level, ivs, TRUE, rnd, OTID_NOT_SHINY, 0);
 
-            for (j = 0; j < 4 && TrainerData_PartySpecies(saveData, starterSave, dto->trainerIDs[battler], i, species) == species; j++) {
+            for (j = 0; j < 4 && TrainerData_PartySpecies(saveData, starterSave, dto->trainerIDs[battler], trainerClass, i, species, trmon[i].level) == species; j++) {
                 Pokemon_SetMoveSlot(mon, trmon[i].moves[j], j);
             }
 
@@ -328,7 +331,7 @@ static void TrainerData_BuildParty(FieldBattleDTO *dto, int battler, SaveData *s
             rnd = (rnd << 8) + genderMod;
             ivs = trmon[i].ivScale * MAX_IVS_SINGLE_STAT / MAX_IV_SCALE;
 
-            Pokemon_InitWith(mon, TrainerData_PartySpecies(saveData, starterSave, dto->trainerIDs[battler], i, species), trmon[i].level, ivs, TRUE, rnd, OTID_NOT_SHINY, 0);
+            Pokemon_InitWith(mon, TrainerData_PartySpecies(saveData, starterSave, dto->trainerIDs[battler], trainerClass, i, species, trmon[i].level), trmon[i].level, ivs, TRUE, rnd, OTID_NOT_SHINY, 0);
             Pokemon_SetValue(mon, MON_DATA_HELD_ITEM, &trmon[i].item);
             Pokemon_SetBallSeal(trmon[i].cbSeal, mon, heapID);
             Pokemon_SetValue(mon, MON_DATA_FORM, &form);
@@ -354,10 +357,10 @@ static void TrainerData_BuildParty(FieldBattleDTO *dto, int battler, SaveData *s
             rnd = (rnd << 8) + genderMod;
             ivs = trmon[i].ivScale * MAX_IVS_SINGLE_STAT / MAX_IV_SCALE;
 
-            Pokemon_InitWith(mon, TrainerData_PartySpecies(saveData, starterSave, dto->trainerIDs[battler], i, species), trmon[i].level, ivs, TRUE, rnd, OTID_NOT_SHINY, 0);
+            Pokemon_InitWith(mon, TrainerData_PartySpecies(saveData, starterSave, dto->trainerIDs[battler], trainerClass, i, species, trmon[i].level), trmon[i].level, ivs, TRUE, rnd, OTID_NOT_SHINY, 0);
             Pokemon_SetValue(mon, MON_DATA_HELD_ITEM, &trmon[i].item);
 
-            for (j = 0; j < 4 && TrainerData_PartySpecies(saveData, starterSave, dto->trainerIDs[battler], i, species) == species; j++) {
+            for (j = 0; j < 4 && TrainerData_PartySpecies(saveData, starterSave, dto->trainerIDs[battler], trainerClass, i, species, trmon[i].level) == species; j++) {
                 Pokemon_SetMoveSlot(mon, trmon[i].moves[j], j);
             }
 

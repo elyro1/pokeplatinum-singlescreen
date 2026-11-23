@@ -375,10 +375,10 @@ u8 WildRandomizer_EarlyHMCoverage(u32 trainerID, const u16 *starters)
     return EarlyCoverage(CacheFor(trainerID, starters));
 }
 
-static BOOL CurrentSave(u32 *trainerID, u16 *starters)
+static BOOL CurrentSaveAlways(u32 *trainerID, u16 *starters, BOOL requireOption)
 {
     SaveData *saveData = SaveData_Ptr();
-    if (!GameplayConfig_Get()->randomizedWildEncounters || saveData == NULL) {
+    if ((requireOption && !GameplayConfig_Get()->randomizedWildEncounters) || saveData == NULL) {
         return FALSE;
     }
     *trainerID = TrainerInfo_ID(SaveData_GetTrainerInfo(saveData));
@@ -386,6 +386,18 @@ static BOOL CurrentSave(u32 *trainerID, u16 *starters)
         starters[i] = StarterRandomizer_MapSpecies(saveData, sSinnohStarters[i]);
     }
     return TRUE;
+}
+
+static BOOL CurrentSave(u32 *trainerID, u16 *starters)
+{
+    return CurrentSaveAlways(trainerID, starters, TRUE);
+}
+
+u16 WildRandomizer_MapSpeciesAlways(u16 species, u8 level)
+{
+    u32 trainerID;
+    u16 starters[WILD_RANDOMIZER_STARTER_SPECIES];
+    return CurrentSaveAlways(&trainerID, starters, FALSE) ? WildRandomizer_MapSpeciesForID(trainerID, starters, species, level) : species;
 }
 
 u16 WildRandomizer_MapSpecies(u16 species, u8 level)

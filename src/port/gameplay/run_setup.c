@@ -64,6 +64,7 @@ static const RowInfo sRows[ROW_COUNT] = {
     [ROW_WILD] = { RunSetup_Text_Wild, RunSetup_Text_WildDescription, 2, { RunSetup_Text_Normal, RunSetup_Text_Randomized } },
     [ROW_STARTERS] = { RunSetup_Text_Starters, RunSetup_Text_StartersDescription, 2, { RunSetup_Text_Normal, RunSetup_Text_Randomized } },
     [ROW_GYM_LEADERS] = { RunSetup_Text_GymLeaders, RunSetup_Text_GymLeadersDescription, 2, { RunSetup_Text_Normal, RunSetup_Text_Shuffled } },
+    [ROW_TRAINERS] = { RunSetup_Text_Trainers, RunSetup_Text_TrainersDescription, 2, { RunSetup_Text_Normal, RunSetup_Text_Randomized } },
     [ROW_LEVEL_CAP] = { RunSetup_Text_LevelCap, RunSetup_Text_LevelCapDescription, EXP_CAP_COUNT, { RunSetup_Text_CapNone, RunSetup_Text_CapHard, RunSetup_Text_CapSoft } },
     [ROW_MODE] = { RunSetup_Text_Mode, RunSetup_Text_ModeDescription, 2, { RunSetup_Text_Normal, RunSetup_Text_Nuzlocke } },
     [ROW_DUPES] = { RunSetup_Text_Dupes, RunSetup_Text_DupesDescription, 2, { RunSetup_Text_On, RunSetup_Text_Off } },
@@ -156,6 +157,7 @@ static void RunSetup_InitValues(RunSetup *setup)
     setup->values[ROW_WILD] = file->randomizedWildEncounters ? 1 : 0;
     setup->values[ROW_STARTERS] = file->randomizedStarters ? 1 : 0;
     setup->values[ROW_GYM_LEADERS] = file->shuffledGymLeaders ? 1 : 0;
+    setup->values[ROW_TRAINERS] = file->randomizedTrainers ? 1 : 0;
     setup->values[ROW_LEVEL_CAP] = file->expCap < EXP_CAP_COUNT ? file->expCap : EXP_CAP_NONE;
     setup->values[ROW_MODE] = 0;
     setup->values[ROW_DUPES] = 0; // On

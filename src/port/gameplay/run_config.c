@@ -40,6 +40,7 @@ void RunSetup_BuildConfig(const u8 *values, RunConfig *run)
     gameplay.randomizedWildEncounters = values[ROW_WILD] != 0;
     gameplay.randomizedStarters = values[ROW_STARTERS] != 0;
     gameplay.shuffledGymLeaders = values[ROW_GYM_LEADERS] != 0;
+    gameplay.randomizedTrainers = values[ROW_TRAINERS] != 0;
     gameplay.expCap = values[ROW_LEVEL_CAP];
     RunConfig_Init(run, &gameplay);
     run->nuzlocke.enabled = values[ROW_MODE] != 0;

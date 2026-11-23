@@ -202,6 +202,17 @@
     {
       "id": "Nuzlocke_Text_PoketchRunFailed",
       "en_US": "NUZLOCKE FAILED"
+    },
+    {
+      "id": "RunSetup_Text_Trainers",
+      "en_US": "Trainers"
+    },
+    {
+      "id": "RunSetup_Text_TrainersDescription",
+      "en_US": [
+        "Trainers’ Pokémon follow the wild\n",
+        "mapping. Leaders and Elite 4 stay."
+      ]
     }
   ]
 }

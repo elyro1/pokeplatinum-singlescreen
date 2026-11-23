@@ -10,6 +10,7 @@ enum RunSetupRow {
     ROW_WILD,
     ROW_STARTERS,
     ROW_GYM_LEADERS,
+    ROW_TRAINERS,
     ROW_LEVEL_CAP,
     ROW_MODE,
     ROW_DUPES,

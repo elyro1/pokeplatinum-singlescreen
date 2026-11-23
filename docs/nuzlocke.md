@@ -12,6 +12,7 @@ button begins, B goes back to the main menu.
 | Wild Pokémon | Normal / Randomized | `randomizedWildEncounters` |
 | Starters | Normal / Randomized | `randomizedStarters` |
 | Gym Leaders | Normal / Shuffled | `shuffledGymLeaders` |
+| Trainers | Normal / Randomized | `randomizedTrainers` |
 | Level cap | None / Hard / Soft | `expCap` |
 | Mode | Normal / Nuzlocke | The rules below |
 | Dupes clause | On / Off | Only shown for a Nuzlocke |

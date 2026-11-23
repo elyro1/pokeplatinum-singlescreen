@@ -128,6 +128,7 @@ static const ConfigField sConfigFields[] = {
     FIELD(disableOverworldPoisonDamage, CONFIG_BOOL, 1, NULL, "Disable walking poison damage", "Progression & prices"),
     FIELD(randomizedStarters, CONFIG_BOOL, 1, "The grass, fire and water starters each come from Gen 1-4, fixed per save. Barry's and Lucas/Dawn's starters follow.", "Randomized starters", "Encounters & events"),
     FIELD(shuffledGymLeaders, CONFIG_BOOL, 1, "Each gym hosts a different leader, fixed per save, with a team for your badge count. The gym trainers take that leader's type.", "Shuffled gym leaders", "Battle rules"),
+    FIELD(randomizedTrainers, CONFIG_BOOL, 1, "Trainers' Pokemon become the same replacement species as wild ones, fit to their level, fixed per save. Gym leaders, the Elite Four, Cynthia and the Battle Frontier are unchanged. Rival starters follow the starter setting.", "Randomized trainers", "Battle rules"),
     FIELD(randomizedWildEncounters, CONFIG_BOOL, 1, "Every wild, static and gift Pokemon becomes a Gen 1-4 species of similar strength, fixed per save. Legendaries stay. An early route always has learners for the story HMs. The Pokedex shows the National Dex.", "Randomized wild Pokemon", "Encounters & events"),
     FIELD(tradeEvolutionLevel, CONFIG_U8, 100, "Trade evolutions without an item also happen on level-up from this level. 0 = off.", "Trade evolution level", "Evolution & eggs"),
     FIELD(shinyRolls, CONFIG_U16, 100, "Each roll has a 1 in 8192 chance. 1 = original odds.", "Shiny rolls", "Encounters & events"),
