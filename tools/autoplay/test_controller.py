@@ -373,7 +373,7 @@ class ControllerTests(unittest.TestCase):
             configs = {
                 'sim_config.ini': b'[General]\r\nInternalResolutionScale=2\r\n',
                 'sim_config_prj.ini': b'[General]\nBW2BattleVisuals=true\nBattlePacing=Turbo\n',
-                'gameplay_config.ini': b'[Gameplay]\ninfiniteTMs=true\n',
+                'save1.bin.run.ini': b'[Gameplay]\ninfiniteTMs=true\n',
             }
             for name in configs:
                 (source / name).write_text('player settings')
@@ -395,13 +395,13 @@ class ControllerTests(unittest.TestCase):
             self.assertEqual((custom / 'sim_config.ini').read_bytes(),
                              (default / 'sim_config.ini').read_bytes())
             self.assertIn('BattlePacing=Smooth', (default / 'sim_config_prj.ini').read_text())
-            self.assertFalse((custom / 'gameplay_config.ini').exists())
-            self.assertFalse((default / 'gameplay_config.ini').exists())
+            self.assertFalse((custom / 'save1.bin.run.ini').exists())
+            self.assertFalse((default / 'save1.bin.run.ini').exists())
 
     def test_unreadable_custom_config_fails_before_creating_output(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            for option in ('--sim-config', '--project-config', '--gameplay-config'):
+            for option in ('--sim-config', '--project-config'):
                 for path in (root / 'missing.ini', root):
                     with self.subTest(option=option, path=path):
                         output = root / 'output'
@@ -412,6 +412,22 @@ class ControllerTests(unittest.TestCase):
                         self.assertEqual(result.returncode, 2)
                         self.assertIn(f'{option}:', result.stderr)
                         self.assertFalse(output.exists())
+
+    def test_run_file_needs_a_checkpoint(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            output, rules = root / 'output', root / 'rules.ini'
+            rules.write_text('[Gameplay]\ninfiniteTMs=true\n')
+            command = [sys.executable, str(Path(__file__).with_name('first_gym.py')), '--output', str(output)]
+            for argv, message in (
+                    (['--run-file', str(rules)], '--run-file needs --checkpoint'),
+                    (['--run-file', str(root / 'missing.ini'), '--checkpoint', str(root / 'save.bin'),
+                      '--start-after', 'starter'], '--run-file:')):
+                with self.subTest(argv=argv):
+                    result = subprocess.run(command + argv, capture_output=True, text=True)
+                    self.assertEqual(result.returncode, 2)
+                    self.assertIn(message, result.stderr)
+                    self.assertFalse(output.exists())
 
 
 if __name__ == '__main__':

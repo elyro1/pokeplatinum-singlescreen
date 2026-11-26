@@ -31,7 +31,7 @@ Press **Tab** for settings.
 - **Three save slots:** pick one from the main menu
 - **Pokétch in the in-game menu:** once you have it, switch apps with L/R, leave with B or X
 - **Better graphics:** richer day/night lighting, improved model lighting, regional haze, smooth 3D edges, post-processing, soft character shadows
-- **[Gameplay config](docs/gameplay_config.md):** independent gameplay overrides, so you can play how you want
+- **[Gameplay config](docs/gameplay_config.md):** independent gameplay rules for each save, so you can play how you want
 - **[New-game setup and Nuzlocke](docs/nuzlocke.md):** pick each save's rules at New Game, including a Nuzlocke mode
 
 Visual upgrades are **on by default**. Toggle them under **Tab → Graphics** ([graphics notes](docs/visual_upgrades.md)).
@@ -78,7 +78,7 @@ Out of the box: one screen, 60 FPS, Smooth battle pacing, Fast text, Fast HP/EXP
 | **Graphics** | Internal resolution, VSync, frame cap, lighting, atmosphere, shadows, water, weather, bloom |
 | **Speed & text** | Fast-forward speed, fast wild intros (BW2), battle pacing, text speed, HP/EXP bar speed, low-HP beep toggle, Improved Pokétch, single-screen bag |
 | **Controls** | Keyboard and controller mappings, directions, deadzone, PC shortcuts |
-| **Gameplay** | All gameplay overrides |
+| **Gameplay** | The loaded save's gameplay rules |
 | **Cheats & tools** | Cheats, Pokétch unlocks, Pokémon/item creation, map jumping |
 | **Multiplayer** | Host/connect settings, player info |
 | **Developer** | 30/60 FPS, screen layout and swap, frame/GPU timings, lighting previews, assertions, build info, ImGui demo |
@@ -104,8 +104,8 @@ Works with both Platinum and BW2 visuals. More in [battle speed settings](docs/b
 
 **Gameplay page** has evolution/eggs, encounters/events, progression/prices, moves/tutors, and battle rules.
 
-- Changes save automatically; restart the game to apply them.
-- **Classic Platinum** and **Single-screen mod** presets replace every option at once.
+- It edits the loaded save's rules. Changes apply at once and are kept when you save the game.
+- Randomizers are chosen at New Game, as are Nuzlocke mode and the choice between **Single-screen mod** and **Classic Platinum** rules.
 - More in [gameplay configuration](docs/gameplay_config.md).
 
 **Cheats & tools:** creation and travel need normal overworld control.
@@ -144,7 +144,7 @@ Works with both Platinum and BW2 visuals. More in [battle speed settings](docs/b
 - PC settings save automatically to `sim_config.ini` and `sim_config_prj.ini`.
 - The `[Interface]` section of `sim_config.ini` stores `MenuScalePercent` (0 = Auto) and `PauseWhileOpen`.
 - Files without those values get Auto and no automatic pause.
-- Gameplay overrides save automatically to `gameplay_config.ini` and load from it at startup.
+- Gameplay rules are stored per save, in a run file next to it (`save1.bin.run.ini`). Copy it along with the save.
 - Settings the game can't use (wrong section, misspelled, invalid value) are reported as `[config]` lines on the console.
   `main --print-config` lists every effective setting and where it came from; see [configuration](docs/environment_variables.md).
 

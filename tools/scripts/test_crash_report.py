@@ -17,7 +17,7 @@ import tempfile
 import time
 
 ROOT = Path(__file__).resolve().parents[2]
-COPIED = ('main', 'sim_config.ini', 'sim_config_prj.ini', 'gameplay_config.ini', 'imgui.ini')
+COPIED = ('main', 'sim_config.ini', 'sim_config_prj.ini', 'imgui.ini')
 # Files the game writes; never link them back into the real game folder
 SKIPPED = re.compile(r'(save|log|DbgLog|autosave|profile|field_lights)', re.IGNORECASE)
 

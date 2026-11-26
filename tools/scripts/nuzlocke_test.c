@@ -75,7 +75,7 @@ static void TestRoundTrip(void)
     assert(NuzlockeRun_AreaState(&parsed.nuzlocke, 20, &species) == RUN_AREA_CAUGHT && species == 399);
     assert(NuzlockeRun_AreaState(&parsed.nuzlocke, 21, NULL) == RUN_AREA_OPEN);
     assert(parsed.nuzlocke.deadCount == 1 && NuzlockeRun_FindDead(&parsed.nuzlocke, 10, 11, NULL));
-    // A malformed line (no '=') rejects the whole file, as gameplay_config.ini does.
+    // A malformed line (no '=') rejects the whole file.
     assert(!RunConfig_Parse("[Nuzlocke]\nenabled\n", &parsed));
 }
 
@@ -187,12 +187,14 @@ static void TestSetup(void)
     RunSetup_BuildConfig(values, &run);
     assert(!run.nuzlocke.enabled && !run.nuzlocke.dupes);
 
-    // Current settings: the ini's values, then the rows.
-    GameplayConfig *file = (GameplayConfig *)GameplayConfig_GetFile();
-    file->catchRateMultiplier = 7;
-    values[ROW_RULES] = RULES_CURRENT;
+    // Single-screen is the built-in defaults.
+    values[ROW_RULES] = RULES_SINGLE_SCREEN;
     RunSetup_BuildConfig(values, &run);
-    assert(run.gameplay.catchRateMultiplier == 7 && run.gameplay.randomizedWildEncounters);
+    GameplayConfig_LoadDefaults(&expected);
+    expected.randomizedWildEncounters = TRUE;
+    expected.shuffledGymLeaders = TRUE;
+    expected.expCap = EXP_CAP_HARD;
+    assert(SameGameplay(&run.gameplay, &expected));
 }
 
 static void TestSession(void)
@@ -232,32 +234,77 @@ static void TestSession(void)
     assert(RunConfig_MoveSidecar("autosave/missing.bin", "autosave/other.bak")); // Nothing to move
     RunConfig_RemoveSidecar("autosave/backup.bak");
 
-    // Back at the menu: the ini rules, and no writes.
+    // Back at the menu: the built-in rules, and no writes.
     RunConfig_EndSession();
-    assert(!RunConfig_IsActive() && GameplayConfig_Get() == GameplayConfig_GetFile());
+    GameplayConfig defaults;
+    GameplayConfig_LoadDefaults(&defaults);
+    assert(!RunConfig_IsActive() && SameGameplay(GameplayConfig_Get(), &defaults));
     RunConfig_OnSaveWritten("save1.bin");
     assert(RunConfig_ReadForSave("save1.bin", &loaded) && !loaded.nuzlocke.ballsObtained);
 
-    // Continuing loads it; a save without one runs on the ini and drops a stale file on its next save.
+    // Continuing loads it. Changes (the Tab menu) apply at once and are written with the next save.
     assert(RunConfig_LoadForSave("save1.bin") && GameplayConfig_Get()->catchRateMultiplier == 9);
+    assert(GameplayConfig_Get() == &RunConfig_Get()->gameplay && !RunConfig_IsReadOnly());
+    GameplayConfig_Get()->catchRateMultiplier = 3;
+    assert(RunConfig_ReadForSave("save1.bin", &loaded) && loaded.gameplay.catchRateMultiplier == 9);
+    RunConfig_OnSaveWritten("save1.bin");
+    assert(RunConfig_ReadForSave("save1.bin", &loaded) && loaded.gameplay.catchRateMultiplier == 3 && loaded.nuzlocke.enabled);
+
+    // A save without a run file starts on the built-in rules and gets one with its next save.
     remove("save3.bin.run.ini");
-    assert(!RunConfig_LoadForSave("save3.bin") && GameplayConfig_Get() == GameplayConfig_GetFile());
-    WriteAll("save3.bin.run.ini", "[Nuzlocke]\nenabled=true\n");
-    RunConfig_OnSaveWritten("save3.bin");
+    assert(!RunConfig_LoadForSave("save3.bin"));
+    assert(RunConfig_IsActive() && !RunConfig_IsReadOnly() && SameGameplay(GameplayConfig_Get(), &defaults));
+    assert(!RunConfig_Get()->nuzlocke.enabled && RunConfig_Get()->nuzlocke.deadCount == 0);
     assert(access("save3.bin.run.ini", F_OK) != 0);
-    // An unreadable run file is never overwritten by the session that couldn't read it.
+    GameplayConfig_Get()->freeMoveTutors = TRUE;
+    RunConfig_OnSaveWritten("save3.bin");
+    assert(RunConfig_ReadForSave("save3.bin", &loaded) && loaded.gameplay.freeMoveTutors && !loaded.nuzlocke.enabled);
+    // The rules of the previous session don't carry over.
+    remove("save4.bin.run.ini");
+    assert(!RunConfig_LoadForSave("save4.bin") && !GameplayConfig_Get()->freeMoveTutors);
+
+    // A save from before run files takes the old game-wide ini's rules once; missing keys stay default.
+    remove("save5.bin.run.ini");
+    WriteAll(RUN_CONFIG_LEGACY_GAMEPLAY_PATH, "[Gameplay]\nrandomizedWildEncounters=true\nshinyRolls=1\n");
+    assert(!RunConfig_LoadForSave("save5.bin") && !RunConfig_IsReadOnly());
+    assert(GameplayConfig_Get()->randomizedWildEncounters && GameplayConfig_Get()->shinyRolls == 1);
+    assert(GameplayConfig_Get()->catchRateMultiplier == defaults.catchRateMultiplier);
+    RunConfig_OnSaveWritten("save5.bin");
+    WriteAll(RUN_CONFIG_LEGACY_GAMEPLAY_PATH, "[Gameplay]\nrandomizedWildEncounters=false\n");
+    assert(RunConfig_LoadForSave("save5.bin") && GameplayConfig_Get()->randomizedWildEncounters);
+    // A save with an unreadable run file doesn't take them, nor does a broken ini.
+    WriteAll(RUN_CONFIG_LEGACY_GAMEPLAY_PATH, "[Gameplay]\nfreeMoveTutors=true\n");
+    WriteAll("save5.bin.run.ini", "[Nuzlocke]\nbroken\n");
+    assert(!RunConfig_LoadForSave("save5.bin") && SameGameplay(GameplayConfig_Get(), &defaults));
+    remove("save5.bin.run.ini");
+    WriteAll(RUN_CONFIG_LEGACY_GAMEPLAY_PATH, "[Gameplay]\nbroken\n");
+    assert(!RunConfig_LoadForSave("save5.bin") && SameGameplay(GameplayConfig_Get(), &defaults));
+    remove(RUN_CONFIG_LEGACY_GAMEPLAY_PATH);
+
+    // An unreadable run file is never overwritten by the session that couldn't read it, by an
+    // autosave copy either.
     WriteAll("save3.bin.run.ini", "[Nuzlocke]\nbroken\n");
     assert(!RunConfig_LoadForSave("save3.bin"));
+    assert(RunConfig_IsActive() && RunConfig_IsReadOnly() && SameGameplay(GameplayConfig_Get(), &defaults));
     RunConfig_OnSaveWritten("save3.bin");
     assert(strcmp(ReadAll("save3.bin.run.ini"), "[Nuzlocke]\nbroken\n") == 0);
+    remove("autosave/tmp.bin.run.ini");
+    RunConfig_SetSaveAlias("autosave/tmp.bin");
+    RunConfig_OnSaveWritten("autosave/tmp.bin");
+    RunConfig_SetSaveAlias(NULL);
+    assert(access("autosave/tmp.bin.run.ini", F_OK) != 0);
+
+    // A new game replaces it.
+    RunConfig_Begin(&run, "save3.bin");
+    assert(!RunConfig_IsReadOnly());
+    RunConfig_OnSaveWritten("save3.bin");
+    assert(RunConfig_ReadForSave("save3.bin", &loaded) && loaded.gameplay.catchRateMultiplier == 9);
     RunConfig_EndSession();
 }
 
 int main(void)
 {
-    GameplayConfig defaults;
-    GameplayConfig_LoadDefaults(&defaults);
-    *(GameplayConfig *)GameplayConfig_GetFile() = defaults;
+    GameplayConfig_Init();
     TestRoundTrip();
     TestBattleResults();
     TestDupes();

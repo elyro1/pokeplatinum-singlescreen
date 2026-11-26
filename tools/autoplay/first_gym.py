@@ -584,16 +584,23 @@ def main(controller_class=Controller):
     parser.add_argument('--visible', action='store_true')
     parser.add_argument('--sim-config', type=Path, help='TAB display settings INI to copy into the isolated runtime')
     parser.add_argument('--project-config', type=Path, help='TAB project settings INI (battle view, speed, etc.) to copy into the isolated runtime')
-    parser.add_argument('--gameplay-config', type=Path, help='TAB gameplay rules INI to copy into the isolated runtime')
+    parser.add_argument('--run-file', type=Path, help="gameplay rules for a --checkpoint run, as a save's run file "
+                        '(default: the one next to the checkpoint, if any)')
     parser.add_argument('--checkpoint', type=Path, help='ordinary saved checkpoint for a focused diagnostic run')
     parser.add_argument('--start-after', choices=controller_class.checkpoints, help='chapter completed by the checkpoint')
     args = parser.parse_args()
     if bool(args.checkpoint) != bool(args.start_after):
         parser.error('--checkpoint and --start-after must be used together')
+    if args.run_file and not args.checkpoint:
+        parser.error('--run-file needs --checkpoint: a new game takes its rules from the setup screen')
+    if args.checkpoint and not args.run_file:
+        sidecar = args.checkpoint.with_name(args.checkpoint.name + '.run.ini')
+        if sidecar.is_file():
+            args.run_file = sidecar
     configs, config_sources = {}, {}
     for option, name in (('sim_config', 'sim_config.ini'),
                          ('project_config', 'sim_config_prj.ini'),
-                         ('gameplay_config', 'gameplay_config.ini')):
+                         ('run_file', 'save1.bin.run.ini')):
         path = getattr(args, option)
         if path is not None:
             try:
@@ -674,6 +681,9 @@ def main(controller_class=Controller):
                     if not checkpoint.exists() or checkpoint.stat().st_size < 100000:
                         raise StoryFailure('save dialogue completed without a valid save file')
                     shutil.copy2(checkpoint, output / f'checkpoint-{controller.checkpoint}.bin')
+                    run_file = runtime / 'save1.bin.run.ini'
+                    if run_file.exists():
+                        shutil.copy2(run_file, output / f'checkpoint-{controller.checkpoint}.bin.run.ini')
                     if controller.checkpoint == controller.final_checkpoint and (runtime / 'story-test.ppm').exists():
                         shutil.copy2(runtime / 'story-test.ppm', output / f'{controller.final_checkpoint}.ppm')
                     saved_checkpoint = controller.checkpoint

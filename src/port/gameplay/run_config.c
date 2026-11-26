@@ -14,6 +14,7 @@
 
 static RunConfig sRun;
 static BOOL sActive; // sRun holds the session's run settings
+static BOOL sReadOnly; // The save's sidecar couldn't be read
 static char *sOwner; // The save the session belongs to; NULL at the main menu
 static char *sAlias;
 
@@ -27,14 +28,12 @@ void RunSetup_BuildConfig(const u8 *values, RunConfig *run)
 {
     GameplayConfig gameplay;
     switch (values[ROW_RULES]) {
-    case RULES_SINGLE_SCREEN:
-        GameplayConfig_LoadPreset(&gameplay, GAMEPLAY_PRESET_SINGLE_SCREEN_MOD);
-        break;
     case RULES_CLASSIC:
         GameplayConfig_LoadPreset(&gameplay, GAMEPLAY_PRESET_CLASSIC);
         break;
     default:
-        gameplay = *GameplayConfig_GetFile();
+        // The Single-screen mod preset plus any defaults a ROM hack set in code.
+        GameplayConfig_LoadDefaults(&gameplay);
         break;
     }
     gameplay.randomizedWildEncounters = values[ROW_WILD] != 0;
@@ -247,7 +246,7 @@ BOOL RunConfig_Parse(const char *text, RunConfig *run)
 {
     RunConfig parsed;
     memset(&parsed, 0, sizeof(parsed));
-    // [Gameplay] reads like gameplay_config.ini: options a newer game added keep their defaults.
+    // Options a newer game added are missing from older run files and keep the built-in values.
     if (text == NULL || !GameplayConfig_ParseText(text, &parsed.gameplay)) {
         return FALSE;
     }
@@ -261,7 +260,7 @@ BOOL RunConfig_Parse(const char *text, RunConfig *run)
 void RunConfig_Write(SIM_ConfigText *text, const RunConfig *run)
 {
     const NuzlockeRun *nuzlocke = &run->nuzlocke;
-    SIM_ConfigText_Printf(text, "; Run settings of the save next to this file, chosen at New Game.\n"
+    SIM_ConfigText_Printf(text, "; Run settings of the save next to this file: gameplay rules and Nuzlocke progress.\n"
                                 "; The game rewrites this file whenever it saves; keep it with the save when copying.\n\n");
     GameplayConfig_WriteText(text, &run->gameplay);
     SIM_ConfigText_Printf(text, "\n[Nuzlocke]\nenabled=%s\ndupes=%s\nstate=%s\nballsObtained=%s\n",
@@ -358,23 +357,51 @@ static void RunConfig_SetOwner(const char *savePath)
     }
 }
 
+// Older versions kept one game-wide gameplay_config.ini. A save from then has no run file, so it
+// takes those rules once; its next save writes them to its run file and the ini isn't read again.
+static void RunConfig_ImportLegacyRules(GameplayConfig *gameplay)
+{
+    char *text = RunConfig_ReadText(RUN_CONFIG_LEGACY_GAMEPLAY_PATH);
+    if (text == NULL) {
+        return;
+    }
+    if (GameplayConfig_ParseText(text, gameplay)) {
+        GameplayConfig_CheckText(RUN_CONFIG_LEGACY_GAMEPLAY_PATH, text);
+        fprintf(stderr, "[run] save has no run file; using the rules from %s\n", RUN_CONFIG_LEGACY_GAMEPLAY_PATH);
+    } else {
+        fprintf(stderr, "[run] save has no run file and %s can't be read; using the default rules\n", RUN_CONFIG_LEGACY_GAMEPLAY_PATH);
+    }
+    free(text);
+}
+
 BOOL RunConfig_LoadForSave(const char *savePath)
 {
     RunConfig_SetOwner(savePath);
-    sActive = RunConfig_ReadForSave(savePath, &sRun);
-    if (!sActive) {
-        char *path = RunConfig_SidecarAlloc(savePath);
+    char *path = RunConfig_SidecarAlloc(savePath);
+    char *text = path != NULL ? RunConfig_ReadText(path) : NULL;
+    BOOL read = text != NULL && RunConfig_Parse(text, &sRun);
+    sReadOnly = FALSE;
+    if (read) {
+        GameplayConfig_CheckText(path, text);
+    } else {
+        GameplayConfig defaults;
+        GameplayConfig_LoadDefaults(&defaults);
         FILE *probe = path != NULL ? fopen(path, "rb") : NULL;
         if (probe != NULL) {
             // Keep the session from overwriting a file it couldn't read.
             fclose(probe);
-            fprintf(stderr, "[run] %s can't be read; this session uses gameplay_config.ini and won't touch it\n", path);
-            RunConfig_SetOwner(NULL);
+            fprintf(stderr, "[run] %s can't be read; this session plays the default rules and won't touch it\n", path);
+            sReadOnly = TRUE;
+        } else {
+            RunConfig_ImportLegacyRules(&defaults);
         }
-        free(path);
+        RunConfig_Init(&sRun, &defaults);
     }
-    GameplayConfig_SetActive(sActive ? &sRun.gameplay : NULL);
-    return sActive;
+    free(text);
+    free(path);
+    sActive = TRUE;
+    GameplayConfig_SetActive(&sRun.gameplay);
+    return read;
 }
 
 void RunConfig_Begin(const RunConfig *run, const char *savePath)
@@ -382,6 +409,7 @@ void RunConfig_Begin(const RunConfig *run, const char *savePath)
     RunConfig_SetOwner(savePath);
     sRun = *run;
     sActive = TRUE;
+    sReadOnly = FALSE;
     GameplayConfig_SetActive(&sRun.gameplay);
 }
 
@@ -389,12 +417,18 @@ void RunConfig_EndSession(void)
 {
     RunConfig_SetOwner(NULL);
     sActive = FALSE;
+    sReadOnly = FALSE;
     GameplayConfig_SetActive(NULL);
 }
 
 BOOL RunConfig_IsActive(void)
 {
     return sActive;
+}
+
+BOOL RunConfig_IsReadOnly(void)
+{
+    return sReadOnly;
 }
 
 RunConfig *RunConfig_Get(void)
@@ -451,19 +485,15 @@ static BOOL RunConfig_WriteFile(const char *path, const RunConfig *run)
 
 void RunConfig_OnSaveWritten(const char *savePath)
 {
-    if (savePath == NULL || ((sOwner == NULL || strcmp(savePath, sOwner) != 0) && (sAlias == NULL || strcmp(savePath, sAlias) != 0))) {
+    if (!sActive || sReadOnly || savePath == NULL
+        || ((sOwner == NULL || strcmp(savePath, sOwner) != 0) && (sAlias == NULL || strcmp(savePath, sAlias) != 0))) {
         return;
     }
-    if (sActive) {
-        char *path = RunConfig_SidecarAlloc(savePath);
-        if (path != NULL) {
-            RunConfig_WriteFile(path, &sRun);
-        }
-        free(path);
-    } else {
-        // A new game without run settings over an old run's save.
-        RunConfig_RemoveSidecar(savePath);
+    char *path = RunConfig_SidecarAlloc(savePath);
+    if (path != NULL) {
+        RunConfig_WriteFile(path, &sRun);
     }
+    free(path);
 }
 
 BOOL RunConfig_MoveSidecar(const char *fromSavePath, const char *toSavePath)

@@ -13,7 +13,6 @@
 #include "field/field_system.h"
 #include "port/config/config_report.h"
 #include "port/debug/debug_field.h"
-#include "port/gameplay/gameplay_config.h"
 
 #include "location.h"
 #include "player_avatar.h"
@@ -122,7 +121,6 @@ void CrashContext_Init(void)
     ParseDebugCrash();
     SIM_Crash_SetContextWriter(WriteContext);
     SIM_Log_WatchConfigFile("sim_config_prj.ini");
-    SIM_Log_WatchConfigFile(GAMEPLAY_CONFIG_FILE_PATH);
     SIM_Log_SetConfigPrinter(PrintConfig);
 }
 

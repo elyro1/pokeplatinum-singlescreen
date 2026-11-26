@@ -34,10 +34,6 @@
       "en_US": "Start"
     },
     {
-      "id": "RunSetup_Text_RulesCurrent",
-      "en_US": "Current settings"
-    },
-    {
       "id": "RunSetup_Text_RulesSingleScreen",
       "en_US": "Single-screen mod"
     },
@@ -84,8 +80,8 @@
     {
       "id": "RunSetup_Text_RulesDescription",
       "en_US": [
-        "The other gameplay rules. Current\n",
-        "settings: gameplay_config.ini."
+        "The other gameplay rules. Most\n",
+        "can be changed in the Tab menu."
       ]
     },
     {

@@ -1,42 +1,35 @@
 # Gameplay configuration
 
-The PC port creates `gameplay_config.ini` with its built-in defaults on first start, then reads gameplay overrides from it at startup. Existing files are preserved on startup. The built-in defaults are the **Single-screen mod** preset; the **Classic Platinum** preset restores original Platinum gameplay. You do not need to rebuild the game to change these settings.
+Gameplay rules belong to each save. They are chosen at New Game, edited in **Tab → Gameplay**, and kept in a run file next to the save (`save1.bin.run.ini` for `save1.bin`, see [nuzlocke.md](nuzlocke.md#run-files)). The `.sav` itself never holds them, so it stays DS-compatible. There is no game-wide gameplay config: a `gameplay_config.ini` left over from an older version is read only for saves that have no run file yet (see below) and is never changed.
+
+There are two sets of rules to start from:
+
+- **Single-screen mod** (the default): the mod's quality-of-life rules. The tables below list them.
+- **Classic Platinum**: the original rules. Every boolean option is off, there is no level cap, BP prices are unchanged, Rare Candy costs 48 BP, trade evolution is trade-only, and all multipliers and shiny rolls are 1.
+
+## New games
+
+The [new-game setup screen](nuzlocke.md#the-setup-screen) picks one of the two, plus the randomizers, the level cap and Nuzlocke mode. For other changes, start the game and edit them in the Tab menu.
+
+## Saves without a run file
+
+A save without a run file, such as one from an older version, an imported save or a copy made without its run file, plays with the **Single-screen mod** rules and Nuzlocke off. If a `gameplay_config.ini` from an older version is in the game folder, its `[Gameplay]` values replace those rules, so a run started under the old global config keeps its settings (options missing from the ini keep the Single-screen mod value). The next in-game save writes its run file, and from then on the save ignores the ini. Copy `save1.bin.run.ini` along with `save1.bin` to keep a save's rules and Nuzlocke progress.
+
+If a run file exists but can't be read (a line that isn't `[section]` or `key=value`, for example), the save plays with the same default rules, the Tab page is locked and says so, and the game leaves the file as it is. Nuzlocke mode and randomizers are off until the file is fixed.
 
 ## Edit through the TAB menu
 
-Open **Tab → Gameplay** to change all 31 options. The page groups them into evolution and eggs, encounters and events, progression and prices, moves and tutors, and battle rules. Options whose label doesn't say everything have a short explanation below it. Choice options use a drop-down; numeric options use sliders; hover one for its range, drag to adjust, or Ctrl+click to type an exact value.
+With a save loaded or a new game started, open **Tab → Gameplay** to see all 38 options. The page groups them into evolution and eggs, encounters and events, progression and prices, moves and tutors, and battle rules. Options whose label doesn't say everything have a short explanation below it. Choice options use a drop-down; numeric options use sliders; hover one for its range, drag to adjust, or Ctrl+click to type an exact value. At the title screen and on the setup screen no save is loaded, so the options are greyed out.
 
-Changes save to `gameplay_config.ini` immediately (a slider when you release it) and apply after you restart the game. The page shows a yellow reminder while the file differs from the running game.
+Changes apply at once, without a restart. They are written to the run file when the game saves, together with the save, so quitting without saving undoes them. This does not undo gameplay changes already saved, such as evolutions or removed egg cycles.
 
-Two presets at the top replace every option at once:
+The randomizers (`randomizedStarters`, `shuffledGymLeaders`, `randomizedTrainers` and `randomizedWildEncounters`) are chosen at New Game: the page shows them but can't change them. Nuzlocke mode and the dupes clause aren't on the page.
 
-- **Single-screen mod** (the built-in default): the mod's quality-of-life rules, the same values as `gameplay_config.example.ini`. The tables below list them.
-- **Classic Platinum**: the original rules. Every boolean option is off, there is no level cap, BP prices are unchanged, Rare Candy costs 48 BP, trade evolution is trade-only, and all multipliers and shiny rolls are 1.
+## Editing a run file
 
-The button for the preset that matches the current values is greyed out. If you changed options yourself, choosing a preset asks before replacing them. The presets stay visible while the options scroll.
+With the game closed, you can edit the `[Gameplay]` section of a run file in a text editor. This is the only way to change a randomizer on an existing save. The next time the save is loaded, the game reads the file; while a save is loaded, saving rewrites it and replaces outside edits.
 
-If another program changed the file since the page loaded it, or the file can't be parsed, saving stops, the page shows why, and **Reload file** reads it again.
-
-Saving updates known options while preserving comments, unknown options, unrelated sections, and line endings. It updates duplicate known keys consistently and adds missing options. If another program changes the file after it was loaded, saving stops and asks you to reload. A malformed file remains intact and must be repaired before editing through the menu. A failed save keeps the previous file.
-
-## Saves with their own rules
-
-New games choose their rules on a setup screen, and those rules are kept in a run file next to the save
-(`save1.bin.run.ini`). While such a save is loaded, its rules replace `gameplay_config.ini` and the Gameplay page shows
-"Locked by this save's run settings" with its options greyed out. Changes to the file then apply to saves without a run
-file and to the setup screen's **Current settings**. See [nuzlocke.md](nuzlocke.md).
-
-## Create and use a config
-
-1. Start the game once to generate `gameplay_config.ini` in the game's **working directory**, alongside `sim_config_prj.ini` and your saves. This is normally the game folder. If you launch from a terminal, it is the directory you launch from, which can differ from the executable's directory.
-2. Edit the generated file in a text editor. Keep the `[Gameplay]` section and spell option names exactly as shown.
-3. Restart the game to apply changes.
-
-The generated file includes comments explaining every option. If the working directory is not writable, the game still starts with its built-in defaults.
-
-You can also copy [`gameplay_config.example.ini`](../gameplay_config.example.ini) over the generated file. It holds the **Single-screen mod** preset, which is also the built-in default, so it mainly serves as a commented reference.
-
-A file only needs the options you want to change. For example, this partial file adds free move relearning and shard tutors to the defaults:
+To add a run file to a save that has none, load the save and save in game once. A file you write yourself only needs the options you want to change:
 
 ```ini
 [Gameplay]
@@ -44,27 +37,21 @@ freeMoveRelearning=true
 freeMoveTutors=true
 ```
 
-Every omitted option retains its built-in default. Delete or rename `gameplay_config.ini` and restart to regenerate it with built-in settings. This resets configuration, but does not undo gameplay changes already saved, such as evolutions or removed egg cycles.
+Every omitted option keeps its Single-screen value.
 
 ## Fixed defaults for ROM hacks
 
-Set your hack's defaults in `GameplayConfig_LoadDefaults`, after its call to the Single-screen mod preset, in [`src/port/gameplay/gameplay_config.c`](../src/port/gameplay/gameplay_config.c). In `GameplayConfig_Init` in the same file, comment out this single call and rebuild:
+Set your hack's defaults in `GameplayConfig_LoadDefaults`, after its call to the Single-screen mod preset, in [`src/port/gameplay/gameplay_config.c`](../src/port/gameplay/gameplay_config.c), and rebuild. These are the rules of the setup screen's **Single-screen mod** choice, of saves without a run file, and of options missing from a run file; the setup screen's randomizer and level cap rows start from them too. **Classic Platinum** ignores them.
 
-```c
-    // GameplayConfig_LoadFile();
-```
-
-The game then uses only your code defaults. It neither generates nor reads `gameplay_config.ini`, so even an existing or manually created file cannot override your settings. Leave `GameplayConfig_LoadDefaults(&sGameplayConfig);` enabled. The Gameplay page reports that file overrides are disabled and cannot edit the file in these builds.
-
-## File format and loading rules
+## Run file format
 
 - Use one `name=value` entry per line under `[Gameplay]`. Section and option names are case-sensitive.
 - Booleans accept `true`, `false`, `TRUE`, `FALSE`, `1`, or `0`. Mixed-case values such as `True` are ignored.
 - Numbers must be non-negative decimal integers within the option's range. Negative numbers, fractions, and values outside the range are ignored.
-- Use lines beginning with `;` for comments, as in the example.
-- Missing options retain defaults. Unknown options and other sections are ignored. Invalid values are ignored, leaving the current value for that option (normally its default). If an option is repeated, the last valid value wins.
-- A malformed INI file, such as a line with no `=`, causes **all overrides to be discarded**. An unreadable file or failure to create a missing file also uses all defaults.
-- Settings are read at startup, so saving the file during play requires a restart. Existing files are never automatically updated with new defaults or options.
+- Use lines beginning with `;` for comments. The game rewrites the file when it saves, which drops your comments.
+- Missing and invalid options keep their default. If an option is repeated, the last valid value wins.
+- Loading a save prints a `[config]` line for each `[Gameplay]` entry it ignores.
+- A line that isn't `[section]` or `key=value` makes the **whole file** unreadable (see above).
 
 ## Boolean options
 
@@ -90,7 +77,7 @@ Set an option to `true` to enable the described behavior. **Default** is the Sin
 | `regisWithoutEventRegigigas` | `true` | The Rock Peak, Iceberg and Iron Ruins statues no longer require an event (fateful encounter) Regigigas in the party, which breaks the loop with Snowpoint Temple's Regigigas needing all three Regis. The game must still be completed and each ruins' floor dots stepped on. |
 | `gbaSlotAllGames` | `true` | Acts as if a GBA game (Ruby, Sapphire, Emerald, FireRed or LeafGreen) were in the DS's GBA slot, a different one each day by the system date. Once you have the National Dex, that game's species fill grass slots 8 and 9 (4% each) at the retail rate, covering normal grass, the Great Marsh and its binoculars, and visible encounters. The route encounters Pokétch app shows them on a separate page titled with today's game. The Pal Park lobby gift lady hands out every game's gift regardless of the day (Crown, Tiara, then the Seafloor, Underground and Sky backdrops), one per visit, until you own them all. |
 | `raisedRareEncounterRates` | `true` | No encounter slot is below 4%. Grass slots become 13/13/10/10/10/10/5/5/6/6/6/6% (retail 20/20/10/10/10/10/5/5/4/4/1/1). Surf and the Old Rod become 57/30/5/4/4% (retail 60/30/5/4/1), the Good and Super Rods 37/40/15/4/4% (retail 40/40/15/4/1). Magnet Pull, Static and the Poké Radar are unaffected. |
-| `missingWildSpecies` | `true` | Adds the Pokémon Platinum has no wild encounter for, in slots whose species stays in the same table or is common elsewhere: Murkrow and Misdreavus in Eterna Forest at night (for Kricketot and Hoothoot), Trapinch on Route 206 by day (for Ponyta) and Stunky there at night (for Zubat), Stunky on Route 214 at night (for Zubat), Glameow on Route 218 by day (for Chatot), Skuntank on Route 221 by day (for Roselia), Purugly on Route 222 by day (for Chatot), Clamperl surfing on Route 223 (for one of the Mantyke slots), and Flygon and Vibrava on Route 228 (for one Dugtrio slot and one Diglett slot). The Pokétch route encounters app shows them; the Pokédex area map does not. Disabling it restores the retail tables. |
+| `missingWildSpecies` | `true` | Adds the Pokémon Platinum has no wild encounter for, in slots whose species stays in the same table or is common elsewhere: Murkrow and Misdreavus in Eterna Forest at night (for Kricketot and Hoothoot), Trapinch on Route 206 by day (for Ponyta) and Stunky there at night (for Zubat), Stunky on Route 214 at night (for Zubat), Glameow on Route 218 by day (for Chatot), Skuntank on Route 221 by day (for Roselia), Purugly on Route 222 by day (for Chatot), Clamperl surfing on Route 223 (for one of the Mantyke slots), and Flygon and Vibrava on Route 228 (for one Dugtrio slot and one Diglett slot). The Pokétch route encounters app shows them; the Pokédex area map does not. Applies from the next area you enter. Disabling it restores the retail tables. |
 | `feebasWaterStoneEvolution` | `true` | Feebas evolves with a Water Stone instead of leveling up with sufficient Beauty. Disabling it restores Beauty evolution and removes the Water Stone alternative. |
 | `levelCapExpBoost` | `false` | Only with a level cap (see below). Pokémon below the cap gain extra exp: +1/16 one level under it, +1/8 two levels under, +1/4, +1/2, and double exp five or more levels under. |
 | `rareCandyRespectsCap` | `true` | Only with a level cap. Rare Candy has no effect on a Pokémon at or above the cap ("It won't have any effect"); the candy isn't used up. |
@@ -98,10 +85,10 @@ Set an option to `true` to enable the described behavior. **Default** is the Sin
 | `bpShopLegendaries` | `true` | Adds the legendaries Platinum has no encounter for to the same menu: Mewtwo, Raikou, Entei, Suicune, Lugia, Ho-Oh, Latias, Latios, Kyogre, Groudon and Rayquaza, Lv. 50, 100 BP. |
 | `bpShopMythicals` | `true` | Adds Mew, Celebi, Jirachi, Deoxys and Manaphy, Lv. 50, 150 BP, marked as fateful encounters like event Pokémon. Darkrai, Shaymin and Arceus aren't sold. |
 | `disableOverworldPoisonDamage` | `false` | Skips walking poison damage and its visual/survival effects. Poison status and battle damage remain. |
-| `randomizedStarters` | `false` | Rowan's briefcase holds a grass, fire and water starter from Gen 1-4, each type picked separately (Bulbasaur/Chikorita/Treecko/Turtwig, Charmander/Cyndaquil/Torchic/Chimchar, Squirtle/Totodile/Mudkip/Piplup). The pick comes from the trainer ID, so a save always gets the same three. Barry's and Lucas's/Dawn's starter lines in every battle (and Dawn's/Lucas's Pokémon in the catching tutorial) become the matching lines with their level-up moves. Story events keyed to the starter (masks, dolls, rival teams) use the type slot. Toggling it mid-game changes the rival's teams but not your Pokémon; Gardenia's, Flint's and other trainers' Sinnoh starters stay. Amity Square still only admits the Sinnoh lines. |
-| `shuffledGymLeaders` | `false` | Each gym hosts a different leader: a shuffle of the eight, fixed per save by the trainer ID (a leader can stay home). The leader's overworld sprite, battle name, sprite and battle lines follow; the gym building, puzzle, badge, TM and pre- and post-battle dialogue stay the gym's. Every leader has eight teams, one per badge count (3-5 Pokémon, aces at Lv. 14/22/26/32/37/41/44/50, matching the level cap), built from their Platinum and Battleground Pokémon with level-up moves and no held items. Bag items and IVs follow the badge count, like the original leader of that gym. The gym trainers get the Pokémon of the matching trainers in the hosted leader's home gym, evolved or devolved to fit their levels (stone, trade and move evolutions from Lv. 40). Rematches at the Battleground and Volkner in the Fight Area are unchanged. Toggling it mid-game takes effect when you next enter the gym. |
+| `randomizedStarters` | `false` | Rowan's briefcase holds a grass, fire and water starter from Gen 1-4, each type picked separately (Bulbasaur/Chikorita/Treecko/Turtwig, Charmander/Cyndaquil/Torchic/Chimchar, Squirtle/Totodile/Mudkip/Piplup). The pick comes from the trainer ID, so a save always gets the same three. Barry's and Lucas's/Dawn's starter lines in every battle (and Dawn's/Lucas's Pokémon in the catching tutorial) become the matching lines with their level-up moves. Story events keyed to the starter (masks, dolls, rival teams) use the type slot. Turning it on for a game in progress (in the run file) changes the rival's teams but not your Pokémon; Gardenia's, Flint's and other trainers' Sinnoh starters stay. Amity Square still only admits the Sinnoh lines. |
+| `shuffledGymLeaders` | `false` | Each gym hosts a different leader: a shuffle of the eight, fixed per save by the trainer ID (a leader can stay home). The leader's overworld sprite, battle name, sprite and battle lines follow; the gym building, puzzle, badge, TM and pre- and post-battle dialogue stay the gym's. Every leader has eight teams, one per badge count (3-5 Pokémon, aces at Lv. 14/22/26/32/37/41/44/50, matching the level cap), built from their Platinum and Battleground Pokémon with level-up moves and no held items. Bag items and IVs follow the badge count, like the original leader of that gym. The gym trainers get the Pokémon of the matching trainers in the hosted leader's home gym, evolved or devolved to fit their levels (stone, trade and move evolutions from Lv. 40). Rematches at the Battleground and Volkner in the Fight Area are unchanged. Changed for a game in progress, it takes effect when you next enter the gym. |
 | `randomizedTrainers` | `false` | Trainers' Pokémon become the species the wild option maps them to (the same per-save permutation, so a trainer's Starly is your wild Starly's replacement), evolved or devolved to fit each Pokémon's level. Works without `randomizedWildEncounters`. Gym leaders (including shuffled ones), the Elite Four, Cynthia, Iris, the Tower Tycoon and the Battle Frontier are unchanged. Gym trainers keep the gym shuffle's species while `shuffledGymLeaders` is on. Replaced Pokémon get default level-up moves and abilities and keep their held items. The save's three starter lines are outside the mapping, so the rival's starter follows `randomizedStarters` only. |
-| `randomizedWildEncounters` | `false` | Every Gen 1-4 species stands for another one with a base stat total within about 15% (widened when none is left), fixed per save by the trainer ID. It applies to grass (all times of day), swarms, the Poké Radar, the GBA slots, surfing, all rods, Feebas tiles, honey trees, the Great Marsh, the Trophy Garden, Drifloon, Rotom and Spiritomb, the Eevee, Porygon and fossil gifts, and the Togepi and Riolu eggs (which hatch the base form). Each replacement is evolved or devolved to fit the slot's level (friendship evolutions from Lv. 35, stones, trades and items from Lv. 40). Legendaries, mythicals, Unown and your three starter lines keep their own species. One of the common grass slots on Routes 201-204, Oreburgh Gate and Lake Verity always offers a Pokémon whose line learns Cut, Surf, Strength, Rock Smash, Waterfall and Rock Climb between them. The Pokédex shows the National Dex from the start and its area maps follow the mapping (a replacement evolved or devolved to fit a level is listed under the species it was rolled as). Rowan's National Dex check counts as passed after the Hall of Fame. Scripted text and overworld sprites (Drifloon, the gift NPCs' lines) still name the original Pokémon. Toggling it mid-game takes effect when you next enter a zone. |
+| `randomizedWildEncounters` | `false` | Every Gen 1-4 species stands for another one with a base stat total within about 15% (widened when none is left), fixed per save by the trainer ID. It applies to grass (all times of day), swarms, the Poké Radar, the GBA slots, surfing, all rods, Feebas tiles, honey trees, the Great Marsh, the Trophy Garden, Drifloon, Rotom and Spiritomb, the Eevee, Porygon and fossil gifts, and the Togepi and Riolu eggs (which hatch the base form). Each replacement is evolved or devolved to fit the slot's level (friendship evolutions from Lv. 35, stones, trades and items from Lv. 40). Legendaries, mythicals, Unown and your three starter lines keep their own species. One of the common grass slots on Routes 201-204, Oreburgh Gate and Lake Verity always offers a Pokémon whose line learns Cut, Surf, Strength, Rock Smash, Waterfall and Rock Climb between them. The Pokédex shows the National Dex from the start and its area maps follow the mapping (a replacement evolved or devolved to fit a level is listed under the species it was rolled as). Rowan's National Dex check counts as passed after the Hall of Fame. Scripted text and overworld sprites (Drifloon, the gift NPCs' lines) still name the original Pokémon. Changed for a game in progress, it takes effect when you next enter a zone. |
 
 ## Level cap
 
@@ -166,13 +153,14 @@ For example, `bpPricePercent=50` makes an ordinary 48 BP item cost 24 BP, but a 
 
 ## Troubleshooting and source reference
 
-If changes do not apply, restart the game, check the filename is exactly `gameplay_config.ini` (not `.ini.txt`), and verify it is in the working directory. Check `[Gameplay]`, option spelling, accepted values, and INI syntax. The loader falls back silently; try a minimal file like the partial example above to isolate a problem.
+If a hand edit doesn't apply, check that the game was closed while you edited, that the file is named after the save (`save1.bin.run.ini`, not `.ini.txt`) and sits next to it, and look for `[config]` and `[run]` lines on the console or in `log.txt`.
 
-The authoritative defaults, option names, ranges, parser, template generator, and BP pricing are in [`src/port/gameplay/gameplay_config.c`](../src/port/gameplay/gameplay_config.c). The config structure and file path are in [`include/port/gameplay/gameplay_config.h`](../include/port/gameplay/gameplay_config.h). The existing config regression checks can be run against a configured Linux build with:
+The authoritative defaults, option names, ranges, parser and BP pricing are in [`src/port/gameplay/gameplay_config.c`](../src/port/gameplay/gameplay_config.c); run files are read and written by [`run_config.c`](../src/port/gameplay/run_config.c). The regression checks can be run against a configured Linux build with:
 
 ```sh
 python3 tools/scripts/test_gameplay_config.py --build build_linux
-python3 tools/scripts/test_gameplay_config_editor.py --build build_linux
+python3 tools/scripts/test_nuzlocke.py --build build_linux
+python3 tools/scripts/test_menu_gui.py --build build_linux
 python3 tools/scripts/test_battle_speed.py --build build_linux
 python3 tools/scripts/test_nickname_prompts.py --build build_linux
 ```

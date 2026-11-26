@@ -48,6 +48,8 @@ def main():
                                (LIBNTR / 'config/ini.c', '/config/ini.c'),
                                (ROOT / 'src/port/config/sim_config_prj.c', '/port/config/sim_config_prj.c'),
                                (ROOT / 'src/port/gameplay/gameplay_config.c', '/port/gameplay/gameplay_config.c'),
+                               (ROOT / 'src/port/gameplay/run_config.c', '/port/gameplay/run_config.c'),
+                               (ROOT / 'src/port/assets/file_commit.c', '/port/assets/file_commit.c'),
                                (ROOT / 'tools/scripts/config_check_test.c', '/port/config/sim_config_prj.c')]:
             output = temp / (source.stem + '.o')
             subprocess.run(flags_for(suffix) + ['-UNDEBUG', '-ffunction-sections', '-fdata-sections', '-c',
@@ -67,8 +69,9 @@ def main():
             'pokemonfollower is ignored: names are case-sensitive, did you mean [General] PokemonFollower?',
             './sim_config_prj.ini:6: [General] GridBag is also set on line 5; this later value wins',
             './sim_config.ini:9: WindowHeight is ignored: it is in [PAD] but belongs in [General]',
-            './gameplay_config.ini:3: [Gameplay] catchRateMultiplier=999 is ignored: expected a number from 0 to 10',
-            './gameplay_config.ini:3: not a [section] or key=value line, so the whole file is ignored',
+            'save1.bin.run.ini:3: [Gameplay] catchRateMultiplier=999 is ignored: expected a number from 0 to 10',
+            'save1.bin.run.ini:4: [Gameplay] infiniteTMs=maybe is ignored: expected true or false',
+            '[Gameplay] InfiniteTMs is ignored: names are case-sensitive, did you mean [Gameplay] infiniteTMs?',
         ]:
             assert expected in warnings, f'missing warning: {expected}\n{warnings}'
 

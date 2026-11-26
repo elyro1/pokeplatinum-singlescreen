@@ -10,15 +10,12 @@
 
 #include "constants/items.h"
 
-static GameplayConfig sGameplayConfig;
-static GameplayConfig sActiveConfig; // A save's run settings while sActiveOverride is set
-static BOOL sActiveOverride;
-static BOOL sUsesFileOverrides;
-static SIM_ConfigCheck sCheck;
+static GameplayConfig sDefaults;
+static GameplayConfig *sActive; // A save's rules; NULL for the built-in ones
 
 typedef struct {
-    GameplayConfig *config;
-    SIM_ConfigCheck *check; // NULL: no warnings, e.g. for the settings editor's text
+    GameplayConfig *config; // NULL: only check
+    SIM_ConfigCheck *check; // NULL: no warnings
 } ParseContext;
 
 void GameplayConfig_LoadDefaults(GameplayConfig *config)
@@ -43,7 +40,6 @@ void GameplayConfig_LoadPreset(GameplayConfig *config, enum GameplayPreset prese
     }
 
     // Less grinding and backtracking; battle rules and catch rates stay original.
-    // gameplay_config.example.ini holds the same values.
     config->unlimitedVitaminEVs = TRUE;
     config->bpPricePercent = 25;
     config->rareCandyBPPrice = 1;
@@ -67,11 +63,6 @@ void GameplayConfig_LoadPreset(GameplayConfig *config, enum GameplayPreset prese
     config->eggHatchSpeedMultiplier = 5;
 }
 
-const char *GameplayConfig_PresetName(enum GameplayPreset preset)
-{
-    return preset == GAMEPLAY_PRESET_SINGLE_SCREEN_MOD ? "Single-screen mod" : "Classic Platinum";
-}
-
 typedef enum {
     CONFIG_BOOL,
     CONFIG_U8,
@@ -88,14 +79,17 @@ typedef struct {
     const char *label;
     const char *group;
     const char *const *valueNames;
+    BOOL fixedAtNewGame;
 } ConfigField;
 
-#define FIELD(name, type, maximum, description, label, group) { #name, offsetof(GameplayConfig, name), type, maximum, description, label, group, NULL }
-#define ENUM_FIELD(name, names, description, label, group) { #name, offsetof(GameplayConfig, name), CONFIG_ENUM, EXP_CAP_COUNT - 1, description, label, group, names }
+#define FIELD(name, type, maximum, description, label, group) { #name, offsetof(GameplayConfig, name), type, maximum, description, label, group, NULL, FALSE }
+#define ENUM_FIELD(name, names, description, label, group) { #name, offsetof(GameplayConfig, name), CONFIG_ENUM, EXP_CAP_COUNT - 1, description, label, group, names, FALSE }
+// A randomizer: chosen on the new-game setup screen, since changing it mid-run changes the world.
+#define NEW_GAME_FIELD(name, description, label, group) { #name, offsetof(GameplayConfig, name), CONFIG_BOOL, 1, description, label, group, NULL, TRUE }
 
 static const char *const sExpCapNames[EXP_CAP_COUNT] = { "none", "hard", "soft" };
 
-// Shared by the reader and template writer so every option has the same name and range.
+// Shared by the reader, writer and Tab menu so every option has the same name and range.
 static const ConfigField sConfigFields[] = {
     FIELD(prohibitBattleItems, CONFIG_BOOL, 1, "Poke Balls still work; held items and opponents' items are unaffected.", "Block player battle items", "Battle rules"),
     FIELD(forceSetBattleStyle, CONFIG_BOOL, 1, NULL, "Always use Set battle style", "Battle rules"),
@@ -117,7 +111,7 @@ static const ConfigField sConfigFields[] = {
     FIELD(regisWithoutEventRegigigas, CONFIG_BOOL, 1, "The post-game and the floor dots are still required.", "Regis without event Regigigas", "Encounters & events"),
     FIELD(gbaSlotAllGames, CONFIG_BOOL, 1, "A different GBA game counts as inserted each day: with the National Dex, its Pokemon appear in grass. The Pal Park lobby hands out all five games' gifts.", "GBA slot: all games", "Encounters & events"),
     FIELD(raisedRareEncounterRates, CONFIG_BOOL, 1, "Grass: 13/13/10/10/10/10/5/5/6/6/6/6%. Surf and rods: the 1% slot becomes 4%.", "Raise rare encounter rates", "Encounters & events"),
-    FIELD(missingWildSpecies, CONFIG_BOOL, 1, "Stunky, Glameow, Clamperl, Trapinch, Misdreavus, Murkrow and some evolutions appear on Routes 206, 214, 218, 221-223, 228 and in Eterna Forest.", "Add missing wild Pokemon", "Encounters & events"),
+    FIELD(missingWildSpecies, CONFIG_BOOL, 1, "Stunky, Glameow, Clamperl, Trapinch, Misdreavus, Murkrow and some evolutions appear on Routes 206, 214, 218, 221-223, 228 and in Eterna Forest. Applies from the next area you enter.", "Add missing wild Pokemon", "Encounters & events"),
     FIELD(feebasWaterStoneEvolution, CONFIG_BOOL, 1, "Replaces the Beauty requirement.", "Evolve Feebas with a Water Stone", "Evolution & eggs"),
     ENUM_FIELD(expCap, sExpCapNames, "The cap is the next gym leader's or Cynthia's top level; it lifts after the Hall of Fame. hard: no exp at the cap. soft: exp shrinks the further a Pokemon is over it.", "Level cap", "Progression & prices"),
     FIELD(levelCapExpBoost, CONFIG_BOOL, 1, "Needs a level cap. Up to double exp the further a Pokemon is below the cap.", "More exp below the level cap", "Progression & prices"),
@@ -126,10 +120,10 @@ static const ConfigField sConfigFields[] = {
     FIELD(bpShopLegendaries, CONFIG_BOOL, 1, "Mewtwo, Raikou, Entei, Suicune, Lugia, Ho-Oh, Latias, Latios, Kyogre, Groudon and Rayquaza at Lv. 50 for 100 BP.", "Sell legendaries for BP", "Progression & prices"),
     FIELD(bpShopMythicals, CONFIG_BOOL, 1, "Mew, Celebi, Jirachi, Deoxys and Manaphy at Lv. 50 for 150 BP.", "Sell mythicals for BP", "Progression & prices"),
     FIELD(disableOverworldPoisonDamage, CONFIG_BOOL, 1, NULL, "Disable walking poison damage", "Progression & prices"),
-    FIELD(randomizedStarters, CONFIG_BOOL, 1, "The grass, fire and water starters each come from Gen 1-4, fixed per save. Barry's and Lucas/Dawn's starters follow.", "Randomized starters", "Encounters & events"),
-    FIELD(shuffledGymLeaders, CONFIG_BOOL, 1, "Each gym hosts a different leader, fixed per save, with a team for your badge count. The gym trainers take that leader's type.", "Shuffled gym leaders", "Battle rules"),
-    FIELD(randomizedTrainers, CONFIG_BOOL, 1, "Trainers' Pokemon become the same replacement species as wild ones, fit to their level, fixed per save. Gym leaders, the Elite Four, Cynthia and the Battle Frontier are unchanged. Rival starters follow the starter setting.", "Randomized trainers", "Battle rules"),
-    FIELD(randomizedWildEncounters, CONFIG_BOOL, 1, "Every wild, static and gift Pokemon becomes a Gen 1-4 species of similar strength, fixed per save. Legendaries stay. An early route always has learners for the story HMs. The Pokedex shows the National Dex.", "Randomized wild Pokemon", "Encounters & events"),
+    NEW_GAME_FIELD(randomizedStarters, "The grass, fire and water starters each come from Gen 1-4, fixed per save. Barry's and Lucas/Dawn's starters follow.", "Randomized starters", "Encounters & events"),
+    NEW_GAME_FIELD(shuffledGymLeaders, "Each gym hosts a different leader, fixed per save, with a team for your badge count. The gym trainers take that leader's type.", "Shuffled gym leaders", "Battle rules"),
+    NEW_GAME_FIELD(randomizedTrainers, "Trainers' Pokemon become the same replacement species as wild ones, fit to their level, fixed per save. Gym leaders, the Elite Four, Cynthia and the Battle Frontier are unchanged. Rival starters follow the starter setting.", "Randomized trainers", "Battle rules"),
+    NEW_GAME_FIELD(randomizedWildEncounters, "Every wild, static and gift Pokemon becomes a Gen 1-4 species of similar strength, fixed per save. Legendaries stay. An early route always has learners for the story HMs. The Pokedex shows the National Dex.", "Randomized wild Pokemon", "Encounters & events"),
     FIELD(tradeEvolutionLevel, CONFIG_U8, 100, "Trade evolutions without an item also happen on level-up from this level. 0 = off.", "Trade evolution level", "Evolution & eggs"),
     FIELD(shinyRolls, CONFIG_U16, 100, "Each roll has a 1 in 8192 chance. 1 = original odds.", "Shiny rolls", "Encounters & events"),
     FIELD(friendshipGainMultiplier, CONFIG_U8, 10, NULL, "Friendship gain multiplier", "Progression & prices"),
@@ -139,6 +133,7 @@ static const ConfigField sConfigFields[] = {
 
 #undef FIELD
 #undef ENUM_FIELD
+#undef NEW_GAME_FIELD
 
 unsigned int GameplayConfig_OptionCount(void)
 {
@@ -156,6 +151,7 @@ BOOL GameplayConfig_GetOption(unsigned int index, GameplayConfigOption *option)
     option->maximum = field->maximum;
     option->isBoolean = field->type == CONFIG_BOOL;
     option->valueNames = field->valueNames;
+    option->fixedAtNewGame = field->fixedAtNewGame;
     return TRUE;
 }
 
@@ -188,19 +184,14 @@ BOOL GameplayConfig_SetOptionValue(GameplayConfig *config, unsigned int index, u
     return TRUE;
 }
 
-BOOL GameplayConfig_UsesFileOverrides(void)
-{
-    return sUsesFileOverrides;
-}
-
 static int GameplayConfig_IniHandler(void *user, const char *section, const char *name, const char *value, int line)
 {
     ParseContext *context = user;
 
-    if (context->check != NULL && !SIM_ConfigCheck_Key(context->check, section, name, line)) {
+    if (strcmp(section, "Gameplay") != 0) {
         return 1;
     }
-    if (strcmp(section, "Gameplay") != 0) {
+    if (context->check != NULL && !SIM_ConfigCheck_Key(context->check, section, name, line)) {
         return 1;
     }
 
@@ -254,6 +245,9 @@ static int GameplayConfig_IniHandler(void *user, const char *section, const char
             }
         }
 
+        if (context->config == NULL) {
+            break;
+        }
         char *destination = (char *)context->config + field->offset;
         switch (field->type) {
         case CONFIG_BOOL:
@@ -283,78 +277,7 @@ BOOL GameplayConfig_ParseText(const char *text, GameplayConfig *config)
     return TRUE;
 }
 
-// inih reads lines of up to 200 bytes; a longer comment would spill into a bad line.
-static void GameplayConfig_WriteComment(FILE *file, const char *text)
-{
-    const size_t width = 100;
-    while (*text != '\0') {
-        size_t length = strlen(text);
-        if (length > width) {
-            length = width;
-            while (length > 0 && text[length] != ' ') {
-                length--;
-            }
-            if (length == 0) {
-                length = width;
-            }
-        }
-        fprintf(file, "; %.*s\n", (int)length, text);
-        text += length;
-        while (*text == ' ') {
-            text++;
-        }
-    }
-}
-
-static BOOL GameplayConfig_GenerateFile(void)
-{
-    // Exclusive creation preserves a player's existing overrides.
-    FILE *file = fopen(GAMEPLAY_CONFIG_FILE_PATH, "wx");
-    if (file == NULL) {
-        return FALSE;
-    }
-
-    GameplayConfig defaults;
-    GameplayConfig_LoadDefaults(&defaults);
-    fprintf(file, "; Gameplay overrides. Edit this file and restart the game to apply changes.\n"
-                  "; Delete this file and restart to regenerate built-in defaults. Missing/invalid values keep their defaults.\n"
-                  "; Booleans accept true/false or 1/0. Numeric values must be non-negative integers.\n\n"
-                  "[Gameplay]\n");
-    for (size_t i = 0; i < sizeof(sConfigFields) / sizeof(sConfigFields[0]); i++) {
-        const ConfigField *field = &sConfigFields[i];
-        const char *source = (const char *)&defaults + field->offset;
-        fprintf(file, "\n");
-        GameplayConfig_WriteComment(file, field->description != NULL ? field->description : field->label);
-        switch (field->type) {
-        case CONFIG_BOOL:
-            fprintf(file, "%s=%s\n", field->name, *(const BOOL *)source ? "true" : "false");
-            break;
-        case CONFIG_U8:
-            fprintf(file, "; Range: 0-%u\n%s=%u\n", field->maximum, field->name, (unsigned int)*(const u8 *)source);
-            break;
-        case CONFIG_U16:
-            fprintf(file, "; Range: 0-%u\n%s=%u\n", field->maximum, field->name, (unsigned int)*(const u16 *)source);
-            break;
-        case CONFIG_ENUM:
-            fprintf(file, "; Values:");
-            for (unsigned int n = 0; n <= field->maximum; n++) {
-                fprintf(file, "%s%s", n == 0 ? " " : ", ", field->valueNames[n]);
-            }
-            fprintf(file, "\n%s=%s\n", field->name, field->valueNames[*(const u8 *)source]);
-            break;
-        }
-    }
-    BOOL success = !ferror(file);
-    if (fclose(file) != 0) {
-        success = FALSE;
-    }
-    if (!success) {
-        remove(GAMEPLAY_CONFIG_FILE_PATH);
-    }
-    return success;
-}
-
-// Every key with its value, for SIM_ConfigCheck, --print-config and run files
+// Every key with its value, for run files and GameplayConfig_CheckText
 void GameplayConfig_WriteText(SIM_ConfigText *text, const GameplayConfig *config)
 {
     SIM_ConfigText_Printf(text, "[Gameplay]\n");
@@ -370,69 +293,34 @@ void GameplayConfig_WriteText(SIM_ConfigText *text, const GameplayConfig *config
     }
 }
 
-static void GameplayConfig_LoadFile(void)
+void GameplayConfig_CheckText(const char *path, const char *text)
 {
-    sUsesFileOverrides = TRUE;
-    // Create the defaults template on first start; existing files are never overwritten.
-    if (!SIM_ConfigCheck_PrintOnly()) {
-        GameplayConfig_GenerateFile();
-    }
-    GameplayConfig overrides = sGameplayConfig;
-    SIM_ConfigText text = { 0 };
-    GameplayConfig_WriteText(&text, &overrides);
-    SIM_ConfigCheck_Init(&sCheck, GAMEPLAY_CONFIG_FILE_PATH, SIM_ConfigText_Get(&text), NULL, 0);
-    SIM_ConfigText_Free(&text);
-
-    ParseContext context = { &overrides, &sCheck };
-    int result = ini_parse(GAMEPLAY_CONFIG_FILE_PATH, GameplayConfig_IniHandler, &context);
-    // A malformed/unreadable file falls back to defaults, never a partially parsed config.
-    SIM_ConfigCheck_ParseResult(&sCheck, result, "the whole file is ignored and every gameplay setting is at its default");
-    if (result == 0) {
-        sGameplayConfig = overrides;
-    } else {
-        for (int i = 0; i < sCheck.count; i++) {
-            sCheck.entries[i].line = 0;
-            sCheck.entries[i].rejectedLine = 0;
-        }
-    }
-}
-
-void GameplayConfig_PrintEffective(FILE *out)
-{
-    SIM_ConfigText text = { 0 };
-    GameplayConfig_WriteText(&text, &sGameplayConfig);
-    fprintf(out, "; %s%s\n", GAMEPLAY_CONFIG_FILE_PATH + 2,
-        sUsesFileOverrides ? "" : " (not read: this build uses only its built-in defaults)");
-    SIM_ConfigCheck_Print(&sCheck, SIM_ConfigText_Get(&text), out);
-    SIM_ConfigText_Free(&text);
+    GameplayConfig defaults;
+    GameplayConfig_LoadDefaults(&defaults);
+    SIM_ConfigText keys = { 0 };
+    GameplayConfig_WriteText(&keys, &defaults);
+    SIM_ConfigCheck check = { 0 };
+    SIM_ConfigCheck_Init(&check, path, SIM_ConfigText_Get(&keys), NULL, 0);
+    ParseContext context = { NULL, &check };
+    ini_parse_string(text, GameplayConfig_IniHandler, &context);
+    SIM_ConfigCheck_Free(&check);
+    SIM_ConfigText_Free(&keys);
 }
 
 void GameplayConfig_Init(void)
 {
-    sUsesFileOverrides = FALSE;
-    GameplayConfig_LoadDefaults(&sGameplayConfig);
-
-    // Comment out this call to use only the defaults above: no file is generated or read,
-    // and even an existing gameplay_config.ini cannot override a ROM hack's settings.
-    GameplayConfig_LoadFile();
+    GameplayConfig_LoadDefaults(&sDefaults);
+    sActive = NULL;
 }
 
 GameplayConfig *GameplayConfig_Get(void)
 {
-    return sActiveOverride ? &sActiveConfig : &sGameplayConfig;
+    return sActive != NULL ? sActive : &sDefaults;
 }
 
-const GameplayConfig *GameplayConfig_GetFile(void)
+void GameplayConfig_SetActive(GameplayConfig *config)
 {
-    return &sGameplayConfig;
-}
-
-void GameplayConfig_SetActive(const GameplayConfig *config)
-{
-    sActiveOverride = config != NULL;
-    if (config != NULL) {
-        sActiveConfig = *config;
-    }
+    sActive = config;
 }
 
 // Shared by price display, affordability checks, and payment through the shop lookup.

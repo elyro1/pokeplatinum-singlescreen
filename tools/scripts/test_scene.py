@@ -96,6 +96,21 @@ class StepTests(unittest.TestCase):
         with self.assertRaises(scene.SceneError):
             scene.parse_set('BW2BattleVisuals=true')
 
+    def test_gameplay_rules_go_into_the_run_file(self):
+        def parse(*argv):
+            return scene.build_parser().parse_args(['--shot', 'field', *argv])
+
+        self.assertIsNone(scene.build_run_file(parse()))
+        rules = parse('--set', 'gameplay.Gameplay.expCap=hard')
+        self.assertEqual(scene.build_run_file(rules), {'Gameplay': {'expCap': 'hard'}})  # No Nuzlocke
+        self.assertNotIn(scene.RUN_FILE, scene.build_ini(rules, Path('/nonexistent')))
+        both = scene.build_run_file(parse('--run-file', 'nuzlocke', '--set', 'gameplay.Gameplay.expCap=hard',
+                                          '--run', 'Gameplay.expCap=soft'))
+        self.assertEqual(both['Gameplay'], {'expCap': 'soft'})
+        self.assertEqual(both['Nuzlocke']['enabled'], 'true')
+        with self.assertRaises(scene.SceneError):
+            scene.parse_set('gameplay.Nuzlocke.enabled=true')
+
 
 class FrameModeTests(unittest.TestCase):
     def test_autopilot_is_sorted_and_quits_last(self):
@@ -142,11 +157,11 @@ class SetupTests(unittest.TestCase):
 
     def test_print_config(self):
         out = ('; sim_config.ini\n[General]\nCapFrameRate=true                 ; sim_config.ini:3\n\n'
-               '; gameplay_config.ini\n[Gameplay]\nshinyRolls=16   ; default (no gameplay_config.ini)\n\n'
+               '; sim_config_prj.ini\n[General]\nGridBag=true   ; default (no sim_config_prj.ini)\n\n'
                '; Environment variables (docs/environment_variables.md)\nPLATINUM_DEBUG_MAP=3:174:752\n')
         settings = scene.parse_print_config(out)
         self.assertEqual(settings['sim_config.ini']['General']['CapFrameRate'], 'true')
-        self.assertEqual(settings['gameplay_config.ini']['Gameplay']['shinyRolls'], '16')
+        self.assertEqual(settings['sim_config_prj.ini']['General']['GridBag'], 'true')
         self.assertEqual(settings['environment'], {'PLATINUM_DEBUG_MAP': '3:174:752'})
 
     def test_heap_names(self):

@@ -125,7 +125,7 @@ static int GameStartLoadSave_Main(ApplicationManager *appMan, int *state)
 
     TryLoadingSave(HEAP_ID_GAME_START, saveData);
 #ifdef SDK_PORT
-    // The save's run settings replace gameplay_config.ini for this session.
+    // The save's gameplay rules apply for this session.
     RunConfig_LoadForSave(CARD_PortSavePath);
 #endif
     Options_SetSystemButtonMode(saveData, OPTIONS_BUTTON_MODE_NORMAL);

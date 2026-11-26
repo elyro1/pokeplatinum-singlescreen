@@ -82,8 +82,9 @@ fails, scene.py takes `failed.png`, writes `wait_failed.json` or `expect_failed.
 
 ### What a state dump holds
 
-`NAME.json` holds `frame`, the step's condition, `settings` (the effective content of all three ini files plus the
-`PLATINUM_*` variables, from `main --print-config`) and `state`, the bridge snapshot of that frame:
+`NAME.json` holds `frame`, the step's condition, `settings` (the effective content of both ini files plus the
+`PLATINUM_*` variables, from `main --print-config`, and the run file scene.py wrote, as written) and `state`, the
+bridge snapshot of that frame:
 
 - `app_name`: the running application's main function (`FieldMap_Main`, `ApplicationMain_Battle`, `TitleScreen_Main`).
 - `field` (when the field runs): `map`, `map_name`, tile `x`/`z`, `height`, facing `dir`, `busy`, `moving` and
@@ -95,8 +96,9 @@ fails, scene.py takes `failed.png`, writes `wait_failed.json` or `expect_failed.
 - `heaps`: every live heap with `name`, `size`, `used`, `free` in bytes.
 - `party`, `mons` (`[species, level, HP, max HP, personality, egg]`), `money`, `inventory`, `boxed`, `vars` and a few
   story flags the gym runners use.
-- `run`: the loaded save's run file, or null: Nuzlocke `failed`, `balls`, the current `area` with `area_state` (0 open,
-  1 caught, 2 failed) and `area_species`, `dead`, `ineligible` and `balls_blocked` (in a battle).
+- `run`: the loaded save's run settings: Nuzlocke `nuzlocke`, `failed`, `balls`, the current `area` with `area_state` (0 open,
+  1 caught, 2 failed) and `area_species`, `dead`, `ineligible` and `balls_blocked` (in a battle), plus the rules
+  `wild_randomizer` and `exp_cap`.
 
 `--trace` writes every frame's raw snapshot to `trace.jsonl`.
 
@@ -121,16 +123,16 @@ It exits non-zero when the game crashed or timed out, a step failed, or a shot i
 | `--wild S:L`, `--trainer ID[,ID]` | Debug wild or trainer battle |
 | `--clock HH:MM` or `--clock YYYY-MM-DDTHH:MM` | `PLATINUM_FIXED_CLOCK`, so lighting and shadows repeat between runs. Without it the real clock is used |
 | `--wide` | 2160x1000 window. Widescreen-only bugs don't show in the default 1024x768 |
-| `--set FILE.Section.Key=value` | Ini override; `FILE` is `sim`, `prj` or `gameplay`, e.g. `prj.General.GridBag=false`. Naming the section avoids the "key landed in `[Cheats]`" trap |
-| `--user-ini` | Starts from the build's own three ini files instead of the defaults below |
-| `--run-file nuzlocke` / `--run-file FILE` | Writes the save's run file (`save1.bin.run.ini`, [nuzlocke.md](nuzlocke.md)): a Nuzlocke run with Poké Balls obtained, or a copy of FILE. Without it the save has none |
-| `--run Section.key=value` | One run file entry, e.g. `Areas.20=failed` or `Gameplay.catchRateMultiplier=10`; implies `--run-file nuzlocke`. The run file's `[Gameplay]` replaces `gameplay_config.ini`, so `--set gameplay...` has no effect with one |
+| `--set FILE.Section.Key=value` | Ini override; `FILE` is `sim`, `prj` or `gameplay`, e.g. `prj.General.GridBag=false`. Naming the section avoids the "key landed in `[Cheats]`" trap. `gameplay.Gameplay.Key=value` goes into the save's run file (it doesn't turn Nuzlocke on), so it needs a save: a new game takes its rules from the setup screen |
+| `--user-ini` | Starts from the build's own two ini files instead of the defaults below |
+| `--run-file nuzlocke` / `--run-file FILE` | Writes the save's run file (`save1.bin.run.ini`, [nuzlocke.md](nuzlocke.md)): a Nuzlocke run with Poké Balls obtained, or a copy of FILE. The save's own run file in the build is never copied; without this or `--set gameplay...` the save plays with the default gameplay rules |
+| `--run Section.key=value` | One run file entry, e.g. `Areas.20=failed`; implies `--run-file nuzlocke`. Applied after `--set gameplay...` |
 | `--env NAME=value` | Any other variable, e.g. `--env PLATINUM_BWBATTLE_MOVE_CYCLE=38,90` |
 | `--asan` / `--exe PATH` | Runs `build_linux_asan/main` (with `detect_leaks=0`) or another executable, with the build's assets. Bridge mode needs that executable built with the bridge too |
 | `--frames` | Frame mode even when the build has the bridge |
 | `--timeout S` | Bridge mode: whole-run limit in seconds (default 600) |
 | `--visible` | A real window instead of offscreen. In bridge mode the game ignores your keyboard |
-| `--strict-config` | Fails when the game reports an ignored ini setting. Those `[config]` lines are always printed |
+| `--strict-config` | Fails when the game reports an ignored ini or run file setting. Those `[config]` lines are always printed |
 | `--keep`, `--keep-ppm` | Keeps the run dir or the raw PPMs |
 | `--dry-run` | Prints the plan, variables and inis without running |
 

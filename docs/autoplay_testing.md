@@ -45,15 +45,15 @@ For a normal build, configure `-Dautoplay_tests=false` and rebuild. The bridge
 source is excluded and its observation calls compile to no-ops. Even a test
 build behaves normally without the runner's private descriptor environment.
 
-## Custom TAB settings
+## Custom settings
 
 All gym runners and `interactions.py` accept these optional config files:
 
-| Option | TAB settings | Runtime filename |
+| Option | Settings | Runtime filename |
 | --- | --- | --- |
 | `--sim-config PATH` | Display, resolution, frame cap, layout, and input settings | `sim_config.ini` |
 | `--project-config PATH` | Battle view, speed and text, graphics, and other project settings | `sim_config_prj.ini` |
-| `--gameplay-config PATH` | Gameplay rules | `gameplay_config.ini` |
+| `--run-file PATH` | The save's gameplay rules and Nuzlocke state ([nuzlocke.md](nuzlocke.md#run-files)); needs `--checkpoint` | `save1.bin.run.ini` |
 
 For example, reuse your saved battle view and speed settings:
 
@@ -67,6 +67,9 @@ Supply any combination of the three options. Each supplied file replaces the
 corresponding isolated runtime file in full before the game starts; it is not
 merged with the runner's settings. Missing keys follow the game's normal config
 loading behavior. Files you do not supply retain the runner's existing defaults.
+A fresh run takes its gameplay rules from the new-game setup screen's defaults. A
+checkpoint run uses the run file next to the checkpoint when `--run-file` isn't
+given; every saved `checkpoint-NAME.bin` gets one, so keep the two together.
 Paths are relative to the directory you run the command from. Missing or unreadable
 files fail before the output directory is created; INI syntax and values are
 handled by the game's normal loaders.
@@ -96,7 +99,7 @@ The fixture has fixed IVs and personalities and uses the player's original
 trainer details for obedience. Its installation is the only direct gameplay
 state mutation. Badges, story flags, key items, collision, encounters, HP, PP,
 opponents, and battle results follow the game's ordinary rules. Existing
-gameplay configuration defaults remain in effect unless `--gameplay-config` is supplied.
+default gameplay rules remain in effect unless a checkpoint's run file changes them.
 Normal story gifts may add party members later; checkpoint validation checks
 that the three original test Pokémon remain at the front of the party.
 

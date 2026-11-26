@@ -76,7 +76,9 @@ SAFETY = {
 
 WIDE = {'sim_config.ini': {'General': {'WindowWidth': '2160', 'WindowHeight': '1000'}}}
 
-INI_FILES = {'sim': 'sim_config.ini', 'prj': 'sim_config_prj.ini', 'gameplay': 'gameplay_config.ini'}
+INI_FILES = {'sim': 'sim_config.ini', 'prj': 'sim_config_prj.ini'}
+# Gameplay rules belong to the save, so --set gameplay... goes into its run file.
+RUN_FILE = 'save1.bin.run.ini'
 
 # The game writes these in its working directory; never link them to the build's copies.
 PRIVATE = re.compile(r'(?i)^(main|.*\.ini|.*save.*\.(bin|bak)|log.*\.txt|dbglog\.txt|autosave|crash.*|story-test\.ppm)$')
@@ -263,6 +265,10 @@ def parse_set(text):
     if not m:
         raise SceneError(f'bad --set {text!r}: use sim|prj|gameplay.Section.Key=value')
     short, section, key, value = m.groups()
+    if short == 'gameplay':
+        if section != 'Gameplay':
+            raise SceneError(f'bad --set {text!r}: gameplay rules are in [Gameplay]; use --run for other run file sections')
+        return RUN_FILE, section, key, value
     return INI_FILES[short], section, key, value
 
 
@@ -295,13 +301,14 @@ def build_ini(args, runtime_src):
     if args.wide:
         merge(inis, WIDE)
     for name, section, key, value in args.set:
-        merge(inis, {name: {section: {key: value}}})
+        if name != RUN_FILE:
+            merge(inis, {name: {section: {key: value}}})
     merge(inis, SAFETY)
     return inis
 
 
 def effective_settings(run, env):
-    """The game's own view of all three ini files (main --print-config), as {file: {section: {key: value}}}."""
+    """The game's own view of both ini files (main --print-config), as {file: {section: {key: value}}}."""
     out = subprocess.run(['./main', '--print-config'], cwd=run, env=env, capture_output=True, text=True,
                          timeout=30).stdout
     return out, parse_print_config(out)
@@ -614,15 +621,20 @@ NUZLOCKE_RUN = {'Nuzlocke': {'enabled': 'true', 'dupes': 'true', 'state': 'activ
 
 def build_run_file(args):
     """The save's run file (save1.bin.run.ini) as {section: {key: value}}, or None for a save without one."""
-    if args.run_file is None and not args.run:
+    rules = [(section, key, value) for name, section, key, value in args.set if name == RUN_FILE]
+    if args.run_file is None and not args.run and not rules:
         return None
-    if args.run_file in (None, 'nuzlocke'):
+    if args.run_file is None and not args.run:
+        sections = {}
+    elif args.run_file in (None, 'nuzlocke'):
         sections = {name: dict(keys) for name, keys in NUZLOCKE_RUN.items()}
     else:
         path = Path(args.run_file)
         if not path.is_file():
             raise SceneError(f'run file {args.run_file!r} not found')
         sections = read_ini(path.read_text(errors='replace'))
+    for section, key, value in rules:
+        sections.setdefault(section, {})[key] = value
     for item in args.run:
         target, sep, value = item.partition('=')
         section, dot, key = target.partition('.')
@@ -642,7 +654,7 @@ def prepare_run_dir(run, runtime_src, exe, save, inis, run_file=None):
     if save is not None:
         shutil.copy2(save, run / 'save1.bin')
     if run_file is not None:
-        write_ini(run / 'save1.bin.run.ini', run_file)
+        write_ini(run / RUN_FILE, run_file)
     for name, sections in inis.items():
         write_ini(run / name, sections)
 
@@ -680,11 +692,12 @@ def build_parser():
     p.add_argument('--clock', help='HH:MM or YYYY-MM-DDTHH:MM for PLATINUM_FIXED_CLOCK')
     p.add_argument('--wide', action='store_true', help='2160x1000 window (widescreen layouts)')
     p.add_argument('--set', action='append', default=[], type=lambda s: parse_set(s),
-                   help='ini override, e.g. prj.General.BW2BattleVisuals=true (repeatable)')
+                   help='ini override, e.g. prj.General.BW2BattleVisuals=true (repeatable); '
+                   "gameplay.Gameplay.key=value goes into the save's run file")
     p.add_argument('--user-ini', action='store_true', help="start from the build's own ini files instead of defaults")
     p.add_argument('--env', action='append', default=[], help='extra environment variable NAME=value (repeatable)')
     p.add_argument('--run-file', help="the save's run file (save1.bin.run.ini): a path, or nuzlocke for a Nuzlocke run "
-                   'with Poke Balls obtained. Default: none, so the ini rules apply')
+                   'with Poke Balls obtained. Default: none, so the default gameplay rules apply')
     p.add_argument('--run', action='append', default=[], help='run file entry Section.key=value, e.g. Areas.20=failed '
                    'or Gameplay.expCap=hard (repeatable; implies --run-file nuzlocke)')
     p.add_argument('--shot', action=StepAction, const='shot', dest='steps', default=[],
@@ -730,6 +743,9 @@ def main(argv=None):
         bridge_names = None if args.frames or not exe.is_file() else app_names(exe)
         env = game_env(args)
         inis = build_ini(args, runtime_src)
+        run_file = build_run_file(args)
+        if args.save.lower() == 'none' and any(name == RUN_FILE for name, *_ in args.set):
+            raise SceneError('--set gameplay... needs a save: a new game takes its rules from the setup screen')
         if args.dry_run:
             if bridge_names is None:
                 print('frame mode\n' + '\n'.join(autopilot_lines(args, steps)[0]))
@@ -737,7 +753,7 @@ def main(argv=None):
                 print('bridge mode\n' + '\n'.join(f'{s.kind} {s.name or s.key or ""} when {s.cond.label}'
                                                    for s in steps))
             print({k: v for k, v in env.items() if k.startswith(('PLATINUM_', 'SDL_', 'ASAN'))})
-            for name, sections in inis.items():
+            for name, sections in (inis | ({RUN_FILE: run_file} if run_file else {})).items():
                 print(f'--- {name}\n' + ''.join(f'[{s}] ' + ' '.join(f'{k}={v}' for k, v in keys_.items()) + '\n'
                                                 for s, keys_ in sections.items()), end='')
             return 0
@@ -748,7 +764,6 @@ def main(argv=None):
         if not exe.is_file():
             raise SceneError(f'{exe} missing: build it first')
         save = resolve_save(args.save, runtime_src)
-        run_file = build_run_file(args)
     except SceneError as e:
         p.error(str(e))
 
@@ -759,6 +774,8 @@ def main(argv=None):
         prepare_run_dir(run, runtime_src, exe, save, inis, run_file)
         config_text, settings = effective_settings(run, env)
         (out / 'settings.ini').write_text(config_text)
+        if run_file is not None:
+            settings[RUN_FILE] = run_file  # As written: --print-config has no save loaded
         if bridge_names is None:
             print('scene: frame mode' + ('' if args.frames else ' (no test bridge in this build)'), file=sys.stderr)
             output, problems = run_frame_mode(args, run, env, steps, out)

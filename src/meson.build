@@ -1067,7 +1067,6 @@ port_c += files(
     'port/gui/gui_cheats.cpp',
     'port/gui/gui_configPrj.cpp',
     'port/gui/gui_gameplay.cpp',
-    'port/gui/gameplay_config_editor.cpp',
     'port/gui/gui_createitem.cpp',
     'port/gui/gui_createitem_utils.c',
     'port/gui/gui_createmon.cpp',

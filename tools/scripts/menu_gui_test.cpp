@@ -7,7 +7,7 @@
 #include <simulator/glad/glad.h>
 #include "imgui_internal.h"
 #include "gui_internal.hpp"
-#include "port/gameplay/gameplay_config.h"
+#include "port/gameplay/run_config.h"
 #include "port/config/sim_config_prj.h"
 
 #include <cassert>
@@ -196,6 +196,71 @@ static void CheckBarSpeedControl() {
     SIM_Config_prj_SaveConfigFile(projectConfig);
 }
 
+// Clicks a Gameplay page checkbox, scrolling to it first. FALSE when the mouse never reaches it.
+static bool ClickGameplayOption(const char *group, const char *name) {
+    ImGuiWindow *list = nullptr;
+    for (auto *candidate : ImGui::GetCurrentContext()->Windows)
+        if (candidate->Active && std::string(candidate->Name).find("/GameplayOptions_") != std::string::npos)
+            list = candidate;
+    assert(list);
+    for (float scroll = 0;; scroll += list->Size.y * .5f) {
+        ImGui::SetScrollY(list, std::min(scroll, list->ScrollMax.y));
+        Frame(); Frame();
+        auto *table = ImGui::GetCurrentContext()->Tables.GetByKey(list->GetID(group));
+        if (table) {
+            const ImGuiID id = ImHashStr("##Value", 0, ImHashStr(name, 0, table->ID));
+            const float x = table->Columns[table->ColumnsCount - 1].WorkMinX + 8;
+            for (float y = list->InnerClipRect.Min.y; y < list->InnerClipRect.Max.y; y += 4) {
+                Mouse(x, y, false);
+                if (ImGui::GetCurrentContext()->HoveredId == id) {
+                    Mouse(x, y, true); Mouse(x, y, false);
+                    return true;
+                }
+            }
+        }
+        if (scroll >= list->ScrollMax.y) return false;
+    }
+}
+
+static void CheckGameplayPage() {
+    using namespace SIM::GUI;
+    SelectPage(Page::Gameplay);
+    RunConfig_EndSession();
+    Frame(); Frame();
+    Capture("gameplay-no-save");
+    GameplayConfig before = *GameplayConfig_Get();
+    ClickGameplayOption("Moves & tutors", "infiniteTMs");
+    assert(GameplayConfig_Get()->infiniteTMs == before.infiniteTMs);
+
+    // A loaded save: edits apply at once, to the rules its run file is written from.
+    assert(!RunConfig_LoadForSave("gui-save.bin"));
+    Frame(); Frame();
+    Capture("gameplay-save");
+    assert(ClickGameplayOption("Moves & tutors", "infiniteTMs"));
+    assert(!GameplayConfig_Get()->infiniteTMs && !RunConfig_Get()->gameplay.infiniteTMs);
+    assert(ClickGameplayOption("Moves & tutors", "infiniteTMs"));
+    assert(GameplayConfig_Get()->infiniteTMs);
+    // The randomizers stay as chosen at New Game.
+    ClickGameplayOption("Encounters & events", "randomizedWildEncounters");
+    assert(!RunConfig_Get()->gameplay.randomizedWildEncounters);
+    Capture("gameplay-randomizer");
+    ClickGameplayOption("Encounters & events", "randomizedStarters");
+    ClickGameplayOption("Battle rules", "shuffledGymLeaders");
+    ClickGameplayOption("Battle rules", "randomizedTrainers");
+    assert(!RunConfig_Get()->gameplay.randomizedStarters && !RunConfig_Get()->gameplay.shuffledGymLeaders
+        && !RunConfig_Get()->gameplay.randomizedTrainers);
+
+    // An unreadable run file locks the whole page.
+    std::ofstream("gui-broken.bin.run.ini") << "[Gameplay]\nbroken\n";
+    RunConfig_LoadForSave("gui-broken.bin");
+    assert(RunConfig_IsReadOnly());
+    Frame(); Frame();
+    Capture("gameplay-unreadable");
+    ClickGameplayOption("Moves & tutors", "infiniteTMs");
+    assert(GameplayConfig_Get()->infiniteTMs);
+    RunConfig_EndSession();
+}
+
 int main() {
     using namespace SIM::GUI;
     GameplayConfig_Init();
@@ -288,6 +353,7 @@ int main() {
     }
     config.menuScalePercent = 100;
     SDL_SetWindowSize(window, 1024,576);
+    CheckGameplayPage();
     SelectPage(Page::Controls);
     Frame(); Frame();
     const int oldA = config.padSettings.aKey;

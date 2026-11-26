@@ -6,13 +6,13 @@
 | --- | --- |
 | `sim_config.ini` | Window, screen layout, volume, frame rate, controls, DS firmware settings (libntr) |
 | `sim_config_prj.ini` | The mod's features, graphics, developer options and cheats (Tab menu) |
-| `gameplay_config.ini` | Gameplay rule overrides, see [gameplay_config.md](gameplay_config.md) |
+| `saveN.bin.run.ini` | That save's gameplay rules and Nuzlocke progress, see [gameplay_config.md](gameplay_config.md) |
 | `imgui.ini` | Only the positions of the settings menu's windows |
 | In-game Options | Text speed, battle style and so on, stored in the save file |
 | `PLATINUM_*` variables | Debug and test switches, listed below. None of them overrides an ini setting |
 
 All files are read from the working directory. A missing `sim_config.ini` or `sim_config_prj.ini` is created with
-defaults; a missing `gameplay_config.ini` is created as a commented template.
+defaults. A run file is read when its save is loaded and written when the game saves.
 
 ## The Tab menu
 
@@ -29,26 +29,28 @@ The panel lives in libntr (`sim_gui.cpp`); the game fills its pages through `SIM
 - `PauseWhileOpen`: pauses game logic while the menu is open (never during multiplayer). The separate **Manual pause**
   under Developer stays on after the menu closes.
 
-Changes save at once, except the Gameplay page, which has its own Save button and applies after a restart (see
-[gameplay_config.md](gameplay_config.md)). After building, `test_menu_gui.py` checks every category at several window
+Changes apply and save at once, except the Gameplay page: its changes apply at once but are written to the save's run
+file when the game saves (see [gameplay_config.md](gameplay_config.md)). After building, `test_menu_gui.py` checks every category at several window
 sizes and scales, plus input capture and pause; `test_gamepad_input.py` covers controllers.
 
 ## Mistakes are reported
 
-At startup the game prints a `[config]` line on stderr for each setting it ignores, naming the file and line:
+At startup, and for a run file when its save is loaded, the game prints a `[config]` line on stderr for each setting it
+ignores, naming the file and line:
 
 ```
 [config] ./sim_config_prj.ini:46: BW2BattleVisuals is ignored: it is in [Cheats] but belongs in [General]
 [config] ./sim_config_prj.ini:2: [General] widescreenpokedex is ignored: names are case-sensitive, did you mean [General] WidescreenPokedex?
 [config] ./sim_config_prj.ini:10: [General] GridBag=yes is ignored: expected true or false
 [config] ./sim_config.ini:7: [General] MasterVolume=loud is ignored: expected a whole number
-[config] ./gameplay_config.ini:75: [Gameplay] shinyRolls=99999 is ignored: expected a number from 0 to 65535
+[config] save1.bin.run.ini:21: [Gameplay] shinyRolls=999 is ignored: expected a number from 0 to 100
 [config] environment: PLATINUM_DEBUG_WLD is not read by the game; did you mean PLATINUM_DEBUG_WILD?
 ```
 
 It also reports keys this build doesn't have (often left behind by another branch or an older version), keys set
 twice (the later line wins), and lines that aren't `key=value` or `[section]`. A setting with an invalid value keeps
-its default. `gameplay_config.ini` is all or nothing: a line that isn't valid ini discards the whole file.
+its default. A run file is all or nothing: after a line that isn't valid ini, the game leaves the file alone and plays
+the save with the default rules.
 
 When the game saves `sim_config.ini` or `sim_config_prj.ini` (any change in the Tab menu), it rewrites the file with
 only the keys it knows, so ignored keys disappear.
@@ -59,7 +61,7 @@ only the keys it knows, so ignored keys disappear.
 ./main --print-config
 ```
 
-Prints every effective setting from the three ini files, then the `PLATINUM_*` variables that are set, and exits
+Prints every effective setting from the two ini files, then the `PLATINUM_*` variables that are set, and exits
 without opening a window. It creates no files, so it is safe to run in a scratch directory. Each value says where it
 came from:
 
@@ -71,10 +73,9 @@ BattlePacing=Quick                       ; sim_config_prj.ini:5 (from the old Ba
 GridBag=true                             ; default (sim_config_prj.ini:10 has an invalid value)
 BW2BattleVisuals=false                   ; default
 ...
-; gameplay_config.ini
-[Gameplay]
-shinyRolls=1                             ; default (no gameplay_config.ini)
 ```
+
+Gameplay rules aren't listed: they belong to a save, and none is loaded.
 
 The output is valid ini, so a section can be pasted back into its file. Warnings go to stderr as usual.
 

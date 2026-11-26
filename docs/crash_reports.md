@@ -8,8 +8,8 @@ prints to stdout and stderr goes there, and still to the terminal. The log start
 - the date, the build (git hashes) and the binary's ID (ELF build ID, or `pe-<timestamp>` for `main.exe`)
 - the OS and the OpenGL renderer
 - an `effective settings` block: everything `--print-config` would list (`sim_config.ini`, `sim_config_prj.ini`,
-  `gameplay_config.ini`, the `PLATINUM_*` variables). It's written again about 2 s after one of those files changes,
-  so the last block is the one that was in effect.
+  the `PLATINUM_*` variables). It's written again about 2 s after one of those files changes, so the last block is the
+  one that was in effect. Gameplay rules aren't in it: they're in the save's `.run.ini`, so ask for that file too.
 
 The log stops growing at 64 MB, apart from crash and stall reports.
 

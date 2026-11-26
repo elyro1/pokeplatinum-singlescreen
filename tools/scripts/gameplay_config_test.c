@@ -1,29 +1,10 @@
 #include <assert.h>
 #include <stdio.h>
+#include <string.h>
 
 // Include the item implementation to exercise its internal EV update calculation.
 #include "../../src/item_use_pokemon.c"
 #include "port/gameplay/level_cap.h"
-
-static void WriteConfig(const char *contents)
-{
-    FILE *file = fopen(GAMEPLAY_CONFIG_FILE_PATH, "w");
-    assert(file != NULL);
-    assert(fputs(contents, file) >= 0);
-    assert(fclose(file) == 0);
-}
-
-static void AssertConfigContents(const char *contents)
-{
-    FILE *file = fopen(GAMEPLAY_CONFIG_FILE_PATH, "r");
-    assert(file != NULL);
-    while (*contents != '\0') {
-        assert(fgetc(file) == (unsigned char)*contents++);
-    }
-    assert(fgetc(file) == EOF);
-    assert(!ferror(file));
-    assert(fclose(file) == 0);
-}
 
 static BOOL SameValues(const GameplayConfig *a, const GameplayConfig *b)
 {
@@ -53,40 +34,19 @@ static void AssertDefaults(void)
     assert(config->expCap == EXP_CAP_NONE && !config->levelCapExpBoost && config->rareCandyRespectsCap);
 }
 
-static void TestConfigFile(void)
+// Parses text over the active rules, as loading a run file does.
+static void Parse(const char *text)
 {
-    // First start creates a template containing the built-in defaults.
-    GameplayConfig_Init();
-    AssertDefaults();
-    FILE *file = fopen(GAMEPLAY_CONFIG_FILE_PATH, "r");
-    assert(file != NULL);
-    char template[8192];
-    size_t size = fread(template, 1, sizeof(template) - 1, file);
-    template[size] = '\0';
-    assert(fclose(file) == 0);
-    assert(strstr(template, "[Gameplay]"));
+    assert(GameplayConfig_ParseText(text, GameplayConfig_Get()));
+}
 
-    assert(!strstr(template, "fastWildBattleIntro="));
-    assert(!strstr(template, "fastTrainerBattleIntro="));
-    for (unsigned int i = 0; i < GameplayConfig_OptionCount(); i++) {
-        GameplayConfigOption option;
-        char line[96];
-        assert(GameplayConfig_GetOption(i, &option));
-        unsigned int value = GameplayConfig_GetOptionValue(GameplayConfig_Get(), i);
-        if (option.valueNames) {
-            snprintf(line, sizeof(line), "\n%s=%s\n", option.name, option.valueNames[value]);
-        } else if (option.isBoolean) {
-            snprintf(line, sizeof(line), "\n%s=%s\n", option.name, value ? "true" : "false");
-        } else {
-            snprintf(line, sizeof(line), "\n%s=%u\n", option.name, value);
-        }
-        assert(strstr(template, line));
-    }
+static void TestParse(void)
+{
     GameplayConfig_Init();
     AssertDefaults();
 
     // Every setting can be overridden, including numeric boundaries and all boolean forms.
-    WriteConfig("[Gameplay]\n"
+    Parse("[Gameplay]\n"
                 "prohibitBattleItems=true\n"
                 "forceSetBattleStyle=TRUE\n"
                 "unlimitedVitaminEVs=1\n"
@@ -122,8 +82,6 @@ static void TestConfigFile(void)
                 "friendshipGainMultiplier=10\n"
                 "eggHatchSpeedMultiplier=0\n"
                 "catchRateMultiplier=10\n");
-    // Starting again must preserve the player's existing overrides.
-    GameplayConfig_Init();
     GameplayConfig *config = GameplayConfig_Get();
     assert(config->prohibitBattleItems == TRUE);
     assert(config->forceSetBattleStyle == TRUE);
@@ -159,21 +117,19 @@ static void TestConfigFile(void)
     assert(config->eggHatchSpeedMultiplier == 0);
     assert(config->catchRateMultiplier == 10);
 
-    // Legacy trainer intro entries are ignored without affecting other defaults.
-    WriteConfig("[Gameplay]\nfastTrainerBattleIntro=all\nfastTrainerBattleIntro=invalid\n");
-    GameplayConfig_Init();
+    // Removed options are ignored without affecting other defaults.
+    Parse("[Gameplay]\nfastTrainerBattleIntro=all\nfastTrainerBattleIntro=invalid\n");
     AssertDefaults();
 
-    // Partial files inherit defaults. Unknown names/sections and invalid values are ignored.
-    WriteConfig("[Gameplay]\nprohibitBattleItems=1\nforceSetBattleStyle=TRUE\n"
-                "freeMoveTutors=true\nfreeMoveRelearning=not-a-bool\n"
-                "bpPricePercent=201\nrareCandyBPPrice=101\ntradeEvolutionLevel=101\n"
-                "shinyRolls=999999999999999999999999999999999999\n"
-                "friendshipGainMultiplier=11\neggHatchSpeedMultiplier=2.5\n"
-                "catchRateMultiplier=2oops\nunknownOption=false\n"
-                "expCap=hard\nexpCap=2\nexpCap=Soft\n"
-                "[Other]\nprohibitBattleItems=false\n");
-    GameplayConfig_Init();
+    // Partial text inherits defaults. Unknown names/sections and invalid values are ignored.
+    Parse("[Gameplay]\nprohibitBattleItems=1\nforceSetBattleStyle=TRUE\n"
+          "freeMoveTutors=true\nfreeMoveRelearning=not-a-bool\n"
+          "bpPricePercent=201\nrareCandyBPPrice=101\ntradeEvolutionLevel=101\n"
+          "shinyRolls=999999999999999999999999999999999999\n"
+          "friendshipGainMultiplier=11\neggHatchSpeedMultiplier=2.5\n"
+          "catchRateMultiplier=2oops\nunknownOption=false\n"
+          "expCap=hard\nexpCap=2\nexpCap=Soft\n"
+          "[Other]\nprohibitBattleItems=false\n");
     assert(config->prohibitBattleItems == TRUE);
     assert(config->forceSetBattleStyle == TRUE);
     assert(config->freeMoveTutors == TRUE);
@@ -187,68 +143,87 @@ static void TestConfigFile(void)
     assert(config->catchRateMultiplier == 1);
     assert(config->expCap == EXP_CAP_HARD); // only names are accepted
 
-    WriteConfig("[Gameplay]\nprohibitBattleItems=true\n");
-    GameplayConfig_Init();
+    Parse("[Gameplay]\nprohibitBattleItems=true\n");
     assert(config->prohibitBattleItems == TRUE);
     assert(config->forceSetBattleStyle == FALSE);
     assert(config->catchRateMultiplier == 1);
 
-    // A syntax error discards the entire override file.
-    WriteConfig("[Gameplay]\nprohibitBattleItems=true\ninvalid line\n");
-    GameplayConfig_Init();
-    AssertDefaults();
-    AssertConfigContents("[Gameplay]\nprohibitBattleItems=true\ninvalid line\n");
-
-    assert(remove(GAMEPLAY_CONFIG_FILE_PATH) == 0);
-    GameplayConfig_Init();
-    AssertDefaults();
-    file = fopen(GAMEPLAY_CONFIG_FILE_PATH, "r");
-    assert(file != NULL);
-    assert(fclose(file) == 0);
+    // A syntax error rejects the whole text and leaves the rules alone.
+    assert(!GameplayConfig_ParseText("[Gameplay]\nshinyRolls=3\ninvalid line\n", config));
+    assert(config->prohibitBattleItems == TRUE && config->shinyRolls == 16);
 }
 
-static void TestPresets(void)
+// What GameplayConfig_WriteText writes reads back unchanged.
+static void TestWriteText(void)
 {
-    GameplayConfig preset, example;
+    GameplayConfig written, read;
+    GameplayConfig_LoadPreset(&written, GAMEPLAY_PRESET_CLASSIC);
+    written.expCap = EXP_CAP_SOFT;
+    written.randomizedTrainers = TRUE;
+    written.shinyRolls = 99;
+    SIM_ConfigText text = { 0 };
+    GameplayConfig_WriteText(&text, &written);
+    assert(GameplayConfig_ParseText(SIM_ConfigText_Get(&text), &read));
+    assert(SameValues(&written, &read));
+    SIM_ConfigText_Free(&text);
+}
+
+// A save's rules apply while they are set, including later changes to them.
+static void TestActive(void)
+{
+    GameplayConfig_Init();
+    GameplayConfig save;
+    GameplayConfig_LoadPreset(&save, GAMEPLAY_PRESET_CLASSIC);
+    GameplayConfig_SetActive(&save);
+    assert(GameplayConfig_Get() == &save && !GameplayConfig_Get()->infiniteTMs);
+    save.infiniteTMs = TRUE;
+    assert(GameplayConfig_Get()->infiniteTMs);
+    GameplayConfig_SetActive(NULL);
+    AssertDefaults();
+}
+
+static void TestOptions(void)
+{
+    assert(GameplayConfig_OptionCount() == 38);
+    GameplayConfig values;
+    GameplayConfig_LoadDefaults(&values);
+    unsigned int fixed = 0;
+    for (unsigned int i = 0; i < GameplayConfig_OptionCount(); i++) {
+        GameplayConfigOption option;
+        assert(GameplayConfig_GetOption(i, &option));
+        assert(*option.name && *option.label && *option.group && (!option.description || *option.description));
+        assert(strcmp(option.name, "fastTrainerBattleIntro") != 0);
+        assert(strcmp(option.name, "disableLowHPBeep") != 0);
+        assert(strcmp(option.name, "poketchRouteEncounters") != 0);
+        // Only the randomizers are fixed at New Game.
+        BOOL randomizer = strcmp(option.name, "randomizedStarters") == 0 || strcmp(option.name, "shuffledGymLeaders") == 0
+            || strcmp(option.name, "randomizedTrainers") == 0 || strcmp(option.name, "randomizedWildEncounters") == 0;
+        assert(option.fixedAtNewGame == randomizer);
+        fixed += option.fixedAtNewGame;
+        assert(GameplayConfig_SetOptionValue(&values, i, option.maximum));
+        assert(GameplayConfig_GetOptionValue(&values, i) == option.maximum);
+        assert(!GameplayConfig_SetOptionValue(&values, i, option.maximum + 1));
+        assert(GameplayConfig_GetOptionValue(&values, i) == option.maximum);
+        assert(GameplayConfig_SetOptionValue(&values, i, 0));
+        assert(GameplayConfig_GetOptionValue(&values, i) == 0);
+    }
+    assert(fixed == 4);
+    GameplayConfigOption option;
+    assert(!GameplayConfig_GetOption(GameplayConfig_OptionCount(), &option));
+    assert(!GameplayConfig_SetOptionValue(&values, GameplayConfig_OptionCount(), 0));
+
+    GameplayConfig preset;
     GameplayConfig_LoadPreset(&preset, GAMEPLAY_PRESET_CLASSIC);
     assert(!preset.infiniteTMs && preset.bpPricePercent == 100 && preset.rareCandyBPPrice == 48);
     assert(preset.shinyRolls == 1 && preset.eggHatchSpeedMultiplier == 1 && preset.tradeEvolutionLevel == 0);
-
-    // The repository example is the Single-screen mod preset as a file.
-    FILE *file = fopen(GAMEPLAY_CONFIG_EXAMPLE_PATH, "rb");
-    assert(file != NULL);
-    static char text[16384];
-    size_t length = fread(text, 1, sizeof(text) - 1, file);
-    assert(length > 0 && length < sizeof(text) - 1 && fclose(file) == 0);
-    text[length] = '\0';
-    assert(GameplayConfig_ParseText(text, &example));
-    GameplayConfig_LoadPreset(&preset, GAMEPLAY_PRESET_SINGLE_SCREEN_MOD);
-    assert(SameValues(&example, &preset));
-}
-
-static void TestDefaultsOnly(void)
-{
-    // Commenting out the file call must disable both creation and existing overrides.
-    GameplayConfig_Init();
-    AssertDefaults();
-    assert(fopen(GAMEPLAY_CONFIG_FILE_PATH, "r") == NULL);
-
-    const char *overrides = "[Gameplay]\nprohibitBattleItems=true\nbpPricePercent=0\n";
-    WriteConfig(overrides);
-    GameplayConfig_Init();
-    AssertDefaults();
-    AssertConfigContents(overrides);
-    assert(remove(GAMEPLAY_CONFIG_FILE_PATH) == 0);
 }
 
 int main(void)
 {
-#ifdef GAMEPLAY_CONFIG_DEFAULTS_ONLY
-    TestPresets();
-    TestDefaultsOnly();
-#else
-    TestConfigFile();
-#endif
+    TestParse();
+    TestWriteText();
+    TestActive();
+    TestOptions();
 
     GameplayConfig_Init();
     GameplayConfig *config = GameplayConfig_Get();
@@ -310,6 +285,6 @@ int main(void)
     assert(LevelCap_ScaleExpWith(EXP_CAP_HARD, TRUE, 14, 2, 100) == 200);
     assert(LevelCap_ScaleExpWith(EXP_CAP_HARD, TRUE, 14, 14, 100) == 0);
 
-    puts("Gameplay config file, BP price, and vitamin EV checks passed.");
+    puts("Gameplay config parsing, options, BP price, and vitamin EV checks passed.");
     return 0;
 }

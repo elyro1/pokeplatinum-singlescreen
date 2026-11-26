@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise gameplay config startup, fixed defaults, BP pricing, and vitamin EV boundaries."""
+"""Exercise gameplay rule parsing, option metadata, BP pricing, vitamin EV boundaries and level caps."""
 
 import argparse
 import json
@@ -21,28 +21,15 @@ def main():
     flags = shlex.split(entry["command"])
     flags = flags[:flags.index("-MD")]
     with tempfile.TemporaryDirectory(prefix="gameplay-config-") as directory:
-        source = ROOT / "src/port/gameplay/gameplay_config.c"
-        # Exercise the documented ROM hack workflow by commenting out the actual startup call.
-        disabled_source = Path(directory) / "gameplay_config_defaults_only.c"
-        contents = source.read_text()
-        call = "    GameplayConfig_LoadFile();"
-        assert contents.count(call) == 1
-        disabled_source.write_text(contents.replace(call, "    // GameplayConfig_LoadFile();"))
-        for name, config_source, defines in [
-            ("file", source, []),
-            ("defaults-only", disabled_source, ["-DGAMEPLAY_CONFIG_DEFAULTS_ONLY"]),
-        ]:
-            run_directory = Path(directory) / name
-            run_directory.mkdir()
-            executable = run_directory / "test"
-            subprocess.run(flags + defines + [f'-DGAMEPLAY_CONFIG_EXAMPLE_PATH="{ROOT / "gameplay_config.example.ini"}"', "-UNDEBUG", "-ffunction-sections", "-fdata-sections",
-                                              str(ROOT / "tools/scripts/gameplay_config_test.c"),
-                                              str(config_source),
-                                              str(ROOT / "src/port/gameplay/level_cap.c"),
-                                              str(ROOT / "subprojects/libntr/libraries/sim/src/config/ini.c"),
-                                              str(ROOT / "subprojects/libntr/libraries/sim/src/config/config_check.c"),
-                                              "-Wl,--gc-sections", "-o", str(executable)], cwd=build, check=True)
-            subprocess.run([str(executable)], cwd=run_directory, check=True)
+        executable = Path(directory) / "test"
+        subprocess.run(flags + ["-UNDEBUG", "-ffunction-sections", "-fdata-sections",
+                                str(ROOT / "tools/scripts/gameplay_config_test.c"),
+                                str(ROOT / "src/port/gameplay/gameplay_config.c"),
+                                str(ROOT / "src/port/gameplay/level_cap.c"),
+                                str(ROOT / "subprojects/libntr/libraries/sim/src/config/ini.c"),
+                                str(ROOT / "subprojects/libntr/libraries/sim/src/config/config_check.c"),
+                                "-Wl,--gc-sections", "-o", str(executable)], cwd=build, check=True)
+        subprocess.run([str(executable)], cwd=directory, check=True)
 
 
 if __name__ == "__main__":

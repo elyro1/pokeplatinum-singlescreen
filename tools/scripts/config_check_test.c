@@ -7,7 +7,7 @@
 #include <simulator/config/sim_config.h>
 
 #include "constants/overworld_encounters.h"
-#include "port/gameplay/gameplay_config.h"
+#include "port/gameplay/run_config.h"
 #include "port/config/sim_config_prj.h"
 
 static void Write(const char *path, const char *text)
@@ -176,58 +176,41 @@ static void CheckSimConfig(void)
     assert(strstr(PrintedLine(printed, "ServerIp"), "; sim_config.ini:7 (from [Net])"));
 }
 
-static void CheckGameplayConfig(void)
+// A hand-edited run file reports what it ignores; the other sections are the game's own.
+static void CheckRunFile(void)
 {
-    remove(GAMEPLAY_CONFIG_FILE_PATH);
-    SIM_ConfigCheck_SetPrintOnly(TRUE);
     GameplayConfig_Init();
-    // --print-config doesn't create the template
-    assert(fopen(GAMEPLAY_CONFIG_FILE_PATH, "r") == NULL);
-    SIM_ConfigCheck_SetPrintOnly(FALSE);
-
-    Write(GAMEPLAY_CONFIG_FILE_PATH,
+    Write("save1.bin.run.ini",
         "[Gameplay]\n"
         "shinyRolls=8\n"
         "catchRateMultiplier=999\n"
         "infiniteTMs=maybe\n"
-        "guaranteedFishing=true\n"
-        "[General]\n"
-        "zeroEggCycles=true\n");
+        "InfiniteTMs=false\n"
+        "guaranteedFishing=false\n"
+        "[Nuzlocke]\n"
+        "enabled=true\n"
+        "[Areas]\n"
+        "20=failed\n");
     int warnings = SIM_ConfigCheck_WarningCount();
-    GameplayConfig_Init();
-    GameplayConfig *config = GameplayConfig_Get();
+    assert(RunConfig_LoadForSave("save1.bin"));
     assert(SIM_ConfigCheck_WarningCount() == warnings + 3);
+    GameplayConfig *config = GameplayConfig_Get();
     assert(config->shinyRolls == 8 && config->catchRateMultiplier == 1 && config->infiniteTMs); // invalid: default
-    assert(config->guaranteedFishing && !config->zeroEggCycles);
-    FILE *out = fopen("printed.txt", "w");
-    GameplayConfig_PrintEffective(out);
-    fclose(out);
-    char *printed = Read("printed.txt");
-    assert(strstr(PrintedLine(printed, "shinyRolls"), "; gameplay_config.ini:2"));
-    assert(strstr(PrintedLine(printed, "catchRateMultiplier"), "invalid value"));
+    assert(!config->guaranteedFishing && RunConfig_Get()->nuzlocke.enabled);
 
-    // A syntax error discards the whole file, so nothing is credited to it
-    Write(GAMEPLAY_CONFIG_FILE_PATH, "[Gameplay]\nshinyRolls=8\nnot ini\n");
+    // The slot list reads run files too, without repeating the warnings
+    RunConfig run;
     warnings = SIM_ConfigCheck_WarningCount();
-    GameplayConfig_Init();
-    assert(SIM_ConfigCheck_WarningCount() == warnings + 1 && GameplayConfig_Get()->shinyRolls == 16);
-    out = fopen("printed.txt", "w");
-    GameplayConfig_PrintEffective(out);
-    fclose(out);
-    assert(strstr(PrintedLine(Read("printed.txt"), "shinyRolls"), "; default"));
-
-    // The settings editor's text parse stays quiet
-    GameplayConfig parsed;
-    warnings = SIM_ConfigCheck_WarningCount();
-    assert(GameplayConfig_ParseText("[Gameplay]\nunknownKey=1\ninfiniteTMs=maybe\n", &parsed));
+    assert(RunConfig_ReadForSave("save1.bin", &run));
     assert(SIM_ConfigCheck_WarningCount() == warnings);
+    RunConfig_EndSession();
 }
 
 int main(void)
 {
     CheckProjectConfig();
     CheckSimConfig();
-    CheckGameplayConfig();
+    CheckRunFile();
     puts("config check tests passed");
     return 0;
 }

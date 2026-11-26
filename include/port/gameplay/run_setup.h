@@ -19,7 +19,6 @@ enum RunSetupRow {
 };
 
 enum RunSetupRules {
-    RULES_CURRENT,
     RULES_SINGLE_SCREEN,
     RULES_CLASSIC,
     RULES_COUNT,

@@ -5,7 +5,6 @@
 
 #include <nitro/types.h>
 
-#include "port/gameplay/gameplay_config.h"
 #include "port/config/sim_config_prj.h"
 
 #ifndef _WIN32
@@ -119,8 +118,6 @@ void ConfigReport_Print(FILE *out)
 
     fprintf(out, "\n");
     SIM_Config_prj_PrintEffective(out);
-    fprintf(out, "\n");
-    GameplayConfig_PrintEffective(out);
     fprintf(out, "\n; Environment variables (docs/environment_variables.md)\n");
     for (size_t i = 0; i < ENV_COUNT; i++) {
         const char *value = getenv(sEnvironmentVariables[i]);

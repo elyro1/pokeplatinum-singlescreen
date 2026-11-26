@@ -56,11 +56,11 @@ typedef struct {
     u16 label;
     u16 description;
     u8 valueCount; // 0: no value (Start)
-    u16 values[RULES_COUNT];
+    u16 values[EXP_CAP_COUNT]; // The level cap has the most
 } RowInfo;
 
 static const RowInfo sRows[ROW_COUNT] = {
-    [ROW_RULES] = { RunSetup_Text_Rules, RunSetup_Text_RulesDescription, RULES_COUNT, { RunSetup_Text_RulesCurrent, RunSetup_Text_RulesSingleScreen, RunSetup_Text_RulesClassic } },
+    [ROW_RULES] = { RunSetup_Text_Rules, RunSetup_Text_RulesDescription, RULES_COUNT, { RunSetup_Text_RulesSingleScreen, RunSetup_Text_RulesClassic } },
     [ROW_WILD] = { RunSetup_Text_Wild, RunSetup_Text_WildDescription, 2, { RunSetup_Text_Normal, RunSetup_Text_Randomized } },
     [ROW_STARTERS] = { RunSetup_Text_Starters, RunSetup_Text_StartersDescription, 2, { RunSetup_Text_Normal, RunSetup_Text_Randomized } },
     [ROW_GYM_LEADERS] = { RunSetup_Text_GymLeaders, RunSetup_Text_GymLeadersDescription, 2, { RunSetup_Text_Normal, RunSetup_Text_Shuffled } },
@@ -151,14 +151,15 @@ static void RunSetup_MoveCursorBar(RunSetup *setup, BOOL scheduled)
 
 static void RunSetup_InitValues(RunSetup *setup)
 {
-    // Start from what gameplay_config.ini holds, so a player's usual rules are one press away.
-    const GameplayConfig *file = GameplayConfig_GetFile();
-    setup->values[ROW_RULES] = RULES_CURRENT;
-    setup->values[ROW_WILD] = file->randomizedWildEncounters ? 1 : 0;
-    setup->values[ROW_STARTERS] = file->randomizedStarters ? 1 : 0;
-    setup->values[ROW_GYM_LEADERS] = file->shuffledGymLeaders ? 1 : 0;
-    setup->values[ROW_TRAINERS] = file->randomizedTrainers ? 1 : 0;
-    setup->values[ROW_LEVEL_CAP] = file->expCap < EXP_CAP_COUNT ? file->expCap : EXP_CAP_NONE;
+    // The rows have their own settings, so a ROM hack's code defaults show up there.
+    GameplayConfig defaults;
+    GameplayConfig_LoadDefaults(&defaults);
+    setup->values[ROW_RULES] = RULES_SINGLE_SCREEN;
+    setup->values[ROW_WILD] = defaults.randomizedWildEncounters ? 1 : 0;
+    setup->values[ROW_STARTERS] = defaults.randomizedStarters ? 1 : 0;
+    setup->values[ROW_GYM_LEADERS] = defaults.shuffledGymLeaders ? 1 : 0;
+    setup->values[ROW_TRAINERS] = defaults.randomizedTrainers ? 1 : 0;
+    setup->values[ROW_LEVEL_CAP] = defaults.expCap < EXP_CAP_COUNT ? defaults.expCap : EXP_CAP_NONE;
     setup->values[ROW_MODE] = 0;
     setup->values[ROW_DUPES] = 0; // On
 }

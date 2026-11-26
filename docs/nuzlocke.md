@@ -8,7 +8,7 @@ button begins, B goes back to the main menu.
 
 | Row | Values | Effect |
 | --- | --- | --- |
-| Rules | Current settings / Single-screen mod / Classic Platinum | The other gameplay options: `gameplay_config.ini`, or one of the two presets from [gameplay_config.md](gameplay_config.md) |
+| Rules | Single-screen mod / Classic Platinum | The other gameplay options, from [gameplay_config.md](gameplay_config.md) |
 | Wild Pokémon | Normal / Randomized | `randomizedWildEncounters` |
 | Starters | Normal / Randomized | `randomizedStarters` |
 | Gym Leaders | Normal / Shuffled | `shuffledGymLeaders` |
@@ -17,14 +17,17 @@ button begins, B goes back to the main menu.
 | Mode | Normal / Nuzlocke | The rules below |
 | Dupes clause | On / Off | Only shown for a Nuzlocke |
 
-The rows start at what `gameplay_config.ini` holds. The chosen rules belong to the new save from then on.
+Rules starts at Single-screen mod, the randomizers at Normal and the level cap at None (or at a ROM hack's
+[code defaults](gameplay_config.md#fixed-defaults-for-rom-hacks)). The chosen rules belong to the new save from then on.
+**Tab → Gameplay** can change them later, except the randomizers. Nuzlocke mode and the dupes clause can only be
+chosen here.
 
 ## Run files
 
-Each save made through the setup screen has a run file next to it: `save1.bin.run.ini` for `save1.bin`. The save
-itself is never changed, so it stays DS-compatible. The run file holds:
+Each save has a run file next to it: `save1.bin.run.ini` for `save1.bin`. The save itself is never changed, so it
+stays DS-compatible. The run file holds:
 
-- `[Gameplay]`: every gameplay option, in the format of `gameplay_config.ini`.
+- `[Gameplay]`: every gameplay option, in the [run file format](gameplay_config.md#run-file-format).
 - `[Nuzlocke]`: `enabled`, `dupes`, `state` (`active` or `failed`) and `ballsObtained`.
 - `[Areas]`: one line per used area, by location name ID: `20=caught:399` or `50=failed`.
 - `[Dead]`: `personality-OT ID` (both hex) of each Pokémon that fainted (`fainted`) or was an ineligible gift (`ineligible`).
@@ -33,9 +36,9 @@ The game writes the run file whenever it writes the save, and only then: quittin
 together. Autosave archives get their own run file (`autosave/save1.bin.<time>.bak.run.ini`). Copy it along when
 restoring an archive or moving a save. Deleting a save from the title screen deletes its run file.
 
-While a save with a run file is loaded, its `[Gameplay]` values replace `gameplay_config.ini`, and **Tab → Gameplay**
-shows its options greyed out. Saves from before this feature have no run file and use `gameplay_config.ini` as
-always. The main menu tags a Nuzlocke slot with "Nuzlocke" (or "Nuzlocke: failed").
+A save without a run file plays with the default rules and gets one on its next in-game save, see
+[gameplay_config.md](gameplay_config.md#saves-without-a-run-file). The main menu tags a Nuzlocke slot with
+"Nuzlocke" (or "Nuzlocke: failed").
 
 ## Nuzlocke rules
 

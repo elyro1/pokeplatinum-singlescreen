@@ -59,17 +59,23 @@ void RunConfig_SidecarPath(const char *savePath, char *out, size_t capacity);
 // Reads a save's sidecar; FALSE when there is none or it can't be parsed.
 BOOL RunConfig_ReadForSave(const char *savePath, RunConfig *run);
 
-// The session: which save the run belongs to and whether it has run settings.
-// Continuing a save loads its sidecar; a save without one uses gameplay_config.ini.
+// The game-wide rules file of older versions, read only for saves that have no sidecar yet.
+#define RUN_CONFIG_LEGACY_GAMEPLAY_PATH "./gameplay_config.ini"
+
+// The session: the loaded or new save and its run settings.
+// Continuing a save loads its sidecar. A save without one starts from the legacy gameplay_config.ini
+// if there is one, else the built-in rules, and gets a sidecar on its next save. TRUE if a sidecar was read.
 BOOL RunConfig_LoadForSave(const char *savePath);
 void RunConfig_Begin(const RunConfig *run, const char *savePath);
-// Back at the main menu: no save is loaded, the ini rules apply again.
+// Back at the main menu: no save is loaded, the built-in rules apply again.
 void RunConfig_EndSession(void);
 BOOL RunConfig_IsActive(void);
+// The save's sidecar couldn't be read: the session plays the built-in rules and never writes it.
+BOOL RunConfig_IsReadOnly(void);
 RunConfig *RunConfig_Get(void);
 
-// Called after the game wrote savePath. Writes the session's sidecar next to it, or removes a
-// stale one, but only for the session's own save (or the autosave alias).
+// Called after the game wrote savePath. Writes the session's sidecar next to it, but only for
+// the session's own save (or the autosave alias).
 void RunConfig_OnSaveWritten(const char *savePath);
 // Autosave writes a temporary copy; its sidecar goes along with it.
 void RunConfig_SetSaveAlias(const char *savePath);

@@ -3,7 +3,6 @@
 
 #include <nitro/types.h>
 #include <simulator/config/config_check.h>
-#include <stdio.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -57,9 +56,7 @@ typedef struct {
     u8 catchRateMultiplier; // Final catch rate: 2-10 boosts it; 0 and 1 preserve original rates.
 } GameplayConfig;
 
-// Relative to the game working directory, like sim_config_prj.ini and the save files.
-#define GAMEPLAY_CONFIG_FILE_PATH "./gameplay_config.ini"
-
+// The built-in rules: what a new game starts from and what a save without a run file plays with.
 void GameplayConfig_LoadDefaults(GameplayConfig *config);
 
 enum GameplayPreset {
@@ -69,24 +66,18 @@ enum GameplayPreset {
 };
 
 void GameplayConfig_LoadPreset(GameplayConfig *config, enum GameplayPreset preset);
-const char *GameplayConfig_PresetName(enum GameplayPreset preset);
 
-// Load defaults, create a missing config file, and apply file overrides.
-// See GameplayConfig_Init's implementation to disable all file overrides for a ROM hack.
+// Loads the built-in rules, with no save's rules in effect.
 void GameplayConfig_Init(void);
-// The rules in effect: a loaded save's run settings (run_config.h), else the ini.
+// The rules in effect: a loaded save's run settings (run_config.h), else the built-in rules.
 GameplayConfig *GameplayConfig_Get(void);
-// The values read from gameplay_config.ini at startup, whatever the active save uses.
-const GameplayConfig *GameplayConfig_GetFile(void);
-// Replaces the active rules for this session; NULL goes back to the ini values.
-void GameplayConfig_SetActive(const GameplayConfig *config);
+// Puts a save's rules in effect; changes to them apply at once. NULL goes back to the built-in rules.
+void GameplayConfig_SetActive(GameplayConfig *config);
 // Appends "[Gameplay]" and every key=value, in the ini format GameplayConfig_ParseText reads.
 void GameplayConfig_WriteText(SIM_ConfigText *text, const GameplayConfig *config);
-// Lists every gameplay setting with where its value came from (--print-config)
-void GameplayConfig_PrintEffective(FILE *out);
 u16 GameplayConfig_GetBPPrice(u16 item, u16 originalPrice);
 
-// Shared metadata and validated values for the settings editor.
+// Shared metadata and validated values for the Tab menu's Gameplay page.
 typedef struct {
     const char *name;
     const char *label;
@@ -95,14 +86,18 @@ typedef struct {
     unsigned int maximum;
     BOOL isBoolean;
     const char *const *valueNames; // Named values 0..maximum for choice options, else NULL
+    BOOL fixedAtNewGame; // The Tab menu shows it but can't change it
 } GameplayConfigOption;
 
 unsigned int GameplayConfig_OptionCount(void);
 BOOL GameplayConfig_GetOption(unsigned int index, GameplayConfigOption *option);
 unsigned int GameplayConfig_GetOptionValue(const GameplayConfig *config, unsigned int index);
 BOOL GameplayConfig_SetOptionValue(GameplayConfig *config, unsigned int index, unsigned int value);
+// Parses the [Gameplay] section: missing, unknown and invalid entries keep the built-in values.
+// FALSE, leaving config alone, when the text isn't valid ini.
 BOOL GameplayConfig_ParseText(const char *text, GameplayConfig *config);
-BOOL GameplayConfig_UsesFileOverrides(void);
+// Prints a [config] warning for each [Gameplay] line GameplayConfig_ParseText ignores.
+void GameplayConfig_CheckText(const char *path, const char *text);
 
 #ifdef __cplusplus
 }

@@ -44,7 +44,8 @@ def main():
         subprocess.run([cpp[0], str(test), str(config), str(graphics),
                         str(build / 'libport.a.p/src_port_config_sim_config_prj.c.o'),
                         str(build / 'libport.a.p/src_port_gameplay_gameplay_config.c.o'),
-                        str(build / 'libport.a.p/src_port_gui_gameplay_config_editor.cpp.o'),
+                        str(build / 'libport.a.p/src_port_gameplay_run_config.c.o'),
+                        str(build / 'libport.a.p/src_port_assets_file_commit.c.o'),
                         str(build / 'libport.a.p/src_port_gui_gui_gameplay.cpp.o'),
                         str(build / 'subprojects/libntr/libraries/sim/libsim.a'),
                         '-Wl,--gc-sections', *sdl, '-ldl', '-o', str(executable)], check=True)
