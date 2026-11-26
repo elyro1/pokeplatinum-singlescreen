@@ -36,6 +36,10 @@ void GameplayConfig_LoadPreset(GameplayConfig *config, enum GameplayPreset prese
     config->eggHatchSpeedMultiplier = 1;
     config->catchRateMultiplier = 1;
     config->expMultiplier = EXP_MULTIPLIER_1;
+    config->berryGrowthSpeed = BERRY_GROWTH_SPEED_1;
+    config->berryYieldMultiplier = BERRY_YIELD_MULTIPLIER_1;
+    config->feebasSpots = FEEBAS_SPOTS_4;
+    config->battleBerries = BATTLE_BERRIES_DEFAULT;
     if (preset != GAMEPLAY_PRESET_SINGLE_SCREEN_MOD) {
         return;
     }
@@ -62,6 +66,10 @@ void GameplayConfig_LoadPreset(GameplayConfig *config, enum GameplayPreset prese
     config->tradeEvolutionLevel = 40;
     config->shinyRolls = 16;
     config->eggHatchSpeedMultiplier = 5;
+    config->berryGrowthSpeed = BERRY_GROWTH_SPEED_4;
+    config->berryYieldMultiplier = BERRY_YIELD_MULTIPLIER_3;
+    config->feebasSpots = FEEBAS_SPOTS_64;
+    config->battleBerries = BATTLE_BERRIES_REFILL;
 }
 
 typedef enum {
@@ -91,6 +99,12 @@ typedef struct {
 static const char *const sExpCapNames[EXP_CAP_COUNT] = { "none", "hard", "soft" };
 static const char *const sExpMultiplierNames[EXP_MULTIPLIER_COUNT] = { "0.1", "0.25", "0.5", "0.75", "1", "1.5", "2", "3", "5", "10" };
 static const u16 sExpMultiplierPercents[EXP_MULTIPLIER_COUNT] = { 10, 25, 50, 75, 100, 150, 200, 300, 500, 1000 };
+static const char *const sBerryGrowthSpeedNames[BERRY_GROWTH_SPEED_COUNT] = { "1", "2", "4", "8", "24" };
+static const u8 sBerryGrowthSpeedFactors[BERRY_GROWTH_SPEED_COUNT] = { 1, 2, 4, 8, 24 };
+static const char *const sBerryYieldMultiplierNames[BERRY_YIELD_MULTIPLIER_COUNT] = { "1", "2", "3", "5", "10" };
+static const u8 sBerryYieldMultiplierFactors[BERRY_YIELD_MULTIPLIER_COUNT] = { 1, 2, 3, 5, 10 };
+static const char *const sFeebasSpotsNames[FEEBAS_SPOTS_COUNT] = { "4", "16", "64", "all" };
+static const char *const sBattleBerriesNames[BATTLE_BERRIES_COUNT] = { "default", "refill", "infinite" };
 
 // Shared by the reader, writer and Tab menu so every option has the same name and range.
 static const ConfigField sConfigFields[] = {
@@ -115,6 +129,10 @@ static const ConfigField sConfigFields[] = {
     FIELD(gbaSlotAllGames, CONFIG_BOOL, 1, "A different GBA game counts as inserted each day: with the National Dex, its Pokemon appear in grass. The Pal Park lobby hands out all five games' gifts.", "GBA slot: all games", "Encounters & events"),
     FIELD(raisedRareEncounterRates, CONFIG_BOOL, 1, "Grass: 13/13/10/10/10/10/5/5/6/6/6/6%. Surf and rods: the 1% slot becomes 4%.", "Raise rare encounter rates", "Encounters & events"),
     FIELD(missingWildSpecies, CONFIG_BOOL, 1, "Stunky, Glameow, Clamperl, Trapinch, Misdreavus, Murkrow and some evolutions appear on Routes 206, 214, 218, 221-223, 228 and in Eterna Forest. Applies from the next area you enter.", "Add missing wild Pokemon", "Encounters & events"),
+    ENUM_FIELD(berryGrowthSpeed, sBerryGrowthSpeedNames, BERRY_GROWTH_SPEED_COUNT, "Divides the time of each growth stage. Ripe berries stay as long as before, and soil dries at the original rate. 1 = original.", "Berry growth speed", "Encounters & events"),
+    ENUM_FIELD(berryYieldMultiplier, sBerryYieldMultiplierNames, BERRY_YIELD_MULTIPLIER_COUNT, "Multiplies the berries a tree drops, up to 999. Also applies to trees that are already ripe. 1 = original.", "Berry yield multiplier", "Encounters & events"),
+    ENUM_FIELD(feebasSpots, sFeebasSpotsNames, FEEBAS_SPOTS_COUNT, "Fishing spots for Feebas in the Mt. Coronet lake. They change daily; the original four are always among them. With randomized wild Pokemon, the spots give Feebas's replacement.", "Feebas spots", "Encounters & events"),
+    ENUM_FIELD(battleBerries, sBattleBerriesNames, BATTLE_BERRIES_COUNT, "Your Pokemon's held berries. refill: berries used in battle are back afterwards. infinite: a holder never uses up its own berry, so it can trigger again. Not in link or Battle Frontier battles.", "Berries in battle", "Battle rules"),
     FIELD(feebasWaterStoneEvolution, CONFIG_BOOL, 1, "Replaces the Beauty requirement.", "Evolve Feebas with a Water Stone", "Evolution & eggs"),
     ENUM_FIELD(expMultiplier, sExpMultiplierNames, EXP_MULTIPLIER_COUNT, "Battle exp, including Exp. Share, after the Lucky Egg and trainer bonuses. The level cap applies after it. 1 = original.", "Exp multiplier", "Progression & prices"),
     ENUM_FIELD(expCap, sExpCapNames, EXP_CAP_COUNT, "The cap is the next gym leader's or Cynthia's top level; it lifts after the Hall of Fame. hard: no exp at the cap. soft: exp shrinks the further a Pokemon is over it.", "Level cap", "Progression & prices"),
@@ -349,4 +367,26 @@ u32 GameplayConfig_ScaleExp(u32 exp)
 
     u64 scaled = (u64)exp * sExpMultiplierPercents[multiplier] / 100;
     return scaled == 0 ? 1 : (scaled > 0xFFFFFFFF ? 0xFFFFFFFF : (u32)scaled);
+}
+
+int GameplayConfig_ScaleBerryGrowthMinutes(int minutes)
+{
+    u8 speed = GameplayConfig_Get()->berryGrowthSpeed;
+    if (speed >= BERRY_GROWTH_SPEED_COUNT || minutes <= 0) {
+        return minutes;
+    }
+
+    int scaled = minutes / sBerryGrowthSpeedFactors[speed];
+    return scaled == 0 ? 1 : scaled;
+}
+
+int GameplayConfig_ScaleBerryYield(int yield)
+{
+    u8 multiplier = GameplayConfig_Get()->berryYieldMultiplier;
+    if (multiplier >= BERRY_YIELD_MULTIPLIER_COUNT || yield <= 0) {
+        return yield;
+    }
+
+    int scaled = yield * sBerryYieldMultiplierFactors[multiplier];
+    return scaled > 999 ? 999 : scaled;
 }

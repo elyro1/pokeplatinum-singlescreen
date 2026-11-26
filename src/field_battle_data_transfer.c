@@ -58,7 +58,12 @@
 
 #include "res/text/bank/location_names.h"
 
+#include "port/gameplay/gameplay_config.h"
 #include "port/gameplay/starter_randomizer.h"
+
+#ifdef SDK_PORT
+#include "item.h"
+#endif
 
 #ifndef SDK_BUILD_ARM
 #include "wifi_history_save_data.h"
@@ -418,6 +423,30 @@ void FieldBattleDTO_InitWithPartyOrderFromSave(FieldBattleDTO *dto, const FieldS
     FieldBattleDTO_InitWithPartyOrder(dto, fieldSystem, SaveData_GetParty(fieldSystem->saveData), partyOrder);
 }
 
+#ifdef SDK_PORT
+// battleBerries refill/infinite: a Pokemon that went in with a berry and came out holding nothing gets it back.
+static void RefillBattleBerries(const FieldBattleDTO *dto, Party *before)
+{
+    if (GameplayConfig_Get()->battleBerries == BATTLE_BERRIES_DEFAULT
+        || (dto->battleType & (BATTLE_TYPE_LINK | BATTLE_TYPE_FRONTIER))) {
+        return;
+    }
+
+    int count = Party_GetCurrentCount(before);
+    for (int i = 0; i < count && i < Party_GetCurrentCount(dto->parties[BATTLER_PLAYER_1]); i++) {
+        Pokemon *oldMon = Party_GetPokemonBySlotIndex(before, i);
+        Pokemon *newMon = Party_GetPokemonBySlotIndex(dto->parties[BATTLER_PLAYER_1], i);
+        u16 berry = Pokemon_GetValue(oldMon, MON_DATA_HELD_ITEM, NULL);
+
+        if (Item_IsBerry(berry)
+            && Pokemon_GetValue(newMon, MON_DATA_HELD_ITEM, NULL) == ITEM_NONE
+            && Pokemon_GetValue(oldMon, MON_DATA_PERSONALITY, NULL) == Pokemon_GetValue(newMon, MON_DATA_PERSONALITY, NULL)) {
+            Pokemon_SetValue(newMon, MON_DATA_HELD_ITEM, &berry);
+        }
+    }
+}
+#endif
+
 void FieldBattleDTO_UpdateFieldSystem(const FieldBattleDTO *dto, FieldSystem *fieldSystem)
 {
     TrainerInfo *trainerInfo = SaveData_GetTrainerInfo(fieldSystem->saveData);
@@ -427,6 +456,9 @@ void FieldBattleDTO_UpdateFieldSystem(const FieldBattleDTO *dto, FieldSystem *fi
     u16 *fieldSysSafariBalls = FieldOverworldState_GetSafariBallCount(SaveData_GetFieldOverworldState(fieldSystem->saveData));
 
     TrainerInfo_Copy(dto->trainerInfo[BATTLER_PLAYER_1], trainerInfo);
+#ifdef SDK_PORT
+    RefillBattleBerries(dto, party);
+#endif
     Party_Copy(dto->parties[BATTLER_PLAYER_1], party);
     Bag_Copy(dto->bag, bag);
     Pokedex_Copy(dto->pokedex, pokedex);

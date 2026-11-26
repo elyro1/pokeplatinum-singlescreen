@@ -319,7 +319,7 @@ static void Snapshot(void)
         fprintf(sWrite, ",\"mons\":[");
         for (int i = 0; i < count; i++) {
             Pokemon *mon = Party_GetPokemonBySlotIndex(party, i);
-            fprintf(sWrite, "%s[%u,%u,%u,%u,%u,%u]", i ? "," : "", Pokemon_GetValue(mon, MON_DATA_SPECIES, NULL), Pokemon_GetValue(mon, MON_DATA_LEVEL, NULL), Pokemon_GetValue(mon, MON_DATA_HP, NULL), Pokemon_GetValue(mon, MON_DATA_MAX_HP, NULL), Pokemon_GetValue(mon, MON_DATA_PERSONALITY, NULL), Pokemon_GetValue(mon, MON_DATA_IS_EGG, NULL));
+            fprintf(sWrite, "%s[%u,%u,%u,%u,%u,%u,%u]", i ? "," : "", Pokemon_GetValue(mon, MON_DATA_SPECIES, NULL), Pokemon_GetValue(mon, MON_DATA_LEVEL, NULL), Pokemon_GetValue(mon, MON_DATA_HP, NULL), Pokemon_GetValue(mon, MON_DATA_MAX_HP, NULL), Pokemon_GetValue(mon, MON_DATA_PERSONALITY, NULL), Pokemon_GetValue(mon, MON_DATA_IS_EGG, NULL), Pokemon_GetValue(mon, MON_DATA_HELD_ITEM, NULL));
         }
         fprintf(sWrite, "]");
         VarsFlags *vars = SaveData_GetVarsFlags(f->saveData);

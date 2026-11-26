@@ -94,7 +94,7 @@ bridge snapshot of that frame:
 - `battle` (while choosing a command): `menu` (1–10 command menu variants, 11 move list), `cursor`, attacker and
   defender `[level or species, HP, ...]` and `moves` (`[move, PP, power, type, class, accuracy, immune]`).
 - `heaps`: every live heap with `name`, `size`, `used`, `free` in bytes.
-- `party`, `mons` (`[species, level, HP, max HP, personality, egg]`), `money`, `inventory`, `boxed`, `vars` and a few
+- `party`, `mons` (`[species, level, HP, max HP, personality, egg, held item]`), `money`, `inventory`, `boxed`, `vars` and a few
   story flags the gym runners use.
 - `run`: the loaded save's run settings: Nuzlocke `nuzlocke`, `failed`, `balls`, the current `area` with `area_state` (0 open,
   1 caught, 2 failed) and `area_species`, `dead`, `ineligible` and `balls_blocked` (in a battle), plus the rules

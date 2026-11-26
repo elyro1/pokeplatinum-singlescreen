@@ -343,10 +343,25 @@ void DEBUG_FieldFrame(FieldSystem *fieldSystem)
         }
     }
     const char *move = getenv("PLATINUM_DEBUG_MOVE");
-    unsigned moveID;
 
-    if (move != NULL && sscanf(move, "%u", &moveID) == 1 && moveID > 0 && moveID <= NUM_VALID_MOVES) {
-        Pokemon_ResetMoveSlot(Party_GetPokemonBySlotIndex(SaveData_GetParty(fieldSystem->saveData), 0), moveID, 0);
+    // "ID[,ID...]": move slots 1-4 in order.
+    for (int slot = 0; move != NULL && *move != '\0' && slot < LEARNED_MOVES_MAX; slot++) {
+        char *end;
+        unsigned long moveID = strtoul(move, &end, 10);
+
+        if (end == move) {
+            break;
+        }
+        if (moveID > 0 && moveID <= NUM_VALID_MOVES) {
+            Pokemon_ResetMoveSlot(Party_GetPokemonBySlotIndex(SaveData_GetParty(fieldSystem->saveData), 0), moveID, slot);
+        }
+        move = *end == ',' ? end + 1 : end;
+    }
+    const char *heldItem = getenv("PLATINUM_DEBUG_HELD_ITEM");
+    unsigned itemID;
+
+    if (heldItem != NULL && sscanf(heldItem, "%u", &itemID) == 1 && itemID < MAX_ITEMS) {
+        Pokemon_SetValue(Party_GetPokemonBySlotIndex(SaveData_GetParty(fieldSystem->saveData), 0), MON_DATA_HELD_ITEM, &itemID);
     }
     FieldSystem_CreateTask(fieldSystem, FieldTask_DebugWildBattle, NULL);
 }

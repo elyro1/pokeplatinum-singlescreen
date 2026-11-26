@@ -7,6 +7,10 @@
 #include "heap.h"
 #include "narc.h"
 
+#ifdef SDK_PORT
+#include "port/gameplay/gameplay_config.h"
+#endif
+
 #define BASE_HARVEST_STAGES    4
 #define BASE_MAX_REPLANT_COUNT 10
 #define MAX_MOISTURE_RATING    100
@@ -15,10 +19,11 @@
 static void ZeroBerryPatch(BerryPatch *berryPatch);
 static int CalcBerryYield(BerryPatch *berryPatch, const BerryGrowthData *growthData);
 static int CalcMinutesRemainingInStage(const BerryGrowthData *growthData, int berryID, enum MulchType mulchType);
+static int CalcGrowthStageMinutes(const BerryGrowthData *growthData, int berryID, enum MulchType mulchType);
+static int CalcPatchLifetime(const BerryPatch *berryPatch, const BerryGrowthData *growthData);
 static int CalcMoistureDrainRate(const BerryGrowthData *growthData, int berryID, enum MulchType mulchType);
 static int GetHarvestTimeWithMulch(const BerryPatch *berryPatch);
 static int GetTotalReplantCountWithMulch(const BerryPatch *berryPatch);
-static int CalcTotalStageCount(BerryPatch *berryPatch);
 static void AdvancePatchGrowth(BerryPatch *berryPatch, const BerryGrowthData *growthData);
 static void DrainPatchMoisture(BerryPatch *berryPatch, const BerryGrowthData *growthData, int minutesPassed);
 
@@ -102,6 +107,16 @@ static int CalcMinutesRemainingInStage(const BerryGrowthData *growthData, int be
     return minutesRemaining;
 }
 
+// The planted to blooming stages; the fruit stage keeps CalcMinutesRemainingInStage's length.
+static int CalcGrowthStageMinutes(const BerryGrowthData *growthData, int berryID, enum MulchType mulchType)
+{
+#ifdef SDK_PORT
+    return GameplayConfig_ScaleBerryGrowthMinutes(CalcMinutesRemainingInStage(growthData, berryID, mulchType));
+#else
+    return CalcMinutesRemainingInStage(growthData, berryID, mulchType);
+#endif
+}
+
 static int CalcMoistureDrainRate(const BerryGrowthData *growthData, int berryID, enum MulchType mulchType)
 {
     int drainRate = growthData[berryID - 1].moistureDrainRate;
@@ -133,9 +148,14 @@ static int GetTotalReplantCountWithMulch(const BerryPatch *berryPatch)
     }
 }
 
-static int CalcTotalStageCount(BerryPatch *berryPatch)
+// Planted, then per replant three growth stages and the harvest window.
+static int CalcPatchLifetime(const BerryPatch *berryPatch, const BerryGrowthData *growthData)
 {
-    return 1 + (3 + GetHarvestTimeWithMulch(berryPatch)) * GetTotalReplantCountWithMulch(berryPatch);
+    int stage = CalcMinutesRemainingInStage(growthData, berryPatch->berryID, berryPatch->mulchType);
+    int growthStage = CalcGrowthStageMinutes(growthData, berryPatch->berryID, berryPatch->mulchType);
+    int replants = GetTotalReplantCountWithMulch(berryPatch);
+
+    return growthStage * (1 + 3 * replants) + stage * GetHarvestTimeWithMulch(berryPatch) * replants;
 }
 
 enum BerryGrowthStage BerryPatches_GetPatchGrowthStage(const BerryPatch *patches, int patchID)
@@ -169,7 +189,7 @@ void BerryPatches_PlantInPatch(BerryPatch *patches, int patchID, const BerryGrow
 {
     patches[patchID].berryID = berryID;
     patches[patchID].growthStage = BERRY_GROWTH_STAGE_PLANTED;
-    patches[patchID].stageMinutesRemaining = CalcMinutesRemainingInStage(growthData, berryID, patches[patchID].mulchType);
+    patches[patchID].stageMinutesRemaining = CalcGrowthStageMinutes(growthData, berryID, patches[patchID].mulchType);
     patches[patchID].moistureMinutesRemaining = 0;
     patches[patchID].replantCount = 0;
     patches[patchID].yield = 0;
@@ -205,12 +225,16 @@ void BerryPatches_SetPatchMulchType(BerryPatch *patches, int patchID, enum Mulch
 
 int BerryPatches_GetPatchYield(const BerryPatch *patches, int patchID)
 {
+#ifdef SDK_PORT
+    return GameplayConfig_ScaleBerryYield(patches[patchID].yield);
+#else
     return patches[patchID].yield;
+#endif
 }
 
 int BerryPatches_HarvestPatch(BerryPatch *patches, int patchID)
 {
-    int yield = patches[patchID].yield;
+    int yield = BerryPatches_GetPatchYield(patches, patchID);
     ZeroBerryPatch(&patches[patchID]);
     return yield;
 }
@@ -298,10 +322,18 @@ void BerryPatches_ElapseMinutes(BerryPatch *patches, const BerryGrowthData *grow
             continue;
         }
 
-        int maxPatchLifetime = CalcMinutesRemainingInStage(growthData, patch->berryID, patch->mulchType) * CalcTotalStageCount(patch);
+        int maxPatchLifetime = CalcPatchLifetime(patch, growthData);
         if (minutesPassed >= maxPatchLifetime) {
             ZeroBerryPatch(patch);
             continue;
+        }
+
+        if (patch->growthStage != BERRY_GROWTH_STAGE_FRUIT) {
+            // A faster growth speed chosen mid-stage applies at once.
+            int stageMinutes = CalcGrowthStageMinutes(growthData, patch->berryID, patch->mulchType);
+            if (patch->stageMinutesRemaining > stageMinutes) {
+                patch->stageMinutesRemaining = stageMinutes;
+            }
         }
 
         totalMinutes = minutesPassed;
@@ -316,10 +348,10 @@ void BerryPatches_ElapseMinutes(BerryPatch *patches, const BerryGrowthData *grow
                 AdvancePatchGrowth(patch, growthData);
 
                 totalMinutes -= patch->stageMinutesRemaining;
-                patch->stageMinutesRemaining = CalcMinutesRemainingInStage(growthData, patch->berryID, patch->mulchType);
-
                 if (patch->growthStage == BERRY_GROWTH_STAGE_FRUIT) {
-                    patch->stageMinutesRemaining *= GetHarvestTimeWithMulch(patch);
+                    patch->stageMinutesRemaining = CalcMinutesRemainingInStage(growthData, patch->berryID, patch->mulchType) * GetHarvestTimeWithMulch(patch);
+                } else {
+                    patch->stageMinutesRemaining = CalcGrowthStageMinutes(growthData, patch->berryID, patch->mulchType);
                 }
             }
         }

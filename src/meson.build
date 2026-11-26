@@ -1044,6 +1044,7 @@ port_c += files(
     'port/gameplay/starter_randomizer.c',
     'port/gameplay/level_cap.c',
     'port/gameplay/wild_species_patch.c',
+    'port/gameplay/feebas_spots.c',
     'port/gameplay/bp_shop_mons.c',
     'port/gameplay/gym_leader_shuffle.c',
     'port/gameplay/wild_randomizer.c',

@@ -137,9 +137,22 @@ The nickname prompt uses the Black 2 / White 2 Pokédex backdrop when **BW2 batt
 
 ## Numeric options
 
-Classic Platinum uses `100`, `48`, `0`, and `1` for every other numeric option. `expCap` is described under [Level cap](#level-cap).
+Classic Platinum uses `100`, `48`, `0`, and `1` for every other numeric option. `expCap` is described under [Level cap](#level-cap), and the berry and Feebas options under [Berries and Feebas](#berries-and-feebas).
 
 `expMultiplier` (Tab → Gameplay → **Exp multiplier**) takes `0.1`, `0.25`, `0.5`, `0.75`, `1`, `1.5`, `2`, `3`, `5` or `10`; the default is `1` in both rule sets, and any other value is ignored. It scales battle exp after the Lucky Egg, trainer-battle and traded-Pokémon bonuses, including Exp. Share, rounding down but never below 1. The level cap applies after it, so a hard cap still gives no exp. Day Care exp and effort values are unchanged.
+
+## Berries and Feebas
+
+These four take only the listed names; any other value is ignored. Classic Platinum uses the first value of each.
+
+| Option | Default | Values | Effect |
+| --- | --- | --- | --- |
+| `berryGrowthSpeed` | `4` | `1`, `2`, `4`, `8`, `24` | Divides the length of each growth stage (planted, sprouted, growing, blooming), at least 1 minute. Ripe berries stay on the plant as long as before, and soil dries at the original rate per hour, so faster growth also means less drying per harvest. A plant mid-stage picks up a faster speed at once. At `24`, a Cheri Berry stage takes about 7 minutes. |
+| `berryYieldMultiplier` | `3` | `1`, `2`, `3`, `5`, `10` | Multiplies the berries a plant drops, up to 999. It applies when the berries are counted, so plants that are already ripe follow it too, and the save keeps the original yield. |
+| `feebasSpots` | `64` | `4`, `16`, `64`, `all` | How many of the 528 fishing tiles in the Mt. Coronet B1F lake are Feebas spots. The original four are always among them; the extra spots follow the same daily value, so they all move once a day. Each cast at a spot still has a 50% chance to give Feebas. With `randomizedWildEncounters`, the spots stay but give Feebas's replacement (a species of similar strength, fit to Lv. 10-20), and Feebas itself shows up where the species mapped to it would appear. |
+| `battleBerries` | `refill` | `default`, `refill`, `infinite` | Your Pokémon's held berries. `default`: berries used in battle are gone. `refill`: a Pokémon that went into battle holding a berry and came out holding nothing gets it back afterwards, whether it ate the berry, flung it, used it for Natural Gift or lost it to a foe's Pluck or Bug Bite. A berry swapped away by Trick stays swapped. `infinite`: also, a Pokémon eating its own berry keeps it, so the berry can trigger again: Sitrus heals each time HP drops to half, pinch berries raise a stat each turn, type-resist berries weaken every hit. Unburden and Recycle then have nothing to work with. Opponents' berries and link and Battle Frontier battles are unchanged. |
+
+## Other numeric options
 
 | Option | Default | Accepted range | Effect |
 | --- | --- | --- | --- |

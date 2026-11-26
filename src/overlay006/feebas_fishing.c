@@ -12,6 +12,11 @@
 #include "player_move.h"
 #include "record_mixed_rng.h"
 
+#ifdef SDK_PORT
+#include "port/gameplay/feebas_spots.h"
+#include "port/gameplay/gameplay_config.h"
+#endif
+
 // Calculates if the player is facing a Feebas tile, but exits early 50% of the time
 // to simulate Feebas having a 50% encounter rate.
 BOOL PlayerAvatar_IsFacingFeebasTile(FieldSystem *fieldSystem)
@@ -83,6 +88,18 @@ BOOL PlayerAvatar_IsFacingFeebasTile(FieldSystem *fieldSystem)
     }
 
     facingTileCoord = (mapMatrixWidth * 32 * z) + x;
+
+#ifdef SDK_PORT
+    u8 spots = GameplayConfig_Get()->feebasSpots;
+    if (spots != FEEBAS_SPOTS_4) {
+        for (int tile = 0; tile < numFishingtiles && !isFeebasTile; tile++) {
+            isFeebasTile = tileData[tile] == facingTileCoord && FeebasSpots_IsSpot(rand, numFishingtiles, tile, spots);
+        }
+
+        Heap_Free(narcData);
+        return isFeebasTile;
+    }
+#endif
 
     for (i = 0; i < 4; i++) {
         if (feebasTileCoords[i] == facingTileCoord) {

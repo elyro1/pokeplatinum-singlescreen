@@ -97,7 +97,8 @@ frame), so set them before launching the game.
 | `PLATINUM_DEBUG_WILD_KIND` | `safari`, `palpark` or `walk` | Makes the `PLATINUM_DEBUG_WILD` battle a Safari Zone or Pal Park battle, or one as if walked into in grass, so that a loss whites out (the default scripted battle just ends) |
 | `PLATINUM_DEBUG_TRAINER` | `<id>[,<id>[,<id>]]` | Starts that trainer battle instead (up to three trainer IDs, for double and tag battles). Sets the battle style to Set, so a script's presses don't answer the switch prompt |
 | `PLATINUM_DEBUG_LEVEL_UP` | level, or any value | With a debug battle: puts the first party Pokémon one experience point short of that level (2–100), or of its next level, so the battle levels it up |
-| `PLATINUM_DEBUG_MOVE` | move ID | With a debug battle: puts that move in the first party Pokémon's first move slot |
+| `PLATINUM_DEBUG_HELD_ITEM` | item ID | With a debug battle: gives the first party Pokémon that held item (`0` takes it away) |
+| `PLATINUM_DEBUG_MOVE` | move ID[,ID...] | With a debug battle: puts those moves in the first party Pokémon's move slots, from the first |
 | `PLATINUM_DEBUG_SURF` | species ID | Turns the first party Pokémon into that species, teaches it Surf and surfs onto the tile the player faces. Warp to a shore with `PLATINUM_DEBUG_MAP` (the player faces south); if that tile isn't water it prints the surfable tiles around the player |
 | `PLATINUM_DEBUG_OVERWORLD_POKEMON` | count (1–32) | Spawns that many temporary overworld Pokémon around the player, mixing normal and shiny palettes. Aborts if one leaks into the save |
 | `PLATINUM_DEBUG_FOLLOWER_TRACE` | any value | With `PLATINUM_DEBUG_OVERWORLD_POKEMON`: logs the player's and follower's positions every second |

@@ -9052,12 +9052,39 @@ static BOOL BtlCmd_BoostRandomStatBy2(BattleSystem *battleSys, BattleContext *ba
  * @param battleCtx
  * @return FALSE
  */
+#ifdef SDK_PORT
+// battleBerries=infinite: one of the player's Pokemon eating its own berry keeps it. Natural Gift, Fling
+// and a foe's Pluck or Bug Bite still take it; refill returns those after the battle.
+static BOOL BattleScript_KeepsInfiniteBerry(BattleSystem *battleSys, BattleContext *battleCtx, int battler)
+{
+    if (GameplayConfig_Get()->battleBerries != BATTLE_BERRIES_INFINITE
+        || (BattleSystem_GetBattleType(battleSys) & (BATTLE_TYPE_LINK | BATTLE_TYPE_FRONTIER))
+        || BattleSystem_GetBattlerSide(battleSys, battler) != BATTLER_US
+        || Item_IsBerry(battleCtx->battleMons[battler].heldItem) == FALSE) {
+        return FALSE;
+    }
+
+    if (battler == battleCtx->attacker) {
+        return battleCtx->moveCur != MOVE_NATURAL_GIFT && battleCtx->moveCur != MOVE_FLING;
+    }
+
+    return (ATTACKER_SELF_TURN_FLAGS.statusFlags & SELF_TURN_FLAG_PLUCK_BERRY) == 0;
+}
+#endif
+
 static BOOL BtlCmd_RemoveItem(BattleSystem *battleSys, BattleContext *battleCtx)
 {
     BattleScript_Iter(battleCtx, 1);
     int inBattler = BattleScript_Read(battleCtx);
 
     int battler = BattleScript_Battler(battleSys, battleCtx, inBattler);
+
+#ifdef SDK_PORT
+    if (BattleScript_KeepsInfiniteBerry(battleSys, battleCtx, battler)) {
+        return FALSE;
+    }
+#endif
+
     battleCtx->recycleItem[battler] = battleCtx->battleMons[battler].heldItem;
     battleCtx->battleMons[battler].heldItem = ITEM_NONE;
 

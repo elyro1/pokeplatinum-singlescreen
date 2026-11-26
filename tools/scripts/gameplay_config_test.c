@@ -4,6 +4,7 @@
 
 // Include the item implementation to exercise its internal EV update calculation.
 #include "../../src/item_use_pokemon.c"
+#include "port/gameplay/feebas_spots.h"
 #include "port/gameplay/level_cap.h"
 
 static BOOL SameValues(const GameplayConfig *a, const GameplayConfig *b)
@@ -33,6 +34,8 @@ static void AssertDefaults(void)
     assert(config->friendshipGainMultiplier == 1 && config->catchRateMultiplier == 1);
     assert(config->expCap == EXP_CAP_NONE && !config->levelCapExpBoost && config->rareCandyRespectsCap);
     assert(config->expMultiplier == EXP_MULTIPLIER_1);
+    assert(config->berryGrowthSpeed == BERRY_GROWTH_SPEED_4 && config->berryYieldMultiplier == BERRY_YIELD_MULTIPLIER_3);
+    assert(config->feebasSpots == FEEBAS_SPOTS_64 && config->battleBerries == BATTLE_BERRIES_REFILL);
 }
 
 // Parses text over the active rules, as loading a run file does.
@@ -131,6 +134,7 @@ static void TestParse(void)
           "catchRateMultiplier=2oops\nunknownOption=false\n"
           "expCap=hard\nexpCap=2\nexpCap=Soft\n"
           "expMultiplier=2.5\n"
+          "berryGrowthSpeed=3\nberryYieldMultiplier=4\nfeebasSpots=All\nbattleBerries=forever\n"
           "[Other]\nprohibitBattleItems=false\n");
     assert(config->prohibitBattleItems == TRUE);
     assert(config->forceSetBattleStyle == TRUE);
@@ -145,6 +149,8 @@ static void TestParse(void)
     assert(config->catchRateMultiplier == 1);
     assert(config->expCap == EXP_CAP_HARD); // only names are accepted
     assert(config->expMultiplier == EXP_MULTIPLIER_1); // not one of the listed values
+    assert(config->berryGrowthSpeed == BERRY_GROWTH_SPEED_4 && config->berryYieldMultiplier == BERRY_YIELD_MULTIPLIER_3);
+    assert(config->feebasSpots == FEEBAS_SPOTS_64 && config->battleBerries == BATTLE_BERRIES_REFILL);
 
     Parse("[Gameplay]\nprohibitBattleItems=true\n");
     assert(config->prohibitBattleItems == TRUE);
@@ -163,6 +169,10 @@ static void TestWriteText(void)
     GameplayConfig_LoadPreset(&written, GAMEPLAY_PRESET_CLASSIC);
     written.expCap = EXP_CAP_SOFT;
     written.expMultiplier = EXP_MULTIPLIER_0_25;
+    written.berryGrowthSpeed = BERRY_GROWTH_SPEED_24;
+    written.berryYieldMultiplier = BERRY_YIELD_MULTIPLIER_10;
+    written.feebasSpots = FEEBAS_SPOTS_ALL;
+    written.battleBerries = BATTLE_BERRIES_INFINITE;
     written.randomizedTrainers = TRUE;
     written.shinyRolls = 99;
     SIM_ConfigText text = { 0 };
@@ -188,6 +198,51 @@ static void TestScaleExp(void)
     GameplayConfig_Init();
 }
 
+static void TestBerries(void)
+{
+    GameplayConfig_Init();
+    assert(GameplayConfig_ScaleBerryGrowthMinutes(180) == 45); // default 4x
+    Parse("[Gameplay]\nberryGrowthSpeed=1\nberryYieldMultiplier=1\n");
+    assert(GameplayConfig_ScaleBerryGrowthMinutes(180) == 180 && GameplayConfig_ScaleBerryYield(5) == 5);
+    Parse("[Gameplay]\nberryGrowthSpeed=24\nberryYieldMultiplier=10\n");
+    assert(GameplayConfig_ScaleBerryGrowthMinutes(180) == 7);
+    assert(GameplayConfig_ScaleBerryGrowthMinutes(20) == 1); // at least a minute
+    assert(GameplayConfig_ScaleBerryYield(20) == 200);
+    assert(GameplayConfig_ScaleBerryYield(150) == 999); // bag limit
+    assert(GameplayConfig_ScaleBerryYield(0) == 0);
+    GameplayConfig_Init();
+}
+
+// The Mt. Coronet lake: 528 tiles.
+static void TestFeebasSpots(void)
+{
+    const int numTiles = 528;
+    const u32 rands[] = { 0, 0xFFFFFFFF, 0x12345678, 0xDEADBEEF, 0x80FF0107 };
+
+    for (unsigned int r = 0; r < sizeof(rands) / sizeof(rands[0]); r++) {
+        u32 rand = rands[r];
+        int counts[FEEBAS_SPOTS_COUNT] = { 0 };
+        for (int tile = 0; tile < numTiles; tile++) {
+            // The original spots: one per quarter of the list.
+            int quarter = tile / (numTiles / 4);
+            BOOL original = tile % (numTiles / 4) == (int)((rand >> (24 - 8 * quarter)) & 0xFF) % (numTiles / 4);
+            assert(FeebasSpots_IsSpot(rand, numTiles, tile, FEEBAS_SPOTS_4) == original);
+
+            for (int spots = 0; spots < FEEBAS_SPOTS_COUNT; spots++) {
+                BOOL isSpot = FeebasSpots_IsSpot(rand, numTiles, tile, spots);
+                assert(!original || isSpot); // larger sets keep the original spots
+                assert(isSpot == FeebasSpots_IsSpot(rand, numTiles, tile, spots)); // same all day
+                counts[spots] += isSpot;
+            }
+        }
+        assert(counts[FEEBAS_SPOTS_4] == 4 && counts[FEEBAS_SPOTS_16] == 16);
+        assert(counts[FEEBAS_SPOTS_64] == 64 && counts[FEEBAS_SPOTS_ALL] == numTiles);
+    }
+
+    assert(!FeebasSpots_IsSpot(0, numTiles, numTiles, FEEBAS_SPOTS_ALL));
+    assert(FeebasSpots_IsSpot(0, 20, 0, FEEBAS_SPOTS_64)); // a small list is all spots
+}
+
 // A save's rules apply while they are set, including later changes to them.
 static void TestActive(void)
 {
@@ -204,7 +259,7 @@ static void TestActive(void)
 
 static void TestOptions(void)
 {
-    assert(GameplayConfig_OptionCount() == 39);
+    assert(GameplayConfig_OptionCount() == 43);
     GameplayConfig values;
     GameplayConfig_LoadDefaults(&values);
     unsigned int fixed = 0;
@@ -243,6 +298,8 @@ int main(void)
     TestParse();
     TestWriteText();
     TestScaleExp();
+    TestBerries();
+    TestFeebasSpots();
     TestActive();
     TestOptions();
 

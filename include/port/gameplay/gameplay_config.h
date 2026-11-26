@@ -30,6 +30,42 @@ enum ExpMultiplier {
     EXP_MULTIPLIER_COUNT,
 };
 
+// Berry growth speeds, in the Tab menu's order; factors in gameplay_config.c.
+enum BerryGrowthSpeed {
+    BERRY_GROWTH_SPEED_1, // Original growth time
+    BERRY_GROWTH_SPEED_2,
+    BERRY_GROWTH_SPEED_4,
+    BERRY_GROWTH_SPEED_8,
+    BERRY_GROWTH_SPEED_24,
+    BERRY_GROWTH_SPEED_COUNT,
+};
+
+enum BerryYieldMultiplier {
+    BERRY_YIELD_MULTIPLIER_1, // Original yield
+    BERRY_YIELD_MULTIPLIER_2,
+    BERRY_YIELD_MULTIPLIER_3,
+    BERRY_YIELD_MULTIPLIER_5,
+    BERRY_YIELD_MULTIPLIER_10,
+    BERRY_YIELD_MULTIPLIER_COUNT,
+};
+
+// Feebas spots in the Mt. Coronet lake each day.
+enum FeebasSpots {
+    FEEBAS_SPOTS_4, // Original
+    FEEBAS_SPOTS_16,
+    FEEBAS_SPOTS_64,
+    FEEBAS_SPOTS_ALL,
+    FEEBAS_SPOTS_COUNT,
+};
+
+// What happens to berries the player's Pokemon eat in battle.
+enum BattleBerries {
+    BATTLE_BERRIES_DEFAULT, // Used up
+    BATTLE_BERRIES_REFILL, // Back after the battle
+    BATTLE_BERRIES_INFINITE, // The holder never uses its own berry up; back after the battle
+    BATTLE_BERRIES_COUNT,
+};
+
 typedef struct {
     BOOL prohibitBattleItems; // Player Bag items except Poke Balls; held items and trainer items are unaffected.
     BOOL forceSetBattleStyle;
@@ -65,6 +101,10 @@ typedef struct {
     BOOL rareCandyRespectsCap; // With a cap: Rare Candy has no effect at or above it.
     u8 expCap; // enum ExpCapMode; the cap follows the badge count (see level_cap.c).
     u8 expMultiplier; // enum ExpMultiplier; scales battle exp before the level cap.
+    u8 berryGrowthSpeed; // enum BerryGrowthSpeed; growth stages only, not the harvest window or drying.
+    u8 berryYieldMultiplier; // enum BerryYieldMultiplier; applied when the yield is read, so saves keep the original.
+    u8 feebasSpots; // enum FeebasSpots
+    u8 battleBerries; // enum BattleBerries; player's Pokemon only, not in link or Frontier battles.
     u8 tradeEvolutionLevel; // Plain trade evolutions: 1-100; 0 disables level-up evolution.
     u16 shinyRolls; // Total rolls for new eligible Pokemon; 0 and 1 preserve original odds.
     u8 friendshipGainMultiplier; // Positive friendship gains only; 0 and 1 preserve original gains.
@@ -94,6 +134,10 @@ void GameplayConfig_WriteText(SIM_ConfigText *text, const GameplayConfig *config
 u16 GameplayConfig_GetBPPrice(u16 item, u16 originalPrice);
 // Battle exp after expMultiplier, rounded down but at least 1 when exp is.
 u32 GameplayConfig_ScaleExp(u32 exp);
+// A berry growth stage's length after berryGrowthSpeed, at least 1 minute.
+int GameplayConfig_ScaleBerryGrowthMinutes(int minutes);
+// A tree's yield after berryYieldMultiplier, capped at the bag's 999.
+int GameplayConfig_ScaleBerryYield(int yield);
 
 // Shared metadata and validated values for the Tab menu's Gameplay page.
 typedef struct {
