@@ -103,7 +103,7 @@ The cap is the strongest Pokémon of the next gym leader, by badge count. After 
 - **hard**: a Pokémon at or above the cap gains no exp, and no "gained Exp. Points" message appears. As in Expansion, one exp gain can still carry a Pokémon below the cap past it.
 - **soft**: a Pokémon at or above the cap gains 1/4 of the exp at the cap, 1/8 one level over it, then 1/16, 1/32, and 1/64 from four levels over.
 
-The cap applies to the final battle exp, after the Lucky Egg, trainer-battle and traded-Pokémon bonuses, including Exp. Share. Effort values are still gained. Day Care exp is not capped. `levelCapExpBoost` and `rareCandyRespectsCap` above only take effect while a cap is set.
+The cap applies to the final battle exp, after the Lucky Egg, trainer-battle and traded-Pokémon bonuses and `expMultiplier`, including Exp. Share. Effort values are still gained. Day Care exp is not capped. `levelCapExpBoost` and `rareCandyRespectsCap` above only take effect while a cap is set.
 
 ## Nickname offers
 
@@ -138,6 +138,8 @@ The nickname prompt uses the Black 2 / White 2 Pokédex backdrop when **BW2 batt
 ## Numeric options
 
 Classic Platinum uses `100`, `48`, `0`, and `1` for every other numeric option. `expCap` is described under [Level cap](#level-cap).
+
+`expMultiplier` (Tab → Gameplay → **Exp multiplier**) takes `0.1`, `0.25`, `0.5`, `0.75`, `1`, `1.5`, `2`, `3`, `5` or `10`; the default is `1` in both rule sets, and any other value is ignored. It scales battle exp after the Lucky Egg, trainer-battle and traded-Pokémon bonuses, including Exp. Share, rounding down but never below 1. The level cap applies after it, so a hard cap still gives no exp. Day Care exp and effort values are unchanged.
 
 | Option | Default | Accepted range | Effect |
 | --- | --- | --- | --- |

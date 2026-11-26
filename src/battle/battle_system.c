@@ -2224,7 +2224,12 @@ static void BattleMessage_SetItemName(BattleSystem *battleSys, u32 idx, int item
 
 static void BattleMessage_SetNumber(BattleSystem *battleSys, u32 idx, int num)
 {
+#ifdef SDK_PORT
+    // The exp multiplier can push gains past 99999, which 5 digits would truncate.
+    StringTemplate_SetNumber(battleSys->strFormatter, idx, num, 7, PADDING_MODE_NONE, CHARSET_MODE_EN);
+#else
     StringTemplate_SetNumber(battleSys->strFormatter, idx, num, 5, PADDING_MODE_NONE, CHARSET_MODE_EN);
+#endif
 }
 
 static void BattleMessage_SetNumberDigits(BattleSystem *battleSys, u32 idx, int num, int digits)

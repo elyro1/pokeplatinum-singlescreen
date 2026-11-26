@@ -32,6 +32,7 @@ static void AssertDefaults(void)
     assert(config->shinyRolls == 16 && config->rareCandyBPPrice == 1 && config->bpPricePercent == 25);
     assert(config->friendshipGainMultiplier == 1 && config->catchRateMultiplier == 1);
     assert(config->expCap == EXP_CAP_NONE && !config->levelCapExpBoost && config->rareCandyRespectsCap);
+    assert(config->expMultiplier == EXP_MULTIPLIER_1);
 }
 
 // Parses text over the active rules, as loading a run file does.
@@ -129,6 +130,7 @@ static void TestParse(void)
           "friendshipGainMultiplier=11\neggHatchSpeedMultiplier=2.5\n"
           "catchRateMultiplier=2oops\nunknownOption=false\n"
           "expCap=hard\nexpCap=2\nexpCap=Soft\n"
+          "expMultiplier=2.5\n"
           "[Other]\nprohibitBattleItems=false\n");
     assert(config->prohibitBattleItems == TRUE);
     assert(config->forceSetBattleStyle == TRUE);
@@ -142,6 +144,7 @@ static void TestParse(void)
     assert(config->eggHatchSpeedMultiplier == 5);
     assert(config->catchRateMultiplier == 1);
     assert(config->expCap == EXP_CAP_HARD); // only names are accepted
+    assert(config->expMultiplier == EXP_MULTIPLIER_1); // not one of the listed values
 
     Parse("[Gameplay]\nprohibitBattleItems=true\n");
     assert(config->prohibitBattleItems == TRUE);
@@ -159,6 +162,7 @@ static void TestWriteText(void)
     GameplayConfig written, read;
     GameplayConfig_LoadPreset(&written, GAMEPLAY_PRESET_CLASSIC);
     written.expCap = EXP_CAP_SOFT;
+    written.expMultiplier = EXP_MULTIPLIER_0_25;
     written.randomizedTrainers = TRUE;
     written.shinyRolls = 99;
     SIM_ConfigText text = { 0 };
@@ -166,6 +170,22 @@ static void TestWriteText(void)
     assert(GameplayConfig_ParseText(SIM_ConfigText_Get(&text), &read));
     assert(SameValues(&written, &read));
     SIM_ConfigText_Free(&text);
+}
+
+static void TestScaleExp(void)
+{
+    GameplayConfig_Init();
+    GameplayConfig *config = GameplayConfig_Get();
+    assert(GameplayConfig_ScaleExp(40) == 40);
+    Parse("[Gameplay]\nexpMultiplier=1.5\n");
+    assert(config->expMultiplier == EXP_MULTIPLIER_1_5 && GameplayConfig_ScaleExp(41) == 61);
+    Parse("[Gameplay]\nexpMultiplier=10\n");
+    assert(GameplayConfig_ScaleExp(40) == 400);
+    Parse("[Gameplay]\nexpMultiplier=0.1\n");
+    assert(GameplayConfig_ScaleExp(40) == 4);
+    assert(GameplayConfig_ScaleExp(5) == 1); // never rounds a gain away
+    assert(GameplayConfig_ScaleExp(0) == 0);
+    GameplayConfig_Init();
 }
 
 // A save's rules apply while they are set, including later changes to them.
@@ -184,7 +204,7 @@ static void TestActive(void)
 
 static void TestOptions(void)
 {
-    assert(GameplayConfig_OptionCount() == 38);
+    assert(GameplayConfig_OptionCount() == 39);
     GameplayConfig values;
     GameplayConfig_LoadDefaults(&values);
     unsigned int fixed = 0;
@@ -222,6 +242,7 @@ int main(void)
 {
     TestParse();
     TestWriteText();
+    TestScaleExp();
     TestActive();
     TestOptions();
 

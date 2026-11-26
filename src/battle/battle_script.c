@@ -9854,6 +9854,7 @@ static void BattleScript_GetExpTask(SysTask *task, void *inData)
             }
 
 #ifdef SDK_PORT
+            totalExp = GameplayConfig_ScaleExp(totalExp);
             totalExp = LevelCap_ScaleExp(Pokemon_GetValue(mon, MON_DATA_LEVEL, NULL), totalExp);
 #endif
 

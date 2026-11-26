@@ -15,6 +15,21 @@ enum ExpCapMode {
     EXP_CAP_COUNT,
 };
 
+// Battle exp multipliers, in the Tab menu's order; names and factors in gameplay_config.c.
+enum ExpMultiplier {
+    EXP_MULTIPLIER_0_1,
+    EXP_MULTIPLIER_0_25,
+    EXP_MULTIPLIER_0_5,
+    EXP_MULTIPLIER_0_75,
+    EXP_MULTIPLIER_1, // Original exp gain
+    EXP_MULTIPLIER_1_5,
+    EXP_MULTIPLIER_2,
+    EXP_MULTIPLIER_3,
+    EXP_MULTIPLIER_5,
+    EXP_MULTIPLIER_10,
+    EXP_MULTIPLIER_COUNT,
+};
+
 typedef struct {
     BOOL prohibitBattleItems; // Player Bag items except Poke Balls; held items and trainer items are unaffected.
     BOOL forceSetBattleStyle;
@@ -49,6 +64,7 @@ typedef struct {
     BOOL levelCapExpBoost; // With a cap: more exp below it, as Expansion's B_LEVEL_CAP_EXP_UP.
     BOOL rareCandyRespectsCap; // With a cap: Rare Candy has no effect at or above it.
     u8 expCap; // enum ExpCapMode; the cap follows the badge count (see level_cap.c).
+    u8 expMultiplier; // enum ExpMultiplier; scales battle exp before the level cap.
     u8 tradeEvolutionLevel; // Plain trade evolutions: 1-100; 0 disables level-up evolution.
     u16 shinyRolls; // Total rolls for new eligible Pokemon; 0 and 1 preserve original odds.
     u8 friendshipGainMultiplier; // Positive friendship gains only; 0 and 1 preserve original gains.
@@ -76,6 +92,8 @@ void GameplayConfig_SetActive(GameplayConfig *config);
 // Appends "[Gameplay]" and every key=value, in the ini format GameplayConfig_ParseText reads.
 void GameplayConfig_WriteText(SIM_ConfigText *text, const GameplayConfig *config);
 u16 GameplayConfig_GetBPPrice(u16 item, u16 originalPrice);
+// Battle exp after expMultiplier, rounded down but at least 1 when exp is.
+u32 GameplayConfig_ScaleExp(u32 exp);
 
 // Shared metadata and validated values for the Tab menu's Gameplay page.
 typedef struct {

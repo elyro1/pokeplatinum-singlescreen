@@ -35,6 +35,7 @@ void GameplayConfig_LoadPreset(GameplayConfig *config, enum GameplayPreset prese
     config->friendshipGainMultiplier = 1;
     config->eggHatchSpeedMultiplier = 1;
     config->catchRateMultiplier = 1;
+    config->expMultiplier = EXP_MULTIPLIER_1;
     if (preset != GAMEPLAY_PRESET_SINGLE_SCREEN_MOD) {
         return;
     }
@@ -83,11 +84,13 @@ typedef struct {
 } ConfigField;
 
 #define FIELD(name, type, maximum, description, label, group) { #name, offsetof(GameplayConfig, name), type, maximum, description, label, group, NULL, FALSE }
-#define ENUM_FIELD(name, names, description, label, group) { #name, offsetof(GameplayConfig, name), CONFIG_ENUM, EXP_CAP_COUNT - 1, description, label, group, names, FALSE }
+#define ENUM_FIELD(name, names, count, description, label, group) { #name, offsetof(GameplayConfig, name), CONFIG_ENUM, (count) - 1, description, label, group, names, FALSE }
 // A randomizer: chosen on the new-game setup screen, since changing it mid-run changes the world.
 #define NEW_GAME_FIELD(name, description, label, group) { #name, offsetof(GameplayConfig, name), CONFIG_BOOL, 1, description, label, group, NULL, TRUE }
 
 static const char *const sExpCapNames[EXP_CAP_COUNT] = { "none", "hard", "soft" };
+static const char *const sExpMultiplierNames[EXP_MULTIPLIER_COUNT] = { "0.1", "0.25", "0.5", "0.75", "1", "1.5", "2", "3", "5", "10" };
+static const u16 sExpMultiplierPercents[EXP_MULTIPLIER_COUNT] = { 10, 25, 50, 75, 100, 150, 200, 300, 500, 1000 };
 
 // Shared by the reader, writer and Tab menu so every option has the same name and range.
 static const ConfigField sConfigFields[] = {
@@ -113,7 +116,8 @@ static const ConfigField sConfigFields[] = {
     FIELD(raisedRareEncounterRates, CONFIG_BOOL, 1, "Grass: 13/13/10/10/10/10/5/5/6/6/6/6%. Surf and rods: the 1% slot becomes 4%.", "Raise rare encounter rates", "Encounters & events"),
     FIELD(missingWildSpecies, CONFIG_BOOL, 1, "Stunky, Glameow, Clamperl, Trapinch, Misdreavus, Murkrow and some evolutions appear on Routes 206, 214, 218, 221-223, 228 and in Eterna Forest. Applies from the next area you enter.", "Add missing wild Pokemon", "Encounters & events"),
     FIELD(feebasWaterStoneEvolution, CONFIG_BOOL, 1, "Replaces the Beauty requirement.", "Evolve Feebas with a Water Stone", "Evolution & eggs"),
-    ENUM_FIELD(expCap, sExpCapNames, "The cap is the next gym leader's or Cynthia's top level; it lifts after the Hall of Fame. hard: no exp at the cap. soft: exp shrinks the further a Pokemon is over it.", "Level cap", "Progression & prices"),
+    ENUM_FIELD(expMultiplier, sExpMultiplierNames, EXP_MULTIPLIER_COUNT, "Battle exp, including Exp. Share, after the Lucky Egg and trainer bonuses. The level cap applies after it. 1 = original.", "Exp multiplier", "Progression & prices"),
+    ENUM_FIELD(expCap, sExpCapNames, EXP_CAP_COUNT, "The cap is the next gym leader's or Cynthia's top level; it lifts after the Hall of Fame. hard: no exp at the cap. soft: exp shrinks the further a Pokemon is over it.", "Level cap", "Progression & prices"),
     FIELD(levelCapExpBoost, CONFIG_BOOL, 1, "Needs a level cap. Up to double exp the further a Pokemon is below the cap.", "More exp below the level cap", "Progression & prices"),
     FIELD(rareCandyRespectsCap, CONFIG_BOOL, 1, "Needs a level cap. Rare Candy has no effect at or above the cap.", "Rare Candy respects the level cap", "Progression & prices"),
     FIELD(bpShopStarters, CONFIG_BOOL, 1, "The southwest Exchange Service Corner attendant sells Bulbasaur through Piplup at Lv. 5 for 32 BP.", "Sell starters for BP", "Progression & prices"),
@@ -334,4 +338,15 @@ u16 GameplayConfig_GetBPPrice(u16 item, u16 originalPrice)
 
     u32 price = ((u32)originalPrice * config->bpPricePercent + 99) / 100;
     return price > 65535 ? 65535 : price;
+}
+
+u32 GameplayConfig_ScaleExp(u32 exp)
+{
+    u8 multiplier = GameplayConfig_Get()->expMultiplier;
+    if (exp == 0 || multiplier >= EXP_MULTIPLIER_COUNT || multiplier == EXP_MULTIPLIER_1) {
+        return exp;
+    }
+
+    u64 scaled = (u64)exp * sExpMultiplierPercents[multiplier] / 100;
+    return scaled == 0 ? 1 : (scaled > 0xFFFFFFFF ? 0xFFFFFFFF : (u32)scaled);
 }
