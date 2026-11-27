@@ -56,6 +56,7 @@ class Controller:
         self.start_at = start_at
         self.checkpoint = None
         self.menu_target = None
+        self.setup = {}  # run setup row -> value; unlisted rows keep the screen's defaults
         self.reloading = False
         self.type_chart = load_type_chart()
 
@@ -109,9 +110,21 @@ class Controller:
     def pulse(self, key=A):
         return (key if self.s['frame'] % 8 != 7 else 0) if key == A else (key if self.s['frame'] % 8 == 0 else 0)
 
+    def run_setup(self, ui):
+        row = next((r for r, v in sorted(self.setup.items())
+                    if (ui['detail'] >> (r * 2)) & 3 != v), None)
+        if row is None:
+            return self.pulse(START)
+        if ui['cursor'] != row:
+            return self.pulse(DOWN if ui['cursor'] < row else UP)
+        return self.pulse(RIGHT)
+
     def auto(self):
         if self.s.get('app_name') == 'JournalController_Main':
             return self.pulse(B), None
+        ui = self.s.get('ui')
+        if ui and ui['name'] == 'run_setup':
+            return self.run_setup(ui), None
         menu = self.s.get('menu')
         if menu:
             labels = menu['choices']
@@ -554,14 +567,44 @@ def file_hash(path):
     return digest.hexdigest()
 
 
+# Rows of the new-game setup screen (src/port/gameplay/run_setup.c), in order.
+SETUP_ROWS = {
+    'rules': ('single-screen', 'classic'),
+    'wild': ('normal', 'randomized'),
+    'starters': ('normal', 'randomized'),
+    'gym-leaders': ('normal', 'shuffled'),
+    'trainers': ('normal', 'randomized'),
+    'level-cap': ('none', 'hard', 'soft'),
+    'mode': ('normal', 'nuzlocke'),
+    'dupes': ('on', 'off'),
+}
+
+
+def parse_setup(text):
+    choices = {}
+    for item in filter(None, text.split(',')):
+        if item == 'randomized':
+            choices.update(wild=1, starters=1, trainers=1)
+            choices['gym-leaders'] = 1
+            continue
+        row, _, value = item.partition('=')
+        if row not in SETUP_ROWS or value not in SETUP_ROWS[row]:
+            raise argparse.ArgumentTypeError(f'unknown setup choice {item!r}')
+        choices[row] = SETUP_ROWS[row].index(value)
+    if 'dupes' in choices and choices.get('mode') != 1:
+        raise argparse.ArgumentTypeError('dupes needs mode=nuzlocke')
+    return choices
+
+
 def prepare_runtime(build, output, configs=None):
     runtime = output / 'game'
     source = build / 'pokeplatinum'
     def ignore(directory, names):
         if Path(directory) != source:
             return []  # Nested assets may legitimately be named save.bin.
-        return [n for n in names if n.lower().endswith('.ini')
-                or (n.lower().endswith('.bin') and 'save' in n.lower()) or n == 'main']
+        # Saves, their backups (*.bak, autosave/), run files and settings stay behind.
+        return [n for n in names if n.lower().endswith(('.ini', '.bak'))
+                or (n.lower().endswith('.bin') and 'save' in n.lower()) or n in ('main', 'autosave')]
     shutil.copytree(source, runtime, ignore=ignore)
     shutil.copy2(build / 'main', runtime / 'main')
     (runtime / 'sim_config.ini').write_text(
@@ -586,11 +629,17 @@ def main(controller_class=Controller):
     parser.add_argument('--project-config', type=Path, help='TAB project settings INI (battle view, speed, etc.) to copy into the isolated runtime')
     parser.add_argument('--run-file', type=Path, help="gameplay rules for a --checkpoint run, as a save's run file "
                         '(default: the one next to the checkpoint, if any)')
+    parser.add_argument('--setup', type=parse_setup, default={}, metavar='ROW=VALUE,...',
+                        help='new-game setup screen choices: ' + ', '.join(
+                            f'{row}={"/".join(values)}' for row, values in SETUP_ROWS.items())
+                        + ', or "randomized" for all four randomizers')
     parser.add_argument('--checkpoint', type=Path, help='ordinary saved checkpoint for a focused diagnostic run')
     parser.add_argument('--start-after', choices=controller_class.checkpoints, help='chapter completed by the checkpoint')
     args = parser.parse_args()
     if bool(args.checkpoint) != bool(args.start_after):
         parser.error('--checkpoint and --start-after must be used together')
+    if args.setup and args.checkpoint:
+        parser.error('--setup is for a new game; a checkpoint run takes its rules from --run-file')
     if args.run_file and not args.checkpoint:
         parser.error('--run-file needs --checkpoint: a new game takes its rules from the setup screen')
     if args.checkpoint and not args.run_file:
@@ -619,6 +668,7 @@ def main(controller_class=Controller):
     if args.checkpoint:
         shutil.copy2(args.checkpoint.resolve(), runtime / 'save1.bin')
     controller = controller_class(build, args.start_after)
+    controller.setup = {list(SETUP_ROWS).index(row): value for row, value in args.setup.items()}
     runner = controller.scenario()
     next(runner)
     env = {k: v for k, v in os.environ.items() if not k.startswith('PLATINUM_') and k != 'LD_PRELOAD'}
@@ -716,6 +766,7 @@ def main(controller_class=Controller):
                   build=str(build), binary_sha256=binary_hash,
                   checkpoint_source=str(args.checkpoint) if args.checkpoint else None,
                   custom_configs=config_sources,
+                  setup={row: SETUP_ROWS[row][value] for row, value in args.setup.items()},
                   objective=controller.objective, last_state=state, frames=total_frames,
                   battles=route_battles, fixture_installed=fixture_seen,
                   elapsed_seconds=round(time.monotonic() - start, 2))

@@ -350,8 +350,10 @@ class ControllerTests(unittest.TestCase):
             source.mkdir(parents=True)
             output.mkdir()
             for name in ('save.bin', 'save1.bin', 'Startsave2.bin', 'asave2.bin',
-                         'sim_config.ini', 'header.bin'):
+                         'save1.bak', 'save1.1.bak', 'sim_config.ini', 'header.bin'):
                 (source / name).write_text('original')
+            (source / 'autosave').mkdir()
+            (source / 'autosave/save1.bin.2026-01-01.bak').write_text('backup')
             (build / 'main').write_text('test binary')
             (source / 'assets').mkdir()
             (source / 'assets/save.bin').write_text('legitimate asset')
@@ -359,6 +361,8 @@ class ControllerTests(unittest.TestCase):
             self.assertEqual((runtime / 'assets/save.bin').read_text(), 'legitimate asset')
             self.assertEqual((runtime / 'header.bin').read_text(), 'original')
             self.assertFalse(list(runtime.glob('*save*.bin')))
+            self.assertFalse(list(runtime.glob('*.bak')))
+            self.assertFalse((runtime / 'autosave').exists())
             self.assertEqual((source / 'save1.bin').read_text(), 'original')
             (runtime / 'header.bin').write_text('changed')
             self.assertEqual((source / 'header.bin').read_text(), 'original')

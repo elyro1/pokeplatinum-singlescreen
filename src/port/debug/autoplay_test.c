@@ -269,8 +269,9 @@ static void Snapshot(void)
         }
     }
     fprintf(sWrite, "]");
+    // Also before the field exists, for the new-game setup screen
+    fprintf(sWrite, ",\"ui\":%s", sUIFrame + 1 >= sFrame && sUI[0] ? sUI : "null");
     if (f != NULL && f->saveData != NULL) {
-        fprintf(sWrite, ",\"ui\":%s", sUIFrame + 1 >= sFrame && sUI[0] ? sUI : "null");
         fprintf(sWrite, ",\"battle_order\":%s", sPartyOrderFrame + 1 >= sFrame && sPartyOrder[0] ? sPartyOrder : "null");
         fprintf(sWrite, ",\"battle_items_prohibited\":%d", GameplayConfig_Get()->prohibitBattleItems);
         // The save's run file (port/gameplay/run_config.h) and the Nuzlocke state of the current area

@@ -23,6 +23,7 @@
 #include "message.h"
 #include "narc.h"
 #include "overlay_manager.h"
+#include "port/debug/autoplay_test.h"
 #include "render_window.h"
 #include "screen_fade.h"
 #include "sound_playback.h"
@@ -288,6 +289,16 @@ static void RunSetup_TeardownGraphics(RunSetup *setup)
     GXS_SetVisiblePlane(0);
 }
 
+// Two bits per row, for the autoplay test bridge.
+static inline int RunSetup_PackValues(const RunSetup *setup)
+{
+    int packed = 0;
+    for (u8 row = 0; row < ROW_START; row++) {
+        packed |= setup->values[row] << (row * 2);
+    }
+    return packed;
+}
+
 // FALSE when the screen is done.
 static BOOL RunSetup_HandleInput(RunSetup *setup)
 {
@@ -355,6 +366,7 @@ static BOOL RunSetup_Main(ApplicationManager *appMan, int *state)
         }
         break;
     case STATE_INPUT:
+        AutoplayTest_UI("run_setup", *state, setup->visible[setup->cursor], RunSetup_PackValues(setup));
         if (!RunSetup_HandleInput(setup)) {
             StartScreenFade(FADE_BOTH_SCREENS, FADE_TYPE_BRIGHTNESS_OUT, FADE_TYPE_BRIGHTNESS_OUT, COLOR_BLACK, 6, 1, HEAP_ID_OPTIONS_MENU);
             *state = STATE_FADE_OUT;
