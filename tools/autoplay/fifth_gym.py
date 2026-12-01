@@ -26,7 +26,17 @@ class PastoriaGym:
         self.buttons = {(c['x'], c['z']): PASTORIA_BUTTON_LEVELS[c['script']] for c in events['coord_events']}
 
     def blocked(self, level, x, z, direction):
-        return int(self.moves[level][x + z * self.width], 16) >> direction & 1
+        # 'x': the tile's block wasn't loaded yet. Assume it is open; the
+        # bridge reports it once the player comes closer.
+        digit = self.moves[level][x + z * self.width]
+        return digit != 'x' and int(digit, 16) >> direction & 1
+
+    def merged(self, size, moves):
+        """This gym's knowledge updated with a newer report."""
+        if tuple(size) != (self.width, self.height):
+            return PastoriaGym(size, moves)
+        return PastoriaGym(size, [''.join(o if n == 'x' else n for n, o in zip(new, old))
+                                  for new, old in zip(moves, self.moves)])
 
     def plan(self, start, level, people, goals):
         """Shortest walk to a goal tile as [(tile, level after the step)].
@@ -124,9 +134,11 @@ class Controller(FourthGymController):
                 return 'blocked'
             yield from self.tick(B if f['moving'] else key | B)
 
-    def clear_pastoria_gym(self):
-        wake = next(o for o in self.s['field']['objects'] if o[3] == PASTORIA_WAKE)
-        goals = {(wake[1] + dx, wake[2] + dz) for dx, dz, _ in DIRECTIONS}
+    def clear_pastoria_gym(self, goals=None):
+        """Walk next to Wake, or to one of the given tiles."""
+        if goals is None:
+            wake = next(o for o in self.s['field']['objects'] if o[3] == PASTORIA_WAKE)
+            goals = {(wake[1] + dx, wake[2] + dz) for dx, dz, _ in DIRECTIONS}
         blocked = interrupted = 0
         while True:
             yield from self.wait(lambda: self.idle() and 'pastoria_water' in self.s['field']
@@ -142,12 +154,15 @@ class Controller(FourthGymController):
             plan = self.pastoria_gym.plan(start, level, people, goals)
             if plan is None:
                 raise StoryFailure(f'no Pastoria gym route from {start} at water level {level}')
+            known = self.pastoria_gym
             for tile, after in plan:
                 result = yield from self.step_to(tile, after, f'Pastoria gym: step to {tile[0]},{tile[1]} (water {after})')
                 if result != 'done':
                     blocked += result == 'blocked'
                     interrupted += result == 'interrupted'
                     break
+                if self.pastoria_gym is not known:
+                    break  # More of the gym was loaded: plan with it.
             if blocked > 30 or interrupted > 60:
                 raise StoryFailure('Pastoria gym route kept failing')
 
@@ -155,7 +170,9 @@ class Controller(FourthGymController):
         super().observe(state)
         f = state.get('field') or {}
         if 'gym_moves' in f:
-            self.pastoria_gym = PastoriaGym(f['gym_size'], f['gym_moves'])
+            old = getattr(self, 'pastoria_gym', None)
+            self.pastoria_gym = (old.merged(f['gym_size'], f['gym_moves']) if old
+                                 else PastoriaGym(f['gym_size'], f['gym_moves']))
 
     def fifth_gym(self):
         yield from self.warp('PASTORIA_CITY_GYM')

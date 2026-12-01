@@ -3,8 +3,8 @@
 The first scenario plays a fresh new game through the Coal Badge. A separate
 second-gym scenario continues through the Forest Badge; a third extends it through
 Fantina's Relic Badge in Hearthome (the third gym in Platinum), and a fourth through
-Maylene's Cobble Badge in Veilstone, and a fifth through Crasher Wake's Fen Badge in
-Pastoria. All scenarios save
+Maylene's Cobble Badge in Veilstone, a fifth through Crasher Wake's Fen Badge in
+Pastoria, and a sixth through Byron's Mine Badge in Canalave. All scenarios save
 through the in-game menu and restart the process to verify the badges and test
 party load successfully. This is a progression and stability test, not a
 difficulty or battle-balance test.
@@ -40,7 +40,8 @@ Options include `--timeout` (whole-run seconds) and `--max-frames` (logical inpu
 frames). The first scenario defaults to 1800 seconds and 180000 frames; the
 second defaults to 3600 seconds and 350000 frames; the third defaults to 5400
 seconds and 500000 frames; the fourth defaults to 7200 seconds and 650000
-frames; the fifth defaults to 9000 seconds and 800000 frames. Creating a file named `cancel` in the
+frames; the fifth defaults to 9000 seconds and 800000 frames; the sixth defaults to
+12000 seconds and 1100000 frames. Creating a file named `cancel` in the
 output directory stops the run with a failure report. The bridge also terminates
 if the controller disconnects or supplies no input for 30 seconds.
 
@@ -198,9 +199,27 @@ rival at the gym door. In Wake's gym three buttons set the water level, and the 
 decides which steps between the raised floors are open. On entry and after every
 change, the bridge reports for each of the three levels which directions every tile
 blocks, simulated with the game's own collision against that water height (then
-restored). A breadth-first search over tile and water level finds the shortest walk to
+restored). Only loaded map blocks have terrain, so the report marks the others unknown
+and repeats whenever the player enters another quarter block; the bot merges the
+reports and plans again with the new tiles, treating unknown ones as open. A breadth-first search over tile and water level finds the shortest walk to
 Wake, where stepping onto a button of another colour presses it. Trainers who spot the
 player stay where they battled, so the route plans again after every battle.
+
+`tools/autoplay/sixth_gym.py` follows the story after Wake: the bomb at the Great Marsh
+gate, the grunt's flight along Route 213 (Looker), back through the hotel lobby to Valor
+Lakefront, where beating the grunt earns Cynthia's SecretPotion. The bot then flies to
+Solaceon (Pokémon menu, Tropius, Fly, then the town map cursor, which the bridge reports
+in map blocks), cures the Psyduck on Route 210 for Cynthia's Old Charm, crosses the foggy
+north of Route 210 to Celestic Town, beats the grunt at the ruins and Cyrus at the mural,
+and receives Surf. It flies to Jubilife and surfs across Route 218: in this chapter only,
+the walker counts river and sea tiles as passable and starts Surf with A and the game's
+own prompt where its path first meets water. In Canalave it heals, beats the rival on
+the bridge and climbs Byron's gym. The gym's lifts each shuttle between two stops, some
+between floors; stepping onto a lift where it stands rides it. A breadth-first search
+over tile, floor and the lift positions (the save's platform bits, reported by the
+bridge), with the per-floor collision and lift paths read from
+`src/overlay008/gym_features.c`, finds the way to Byron and plans again after every
+trainer battle.
 
 ## General interaction scenario
 
@@ -296,7 +315,9 @@ The third scenario also accepts `forest-badge`, `cut`, `jupiter`, `bicycle`, and
 `hearthome`, and writes `relic-badge.ppm`. The fourth also accepts `relic-badge`,
 `solaceon`, `route215`, `route215-west`, `route215-central` and `veilstone`, and writes
 `cobble-badge.ppm`. The fifth also accepts `cobble-badge`, `warehouse`,
-`valor-lakefront` and `pastoria`, and writes `fen-badge.ppm`:
+`valor-lakefront` and `pastoria`, and writes `fen-badge.ppm`. The sixth also accepts
+`fen-badge`, `great-marsh`, `route213`, `secretpotion`, `psyduck`, `celestic`, `surf`
+and `canalave`, and writes `mine-badge.ppm`:
 
 ```sh
 python3 tools/autoplay/third_gym.py --build build_linux \
@@ -314,6 +335,9 @@ python3 tools/autoplay/fourth_gym.py --build build_linux \
 python3 tools/autoplay/fifth_gym.py --build build_linux \
   --checkpoint /tmp/platinum-fourth-gym/checkpoint-cobble-badge.bin \
   --start-after cobble-badge --output /tmp/platinum-fifth-gym-rerun
+python3 tools/autoplay/sixth_gym.py --build build_linux \
+  --checkpoint /tmp/platinum-fifth-gym/checkpoint-fen-badge.bin \
+  --start-after fen-badge --output /tmp/platinum-sixth-gym-rerun
 ```
 
 A checkpoint run records `fresh_start: false`; it cannot establish that the

@@ -4,6 +4,7 @@
 #include <nitro.h>
 #include <string.h>
 
+#include "port/debug/autoplay_test.h"
 #include "port/visuals/widescreen.h"
 
 #include "generated/genders.h"
@@ -262,6 +263,7 @@ BOOL TownMap_HandleInput_Item(TownMapAppData *appData)
 BOOL TownMap_HandleInput_Fly(TownMapAppData *appData)
 {
     TownMapGraphicsManager *graphicsMan = appData->graphicsMan;
+    AutoplayTest_UI("town_map", graphicsMan->zoomedInMapTransitionStage, graphicsMan->cursorX | graphicsMan->cursorZ << 8, graphicsMan->queuedMovement);
 
     if (graphicsMan->zoomedInMapTransitionStage <= 1) {
         if (JOY_NEW(PAD_BUTTON_A)) {

@@ -25,6 +25,9 @@ POKEMON_ACTOR_LOCAL_ID = 0xFF00
 BIKE_SLOPE_BEHAVIORS = (0xD9, 0xDA)  # TILE_BEHAVIOR_BIKE_SLOPE_TOP/BOTTOM
 POKEMON_ACTOR_STEP_COST = 8
 DIRECTIONS = [(0, -1, UP), (0, 1, DOWN), (-1, 0, LEFT), (1, 0, RIGHT)]
+WATER_BEHAVIORS = (0x10, 0x13, 0x15)  # River, waterfall, sea
+SURF_BEHAVIORS = (0x10, 0x15)
+PLAYER_SURFING = 2  # PLAYER_AVATAR_SURFING
 
 
 class StoryFailure(RuntimeError):
@@ -45,6 +48,8 @@ def load_type_chart():
 
 
 class Controller:
+    surf = False  # Chapters that cross water turn this on.
+
     def __init__(self, build, start_at=None):
         self.maps = enum_values(build / 'generated/map_headers.h')
         self.names = {v: k.removeprefix('MAP_HEADER_') for k, v in self.maps.items()}
@@ -132,7 +137,7 @@ class Controller:
             labels = menu['choices']
             target = 0
             if self.menu_target:
-                target = next((i for i, label in enumerate(labels) if label.upper() == self.menu_target), 0)
+                target = next((i for i, label in enumerate(labels) if label.strip().upper() == self.menu_target), 0)
             # Pick a provided rival name, rather than opening another keyboard.
             if labels and ('NEW NAME' in labels[0].upper()):
                 target = 1
@@ -296,6 +301,11 @@ class Controller:
                 yield from self.tick()
                 continue
             occupied = None
+            dx, dz, _ = next(d for d in DIRECTIONS if d[2] == key)
+            ahead = self.tiles.get((f.get('matrix', f['map']), f['x'] + dx, f['z'] + dz), 0) & 0xff
+            if self.surf and ahead in SURF_BEHAVIORS and self.s.get('avatar_state') != PLAYER_SURFING:
+                yield from self.start_surf(key)
+                continue
             attempt = (f.get('matrix', f['map']), f['x'], f['z'], key)
             stuck = stuck + 1 if attempt == attempted else 0
             attempted = attempt
@@ -305,6 +315,21 @@ class Controller:
                 stuck = 0
                 continue
             yield from self.tick(key | B)
+
+    def start_surf(self, key):
+        # Face the water, press A and accept the Surf prompt.
+        direction = next(i for i, d in enumerate(DIRECTIONS) if d[2] == key)
+
+        def controls():
+            f = self.s.get('field')
+            if self.s.get('menu') or not f or f['busy']:
+                return self.auto()
+            if f['moving']:
+                return 0, None
+            return (self.pulse(key) if f['dir'] != direction else self.pulse()), None
+        yield from self.wait(lambda: self.s.get('avatar_state') == PLAYER_SURFING and self.s.get('field')
+                             and not self.s['field']['busy'] and not self.s['field']['moving'],
+                             f'{self.objective}: start surfing', limit=1200, controls=controls)
 
     def path_step(self, f, goal):
         start = f['x'], f['z']
@@ -334,8 +359,8 @@ class Controller:
                 attr = self.tiles.get((f.get('matrix', f['map']), *q), 0xffff)
                 if q in seen or q in obstacles or (attr & 0x8000 and not (q == goal and attr & 0xff == 0x69)) or (f.get('matrix', f['map']), p, q) in self.blocked:
                     continue
-                # Water is inaccessible on the first-gym route.
-                if attr & 0xff in (0x10, 0x13, 0x15):
+                # Water needs Surf, and only chapters that cross it allow it.
+                if attr & 0xff in WATER_BEHAVIORS and not (self.surf and attr & 0xff in SURF_BEHAVIORS):
                     continue
                 # A walking player slides back down muddy bike slopes.
                 if attr & 0xff in BIKE_SLOPE_BEHAVIORS and self.s.get('avatar_state') != 1:
@@ -405,12 +430,15 @@ class Controller:
                     (o[1], o[2]) == (x, z) and o[0] < POKEMON_ACTOR_LOCAL_ID for o in f['objects']):
                 return  # An NPC keeps standing on the waypoint.
 
-    def talk(self, script, label):
+    def talk(self, script, label, at=None):
+        # Neighbouring maps' objects can share script IDs: at= picks the one
+        # nearest that tile instead of the nearest to the player.
         f = self.s['field']
         objects = [o for o in f['objects'] if o[3] == script and o[0] != 255]
         if not objects:
             raise StoryFailure(f'missing object for {label}, script {script}')
-        obj = min(objects, key=lambda o: abs(o[1]-f['x']) + abs(o[2]-f['z']))
+        x, z = at or (f['x'], f['z'])
+        obj = min(objects, key=lambda o: abs(o[1]-x) + abs(o[2]-z))
         identity = obj[0], obj[3]
         yield from self.walk(obj[1], obj[2], label, adjacent=True, follow=identity)
         self.objective = label + ': interact'

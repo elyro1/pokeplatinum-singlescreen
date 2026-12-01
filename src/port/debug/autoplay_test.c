@@ -263,10 +263,12 @@ static void InstallFixture(FieldSystem *field)
 // Pastoria gym: the pressed button sets the water plate's height, which
 // decides the tiles a player can step between. Movement is simulated for each
 // of the three heights (the PastoriaGymPressedButton order) so the controller
-// can plan button presses. Emitted on entry and after each water change.
-static int sPastoriaWater = -1;
+// can plan button presses. Emitted on entry, after each water change and when
+// the player enters another quarter block, since only loaded blocks have
+// terrain: their tiles are 'x'.
+static int sPastoriaWater = -1, sPastoriaQuarter = -1;
 
-static void PastoriaGymSnapshot(FieldSystem *f)
+static void PastoriaGymSnapshot(FieldSystem *f, int playerX, int playerZ)
 {
     static const fx32 waterHeights[] = { 0, MAP_OBJECT_TILE_SIZE * 2, MAP_OBJECT_TILE_SIZE * 4 };
     PersistedMapFeatures *features = MiscSaveBlock_GetPersistedMapFeatures(f->saveData);
@@ -279,10 +281,12 @@ static void PastoriaGymSnapshot(FieldSystem *f)
     int water = gym->pressedButton;
     fprintf(sWrite, ",\"pastoria_water\":%d", water);
 
-    if (water == sPastoriaWater || FieldSystem_IsRunningTask(f)) {
+    int quarter = playerX / (MAP_TILES_COUNT_X / 2) | playerZ / (MAP_TILES_COUNT_Z / 2) << 8;
+    if ((water == sPastoriaWater && quarter == sPastoriaQuarter) || FieldSystem_IsRunningTask(f)) {
         return;
     }
     sPastoriaWater = water;
+    sPastoriaQuarter = quarter;
 
     int width = MapMatrix_GetWidth(f->mapMatrix) * MAP_TILES_COUNT_X;
     int height = MapMatrix_GetHeight(f->mapMatrix) * MAP_TILES_COUNT_Z;
@@ -302,6 +306,12 @@ static void PastoriaGymSnapshot(FieldSystem *f)
                     0,
                     tileZ * MAP_OBJECT_TILE_SIZE + MAP_OBJECT_TILE_SIZE / 2,
                 };
+                u16 attr = 0xffff;
+                f->terrainCollisionMan->getTileAttributes(f, tileX, tileZ, &attr);
+                if (attr == 0xffff) {
+                    fprintf(sWrite, "x");
+                    continue;
+                }
                 u8 source;
                 pos.y = TerrainCollisionManager_GetHeight(f, waterHeights[level], pos.x, pos.z, &source);
                 int blocked = 0;
@@ -398,7 +408,11 @@ static void Snapshot(void)
         for (int i = 0; i < NUM_VARS; i++) {
             fprintf(sWrite, "%s%u", i ? "," : "", vars->vars[i]);
         }
-        fprintf(sWrite, "],\"roark_returned\":%d", VarsFlags_CheckFlag(vars, FLAG_ROARK_RETURNED_TO_OREBURGH_GYM));
+        fprintf(sWrite, "],\"flags\":\"");
+        for (int i = 0; i < NUM_FLAGS / 8; i++) {
+            fprintf(sWrite, "%02x", vars->flags[i]);
+        }
+        fprintf(sWrite, "\",\"roark_returned\":%d", VarsFlags_CheckFlag(vars, FLAG_ROARK_RETURNED_TO_OREBURGH_GYM));
         fprintf(sWrite, ",\"bicycle\":%d,\"explorer_kit\":%d,\"fantina_ready\":%d", VarsFlags_CheckFlag(vars, FLAG_RECEIVED_BICYCLE), VarsFlags_CheckFlag(vars, FLAG_RECEIVED_EXPLORER_KIT), VarsFlags_CheckFlag(vars, FLAG_HIDE_HEARTHOME_CITY_GYM_GUIDE));
         if (f->runningFieldMap && f->playerAvatar != NULL && f->mapObjMan != NULL) {
             int x = PlayerAvatar_GetXPos(f->playerAvatar), z = PlayerAvatar_GetZPos(f->playerAvatar);
@@ -425,7 +439,7 @@ static void Snapshot(void)
             MapObject *obj;
             int index = 0, first = 1;
             while (MapObjectMan_FindObjectWithStatus(f->mapObjMan, &obj, &index, 1)) {
-                fprintf(sWrite, "%s[%u,%d,%d,%u]", first ? "" : ",", MapObject_GetLocalID(obj), MapObject_GetX(obj), MapObject_GetZ(obj), MapObject_GetScript(obj));
+                fprintf(sWrite, "%s[%u,%d,%d,%u,%d]", first ? "" : ",", MapObject_GetLocalID(obj), MapObject_GetX(obj), MapObject_GetZ(obj), MapObject_GetScript(obj), MapObject_GetY(obj));
                 first = 0;
             }
             fprintf(sWrite, "]");
@@ -442,8 +456,15 @@ static void Snapshot(void)
                 }
                 fprintf(sWrite, "]");
             }
+            if (f->location->mapHeaderID == MAP_HEADER_CANALAVE_CITY_GYM) {
+                PersistedMapFeatures *features = MiscSaveBlock_GetPersistedMapFeatures(f->saveData);
+                if (PersistedMapFeatures_GetID(features) == DYNAMIC_MAP_FEATURES_CANALAVE_GYM) {
+                    const CanalaveGymPersistedFeature *gym = PersistedMapFeatures_GetBuffer(features, DYNAMIC_MAP_FEATURES_CANALAVE_GYM);
+                    fprintf(sWrite, ",\"canalave_platforms\":%d", gym->platformStates);
+                }
+            }
             if (f->location->mapHeaderID == MAP_HEADER_PASTORIA_CITY_GYM) {
-                PastoriaGymSnapshot(f);
+                PastoriaGymSnapshot(f, x, z);
             } else {
                 sPastoriaWater = -1;
             }

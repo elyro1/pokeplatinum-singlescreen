@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Focused checks for battle choices, navigation, and save isolation."""
+import re
 import tempfile
 import subprocess
 import sys
@@ -83,6 +84,21 @@ class ControllerTests(unittest.TestCase):
             self.bot.path_step(field, (4, 0))
         field['objects'] = [[255, 0, 0, 0]]
         self.assertEqual(self.bot.path_step(field, (4, 0)), DOWN)
+
+    def test_water_needs_a_surf_chapter(self):
+        # A sea tile (0x15) separates the player from the goal; waterfalls stay closed.
+        for x in range(3):
+            self.bot.tiles[1, x, 0] = 0x15 if x == 1 else 0
+            self.bot.tiles[1, x, 1] = 0x8000
+        field = dict(map=1, x=0, z=0, objects=[])
+        self.bot.surf = False
+        with self.assertRaises(StoryFailure):
+            self.bot.path_step(field, (2, 0))
+        self.bot.surf = True
+        self.assertEqual(self.bot.path_step(field, (2, 0)), RIGHT)
+        self.bot.tiles[1, 1, 0] = 0x13
+        with self.assertRaises(StoryFailure):
+            self.bot.path_step(field, (2, 0))
 
     def test_pokemon_actor_does_not_close_one_tile_corridor(self):
         for z in range(4):
@@ -567,11 +583,63 @@ class PastoriaGymWater(unittest.TestCase):
         self.assertEqual(gym.plan((1, 0), 1, set(), {(3, 0)}), [((2, 0), 1), ((3, 0), 1)])
         self.assertEqual(gym.plan((1, 0), 0, set(), {(3, 0)}), [((2, 0), 1), ((3, 0), 1)])
 
+    def test_unloaded_tiles_are_open_until_a_report_covers_them(self):
+        row = ['#...#']
+        gym = self.gym([row, row, row])
+        unloaded = ['x' * 5] * 3
+        gym.moves = [m[:2] + 'x' + m[3:] for m in gym.moves]
+        self.assertFalse(gym.blocked(0, 2, 0, 2))
+        later = gym.merged((5, 1), ['ffcff'] * 3)
+        self.assertTrue(later.blocked(0, 2, 0, 2))
+        # A report with the tile unloaded again keeps what was learned.
+        self.assertEqual(later.merged((5, 1), unloaded).moves, later.moves)
+
     def test_button_table_comes_from_the_gym_events(self):
         from fifth_gym import PastoriaGym
         buttons = PastoriaGym((32, 64), ['0' * 32 * 64] * 3).buttons
         self.assertEqual(sorted(set(buttons.values())), [0, 1, 2])
         self.assertEqual(len(buttons), 10)
+
+
+class CanalaveGymLifts(unittest.TestCase):
+    """Route planning over the gym's floors and lifts."""
+
+    def gym(self, floors, platforms):
+        from sixth_gym import CanalaveGym
+        gym = CanalaveGym.__new__(CanalaveGym)
+        gym.collision = [[0 if (x, z) in open_tiles else 1 for z in range(32) for x in range(32)]
+                         for open_tiles in floors]
+        gym.platforms = platforms
+        return gym
+
+    def test_rides_a_lift_to_another_floor(self):
+        ground = {(x, 0) for x in range(3)}
+        upper = {(2, 0), (3, 0), (4, 0)}
+        gym = self.gym([ground, upper], [((2, 0, 0), (2, 10, 0))])
+        plan = gym.plan((0, 0, 0), 0, set(), {(4, 0, 1)})
+        self.assertEqual([land for _, land, _ in plan], [(1, 0, 0), (2, 0, 1), (3, 0, 1), (4, 0, 1)])
+        self.assertEqual(plan[1][2], 1)
+        # A lift waiting at its other stop is only a ledge here.
+        self.assertIsNone(gym.plan((0, 0, 0), 1, set(), {(4, 0, 1)}))
+
+    def test_people_block_only_their_own_floor(self):
+        ground = {(x, 0) for x in range(3)}
+        upper = {(2, 0), (3, 0), (4, 0)}
+        gym = self.gym([ground, upper], [((2, 0, 0), (2, 10, 0))])
+        self.assertIsNotNone(gym.plan((0, 0, 0), 0, {(3, 0, 0)}, {(4, 0, 1)}))
+        self.assertIsNone(gym.plan((0, 0, 0), 0, {(3, 0, 1)}, {(4, 0, 1)}))
+
+    def test_gym_data_reaches_byron_from_the_entrance(self):
+        from sixth_gym import CanalaveGym
+        gym = CanalaveGym()
+        self.assertEqual(len(gym.platforms), 24)
+        # The state a first visit starts in (PersistedMapFeatures_InitForPastoriaGym, misnamed)
+        source = (ROOT / 'src/persisted_map_features_init.c').read_text().split('sCanalaveGymPlatformsStartInPositionB[', 1)[1]
+        starts = [flag == 'TRUE' for flag in re.findall(r'TRUE|FALSE', source.split('};', 1)[0])]
+        self.assertEqual(len(starts), 24)
+        states = sum(1 << i for i, start in enumerate(starts) if start)
+        goals = {(16 + dx, 3 + dz, 3) for dx, dz, _ in DIRECTIONS}
+        self.assertIsNotNone(gym.plan((16, 26, 0), states, set(), goals))
 
 
 class GridBagScan(unittest.TestCase):
