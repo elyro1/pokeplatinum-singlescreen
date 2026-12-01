@@ -9,8 +9,10 @@ from fifth_gym import Controller as FifthGymController
 MINE_BADGE = 5
 TROPIUS = 357  # The fixture's Fly user
 TILE = 16 * 4096  # One map tile in fx32 world units
-# Fly destinations as town map blocks (world tile // 32) of each Pokémon Center door.
-FLY_BLOCKS = {'SOLACEON_TOWN': (566 // 32, 656 // 32), 'JUBILIFE_CITY': (180 // 32, 776 // 32)}
+# Fly destinations as town map blocks (world tile // 32) of each town's arrival tile.
+FLY_BLOCKS = {town: (int(x, 16) // 32, int(z, 16) // 32) for town, x, z in re.findall(
+    r'MAP_HEADER_(\w+), (0x[0-9A-F]+), (0x[0-9A-F]+), 0x1, 0x[01], FIRST_ARRIVAL',
+    (ROOT / 'src/spawn_locations.c').read_text())}
 CANALAVE_BYRON = 2  # CanalaveGym_Byron
 
 
@@ -282,10 +284,12 @@ class Controller(FifthGymController):
             return 'interrupted'
         return 'done'
 
-    def clear_canalave_gym(self):
-        byron = next(o for o in self.s['field']['objects'] if o[3] == CANALAVE_BYRON)
-        floor = round(byron[4] / 2 / CanalaveGym.FLOOR_HEIGHT)
-        goals = {(byron[1] + dx, byron[2] + dz, floor) for dx, dz, _ in DIRECTIONS}
+    def clear_canalave_gym(self, goals=None):
+        """Ride to Byron, or to one of the given (x, z, floor) tiles."""
+        if goals is None:
+            byron = next(o for o in self.s['field']['objects'] if o[3] == CANALAVE_BYRON)
+            floor = round(byron[4] / 2 / CanalaveGym.FLOOR_HEIGHT)
+            goals = {(byron[1] + dx, byron[2] + dz, floor) for dx, dz, _ in DIRECTIONS}
         blocked = interrupted = 0
         while True:
             yield from self.wait(lambda: self.idle() and not self.s['field']['moving']

@@ -100,6 +100,23 @@ class ControllerTests(unittest.TestCase):
         with self.assertRaises(StoryFailure):
             self.bot.path_step(field, (2, 0))
 
+    def test_field_move_obstacles_need_the_obstacle_chapter(self):
+        for x in range(4):
+            self.bot.tiles[1, x, 0] = 0
+            self.bot.tiles[1, x, 1] = 0x8000
+        field = dict(map=1, x=0, z=0, objects=[[1, 1, 0, 10001]])
+        self.bot.clear_obstacles = False
+        with self.assertRaises(StoryFailure):
+            self.bot.path_step(field, (3, 0))
+        self.bot.clear_obstacles = True
+        self.assertEqual(self.bot.path_step(field, (3, 0)), RIGHT)
+        # A boulder only counts as passable if the tile behind it is free.
+        field['objects'] = [[1, 1, 0, 10002], [2, 2, 0, 1]]
+        with self.assertRaises(StoryFailure):
+            self.bot.path_step(field, (3, 0))
+        field['objects'] = [[1, 1, 0, 10002]]
+        self.assertEqual(self.bot.path_step(field, (3, 0)), RIGHT)
+
     def test_pokemon_actor_does_not_close_one_tile_corridor(self):
         for z in range(4):
             self.bot.tiles[1, 0, z] = 0
@@ -640,6 +657,30 @@ class CanalaveGymLifts(unittest.TestCase):
         states = sum(1 << i for i, start in enumerate(starts) if start)
         goals = {(16 + dx, 3 + dz, 3) for dx, dz, _ in DIRECTIONS}
         self.assertIsNotNone(gym.plan((16, 26, 0), states, set(), goals))
+
+
+class SnowpointSlides(unittest.TestCase):
+    """Planning over slides learned in the game."""
+
+    def test_explores_then_reuses_learned_slides(self):
+        from seventh_gym import SlideModel
+        model = SlideModel()
+        self.assertEqual(model.plan((0, 0), set(), {(5, 0)}), ([0], False))
+        for direction in (0, 1, 2):
+            model.record((0, 0), direction, (0, 0), {(0, 0)}, frozenset(), frozenset())
+        model.record((0, 0), 3, (5, 0), {(x, 0) for x in range(7)}, frozenset(), frozenset())
+        self.assertEqual(model.plan((0, 0), set(), {(5, 0)}), ([3], True))
+
+    def test_slide_is_relearned_when_an_object_on_its_path_changed(self):
+        from seventh_gym import SlideModel
+        model = SlideModel()
+        # Sliding right broke the snowball at (3, 0) and stopped at (2, 0).
+        model.record((0, 0), 3, (2, 0), {(0, 0), (1, 0), (2, 0), (3, 0)},
+                     frozenset({(3, 0)}), frozenset())
+        self.assertEqual(model.known((0, 0), 3, frozenset({(3, 0)})), ((2, 0), frozenset()))
+        self.assertIsNone(model.known((0, 0), 3, frozenset()))
+        # Objects off the path don't matter.
+        self.assertIsNotNone(model.known((0, 0), 3, frozenset({(3, 0), (9, 9)})))
 
 
 class GridBagScan(unittest.TestCase):

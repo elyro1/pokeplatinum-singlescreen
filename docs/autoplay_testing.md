@@ -4,7 +4,8 @@ The first scenario plays a fresh new game through the Coal Badge. A separate
 second-gym scenario continues through the Forest Badge; a third extends it through
 Fantina's Relic Badge in Hearthome (the third gym in Platinum), and a fourth through
 Maylene's Cobble Badge in Veilstone, a fifth through Crasher Wake's Fen Badge in
-Pastoria, and a sixth through Byron's Mine Badge in Canalave. All scenarios save
+Pastoria, a sixth through Byron's Mine Badge in Canalave, and a seventh through
+Candice's Icicle Badge in Snowpoint. All scenarios save
 through the in-game menu and restart the process to verify the badges and test
 party load successfully. This is a progression and stability test, not a
 difficulty or battle-balance test.
@@ -41,7 +42,7 @@ frames). The first scenario defaults to 1800 seconds and 180000 frames; the
 second defaults to 3600 seconds and 350000 frames; the third defaults to 5400
 seconds and 500000 frames; the fourth defaults to 7200 seconds and 650000
 frames; the fifth defaults to 9000 seconds and 800000 frames; the sixth defaults to
-12000 seconds and 1100000 frames. Creating a file named `cancel` in the
+12000 seconds and 1100000 frames; the seventh to 18000 seconds and 1600000 frames. Creating a file named `cancel` in the
 output directory stops the run with a failure report. The bridge also terminates
 if the controller disconnects or supplies no input for 30 seconds.
 
@@ -221,6 +222,25 @@ bridge), with the per-floor collision and lift paths read from
 `src/overlay008/gym_features.c`, finds the way to Byron and plans again after every
 trainer battle.
 
+`tools/autoplay/seventh_gym.py` walks out of Byron's gym (the lift search again), follows
+the rival to the Canalave library (he lets the player in once a party member knows
+Strength, which Tropius does, so Iron Island is not needed), hears Rowan's plan and
+the Lake Valor explosion, then flies to Veilstone and takes Route 214 to the drained Lake
+Valor and Commander Saturn in Valor Cavern. It flies to Twinleaf for Mars at Lake Verity,
+then to Celestic, and crosses Route 211 and Mt. Coronet's north rooms to Route 216. There
+the walker is allowed to clear field move obstacles: a Rock Smash rock or Cut tree in
+the path costs extra and is cleared with A and the game's prompt; a boulder counts as
+passable when the tile behind it is free and is pushed with Strength. Routes 216 and 217
+(Maylene's scene) lead to Acuity Lakefront and the rival, then Snowpoint City.
+
+Candice's gym is ice: the player slides until something stops them, slopes change the
+speed, and a snowball only breaks when hit fast enough, all depending on sub-tile
+terrain heights. Rather than simulate that, the bot learns each slide by trying it: it
+records where a direction from a resting tile ends and which tiles it crossed, and
+assumes it repeats while no object (snowball or trainer) on those tiles changed. A
+breadth-first search over the learned slides heads for Candice, or else for the nearest
+slide not tried yet. This takes a few hundred slides (about 65k frames).
+
 ## General interaction scenario
 
 `tools/autoplay/interactions.py` continues from Fantina's save with system
@@ -317,7 +337,9 @@ The third scenario also accepts `forest-badge`, `cut`, `jupiter`, `bicycle`, and
 `cobble-badge.ppm`. The fifth also accepts `cobble-badge`, `warehouse`,
 `valor-lakefront` and `pastoria`, and writes `fen-badge.ppm`. The sixth also accepts
 `fen-badge`, `great-marsh`, `route213`, `secretpotion`, `psyduck`, `celestic`, `surf`
-and `canalave`, and writes `mine-badge.ppm`:
+and `canalave`, and writes `mine-badge.ppm`. The seventh also accepts `mine-badge`,
+`library`, `lake-valor`, `lake-verity`, `mt-coronet`, `acuity` and `snowpoint`, and
+writes `icicle-badge.ppm`:
 
 ```sh
 python3 tools/autoplay/third_gym.py --build build_linux \
@@ -338,6 +360,9 @@ python3 tools/autoplay/fifth_gym.py --build build_linux \
 python3 tools/autoplay/sixth_gym.py --build build_linux \
   --checkpoint /tmp/platinum-fifth-gym/checkpoint-fen-badge.bin \
   --start-after fen-badge --output /tmp/platinum-sixth-gym-rerun
+python3 tools/autoplay/seventh_gym.py --build build_linux \
+  --checkpoint /tmp/platinum-sixth-gym/checkpoint-mine-badge.bin \
+  --start-after mine-badge --output /tmp/platinum-seventh-gym-rerun
 ```
 
 A checkpoint run records `fresh_start: false`; it cannot establish that the

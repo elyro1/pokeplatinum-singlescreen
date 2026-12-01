@@ -28,6 +28,8 @@ DIRECTIONS = [(0, -1, UP), (0, 1, DOWN), (-1, 0, LEFT), (1, 0, RIGHT)]
 WATER_BEHAVIORS = (0x10, 0x13, 0x15)  # River, waterfall, sea
 SURF_BEHAVIORS = (0x10, 0x15)
 PLAYER_SURFING = 2  # PLAYER_AVATAR_SURFING
+CUT_TREE, ROCK_SMASH, BOULDER = 10000, 10001, 10002  # Field move object scripts
+FIELD_MOVE_OBSTACLE_COST = 20
 
 
 class StoryFailure(RuntimeError):
@@ -49,6 +51,7 @@ def load_type_chart():
 
 class Controller:
     surf = False  # Chapters that cross water turn this on.
+    clear_obstacles = False  # Cut trees, smash rocks and push boulders in the way.
 
     def __init__(self, build, start_at=None):
         self.maps = enum_values(build / 'generated/map_headers.h')
@@ -306,6 +309,11 @@ class Controller:
             if self.surf and ahead in SURF_BEHAVIORS and self.s.get('avatar_state') != PLAYER_SURFING:
                 yield from self.start_surf(key)
                 continue
+            obstacle = next((o for o in f['objects'] if (o[1], o[2]) == (f['x'] + dx, f['z'] + dz)
+                             and o[3] in (CUT_TREE, ROCK_SMASH, BOULDER)), None)
+            if self.clear_obstacles and obstacle:
+                yield from self.clear_obstacle(obstacle, key)
+                continue
             attempt = (f.get('matrix', f['map']), f['x'], f['z'], key)
             stuck = stuck + 1 if attempt == attempted else 0
             attempted = attempt
@@ -315,6 +323,38 @@ class Controller:
                 stuck = 0
                 continue
             yield from self.tick(key | B)
+
+    def clear_obstacle(self, obj, key):
+        """Cut a tree or smash a rock ahead, or push a boulder with Strength."""
+        direction = next(i for i, d in enumerate(DIRECTIONS) if d[2] == key)
+        tile, label = (obj[1], obj[2]), f'{self.objective}: clear {obj[3]} at {obj[1]},{obj[2]}'
+
+        def present():
+            return any((o[0], o[1], o[2]) == (obj[0], *tile) for o in self.s['field']['objects'])
+
+        def use_move():
+            f = self.s.get('field')
+            if self.s.get('menu') or not f or f['busy']:
+                return self.auto()
+            if f['moving']:
+                return 0, None
+            return (self.pulse(key) if f['dir'] != direction else self.pulse()), None
+        if obj[3] != BOULDER:
+            yield from self.wait(lambda: self.s.get('field') and not self.s['field']['busy'] and not present(),
+                                 label, limit=1200, controls=use_move)
+            return
+        # Strength stays on for the map once used; asking again only repeats a message.
+        yield from self.wait(lambda: self.s.get('field', {}).get('busy'), label, limit=600, controls=use_move)
+        yield from self.wait(lambda: self.s.get('field') and not self.s['field']['busy'], label, limit=1200)
+        start = self.s['frame']
+        while present():
+            if self.s['frame'] - start > 300:
+                f = self.s['field']
+                self.blocked.add((f.get('matrix', f['map']), (f['x'], f['z']), tile))
+                return
+            yield from self.tick(key)
+        yield from self.wait(lambda: self.s.get('field') and not self.s['field']['busy'] and not self.s['field']['moving'],
+                             label, limit=600)
 
     def start_surf(self, key):
         # Face the water, press A and accept the Surf prompt.
@@ -338,6 +378,17 @@ class Controller:
         # moves after the player does, so it must not close a narrow corridor.
         actors = {(o[1], o[2]) for o in others if o[0] >= POKEMON_ACTOR_LOCAL_ID}
         obstacles = {(o[1], o[2]) for o in others if o[0] < POKEMON_ACTOR_LOCAL_ID}
+        clearable, boulders = set(), set()
+        if self.clear_obstacles:
+            clearable = {(o[1], o[2]) for o in others if o[3] in (CUT_TREE, ROCK_SMASH)}
+            boulders = {(o[1], o[2]) for o in others if o[3] == BOULDER}
+            obstacles -= clearable | boulders
+        matrix = f.get('matrix', f['map'])
+
+        def open_tile(q):
+            attr = self.tiles.get((matrix, *q))
+            return (attr is not None and not attr & 0x8000 and attr & 0xff not in WATER_BEHAVIORS
+                    and q not in obstacles and q not in boulders and q not in clearable)
         queue = [(0, 0, start, 0)]
         seen = set()
         frontier = None
@@ -369,6 +420,13 @@ class Controller:
                 step_cost = 5 if attr & 0xff in (2, 3) else 1
                 # Prefer a short detour: touching a wild sprite starts a battle.
                 step_cost += POKEMON_ACTOR_STEP_COST if q in actors else 0
+                if q in clearable:
+                    step_cost += FIELD_MOVE_OBSTACLE_COST
+                elif q in boulders:
+                    # Strength pushes the boulder one tile, which must be free.
+                    if not open_tile((q[0] + dx, q[1] + dz)):
+                        continue
+                    step_cost += FIELD_MOVE_OBSTACLE_COST
                 heapq.heappush(queue, (cost + step_cost + heuristic, cost + step_cost, q, first or key))
         if frontier:
             return frontier[1]
