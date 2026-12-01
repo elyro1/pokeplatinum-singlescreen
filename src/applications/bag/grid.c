@@ -7,6 +7,7 @@
 #ifdef SDK_PORT
 #include <simulator/sim.h>
 
+#include "port/debug/autoplay_test.h"
 #include "port/visuals/widescreen.h"
 #endif
 
@@ -613,6 +614,9 @@ enum BagGridMove BagGrid_HandleMovement(BagController *controller)
     const BOOL atLeftEdge = sGrid.numItems == 0 || column == 0;
     const BOOL atRightEdge = sGrid.numItems == 0 || column == sGrid.columns - 1 || current == sGrid.numItems - 1;
     int target = current;
+
+    // Detail: the selected item, the columns from bit 16 and the item count from bit 20
+    AutoplayTest_UI("bag_grid", controller->bagCtx->currPocketIdx, current, (sGrid.numItems ? CurrentPocket(controller)->items[current].item : ITEM_NONE) | sGrid.columns << 16 | sGrid.numItems << 20);
 
     // Past the cells' edge is the next pocket, on a press of its own: holding the
     // key to cross the cells stops at the edge.

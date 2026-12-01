@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Extend the normal story route through Fantina's Relic Badge in Platinum."""
-from first_gym import LEFT, UP, StoryFailure, main
+from first_gym import DOWN, LEFT, RIGHT, ROOT, UP, StoryFailure, main
 from second_gym import Controller as SecondGymController
 
 
@@ -10,6 +10,10 @@ class Controller(SecondGymController):
     target = 'Relic Badge'
     final_checkpoint = 'relic-badge'
     checkpoints = SecondGymController.checkpoints + ['forest-badge', 'cut', 'jupiter', 'bicycle', 'hearthome']
+
+    def __init__(self, build, start_at=None):
+        super().__init__(build, start_at)
+        self.bicycle_item = (ROOT / 'generated/items.txt').read_text().splitlines().index('ITEM_BICYCLE')
 
     def chapters(self):
         return super().chapters() + [('cut', self.prepare_cut),
@@ -63,7 +67,36 @@ class Controller(SecondGymController):
         yield from self.warp('ETERNA_CITY')
         yield from self.save('bicycle')
 
+    def bicycle_selected(self):
+        ui = self.s.get('ui')
+        return bool(ui and ui['name'] == 'bag_grid' and ui['detail'] & 0xffff == self.bicycle_item)
+
+    def grid_bag_scan(self, ui):
+        # The single-screen grid bag reports its selected cell, columns and item
+        # count. Visit each cell of a pocket in order, then Right past the last
+        # one opens the next pocket.
+        if self.s['frame'] % 8:
+            return 0
+        pocket, selected = ui['state'], ui['cursor']
+        columns, count = max(1, (ui['detail'] >> 16) & 15), ui['detail'] >> 20
+        if self.grid_scan[0] != pocket:
+            self.grid_scan = [pocket, 0]
+        if selected == self.grid_scan[1]:
+            self.grid_scan[1] += 1
+        target = self.grid_scan[1]
+        if target >= count:
+            return RIGHT
+        goal = self.grid_scan[1] = target
+        row, column = divmod(selected, columns)
+        goal_row, goal_column = divmod(goal, columns)
+        if row != goal_row:
+            return DOWN if row < goal_row else UP
+        return RIGHT if column < goal_column else LEFT
+
     def bicycle_pocket_controls(self):
+        ui = self.s.get('ui')
+        if ui and ui['name'] == 'bag_grid':
+            return self.grid_bag_scan(ui), None
         # Pocket-switch animation also reads Left/Right. Wait until the item
         # list is ready so repeated presses cannot keep restarting the switch.
         ready = self.s.get('app_state') == 1 and self.s.get('menu') is not None
@@ -76,7 +109,8 @@ class Controller(SecondGymController):
         yield from self.wait(lambda: self.s.get('app_name') == 'BagApplication_Main',
                              'open Bag for bicycle')
         self.menu_target = 'BICYCLE'
-        yield from self.wait(lambda: self.s.get('menu') and any(
+        self.grid_scan = [None, 0]
+        yield from self.wait(lambda: self.bicycle_selected() or self.s.get('menu') and any(
             label.upper() == 'BICYCLE' for label in self.s['menu']['choices']),
             'find bicycle in Key Items', limit=2000,
             controls=self.bicycle_pocket_controls)

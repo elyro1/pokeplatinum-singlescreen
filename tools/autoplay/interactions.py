@@ -2,6 +2,7 @@
 """Normal-input system interaction checks, independently resumable after Fantina."""
 from first_gym import A, B, DOWN, LEFT, RIGHT, UP, ROOT, DIRECTIONS, StoryFailure, main
 from third_gym import Controller as ThirdGymController
+from fourth_gym import Controller as FourthGymController
 
 
 class Controller(ThirdGymController):
@@ -340,36 +341,12 @@ class Controller(ThirdGymController):
         yield from self.wait(lambda: self.s.get('app_name') == 'FieldMap_Main',
                              'close storage application', controls=controls, progress=True)
 
-    def reach_solaceon(self):
-        yield from self.warp('ROUTE_209_GATE_TO_HEARTHOME_CITY')
-        yield from self.warp('ROUTE_209')
-        yield from self.travel(560, 662, 'travel north to Solaceon', arrival_map='SOLACEON_TOWN')
-        yield from self.save('solaceon')
-
-    def reach_route215(self):
-        yield from self.travel(570, 602, 'take Route 210 north', arrival_map='ROUTE_210_SOUTH')
-        yield from self.travel(608, 600, 'take Route 215 east', arrival_map='ROUTE_215')
-        yield from self.save('route215')
-
-    def cross_western_bridge(self):
-        # Leave the raised western path by its stairs, then cross beneath the
-        # north/south bridge. The flat grid alone cannot distinguish its levels.
-        for x, z in ((587, 590), (600, 590)):
-            yield from self.travel(x, z, 'cross beneath Route 215 western bridge')
-        yield from self.save('route215-west')
-
-    def cross_central_bridge(self):
-        # The central route first goes over the north/south bridge, back west
-        # over the upper bridge, down its stairs, then east underneath both.
-        for x, z in ((611, 599), (614, 583), (601, 583),
-                     (604, 578), (608, 584), (619, 590)):
-            yield from self.travel(x, z, f'cross Route 215 central bridges via {x},{z}')
-        yield from self.save('route215-central')
-
-    def reach_veilstone(self):
-        yield from self.warp('ROUTE_215_GATE_TO_VEILSTONE_CITY')
-        yield from self.warp('VEILSTONE_CITY')
-        yield from self.save('veilstone')
+    # The story route from Hearthome to Veilstone is shared with the fourth gym.
+    reach_solaceon = FourthGymController.reach_solaceon
+    reach_route215 = FourthGymController.reach_route215
+    cross_western_bridge = FourthGymController.cross_western_bridge
+    cross_central_bridge = FourthGymController.cross_central_bridge
+    reach_veilstone = FourthGymController.reach_veilstone
 
     def mall_checks(self):
         yield from self.warp('VEILSTONE_STORE_1F')

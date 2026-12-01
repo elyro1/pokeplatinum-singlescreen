@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 import unittest
 
-from first_gym import Controller, DOWN, LEFT, RIGHT, StoryFailure, load_type_chart, prepare_runtime
+from first_gym import Controller, DIRECTIONS, DOWN, LEFT, RIGHT, UP, ROOT, StoryFailure, load_type_chart, prepare_runtime
 
 
 def battle():
@@ -109,6 +109,17 @@ class ControllerTests(unittest.TestCase):
         self.bot.blocked.add((1, (0, 0), (1, 0)))
         self.assertEqual(self.bot.path_step(field, (2, 0)), DOWN)
 
+    def test_bike_slope_is_avoided_unless_cycling(self):
+        for x in range(3):
+            for z in range(2):
+                self.bot.tiles[1, x, z] = 0
+        self.bot.tiles[1, 1, 0] = 0xDA  # Muddy bike slope
+        field = dict(map=1, x=0, z=0, objects=[])
+        self.bot.s = dict(avatar_state=0)
+        self.assertEqual(self.bot.path_step(field, (2, 0)), DOWN)
+        self.bot.s = dict(avatar_state=1)
+        self.assertEqual(self.bot.path_step(field, (2, 0)), RIGHT)
+
     def test_clear_ground_is_preferred_to_short_grass_cut(self):
         for x in range(3):
             for z in range(2):
@@ -176,6 +187,45 @@ class ControllerTests(unittest.TestCase):
         self.assertEqual(walk.send(state), (RIGHT | B, -1, -1, 0, 0))
         state['field']['moving'] = 1
         self.assertEqual(walk.send(state), (B, -1, -1, 0, 0))
+
+    def test_walk_gives_up_a_goal_an_npc_keeps_standing_on(self):
+        # A jogger whose loop needs the player's tile never leaves the waypoint.
+        self.bot.start_at = 'parcel'
+        for x in range(2):
+            self.bot.tiles[1, x, 0] = 0
+        state = lambda frame: dict(frame=frame, field=dict(map=1, x=0, z=0, busy=0, moving=0,
+                                                           objects=[[26, 1, 0, 6]]))
+        self.bot.s = state(1)
+        walk = self.bot.walk(1, 0)
+        self.assertEqual(next(walk), (0, -1, -1, 0, 0))
+        for frame in range(2, 122):
+            self.assertEqual(walk.send(state(frame)), (0, -1, -1, 0, 0))
+        with self.assertRaises(StopIteration):
+            walk.send(state(123))
+
+    def test_fainted_replacement_skips_slots_the_game_refuses(self):
+        def ui(frame, screen, slot):
+            self.bot.s = dict(frame=frame, app_name='ApplicationMain_Battle', battle_order=[0, 1, 2],
+                              ui=dict(name='battle_party', state=2, cursor=screen, detail=slot))
+            return self.bot.auto()
+        # Displayed slot 1 first, then Shift.
+        self.assertEqual(ui(0, 0, 0), (0, (192, 32)))
+        self.assertEqual(ui(8, 1, 1), (0, (100, 72)))
+        # The game keeps showing the same member: it can't battle. Back out.
+        self.assertEqual(ui(136, 1, 1), (0, (236, 172)))
+        self.assertEqual(ui(144, 0, 1), (0, (64, 72)))
+        self.assertEqual(ui(152, 1, 2), (0, (100, 72)))
+
+    def test_refused_replacement_is_skipped_after_a_switch_reordered_the_party(self):
+        # Display slot 1 holds party slot 2, already out in a double battle.
+        def ui(frame, screen, slot):
+            self.bot.s = dict(frame=frame, app_name='ApplicationMain_Battle', battle_order=[0, 2, 1, 3],
+                              ui=dict(name='battle_party', state=2, cursor=screen, detail=slot))
+            return self.bot.auto()
+        self.assertEqual(ui(0, 0, 0), (0, (192, 32)))
+        self.assertEqual(ui(8, 1, 1), (0, (100, 72)))
+        self.assertEqual(ui(136, 1, 1), (0, (236, 172)))
+        self.assertEqual(ui(144, 0, 1), (0, (64, 72)))
 
     def test_story_completion_stops_navigation_after_scripted_repositioning(self):
         self.bot.s = dict(frame=1, field=dict(map=1, x=114, z=854, busy=1, moving=0))
@@ -432,6 +482,117 @@ class ControllerTests(unittest.TestCase):
                     self.assertEqual(result.returncode, 2)
                     self.assertIn(message, result.stderr)
                     self.assertFalse(output.exists())
+
+
+class VeilstoneGymPunchingBags(unittest.TestCase):
+    """Bag rules from overlay008/gym_features.c, and the kick planner."""
+
+    def setUp(self):
+        import re
+        from fourth_gym import PunchingBagRules
+        self.rules = PunchingBagRules()
+        source = (ROOT / 'src/overlay008/gym_features.c').read_text()
+        def positions(name):
+            body = source[source.index(name):]
+            body = body[body.index('{') + 1:body.index('};')]
+            # Objects are created two tiles north of their table entries.
+            return [(int(x), int(z) - 2) for x, z in re.findall(r'\.x = (\d+), \.z = (\d+)', body)]
+        self.bags = positions('sPunchingBagPositions[')
+        self.stacks = frozenset(positions('sTireStackPositions['))
+
+    def test_kicks_slide_to_the_track_end_and_topple_stacks(self):
+        # A known solution, checked against the game.
+        kicks = [((15, 26), RIGHT, (19, 26)), ((3, 10), DOWN, (3, 14)), ((3, 14), RIGHT, (7, 14)),
+                 ((8, 20), UP, (8, 17)), ((8, 17), LEFT, (3, 17)), ((3, 17), DOWN, (3, 20)),
+                 ((4, 22), UP, (4, 12)), ((4, 12), RIGHT, (7, 12)), ((20, 17), UP, (20, 12)),
+                 ((16, 10), LEFT, (13, 10)), ((13, 10), LEFT, (9, 10)), ((8, 7), RIGHT, (11, 7))]
+        stacks = self.stacks
+        for bag, key, stop in kicks:
+            dx, dz, _ = next(d for d in DIRECTIONS if d[2] == key)
+            self.assertEqual(self.rules.kick(bag, dx, dz, stacks)[0], stop)
+            stacks = self.rules.kick(bag, dx, dz, stacks)[1]
+        self.assertEqual(stacks, {(19, 10), (22, 7), (23, 28)})
+        # Its track ends here, so the bag can't move.
+        self.assertIsNone(self.rules.kick((3, 10), 0, -1, self.stacks))
+
+    def test_planner_kicks_a_bag_to_open_a_corridor(self):
+        # The stack at (8, 14) closes a corridor; the bag at (3, 14) topples it
+        # and stops at (7, 14), which a short detour passes.
+        open_tiles = {(x, 14) for x in range(1, 12)} | {(2, 13), (6, 15), (7, 15), (8, 15)}
+        walls = {(x, z) for x in range(32) for z in range(32)} - open_tiles
+        plan = self.rules.plan((2, 13), {(3, 14)}, {(8, 14)}, walls, {(11, 14)})
+        self.assertEqual(plan, [((2, 14), 3, (3, 14), (7, 14))])
+        self.assertEqual(self.rules.plan((2, 13), set(), set(), walls, {(11, 14)}), [])
+
+    def test_planner_reports_unsolvable_layouts(self):
+        walls = {(x, z) for x in range(32) for z in range(32)} - {(1, 1), (2, 1)}
+        self.assertIsNone(self.rules.plan((1, 1), set(), set(), walls, {(5, 5)}))
+
+
+class PastoriaGymWater(unittest.TestCase):
+    """Route planning over the gym's three water levels."""
+
+    def gym(self, rows):
+        # rows[level][z][x]: '.' open at that level, '#' blocked.
+        from fifth_gym import PastoriaGym
+        width, height = len(rows[0][0]), len(rows[0])
+        moves = []
+        for grid in rows:
+            open_tiles = {(x, z) for z, row in enumerate(grid) for x, c in enumerate(row) if c == '.'}
+            digits = ''
+            for z in range(height):
+                for x in range(width):
+                    bits = sum(1 << d for d, (dx, dz, _) in enumerate(DIRECTIONS)
+                               if (x, z) not in open_tiles or (x + dx, z + dz) not in open_tiles)
+                    digits += f'{bits:x}'
+            moves.append(digits)
+        gym = PastoriaGym((width, height), moves)
+        gym.buttons = {}
+        return gym
+
+    def test_presses_a_button_to_cross_at_another_level(self):
+        # The east half only opens at level 2; the button at (1, 1) sets it.
+        low = ['#####', '#..##', '#####']
+        high = ['#####', '#....', '#####']
+        gym = self.gym([low, low, high])
+        gym.buttons = {(1, 1): 2}
+        self.assertEqual(gym.plan((2, 1), 0, set(), {(4, 1)}),
+                         [((1, 1), 2), ((2, 1), 2), ((3, 1), 2), ((4, 1), 2)])
+        self.assertIsNone(gym.plan((2, 1), 0, {(1, 1)}, {(4, 1)}))
+
+    def test_button_of_the_current_colour_keeps_the_level(self):
+        row = ['#....#']
+        gym = self.gym([row, row, row])
+        gym.buttons = {(2, 0): 1}
+        self.assertEqual(gym.plan((1, 0), 1, set(), {(3, 0)}), [((2, 0), 1), ((3, 0), 1)])
+        self.assertEqual(gym.plan((1, 0), 0, set(), {(3, 0)}), [((2, 0), 1), ((3, 0), 1)])
+
+    def test_button_table_comes_from_the_gym_events(self):
+        from fifth_gym import PastoriaGym
+        buttons = PastoriaGym((32, 64), ['0' * 32 * 64] * 3).buttons
+        self.assertEqual(sorted(set(buttons.values())), [0, 1, 2])
+        self.assertEqual(len(buttons), 10)
+
+
+class GridBagScan(unittest.TestCase):
+    def test_visits_every_cell_then_opens_next_pocket(self):
+        from third_gym import Controller as ThirdGymController
+        bot = ThirdGymController.__new__(ThirdGymController)
+        bot.grid_scan = [None, 0]
+        for columns, count, start in ((1, 5, 0), (3, 7, 4), (4, 8, 7), (2, 0, 0)):
+            # Each case is its own pocket, so the scan starts over.
+            selected, visited, pocket = start, {start}, columns
+            for frame in range(0, 8 * 40, 8):
+                bot.s = dict(frame=frame)
+                key = bot.grid_bag_scan(dict(state=pocket, cursor=selected, detail=columns << 16 | count << 20))
+                if key == RIGHT and (count == 0 or selected == count - 1):
+                    break
+                target = {RIGHT: selected + 1, LEFT: selected - 1, DOWN: selected + columns, UP: selected - columns}[key]
+                selected = min(target, count - 1)
+                visited.add(selected)
+            else:
+                self.fail(f'scan of {count} items in {columns} columns did not finish')
+            self.assertEqual(visited, set(range(count)) or {0})
 
 
 if __name__ == '__main__':

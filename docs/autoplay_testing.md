@@ -2,7 +2,9 @@
 
 The first scenario plays a fresh new game through the Coal Badge. A separate
 second-gym scenario continues through the Forest Badge; a third extends it through
-Fantina's Relic Badge in Hearthome (the third gym in Platinum). All scenarios save
+Fantina's Relic Badge in Hearthome (the third gym in Platinum), and a fourth through
+Maylene's Cobble Badge in Veilstone, and a fifth through Crasher Wake's Fen Badge in
+Pastoria. All scenarios save
 through the in-game menu and restart the process to verify the badges and test
 party load successfully. This is a progression and stability test, not a
 difficulty or battle-balance test.
@@ -37,7 +39,8 @@ OpenGL driver and the local extracted assets are required.
 Options include `--timeout` (whole-run seconds) and `--max-frames` (logical input
 frames). The first scenario defaults to 1800 seconds and 180000 frames; the
 second defaults to 3600 seconds and 350000 frames; the third defaults to 5400
-seconds and 500000 frames. Creating a file named `cancel` in the
+seconds and 500000 frames; the fourth defaults to 7200 seconds and 650000
+frames; the fifth defaults to 9000 seconds and 800000 frames. Creating a file named `cancel` in the
 output directory stops the run with a failure report. The bridge also terminates
 if the controller disconnects or supplies no input for 30 seconds.
 
@@ -143,10 +146,18 @@ ground route underneath; small model offsets on the same floor preserve that
 memory. Route 215 uses an explicit waypoint to approach beneath its western
 bridge.
 
+Muddy bike slopes count as walls unless the player is cycling. When an NPC
+stands on a route waypoint, the bot waits for it to move on; one whose own walk
+needs the player's tile never does, so after two seconds next to it counts as
+arrival.
+
 Ordinary dialogue advances automatically. Menu policies handle supplied rival
 names, declining nicknames, story confirmations, and saving. Battle choices
 score legal damaging moves using PP, power, physical/special stats, STAB,
-the repository's type chart, accuracy, and reliable knockout estimates. An
+the repository's type chart, accuracy, and reliable knockout estimates. After a
+faint, the replacement is the first party member after the lead that the game
+accepts; one it refuses (fainted, already out) is skipped with the touch Cancel
+button. An
 engine observation accounts for reported immunities without consuming RNG.
 No LLM or external service is used while playing.
 
@@ -160,10 +171,36 @@ an opponent that has not fainted, including target selection in double battles.
 `tools/autoplay/third_gym.py` adds the Explorer Kit, Cynthia's Cut gift, the
 Galactic Eterna building and Commander Jupiter, the bicycle and Cycling Road,
 Route 207, Mt. Coronet, Hearthome's Contest Hall, and Fantina. The controller
-uses the normal Bag UI to mount the bicycle. Read-only observations expose
+uses the normal Bag UI to mount the bicycle. The single-screen grid bag reports its
+selected cell, columns and item count, and the bot steps through each pocket's cells
+in order until the Bicycle is selected. Read-only observations expose
 Hearthome's randomized floor clue and symbol; the route approaches the clue
 and selects the matching door in each dark room. It never sets puzzle answers,
 story flags, badges, items, or avatar state.
+
+`tools/autoplay/fourth_gym.py` continues from Fantina through Route 209, Solaceon,
+Route 210 and Route 215 to Veilstone, heals there, and clears Maylene's gym. The
+gym's punching bags slide along fixed tracks and topple the tire stacks that block
+the way. A breadth-first search over the bag rules (read from
+`src/overlay008/gym_features.c`), the gym's collision and the live bag, stack and
+trainer positions finds the fewest kicks that open a path to Maylene. Trainers who
+spot the player walk up and stay where they battled, which can close a corridor,
+so the route plans again whenever people moved or a bag stopped somewhere
+unexpected. Kicks are ordinary walks into a bag. The route then beats Maylene for
+the Cobble Badge.
+
+`tools/autoplay/fifth_gym.py` continues with the counterpart's call for help outside
+Maylene's gym: a tag battle against two Galactic grunts, then Looker's search of the
+Galactic warehouse, which opens the way to Pastoria. The route takes Route 214 to
+Valor Lakefront, passes through the Hotel Grand Lake lobby (the hotel grounds are
+walled off from the beach), follows Route 213 west, heals in Pastoria and beats the
+rival at the gym door. In Wake's gym three buttons set the water level, and the level
+decides which steps between the raised floors are open. On entry and after every
+change, the bridge reports for each of the three levels which directions every tile
+blocks, simulated with the game's own collision against that water height (then
+restored). A breadth-first search over tile and water level finds the shortest walk to
+Wake, where stepping onto a button of another colour presses it. Trainers who spot the
+player stay where they battled, so the route plans again after every battle.
 
 ## General interaction scenario
 
@@ -218,12 +255,18 @@ Each output directory contains:
 
 - `report.json`: pass/fail, fresh-start status, executable hash, failure
   objective, final state, elapsed time, battle count, and total input frames.
-- `trace.jsonl`: observations, route objective, and input response per frame.
-- `game.log`: game and bridge diagnostics.
-- `controller-error.txt` and `game/story-test.ppm`: failure details and a
+- `trace.jsonl.gz`: observations, route objective, and input response, one
+  line per frame in which anything but the frame counter changed (a gap in
+  `frame` repeats the previous line). Read it with `zcat` or `gzip.open`.
+- `game.log`: game and bridge diagnostics; `log.txt` and `log.prev.txt` are the
+  game's own logs ([crash reports](crash_reports.md)).
+- `controller-error.txt` and `story-test.ppm`: failure details and a
   screenshot when the renderer remains responsive.
 - `checkpoint-*.bin`: ordinary saves made through the game's Save menu at
-  milestones. The isolated runtime is retained under `game/`.
+  milestones.
+
+The copied runtime under `game/` (about 360 MB) is deleted when the run ends;
+pass `--keep-runtime` to keep it for inspection.
 - `coal-badge.ppm`: a screenshot after defeating Roark, when that milestone
   is reached.
 
@@ -250,7 +293,10 @@ Supported first-gym starting milestones are `starter`, `parcel`, `school`,
 `jubilife`, and `oreburgh`. The second scenario also accepts `coal-badge`,
 `ravaged`, `floaroma`, `mars`, `windworks`, and `eterna`, and writes `forest-badge.ppm` at its target.
 The third scenario also accepts `forest-badge`, `cut`, `jupiter`, `bicycle`, and
-`hearthome`, and writes `relic-badge.ppm`:
+`hearthome`, and writes `relic-badge.ppm`. The fourth also accepts `relic-badge`,
+`solaceon`, `route215`, `route215-west`, `route215-central` and `veilstone`, and writes
+`cobble-badge.ppm`. The fifth also accepts `cobble-badge`, `warehouse`,
+`valor-lakefront` and `pastoria`, and writes `fen-badge.ppm`:
 
 ```sh
 python3 tools/autoplay/third_gym.py --build build_linux \
@@ -259,6 +305,15 @@ python3 tools/autoplay/third_gym.py --build build_linux \
 python3 tools/autoplay/third_gym.py --build build_linux \
   --checkpoint /tmp/platinum-second-gym/checkpoint-forest-badge.bin \
   --start-after forest-badge --output /tmp/platinum-third-gym-rerun
+```
+
+```sh
+python3 tools/autoplay/fourth_gym.py --build build_linux \
+  --checkpoint /tmp/platinum-third-gym/checkpoint-relic-badge.bin \
+  --start-after relic-badge --output /tmp/platinum-fourth-gym-rerun
+python3 tools/autoplay/fifth_gym.py --build build_linux \
+  --checkpoint /tmp/platinum-fourth-gym/checkpoint-cobble-badge.bin \
+  --start-after cobble-badge --output /tmp/platinum-fifth-gym-rerun
 ```
 
 A checkpoint run records `fresh_start: false`; it cannot establish that the

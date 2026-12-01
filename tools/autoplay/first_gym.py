@@ -6,6 +6,7 @@ player saves are never used, and settings are imported only when requested.
 See docs/autoplay_testing.md.
 """
 import argparse
+import gzip
 import heapq
 import hashlib
 import json
@@ -21,6 +22,7 @@ ROOT = Path(__file__).resolve().parents[2]
 A, B, START, RIGHT, LEFT, UP, DOWN, X = 1, 2, 8, 16, 32, 64, 128, 1024
 # Spawned followers and wild sprites use local IDs from 0xFF00 upward.
 POKEMON_ACTOR_LOCAL_ID = 0xFF00
+BIKE_SLOPE_BEHAVIORS = (0xD9, 0xDA)  # TILE_BEHAVIOR_BIKE_SLOPE_TOP/BOTTOM
 POKEMON_ACTOR_STEP_COST = 8
 DIRECTIONS = [(0, -1, UP), (0, 1, DOWN), (-1, 0, LEFT), (1, 0, RIGHT)]
 
@@ -140,6 +142,10 @@ class Controller:
             if menu['cursor'] != target:
                 return self.pulse(DOWN if menu['cursor'] < target else UP), None
             return self.pulse(), None
+        party = self.s.get('ui') if self.s.get('app_name') == 'ApplicationMain_Battle' else None
+        if party and party['name'] == 'battle_party':
+            return self.replacement_controls(party)
+        self.unusable_slots, self.shift_attempt = set(), None
         battle = self.s.get('battle')
         if battle:
             # Keep HM coverage and the lead fighter as helpers gain normal EXP.
@@ -162,6 +168,35 @@ class Controller:
                 return 0, (48 + (slot % 2) * 72, 160 + (slot // 2) * 16) if self.s['frame'] % 8 == 0 else None
             return self.pulse(), None
         return self.pulse(), None
+
+    def replacement_controls(self, party):
+        # After a faint the battle asks for a replacement. Party HP is only
+        # synced after the battle, so try each slot other than the lead in
+        # display order; one the game refuses (fainted, already out) is skipped.
+        unusable = getattr(self, 'unusable_slots', set())
+        self.unusable_slots = unusable
+        order = self.s.get('battle_order')
+        if self.s['frame'] % 8:
+            return 0, None
+        if party['cursor'] == 0 and order:
+            # The screen reports display positions, which differ from party
+            # slots once a switch has reordered the battle party.
+            choices = [d for d in range(1, len(order)) if d not in unusable]
+            if not choices:
+                raise StoryFailure('no party member can replace the fainted one')
+            d = choices[0]
+            return 0, (64 + (d % 2) * 128, 24 + (d // 2) * 48 + (d % 2) * 8)
+        if party['cursor'] == 1:
+            slot = party['detail']
+            attempt = getattr(self, 'shift_attempt', None)
+            if attempt and attempt[0] == slot and self.s['frame'] - attempt[1] > 120:
+                unusable.add(slot)
+                self.shift_attempt = None
+                return 0, (236, 172)  # Cancel; this touch screen ignores B
+            if not attempt or attempt[0] != slot:
+                self.shift_attempt = slot, self.s['frame']
+            return 0, (100, 72)
+        return A, None
 
     def best_move(self, battle):
         # Deterministic expected damage; no use of the game RNG.
@@ -212,7 +247,7 @@ class Controller:
         start = last_progress = self.s['frame']
         last_event = None
         source_map = self.s['field']['map']
-        attempted, stuck, no_path = None, 0, 0
+        attempted, stuck, no_path, occupied = None, 0, 0, None
         while True:
             if until and until():
                 return
@@ -252,6 +287,15 @@ class Controller:
                 yield from self.tick()
                 continue
             no_path = 0
+            if not key:
+                # An NPC stands on the goal. Wait for it to move on, but its own
+                # walk may need the player's tile: then next to it is close enough.
+                occupied = occupied or self.s['frame']
+                if self.s['frame'] - occupied > 120:
+                    return
+                yield from self.tick()
+                continue
+            occupied = None
             attempt = (f.get('matrix', f['map']), f['x'], f['z'], key)
             stuck = stuck + 1 if attempt == attempted else 0
             attempted = attempt
@@ -292,6 +336,9 @@ class Controller:
                     continue
                 # Water is inaccessible on the first-gym route.
                 if attr & 0xff in (0x10, 0x13, 0x15):
+                    continue
+                # A walking player slides back down muddy bike slopes.
+                if attr & 0xff in BIKE_SLOPE_BEHAVIORS and self.s.get('avatar_state') != 1:
                     continue
                 heuristic = abs(q[0] - goal[0]) + abs(q[1] - goal[1])
                 step_cost = 5 if attr & 0xff in (2, 3) else 1
@@ -354,6 +401,9 @@ class Controller:
             f = self.s.get('field')
             if f and (f['x'], f['z']) == (x, z):
                 return
+            if f and abs(f['x'] - x) + abs(f['z'] - z) == 1 and any(
+                    (o[1], o[2]) == (x, z) and o[0] < POKEMON_ACTOR_LOCAL_ID for o in f['objects']):
+                return  # An NPC keeps standing on the waypoint.
 
     def talk(self, script, label):
         f = self.s['field']
@@ -602,8 +652,8 @@ def prepare_runtime(build, output, configs=None):
     def ignore(directory, names):
         if Path(directory) != source:
             return []  # Nested assets may legitimately be named save.bin.
-        # Saves, their backups (*.bak, autosave/), run files and settings stay behind.
-        return [n for n in names if n.lower().endswith(('.ini', '.bak'))
+        # Saves, their backups (*.bak, autosave/), run files, settings and logs stay behind.
+        return [n for n in names if n.lower().endswith(('.ini', '.bak')) or n.lower().startswith('log')
                 or (n.lower().endswith('.bin') and 'save' in n.lower()) or n in ('main', 'autosave')]
     shutil.copytree(source, runtime, ignore=ignore)
     shutil.copy2(build / 'main', runtime / 'main')
@@ -625,6 +675,8 @@ def main(controller_class=Controller):
     parser.add_argument('--max-frames', type=int, default=controller_class.max_frames)
     parser.add_argument('--timeout', type=int, default=controller_class.timeout, help='whole-run wall-clock watchdog in seconds')
     parser.add_argument('--visible', action='store_true')
+    parser.add_argument('--keep-runtime', action='store_true',
+                        help='keep the copied game directory (OUTPUT/game) after the run')
     parser.add_argument('--sim-config', type=Path, help='TAB display settings INI to copy into the isolated runtime')
     parser.add_argument('--project-config', type=Path, help='TAB project settings INI (battle view, speed, etc.) to copy into the isolated runtime')
     parser.add_argument('--run-file', type=Path, help="gameplay rules for a --checkpoint run, as a save's run file "
@@ -677,7 +729,7 @@ def main(controller_class=Controller):
         env['SDL_VIDEODRIVER'] = 'offscreen'
     start = time.monotonic()
     status, reason, state = 'failed', 'game did not produce telemetry', {}
-    with (output / 'game.log').open('w') as log, (output / 'trace.jsonl').open('w') as trace:
+    with (output / 'game.log').open('w') as log, gzip.open(output / 'trace.jsonl.gz', 'wt', compresslevel=6) as trace:
         def launch():
             parent, child = socket.socketpair()
             parent.settimeout(30)
@@ -701,6 +753,7 @@ def main(controller_class=Controller):
         saved_checkpoint = None
         total_frames, route_battles, fixture_seen = 0, 0, False
         last_text, last_objective, last_map, last_app = None, None, None, None
+        last_record = None
         try:
             while True:
                 line = stream.readline()
@@ -737,8 +790,14 @@ def main(controller_class=Controller):
                     if controller.checkpoint == controller.final_checkpoint and (runtime / 'story-test.ppm').exists():
                         shutil.copy2(runtime / 'story-test.ppm', output / f'{controller.final_checkpoint}.ppm')
                     saved_checkpoint = controller.checkpoint
-                record = dict(state=state, objective=controller.objective, command=command)
-                trace.write(json.dumps(record, separators=(',', ':')) + '\n')
+                # Only frames where something besides the frame counter changed; gaps in
+                # "frame" mean the previous line repeated.
+                record = json.dumps(dict(state=state, objective=controller.objective, command=command),
+                                    separators=(',', ':'))
+                unchanged = record.replace(f'"frame":{state["frame"]},', '', 1)
+                if unchanged != last_record:
+                    trace.write(record + '\n')
+                    last_record = unchanged
                 if (output / 'cancel').exists():
                     raise StoryFailure('run cancelled through its output directory')
                 if total_frames > args.max_frames or time.monotonic() - start > args.timeout:
@@ -762,6 +821,12 @@ def main(controller_class=Controller):
                 pass
         finally:
             stop(proc, parent, stream)
+    # The runtime is a copy of build/pokeplatinum; keep only its diagnostics.
+    for name in ('log.txt', 'log.prev.txt', 'story-test.ppm'):
+        if (runtime / name).exists():
+            shutil.copy2(runtime / name, output / name)
+    if not args.keep_runtime:
+        shutil.rmtree(runtime, ignore_errors=True)
     report = dict(status=status, reason=reason, fresh_start=args.checkpoint is None,
                   build=str(build), binary_sha256=binary_hash,
                   checkpoint_source=str(args.checkpoint) if args.checkpoint else None,

@@ -15,6 +15,7 @@ extern int fileno(FILE *stream);
 
 #include "constants/charcode.h"
 #include "constants/field/dynamic_map_features.h"
+#include "generated/badges.h"
 
 #include "battle/battle_context.h"
 #include "battle/battle_lib.h"
@@ -32,14 +33,17 @@ extern int fileno(FILE *stream);
 #include "dynamic_map_features.h"
 #include "heap.h"
 #include "map_header.h"
+#include "map_matrix.h"
 #include "map_object.h"
 #include "party.h"
 #include "pc_boxes.h"
 #include "persisted_map_features.h"
+#include "overlay005/dynamic_terrain_height.h"
 #include "player_avatar.h"
 #include "pokemon.h"
 #include "save_player.h"
 #include "savedata_misc.h"
+#include "terrain_collision_manager.h"
 #include "trainer_info.h"
 #include "vars_flags.h"
 
@@ -256,6 +260,67 @@ static void InstallFixture(FieldSystem *field)
     fprintf(stderr, "[story-test] installed Mew/Bibarel/Tropius fixture\n");
 }
 
+// Pastoria gym: the pressed button sets the water plate's height, which
+// decides the tiles a player can step between. Movement is simulated for each
+// of the three heights (the PastoriaGymPressedButton order) so the controller
+// can plan button presses. Emitted on entry and after each water change.
+static int sPastoriaWater = -1;
+
+static void PastoriaGymSnapshot(FieldSystem *f)
+{
+    static const fx32 waterHeights[] = { 0, MAP_OBJECT_TILE_SIZE * 2, MAP_OBJECT_TILE_SIZE * 4 };
+    PersistedMapFeatures *features = MiscSaveBlock_GetPersistedMapFeatures(f->saveData);
+
+    if (PersistedMapFeatures_GetID(features) != DYNAMIC_MAP_FEATURES_PASTORIA_GYM) {
+        return;
+    }
+
+    const PastoriaGymPersistedFeature *gym = PersistedMapFeatures_GetBuffer(features, DYNAMIC_MAP_FEATURES_PASTORIA_GYM);
+    int water = gym->pressedButton;
+    fprintf(sWrite, ",\"pastoria_water\":%d", water);
+
+    if (water == sPastoriaWater || FieldSystem_IsRunningTask(f)) {
+        return;
+    }
+    sPastoriaWater = water;
+
+    int width = MapMatrix_GetWidth(f->mapMatrix) * MAP_TILES_COUNT_X;
+    int height = MapMatrix_GetHeight(f->mapMatrix) * MAP_TILES_COUNT_Z;
+    fx32 current = DynamicTerrainHeightManager_GetHeight(0, f->dynamicTerrainHeightMan);
+    static const int steps[4][2] = { { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 } };
+
+    // Per level, one hex digit per tile: bit n blocks the step in direction n
+    // (up, down, left, right), as tools/autoplay's DIRECTIONS.
+    fprintf(sWrite, ",\"gym_size\":[%d,%d],\"gym_moves\":[", width, height);
+    for (int level = 0; level < 3; level++) {
+        DynamicTerrainHeightManager_SetHeight(0, waterHeights[level], f->dynamicTerrainHeightMan);
+        fprintf(sWrite, "%s\"", level ? "," : "");
+        for (int tileZ = 0; tileZ < height; tileZ++) {
+            for (int tileX = 0; tileX < width; tileX++) {
+                VecFx32 pos = {
+                    tileX * MAP_OBJECT_TILE_SIZE + MAP_OBJECT_TILE_SIZE / 2,
+                    0,
+                    tileZ * MAP_OBJECT_TILE_SIZE + MAP_OBJECT_TILE_SIZE / 2,
+                };
+                u8 source;
+                pos.y = TerrainCollisionManager_GetHeight(f, waterHeights[level], pos.x, pos.z, &source);
+                int blocked = 0;
+                for (int dir = 0; dir < 4; dir++) {
+                    int nextX = tileX + steps[dir][0], nextZ = tileZ + steps[dir][1];
+                    if (nextX < 0 || nextZ < 0 || nextX >= width || nextZ >= height
+                        || TerrainCollisionManager_WillPlayerCollide(f, &pos, nextX, nextZ, NULL)) {
+                        blocked |= 1 << dir;
+                    }
+                }
+                fprintf(sWrite, "%x", blocked);
+            }
+        }
+        fprintf(sWrite, "\"");
+    }
+    fprintf(sWrite, "]");
+    DynamicTerrainHeightManager_SetHeight(0, current, f->dynamicTerrainHeightMan);
+}
+
 static void Snapshot(void)
 {
     FieldSystem *f = DEBUG_GetFieldSystem();
@@ -317,6 +382,11 @@ static void Snapshot(void)
         TrainerInfo *trainer = SaveData_GetTrainerInfo(f->saveData);
         fprintf(sWrite, ",\"party\":%d,\"badge\":%d", count, TrainerInfo_HasBadge(trainer, 0));
         fprintf(sWrite, ",\"forest_badge\":%d,\"relic_badge\":%d", TrainerInfo_HasBadge(trainer, 1), TrainerInfo_HasBadge(trainer, 4));
+        int badges = 0;
+        for (int badge = 0; badge < MAX_BADGES; badge++) {
+            badges |= TrainerInfo_HasBadge(trainer, badge) << badge;
+        }
+        fprintf(sWrite, ",\"badges\":%d", badges);
         fprintf(sWrite, ",\"mons\":[");
         for (int i = 0; i < count; i++) {
             Pokemon *mon = Party_GetPokemonBySlotIndex(party, i);
@@ -360,6 +430,23 @@ static void Snapshot(void)
             }
             fprintf(sWrite, "]");
             fprintf(sWrite, ",\"height\":%d", PlayerAvatar_GetPos(f->playerAvatar)->y);
+            if (f->location->mapHeaderID == MAP_HEADER_VEILSTONE_CITY_GYM) {
+                // Its other objects with this local ID are tire stacks (overlay008/gym_features.c).
+                fprintf(sWrite, ",\"punching_bags\":[");
+                index = 0, first = 1;
+                while (MapObjectMan_FindObjectWithStatus(f->mapObjMan, &obj, &index, 1)) {
+                    if (MapObject_GetLocalID(obj) == 0xFD && MapObject_GetDataAt(obj, 0)) {
+                        fprintf(sWrite, "%s[%d,%d]", first ? "" : ",", MapObject_GetX(obj), MapObject_GetZ(obj));
+                        first = 0;
+                    }
+                }
+                fprintf(sWrite, "]");
+            }
+            if (f->location->mapHeaderID == MAP_HEADER_PASTORIA_CITY_GYM) {
+                PastoriaGymSnapshot(f);
+            } else {
+                sPastoriaWater = -1;
+            }
             static int lastMap = -1, lastX = -1, lastZ = -1, lastBusy = -1, lastClock = -1;
             int busy = FieldSystem_IsRunningTask(f) || f->processManager->pause;
             if (f->terrainCollisionMan != NULL && (lastMap != f->location->mapHeaderID || x != lastX || z != lastZ || busy != lastBusy || clockState != lastClock)) {
@@ -380,6 +467,16 @@ static void Snapshot(void)
                     }
                 }
                 fprintf(sWrite, "\"");
+                if (f->location->mapHeaderID == MAP_HEADER_VEILSTONE_CITY_GYM) {
+                    // The whole gym, one collision bit per tile, for the punching bag puzzle
+                    fprintf(sWrite, ",\"gym_walls\":\"");
+                    for (int tileZ = 0; tileZ < 32; tileZ++) {
+                        for (int tileX = 0; tileX < 32; tileX++) {
+                            fprintf(sWrite, "%d", TerrainCollisionManager_CheckCollision(f, tileX, tileZ) != FALSE);
+                        }
+                    }
+                    fprintf(sWrite, "\"");
+                }
                 lastMap = f->location->mapHeaderID;
                 lastX = x;
                 lastZ = z;

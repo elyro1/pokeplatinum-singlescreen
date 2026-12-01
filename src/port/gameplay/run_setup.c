@@ -11,6 +11,7 @@
 #include "generated/text_banks.h"
 
 #include "main_menu/application_template.h"
+#include "port/debug/autoplay_test.h"
 #include "port/gameplay/run_config.h"
 
 #include "bg_window.h"
@@ -23,7 +24,6 @@
 #include "message.h"
 #include "narc.h"
 #include "overlay_manager.h"
-#include "port/debug/autoplay_test.h"
 #include "render_window.h"
 #include "screen_fade.h"
 #include "sound_playback.h"
