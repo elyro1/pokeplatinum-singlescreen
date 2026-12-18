@@ -68,6 +68,7 @@ static int IniHandler(void* user, const char* section, const char* name,
     if (MATCH("General", "BWMonSprites")) {
         SET_BOOL(config->bwMonSprites);
     }
+    if (MATCH("General", "PartyPokedex")) SET_BOOL(config->partyPokedex);
     if (MATCH("General", "WidescreenPokedex")) {
         SET_BOOL(config->widescreenPokedex);
     }
@@ -225,6 +226,7 @@ void SIM_Config_prj_LoadDefaults(SIM_Config_prj_type * aConfig)
   aConfig->enable60fps = TRUE;
   aConfig->battlePacing = BATTLE_PACING_SMOOTH;
   aConfig->nicknameMode = NICKNAME_MODE_ASK;
+  aConfig->partyPokedex = TRUE;
   aConfig->widescreenPokedex = TRUE;
   aConfig->widescreenSummary = TRUE;
   aConfig->widescreenEvolution = TRUE;
@@ -306,6 +308,7 @@ static void WriteConfig(SIM_ConfigText *configFile, const SIM_Config_prj_type *a
     SIM_ConfigText_Printf(configFile, "TextSpeed=%s\n", sSpeedNames[aConfig->textSpeed]);
     SIM_ConfigText_Printf(configFile, "BattleBarSpeed=%s\n", sSpeedNames[aConfig->battleBarSpeed]);
     SIM_ConfigText_Printf(configFile, "NicknameMode=%s\n", sNicknameModeNames[aConfig->nicknameMode]);
+    SIM_ConfigText_Printf(configFile, "PartyPokedex=%s\n", BoolToString(aConfig->partyPokedex));
     SIM_ConfigText_Printf(configFile, "WidescreenPokedex=%s\n", BoolToString(aConfig->widescreenPokedex));
     SIM_ConfigText_Printf(configFile, "WidescreenSummary=%s\n", BoolToString(aConfig->widescreenSummary));
     SIM_ConfigText_Printf(configFile, "WidescreenEvolution=%s\n", BoolToString(aConfig->widescreenEvolution));

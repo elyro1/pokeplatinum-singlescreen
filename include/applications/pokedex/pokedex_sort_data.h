@@ -27,6 +27,8 @@ typedef struct {
     BOOL newmoonIslandVisible;
     BOOL springPathVisible;
     BOOL seabreakPathVisible;
+    BOOL fromParty;
+    BOOL partyEntryOpened;
 } PokedexSortData;
 
 #endif // POKEPLATINUM_POKEDEX_SORT_DATA_H

@@ -123,6 +123,7 @@ int PokedexMain_Init(ApplicationManager *appMan, int *state)
     pokedexOverlayArgs.newmoonIslandVisible = overlayArgsInput->newmoonIslandVisible;
     pokedexOverlayArgs.springPathVisible = overlayArgsInput->springPathVisible;
     pokedexOverlayArgs.pokedexMemory = overlayArgsInput->pokedexMemory;
+    pokedexOverlayArgs.partySlot = overlayArgsInput->partySlot;
 
     *appPtr = PokedexMain_NewPokedexApp(HEAP_ID_POKEDEX, &pokedexOverlayArgs);
 
@@ -338,6 +339,7 @@ PokedexApp *PokedexMain_NewPokedexApp(enum HeapID heapID, const PokedexOverlayAr
     sortParams.bootMode = PokedexMemory_GetBootMode(pokedexOverlayArgs->pokedexMemory);
 
     PokedexSort_DefaultPokedexSort(&pokedexApp->sortData, &sortParams, heapID);
+    pokedexApp->sortData.fromParty = pokedexOverlayArgs->partySlot >= 0;
     PokedexGraphics_Init(&pokedexApp->graphicData, heapID);
 
     for (i = 0; i < POKEDEX_MAIN_SCREEN_COUNT; i++) {

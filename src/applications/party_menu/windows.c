@@ -6,6 +6,7 @@
 #include "constants/string.h"
 #include "generated/genders.h"
 #include "generated/species.h"
+#include "generated/text_banks.h"
 
 #include "applications/party_menu/callbacks.h"
 #include "applications/party_menu/context_menu.h"
@@ -32,6 +33,7 @@
 #include "unk_0208C098.h"
 
 #include "res/text/bank/party_menu.h"
+#include "res/text/bank/start_menu.h"
 
 #define EVO_COMMENT_ABLE   0
 #define EVO_COMMENT_UNABLE 1
@@ -734,6 +736,8 @@ void PartyMenu_LoadContextMenuStrings(PartyMenuApplication *application)
 {
 #define LoadMenuString(__bankEntry, __arrEntry) MessageLoader_GetString(application->messageLoader, __bankEntry, application->menuStrings[__arrEntry])
 
+    MessageBank_GetStringFromNARC(NARC_INDEX_MSGDATA__PL_MSG, TEXT_BANK_START_MENU, StartMenu_Text_Pokedex,
+        HEAP_ID_PARTY_MENU, application->menuStrings[PARTY_MENU_STR_POKEDEX]);
     LoadMenuString(PartyMenu_Text_HMs, PARTY_MENU_STR_HMS);
     LoadMenuString(PartyMenu_Text_Switch, PARTY_MENU_STR_SWITCH);
     LoadMenuString(PartyMenu_Text_Summary, PARTY_MENU_STR_SUMMARY);
@@ -779,7 +783,10 @@ void PartyMenu_DrawContextMenu(PartyMenuApplication *application, const u8 *entr
 
     u16 numFieldMoves = 0;
     for (u16 i = 0; i < numEntries; i++) {
-        if (entries[i] == PARTY_MENU_ACTION_HMS) {
+        if (entries[i] == PARTY_MENU_ACTION_POKEDEX) {
+            StringList_AddFromString(application->contextMenuChoices,
+                application->menuStrings[PARTY_MENU_STR_POKEDEX], PartyMenu_GetAction(entries[i]));
+        } else if (entries[i] == PARTY_MENU_ACTION_HMS) {
             StringList_AddFromString(application->contextMenuChoices,
                 application->menuStrings[PARTY_MENU_STR_HMS], PartyMenu_GetAction(entries[i]));
         } else if (entries[i] >= PARTY_MENU_STR_MOVE0) {

@@ -42,6 +42,7 @@ typedef struct {
     BOOL springPathVisible;
     BOOL seabreakPathVisible;
     PokedexMemory *pokedexMemory;
+    int partySlot; // -1 when opened from the start menu
 } PokedexOverlayArgs;
 
 int PokedexMain_Init(ApplicationManager *appMan, int *state);

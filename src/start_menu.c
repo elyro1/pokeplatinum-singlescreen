@@ -1140,7 +1140,7 @@ static BOOL StartMenu_SelectPokedex(FieldTask *fieldTask)
     return TRUE;
 }
 
-static BOOL StartMenu_OpenPokedex(FieldTask *fieldTask)
+static BOOL StartMenu_LaunchPokedex(FieldTask *fieldTask, int partySlot)
 {
     FieldSystem *fieldSystem = FieldTask_GetFieldSystem(fieldTask);
     StartMenu *menu = FieldTask_GetEnv(fieldTask);
@@ -1156,7 +1156,19 @@ static BOOL StartMenu_OpenPokedex(FieldTask *fieldTask)
     pokedexArgs->newmoonIslandVisible = SystemVars_CheckHiddenLocation(varsFlags, HIDDEN_LOCATION_NEWMOON_ISLAND);
     pokedexArgs->springPathVisible = SystemVars_CheckHiddenLocation(varsFlags, HIDDEN_LOCATION_SPRING_PATH);
     pokedexArgs->seabreakPathVisible = SystemVars_CheckHiddenLocation(varsFlags, HIDDEN_LOCATION_SEABREAK_PATH);
-    pokedexArgs->pokedexMemory = fieldSystem->pokedexMemory;
+    pokedexArgs->partySlot = partySlot;
+    if (partySlot >= 0) {
+        // Keep the regular Pokédex cursor and regional/national preference intact.
+        Pokemon *mon = Party_GetPokemonBySlotIndex(SaveData_GetParty(fieldSystem->saveData), partySlot);
+        u16 species = Pokemon_GetValue(mon, MON_DATA_SPECIES, NULL);
+        pokedexArgs->pokedexMemory = PokedexMemory_New(HEAP_ID_FIELD2);
+        PokedexMemory_SetCurrentSpecies(pokedexArgs->pokedexMemory, species);
+        if (!Pokemon_SinnohDexNumber(species)) {
+            PokedexMemory_SetBootMode(pokedexArgs->pokedexMemory, POKEDEX_BOOT_NATIONAL);
+        }
+    } else {
+        pokedexArgs->pokedexMemory = fieldSystem->pokedexMemory;
+    }
 
     FieldSystem_OpenPokedex(fieldSystem, pokedexArgs);
 
@@ -1166,18 +1178,30 @@ static BOOL StartMenu_OpenPokedex(FieldTask *fieldTask)
     return FALSE;
 }
 
+static BOOL StartMenu_OpenPokedex(FieldTask *fieldTask)
+{
+    return StartMenu_LaunchPokedex(fieldTask, -1);
+}
+
 static BOOL StartMenu_ExitPokedex(FieldTask *fieldTask)
 {
     FieldSystem *fieldSystem = FieldTask_GetFieldSystem(fieldTask);
     StartMenu *menu = FieldTask_GetEnv(fieldTask);
 
-    FieldSystem_StartFieldMap(fieldSystem);
-
-    if (menu->taskData != NULL) {
-        Heap_FreeExplicit(HEAP_ID_FIELD2, menu->taskData);
+    PokedexOverlayArgs *args = menu->taskData;
+    int partySlot = args->partySlot;
+    if (partySlot >= 0) {
+        PokedexMemory_Free(args->pokedexMemory);
     }
+    Heap_FreeExplicit(HEAP_ID_FIELD2, args);
 
-    menu->state = START_MENU_STATE_REINIT;
+    if (partySlot >= 0) {
+        menu->taskData = FieldSystem_OpenPartyMenu(fieldSystem, &menu->fieldMoveContext, partySlot);
+        StartMenu_SetCallback(menu, StartMenu_ExitPartyMenu);
+    } else {
+        FieldSystem_StartFieldMap(fieldSystem);
+        menu->state = START_MENU_STATE_REINIT;
+    }
 
     return FALSE;
 }
@@ -1217,6 +1241,9 @@ BOOL StartMenu_ExitPartyMenu(FieldTask *fieldTask)
     PokemonSummary *summary;
     MenuEvolutionData *evoData;
     switch (partyMenu->menuSelectionResult) {
+    case PARTY_MENU_EXIT_CODE_POKEDEX:
+        StartMenu_LaunchPokedex(fieldTask, partyMenu->selectedMonSlot);
+        break;
     case PARTY_MENU_EXIT_CODE_SUMMARY:
         summary = Heap_Alloc(HEAP_ID_FIELD2, sizeof(PokemonSummary));
 

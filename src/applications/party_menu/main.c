@@ -5,6 +5,8 @@
 
 #ifdef SDK_PORT
 #include <simulator/sim.h>
+#include "pokedex.h"
+#include "port/config/sim_config_prj.h"
 #endif
 
 #include "constants/graphics.h"
@@ -708,7 +710,7 @@ static BOOL PartyMenu_Exit(ApplicationManager *appMan, int *state)
     String_Free(v0->tmpString);
     String_Free(v0->tmpFormat);
 
-    for (v1 = 0; v1 < 20; v1++) {
+    for (v1 = 0; v1 < NUM_PARTY_MENU_STRS; v1++) {
         String_Free(v0->menuStrings[v1]);
     }
 
@@ -1778,7 +1780,8 @@ static void sub_0207FFC8(PartyMenuApplication *application)
     u8 v1;
 
     Window_EraseMessageBox(&application->windows[32], 1);
-    v0 = Heap_Alloc(HEAP_ID_PARTY_MENU, 9);
+    // Summary, four field moves, Switch, Item/Mail, HMs, Pokédex and Back.
+    v0 = Heap_Alloc(HEAP_ID_PARTY_MENU, 10);
 
     switch (application->partyMenu->mode) {
     case PARTY_MENU_MODE_FIELD:
@@ -1860,6 +1863,14 @@ static u8 GetContextMenuEntriesForPartyMon(PartyMenuApplication *application, u8
                         menuEntriesBuffer[count++] = PARTY_MENU_ACTION_HMS;
                         break;
                     }
+                }
+            }
+
+            if (SIM_Config_prj_GetConfig()->partyPokedex) {
+                const Pokedex *dex = SaveData_GetPokedex(application->partyMenu->fieldSystem->saveData);
+                u16 species = application->partyMembers[application->currPartySlot].species;
+                if (Pokedex_IsObtained(dex) && Pokedex_HasSeenSpecies(dex, species)) {
+                    menuEntriesBuffer[count++] = PARTY_MENU_ACTION_POKEDEX;
                 }
             }
 #endif

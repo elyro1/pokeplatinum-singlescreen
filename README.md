@@ -76,7 +76,7 @@ Out of the box: one screen, 60 FPS, Smooth battle pacing, Fast text, Fast HP/EXP
 | --- | --- |
 | **General** | Fullscreen, menu scale, master volume, ROM info, BW2 battle visuals |
 | **Graphics** | Internal resolution, VSync, frame cap, lighting, atmosphere, shadows, water, weather, bloom |
-| **Speed & text** | Fast-forward speed, fast wild intros (BW2), battle pacing, text speed, HP/EXP bar speed, low-HP beep toggle, Improved Pokétch, single-screen bag |
+| **Speed & text** | Fast-forward speed, fast wild intros (BW2), battle pacing, text speed, HP/EXP bar speed, low-HP beep toggle, Improved Pokétch, party Pokédex shortcut, single-screen bag |
 | **Controls** | Keyboard and controller mappings, directions, deadzone, PC shortcuts |
 | **Gameplay** | The loaded save's gameplay rules |
 | **Cheats & tools** | Cheats, Pokétch unlocks, Pokémon/item creation, map jumping |
@@ -92,6 +92,7 @@ Out of the box: one screen, 60 FPS, Smooth battle pacing, Fast text, Fast HP/EXP
 | Battle pacing | **Smooth:** original effect timing with sprite interpolation. **Quick:** faster effects. **Turbo:** 3× effects, minimal pauses, near-instant fades. |
 | Text | Normal, Fast, Faster, Instant. Overrides the in-game setting, in and out of battle. |
 | HP/EXP bars | Normal, Fast, Faster |
+| Party Pokédex shortcut | On by default. Choose Pokédex above Cancel to view a party member’s entry. Press B to return to the same party slot. |
 
 Works with both Platinum and BW2 visuals. More in [battle speed settings](docs/battle_speed.md).
 

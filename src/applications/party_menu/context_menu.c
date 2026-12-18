@@ -40,6 +40,7 @@
 #include "res/text/bank/party_menu.h"
 
 static void PartyMenu_SelectSwitch(PartyMenuApplication *application, int *partyMenuState);
+static void PartyMenu_SelectPokedex(PartyMenuApplication *application, int *partyMenuState);
 static void PartyMenu_SelectSummary(PartyMenuApplication *application, int *partyMenuState);
 static void PartyMenu_SelectFieldMove(PartyMenuApplication *application, int *partyMenuState);
 static void PartyMenu_SelectHMs(PartyMenuApplication *application, int *partyMenuState);
@@ -126,11 +127,13 @@ enum {
     ACTION_CANCEL_3,
 
     ACTION_HMS = PARTY_MENU_ACTION_HMS,
+    ACTION_POKEDEX = PARTY_MENU_ACTION_POKEDEX,
     ACTION_MAX,
 };
 
 // clang-format off
 static const union PartyMenuActionFunc sPartyMenuActions[ACTION_MAX] = {
+    [ACTION_POKEDEX] =     PartyMenu_SelectPokedex,
     [ACTION_HMS] =         PartyMenu_SelectHMs,
     [ACTION_SWITCH] =      PartyMenu_SelectSwitch,
     [ACTION_SUMMARY] =     PartyMenu_SelectSummary,
@@ -872,14 +875,24 @@ static void PartyMenu_CleanupContextMenu2(PartyMenuApplication *application, int
     *partyMenuState = PARTY_MENU_STATE_FADE_OUT;
 }
 
-static void PartyMenu_SelectSummary(PartyMenuApplication *application, int *partyMenuState)
+static void PartyMenu_OpenMonScreen(PartyMenuApplication *application, int *partyMenuState, u8 result)
 {
-    application->partyMenu->menuSelectionResult = PARTY_MENU_EXIT_CODE_SUMMARY;
+    application->partyMenu->menuSelectionResult = result;
 
     Menu_Free(application->contextMenu, NULL);
     StringList_Free(application->contextMenuChoices);
 
     *partyMenuState = PARTY_MENU_STATE_FADE_OUT;
+}
+
+static void PartyMenu_SelectSummary(PartyMenuApplication *application, int *partyMenuState)
+{
+    PartyMenu_OpenMonScreen(application, partyMenuState, PARTY_MENU_EXIT_CODE_SUMMARY);
+}
+
+static void PartyMenu_SelectPokedex(PartyMenuApplication *application, int *partyMenuState)
+{
+    PartyMenu_OpenMonScreen(application, partyMenuState, PARTY_MENU_EXIT_CODE_POKEDEX);
 }
 
 static void PartyMenu_SetBallCapsuleAction(PartyMenuApplication *application, int *partyMenuState)

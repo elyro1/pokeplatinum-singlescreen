@@ -48,6 +48,7 @@ typedef struct {
     PortSpeed textSpeed; // Overrides the saved text setting, in and out of battle.
     PortSpeed battleBarSpeed; // HP/EXP progression, independent of effects and text.
     NicknameMode nicknameMode; // Automatic nickname offers; explicit renaming remains available.
+    BOOL partyPokedex;
     BOOL widescreenPokedex; // Read when the Pokédex opens.
     BOOL widescreenSummary; // Read when the Pokémon summary opens.
     BOOL widescreenEvolution; // The evolution scene across the whole view. Read when it starts.

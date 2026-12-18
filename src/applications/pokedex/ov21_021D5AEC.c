@@ -304,6 +304,16 @@ static int ov21_021D5CB8(PokedexDataManager *dataMan, void *data)
 
     ov21_021D5FC4(v0);
 
+    // Use the list's normal entry and exit transitions in both layouts.
+    if (v0->unk_04->fromParty) {
+        if (v0->unk_04->partyEntryOpened) {
+            v0->unk_28 = 1; // Back from the entry closes the Pokédex.
+        } else {
+            v0->unk_2C = 1;
+            v0->unk_04->partyEntryOpened = TRUE;
+        }
+    }
+
     return 1;
 }
 

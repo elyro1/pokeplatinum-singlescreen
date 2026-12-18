@@ -110,6 +110,10 @@ void BattleSpeedContents() {
         ImGui::SetTooltip("Always: open the naming screen directly. Never: keep the species name.\n"
             "Ask: show the original Yes/No prompt. Applies to the next naming offer.");
     }
+    ConfigCheckBox("Party Pok\xC3\xA9" "dex shortcut", &myConfig->partyPokedex, configChanged);
+    if (ImGui::IsItemHovered()) {
+        ImGui::SetTooltip("Open a Pok\xC3\xA9" "mon's entry from the party menu.");
+    }
     ConfigCheckBox("Widescreen Pok\xC3\xA9" "dex", &myConfig->widescreenPokedex, configChanged);
     if (ImGui::IsItemHovered()) {
         ImGui::SetTooltip("Turn off to use the classic Pok\xC3\xA9" "dex. Applies the next time it opens.");
