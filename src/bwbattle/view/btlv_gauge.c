@@ -286,33 +286,35 @@ void BtlvGauge_Update(BtlvGauge *gauge) {
     }
 }
 
+static void BtlvGauge_SetStats(BtlvGaugeMon *stats, BattleMon *mon) {
+    stats->hp = GetBattleMonStat(mon, BATTLEMON_HP);
+    stats->maxHp = GetBattleMonStat(mon, 14);
+    stats->hpAnim = GAUGE_ANIM_START;
+    stats->hpDelta = 0;
+    stats->level = GetBattleMonStat(mon, BATTLEMON_LEVEL);
+    if (stats->level < 100) {
+        u16 species = GetBattleMonSpecies(mon);
+        u16 form = GetBattleMonStat(mon, BATTLEMON_FORM);
+        u32 base = PML_UtilGetPkmLvExp(species, form, stats->level);
+
+        stats->exp = GetBattleMonStat(mon, 20) - base;
+        stats->expMax = PML_UtilGetPkmLvExp(species, form, stats->level + 1) - base;
+    } else {
+        stats->exp = 0;
+        stats->expMax = 0;
+    }
+    stats->expAnim = GAUGE_ANIM_START;
+    stats->expDelta = 0;
+}
+
 void BtlvGauge_SetBattleMon(BtlvGauge *gauge, BtlMainModule *mainModule, BattleMon *mon, u32 type, int index) {
     u32 status;
 
     MIi_CpuClear16(0, &gauge->entries[index].mon, sizeof(BtlvGaugeMon));
-    gauge->entries[index].mon.hp = GetBattleMonStat(mon, BATTLEMON_HP);
-    gauge->entries[index].mon.maxHp = GetBattleMonStat(mon, 14);
-    gauge->entries[index].mon.hpAnim = GAUGE_ANIM_START;
-    gauge->entries[index].mon.hpDelta = 0;
-    gauge->entries[index].mon.level = GetBattleMonStat(mon, BATTLEMON_LEVEL);
+    BtlvGauge_SetStats(&gauge->entries[index].mon, mon);
     gauge->entries[index].mon.type = type;
     gauge->entries[index].mon.side = index & 1;
     gauge->entries[index].mon.changed = TRUE;
-    if (gauge->entries[index].mon.level < 100) {
-        u32 base = PML_UtilGetPkmLvExp(GetBattleMonSpecies(mon), GetBattleMonStat(mon, BATTLEMON_FORM),
-                                       GetBattleMonStat(mon, BATTLEMON_LEVEL));
-
-        gauge->entries[index].mon.exp = GetBattleMonStat(mon, 20) - base;
-        gauge->entries[index].mon.expMax =
-            PML_UtilGetPkmLvExp(GetBattleMonSpecies(mon), GetBattleMonStat(mon, BATTLEMON_FORM),
-                                GetBattleMonStat(mon, BATTLEMON_LEVEL) + 1) -
-            base;
-    } else {
-        gauge->entries[index].mon.exp = 0;
-        gauge->entries[index].mon.expMax = 0;
-    }
-    gauge->entries[index].mon.expAnim = GAUGE_ANIM_START;
-    gauge->entries[index].mon.expDelta = 0;
     gauge->entries[index].mon.unk2e = 0;
     gauge->entries[index].mon.caught = func_ov167_0219bf70(mainModule, mon);
     if (PokeParty_GetParam(func_ov167_021bb064(mon), PKM_PARAM_SHOW_SEX, NULL) == 0) {
@@ -598,7 +600,7 @@ static void BtlvGauge_DeleteActors(BtlvGauge *gauge, int index) {
     }
 }
 
-static void BtlvGauge_Show(BtlvGauge *gauge, u32 type, int index, PartyPkm *pkm) {
+static void BtlvGauge_DrawBars(BtlvGauge *gauge, int index) {
     BtlvGauge_StepGauge(gauge->entries[index].mon.maxHp, gauge->entries[index].mon.hp, 0,
                         &gauge->entries[index].mon.hpAnim, 6, 1);
     BtlvGauge_DrawBar(gauge, index, 0);
@@ -607,6 +609,23 @@ static void BtlvGauge_Show(BtlvGauge *gauge, u32 type, int index, PartyPkm *pkm)
                             &gauge->entries[index].mon.expAnim, 10, 1);
         BtlvGauge_DrawBar(gauge, index, 1);
     }
+}
+
+#ifdef BWBATTLE
+// Refresh the existing actors without resetting their positions or replaying the send-out slide.
+void BtlvGauge_SyncStats(BtlvGauge *gauge, int index, BattleMon *mon) {
+    BtlvGaugeEntry *entry = &gauge->entries[index];
+
+    BtlvGauge_SetStats(&entry->mon, mon);
+    BtlvGauge_CalcHpDots(entry);
+    BtlvGauge_DrawBars(gauge, index);
+    BtlvGauge_DrawHpNumbers(gauge, entry, entry->mon.hp);
+    BtlvGauge_DrawLevel(gauge, entry);
+}
+#endif
+
+static void BtlvGauge_Show(BtlvGauge *gauge, u32 type, int index, PartyPkm *pkm) {
+    BtlvGauge_DrawBars(gauge, index);
     BtlvGauge_DrawName(gauge, &gauge->entries[index], pkm);
     BtlvGauge_DrawSex(gauge, &gauge->entries[index]);
     BtlvGauge_DrawHpNumbers(gauge, &gauge->entries[index], gauge->entries[index].mon.hp);

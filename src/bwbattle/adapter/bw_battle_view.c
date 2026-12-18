@@ -1143,15 +1143,15 @@ static void BwAdapter_SyncGauges(BattleSystem *battleSys)
         status = healthbox->status < NELEMS(sBw2StatusOfHealthbox) ? sBw2StatusOfHealthbox[healthbox->status] : 0;
         // A new Pokémon's gauge waits for BW2's send-out to end, as in BW2 (btlv_scu.c), while Platinum's healthbox
         // slides in during it
-        if ((!entry->gaugeShown || entry->gaugeMon.species != entry->mon.species) && BwAdapter_IsBusy()) {
+        BOOL newGauge = !entry->gaugeShown || entry->gaugeMon.species != entry->mon.species;
+        if (newGauge && BwAdapter_IsBusy()) {
             if (entry->gaugeShown) {
                 BwBattleView_HideGauge(viewPos);
                 entry->gaugeShown = FALSE;
             }
             continue;
         }
-        if (!entry->gaugeShown || entry->gaugeMon.level != healthbox->level || entry->gaugeMon.maxHp != healthbox->maxHP
-            || entry->gaugeMon.species != entry->mon.species) {
+        if (newGauge || entry->gaugeMon.level != healthbox->level || entry->gaugeMon.maxHp != healthbox->maxHP) {
             // As the healthbox has it: its level, HP and experience points (the box keeps those of the level)
             entry->gaugeMon = entry->mon;
             entry->gaugeMon.level = healthbox->level;
@@ -1160,15 +1160,18 @@ static void BwAdapter_SyncGauges(BattleSystem *battleSys)
             entry->gaugeMon.exp = Pokemon_GetSpeciesBaseExpAt(entry->mon.species, healthbox->level) + exp;
             entry->gaugeMon.status = status;
             entry->gaugeMon.badlyPoisoned = FALSE;
-            BwBattleView_ShowGauge(viewPos, &entry->gaugeMon);
-            // A gauge made again keeps the parts it had hidden, while it shows its bars: it is set all one way
-            BwBattleView_SetGaugeVisible(viewPos, shown);
-            entry->gaugeShown = TRUE;
-            entry->gaugeVisible = shown;
+            if (newGauge) {
+                BwBattleView_ShowGauge(viewPos, &entry->gaugeMon);
+                BwBattleView_SetGaugeVisible(viewPos, shown);
+                entry->gaugeShown = TRUE;
+                entry->gaugeVisible = shown;
+                entry->gaugeStatus = status;
+            } else {
+                BwBattleView_SyncGaugeStats(viewPos, &entry->gaugeMon);
+            }
             entry->gaugeHp = hp;
             entry->gaugeHpMoving = FALSE;
             entry->gaugeExp = exp;
-            entry->gaugeStatus = status;
         }
         if (hp != entry->gaugeHp || hpMoving != entry->gaugeHpMoving) {
             BwBattleView_SetGaugeHp(viewPos, hp, hpMoving);

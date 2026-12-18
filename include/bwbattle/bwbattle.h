@@ -173,6 +173,7 @@ void BwBattleView_FinishOpeningEffect(void);
 // The HP and EXP gauge of the Pokémon at a view position: shown for a record (which has to stay valid while shown),
 // then set at once to the HP, the experience points of the level and the status (BW2's CONDITION_*, 6 badly poisoned)
 void BwBattleView_ShowGauge(unsigned int viewPos, const BwBattleMon *mon);
+void BwBattleView_SyncGaugeStats(unsigned int viewPos, const BwBattleMon *mon);
 void BwBattleView_HideGauge(unsigned int viewPos);
 void BwBattleView_SetGaugeVisible(unsigned int viewPos, bool visible);
 void BwBattleView_SetGaugeHp(unsigned int viewPos, int hp, bool moving);

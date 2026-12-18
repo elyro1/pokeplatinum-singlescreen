@@ -24,6 +24,54 @@ void func_0204c40c(ClActor *actor, NNSG2dImageProxy *proxy) { memset(proxy, 0, s
 BOOL BtlvEffect_ShouldTickIdle(void) { return sTickIdle; }
 PaletteFade *BtlvEffect_GetPaletteFade(void) { return &sPaletteFade; }
 
+// A level-up refreshes the numbers and both bars without starting another slide.
+static int sDrawnLevel;
+u16 GetBattleMonSpecies(const BattleMon *mon) { return 1; }
+u32 PML_UtilGetPkmLvExp(u16 species, u16 form, u16 level) { return level * level * level; }
+u32 GetBattleMonStat(const BattleMon *mon, u32 stat)
+{
+    switch (stat) {
+    case BATTLEMON_LEVEL: return 15;
+    case BATTLEMON_HP: return 42;
+    case 14: return 48;
+    case 20: return 3375 + 500;
+    default: return 0;
+    }
+}
+
+StrBuf *GFL_StrBufCreate(u32 size, HeapID heap) { return NULL; }
+void GFL_StrBufFree(StrBuf *str) {}
+void GFL_WordSetFormatNumber(StrBuf *str, s32 n, u32 digits, u32 pad, BOOL ascii) { sDrawnLevel = n; }
+GFLBitmap *GFL_BitmapCreate(u32 w, u32 h, u32 size, HeapID heap) { return NULL; }
+void GFL_BitmapFree(GFLBitmap *bitmap) {}
+void GFL_BitmapFill(GFLBitmap *bitmap, u8 color) {}
+u8 *GFL_BitmapGetPixelData(GFLBitmap *bitmap) { return sChars; }
+void GFL_TextRndGetGlobalColors(u8 *letter, u8 *shadow, u8 *bg) { *letter = *shadow = *bg = 0; }
+void GFL_TextRndUpdateColorIndexLUT(u8 letter, u8 shadow, u8 bg) {}
+void GFL_TextRendererDrawToBitmap(GFLBitmap *bitmap, s16 x, s16 y, const StrBuf *str, Font *font) {}
+
+static void CheckLevelUp(void)
+{
+    BtlvGauge gauge = { 0 };
+    BtlvGaugeEntry *entry = &gauge.entries[0];
+    int actor;
+    gauge.chars = sChars;
+    entry->nameActor = entry->hpBarActor = entry->expActor = (ClActor *)&actor;
+    entry->mon.shown = entry->mon.visible = TRUE;
+    entry->mon.level = 14;
+    entry->mon.hp = 39;
+    entry->mon.maxHp = 45;
+    sPositionChanges = 0;
+
+    BtlvGauge_SyncStats(&gauge, 0, NULL);
+    assert(sDrawnLevel == 15);
+    assert(entry->mon.hp == 42 && entry->mon.maxHp == 48);
+    assert(entry->mon.exp == 500 && entry->mon.expMax == 721);
+    assert(entry->mon.shown && entry->mon.visible);
+    assert(!entry->mon.slideTask && !entry->mon.slideFrames);
+    assert(sPositionChanges == 0);
+}
+
 static void CheckDrain(int index, int maxHp, int updatesPerFrame)
 {
     BtlvGauge gauge = { 0 };
@@ -142,6 +190,7 @@ static void CheckPaletteFlash(int updatesPerFrame, BOOL moving)
 
 int main(void)
 {
+    CheckLevelUp();
     for (int index = 0; index < 6; index++) {
         for (int updates = 1; updates <= 2; updates++) {
             CheckDrain(index, 30, updates);
@@ -152,6 +201,6 @@ int main(void)
         CheckPaletteFlash(updates, FALSE);
         CheckPaletteFlash(updates, TRUE);
     }
-    puts("HP gauge feedback: 24 strip scenarios and 4 palette scenarios passed");
+    puts("HP gauge: level-up, 24 strip scenarios and 4 palette scenarios passed");
     return 0;
 }

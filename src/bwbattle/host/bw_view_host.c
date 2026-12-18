@@ -366,6 +366,12 @@ void BwBattleView_ShowGauge(unsigned int viewPos, const BwBattleMon *mon) {
     }
 }
 
+void BwBattleView_SyncGaugeStats(unsigned int viewPos, const BwBattleMon *mon) {
+    if (sViewActive) {
+        BtlvGauge_SyncStats(BtlvEffect_GetGauge(), viewPos, (BattleMon *)mon);
+    }
+}
+
 void BwBattleView_HideGauge(unsigned int viewPos) {
     if (sViewActive) {
         BtlvEffect_DelGauge(viewPos);
