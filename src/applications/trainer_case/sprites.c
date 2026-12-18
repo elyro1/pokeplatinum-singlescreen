@@ -11,6 +11,7 @@
 #include "heap.h"
 #include "narc.h"
 #include "pltt_transfer.h"
+#include "port/visuals/frame_rate.h"
 #include "render_oam.h"
 #include "sprite.h"
 #include "sprite_resource.h"
@@ -146,6 +147,7 @@ void TrainerCase_DrawBadgeCaseSprites(TrainerCaseSpriteData *spriteData, u8 *bad
         }
     }
 
+    const fx32 sparkleSpeed = (FX32_ONE * 2) / FrameRate_ActiveMultiplier();
     u8 index = TRAINER_CASE_TWO_SPARKLES_SPRITES_INDEX;
 
     for (int badgeID = 0; badgeID < MAX_BADGES; badgeID++) {
@@ -155,6 +157,7 @@ void TrainerCase_DrawBadgeCaseSprites(TrainerCaseSpriteData *spriteData, u8 *bad
         spriteData->sprites[index + badgeID] = SpriteList_AddAffine(&template);
         Sprite_SetAnimateFlag(spriteData->sprites[index + badgeID], TRUE);
         Sprite_SetAnim(spriteData->sprites[index + badgeID], BADGE_CASE_ANIM_TWO_SPARKLES);
+        Sprite_SetAnimSpeed(spriteData->sprites[index + badgeID], sparkleSpeed);
         Sprite_SetDrawFlag(spriteData->sprites[index + badgeID], FALSE);
     }
 
@@ -167,6 +170,7 @@ void TrainerCase_DrawBadgeCaseSprites(TrainerCaseSpriteData *spriteData, u8 *bad
         spriteData->sprites[index + badgeID] = SpriteList_AddAffine(&template);
         Sprite_SetAnimateFlag(spriteData->sprites[index + badgeID], TRUE);
         Sprite_SetAnim(spriteData->sprites[index + badgeID], BADGE_CASE_ANIM_FOUR_SPARKLES);
+        Sprite_SetAnimSpeed(spriteData->sprites[index + badgeID], sparkleSpeed);
         Sprite_SetDrawFlag(spriteData->sprites[index + badgeID], FALSE);
     }
 
@@ -204,6 +208,7 @@ void TrainerCase_DrawBadgeCaseSprites(TrainerCaseSpriteData *spriteData, u8 *bad
         spriteData->cardSparkles[badgeID] = SpriteList_AddAffine(&template);
         Sprite_SetAffineOverwriteMode(spriteData->cardSparkles[badgeID], AFFINE_OVERWRITE_MODE_NORMAL);
         Sprite_SetAnim(spriteData->cardSparkles[badgeID], BADGE_CASE_ANIM_FOUR_SPARKLES);
+        Sprite_SetAnimSpeed(spriteData->cardSparkles[badgeID], sparkleSpeed);
         Sprite_SetAnimateFlag(spriteData->cardSparkles[badgeID], TRUE);
         Sprite_SetAnimFrame(spriteData->cardSparkles[badgeID], badgeID % 4);
         Sprite_SetDrawFlag(spriteData->cardSparkles[badgeID], FALSE);
