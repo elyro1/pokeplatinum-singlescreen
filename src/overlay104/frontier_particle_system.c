@@ -37,8 +37,10 @@ ParticleSystem *FrontierParticleSystem_NewParticleSystem(FrontierParticleSystem 
 {
     GF_ASSERT(fps->particleSys[index] == NULL);
 
-    void *heap = Heap_Alloc(fps->heapID, 0x4800);
-    ParticleSystem *ps = ParticleSystem_New(AllocTexVram, AllocPaletteVram, heap, 0x4800, TRUE, fps->heapID);
+    // The emitter and particle pools contain native pointers.
+    const int heapSize = sizeof(void *) > 4 ? 0x9000 : 0x4800;
+    void *heap = Heap_Alloc(fps->heapID, heapSize);
+    ParticleSystem *ps = ParticleSystem_New(AllocTexVram, AllocPaletteVram, heap, heapSize, TRUE, fps->heapID);
     Camera *camera = ParticleSystem_GetCamera(ps);
 
     Camera_SetClipping(FX32_ONE, FX32_CONST(900), camera);

@@ -166,7 +166,7 @@ void GraphicsContents()
     //     else ImGui::TextDisabled("3D edges: high-resolution downsampling");
     // }
     ConfigCheckBox("Correct model lighting", &myConfig->correctLighting, configChanged);
-    ConfigCheckBox("Environmental particles", &myConfig->environmentalParticles, configChanged);
+    ConfigCheckBox("Environmental details", &myConfig->environmentalParticles, configChanged);
     ConfigCheckBox("Soft character shadows", &myConfig->softContactShadows, configChanged);
     ConfigCheckBox("Character cast shadows", &myConfig->castShadows, configChanged);
     ConfigCheckBox("Water shimmer and ripples", &myConfig->waterEffects, configChanged);

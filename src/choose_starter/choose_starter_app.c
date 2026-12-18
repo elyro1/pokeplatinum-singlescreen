@@ -27,6 +27,7 @@
 #include "pltt_transfer.h"
 #include "pokemon.h"
 #include "pokemon_sprite.h"
+#include "port/visuals/frame_rate.h"
 #include "message_util.h"
 #include "string_template.h"
 #include "render_oam.h"
@@ -873,10 +874,11 @@ static void Set3DGraphicsRotation(ChooseStarter3DGraphics *starter3DGraphics, u1
 static BOOL Advance3DGraphicsAnimationIfNotLastFrame(ChooseStarter3DGraphics *starter3DGraphics)
 {
     fx32 lastFrame = NNS_G3dAnmObjGetNumFrame(starter3DGraphics->animationObj);
+    const fx32 step = FX32_ONE / FrameRate_Multiplier();
     BOOL isLastFrame;
 
-    if (starter3DGraphics->animationFrame + FX32_ONE < lastFrame) {
-        starter3DGraphics->animationFrame += FX32_ONE;
+    if (starter3DGraphics->animationFrame + step < lastFrame) {
+        starter3DGraphics->animationFrame += step;
         isLastFrame = FALSE;
     } else {
         starter3DGraphics->animationFrame = lastFrame;
@@ -890,7 +892,8 @@ static BOOL Advance3DGraphicsAnimationIfNotLastFrame(ChooseStarter3DGraphics *st
 
 static void Advance3DGraphicsAnimationOnLoop(ChooseStarter3DGraphics *starter3DGraphics)
 {
-    starter3DGraphics->animationFrame = (starter3DGraphics->animationFrame + FX32_ONE) % NNS_G3dAnmObjGetNumFrame(starter3DGraphics->animationObj);
+    const fx32 step = FX32_ONE / FrameRate_Multiplier();
+    starter3DGraphics->animationFrame = (starter3DGraphics->animationFrame + step) % NNS_G3dAnmObjGetNumFrame(starter3DGraphics->animationObj);
     NNS_G3dAnmObjSetFrame(starter3DGraphics->animationObj, starter3DGraphics->animationFrame);
 }
 

@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "res/field/area_data/area_data.naix"
 #include "constants/overworld_weather.h"
 #include "generated/map_headers.h"
 #include "port/visuals/field_lights.h"
@@ -238,6 +239,23 @@ int main(void)
     // sunsets have warm light and cool shadows.
     FieldGrade identity;
     FieldVisuals_IdentityGrade(&identity);
+    assert(FieldVisuals_IsNaturalCave(FIELD_ATMOSPHERE_CAVE, area_data_053));
+    assert(FieldVisuals_IsNaturalCave(FIELD_ATMOSPHERE_CAVE, area_data_072));
+    assert(!FieldVisuals_IsNaturalCave(FIELD_ATMOSPHERE_CAVE, area_data_031));
+    assert(!FieldVisuals_IsNaturalCave(FIELD_ATMOSPHERE_CAVE, area_data_067)); // Ironworks
+    assert(!FieldVisuals_IsNaturalCave(FIELD_ATMOSPHERE_CAVE, area_data_065)); // Snowpoint Temple
+    assert(!FieldVisuals_IsNaturalCave(FIELD_ATMOSPHERE_FOREST, area_data_053));
+    grade = identity;
+    FieldVisuals_DetailGrade(MAP_HEADER_TWINLEAF_TOWN_PLAYER_HOUSE_1F, FALSE, &grade);
+    assert(memcmp(&grade, &identity, sizeof(grade)) == 0);
+    FieldVisuals_DetailGrade(MAP_HEADER_OREBURGH_GATE_1F, TRUE, &grade);
+    assert(grade.shadows[2] > grade.shadows[0] && grade.contrast > 1);
+    grade = identity;
+    FieldVisuals_DetailGrade(MAP_HEADER_FUEGO_IRONWORKS_BUILDING, FALSE, &grade);
+    assert(grade.highlights[0] > grade.highlights[2]);
+    grade = identity;
+    FieldVisuals_DetailGrade(MAP_HEADER_VALLEY_WINDWORKS_BUILDING, FALSE, &grade);
+    assert(grade.highlights[2] > grade.highlights[0]);
     FieldVisuals_Grade(12 * 3600, FIELD_ATMOSPHERE_PLAIN, 0, &grade);
     assert(memcmp(&grade, &identity, sizeof(grade)) == 0);
     FieldVisuals_Grade(0, FIELD_ATMOSPHERE_PLAIN, 0, &grade);

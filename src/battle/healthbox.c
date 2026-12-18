@@ -866,11 +866,9 @@ void Healthbox_ToggleHPDisplayMode(HealthBox *healthbox)
         #endif
 
         tileNum = GetHealthBoxPartsTile(HEALTHBOX_PART_SLASH);
-        #ifdef SDK_PORT
-        MI_CpuCopy16(tileNum, (void *)((u32)objCharPtr + sHPDisplaySlashVRAMTransfer[healthbox->type].pos + imgProxy->vramLocation.baseAddrOfVram[NNS_G2D_VRAM_TYPE_2DMAIN]), sHPDisplaySlashVRAMTransfer[healthbox->type].size);
-        #else
-        MI_CpuCopy16(tileNum, (void *)((u32)objCharPtr + sHPDisplaySlashVRAMTransfer[healthbox->type].pos + imgProxy->vramLocation.baseAddrOfVram[NNS_G2D_VRAM_TYPE_2DMAIN]), sHPDisplaySlashVRAMTransfer[healthbox->type].size);
-        #endif
+        MI_CpuCopy16(tileNum,
+            (u8 *)objCharPtr + sHPDisplaySlashVRAMTransfer[healthbox->type].pos + imgProxy->vramLocation.baseAddrOfVram[NNS_G2D_VRAM_TYPE_2DMAIN],
+            sHPDisplaySlashVRAMTransfer[healthbox->type].size);
 
         HealthBox_DrawInfo(healthbox, healthbox->curHP, HEALTHBOX_INFO_CURRENT_HP | HEALTHBOX_INFO_MAX_HP);
     } else {

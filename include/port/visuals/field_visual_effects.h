@@ -11,7 +11,7 @@ typedef struct NNSG3dRenderObj_ NNSG3dRenderObj;
 #ifdef __cplusplus
 extern "C" {
 #endif
-void FieldVisualEffects_SetScene(FieldSystem *field, BOOL allowed, enum FieldAtmosphereRegion region, int weather);
+void FieldVisualEffects_SetScene(FieldSystem *field, BOOL allowed, BOOL details, enum FieldAtmosphereRegion region, int weather);
 void FieldVisualEffects_Render(FieldSystem *field);
 void FieldVisualEffects_EndScene(void);
 BOOL FieldVisualEffects_DrawContactShadow(FieldSystem *field, MapObject *object, const VecFx32 *position, const VecFx32 *scale, const NNSG3dResMdlInfo *modelInfo);

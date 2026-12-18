@@ -4,6 +4,7 @@
 #include <string.h>
 #include <math.h>
 
+#include "res/field/area_data/area_data.naix"
 #include "constants/overworld_weather.h"
 #include "generated/map_headers.h"
 #include "port/visuals/field_lights.h"
@@ -213,6 +214,36 @@ void FieldVisuals_Grade(int seconds, enum FieldAtmosphereRegion region, int weat
         static const float snowHighlights[3] = { 0.98f, 1.00f, 1.03f };
         for (int c = 0; c < 3; c++)
             grade->highlights[c] *= snowHighlights[c];
+    }
+}
+
+BOOL FieldVisuals_IsNaturalCave(int region, int area)
+{
+    // Several buildings use the cave map type, and temples share its
+    // camera. Match the actual terrain sets for caves and mines.
+    return region == FIELD_ATMOSPHERE_CAVE && (area == area_data_053 // tunnels and caverns
+        || area == area_data_055 // Oreburgh Mine
+        || area == area_data_057 // Stark Mountain
+        || area == area_data_069 || area == area_data_070 // Mt. Coronet
+        || area == area_data_071 // Victory Road
+        || area == area_data_072); // Iron Island
+}
+
+void FieldVisuals_DetailGrade(int map, BOOL cave, FieldGrade *grade)
+{
+    if (cave) {
+        grade->shadows[0] = 0.81f;
+        grade->shadows[1] = 0.90f;
+        grade->contrast = 1.05f;
+    } else if (map == MAP_HEADER_FUEGO_IRONWORKS_BUILDING) {
+        grade->highlights[1] = 0.94f;
+        grade->highlights[2] = 0.86f;
+    } else if ((map >= MAP_HEADER_GALACTIC_HQ_1F && map <= MAP_HEADER_GALACTIC_HQ_B2F)
+        || map == MAP_HEADER_GALACTIC_HQ_CONTROL_ROOM || map == MAP_HEADER_GALACTIC_HQ_LABORATORY
+        || map == MAP_HEADER_GALACTIC_HQ_HALL || map == MAP_HEADER_VALLEY_WINDWORKS_BUILDING) {
+        grade->shadows[0] = 0.82f;
+        grade->shadows[1] = 0.92f;
+        grade->highlights[0] = 0.94f;
     }
 }
 

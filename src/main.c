@@ -85,6 +85,11 @@ extern const ApplicationManagerTemplate gOpeningCutsceneAppTemplate;
 #ifdef SDK_PORT
 static BOOL sForce30Hz;
 
+int FrameRate_ActiveMultiplier(void)
+{
+    return sForce30Hz ? 1 : FrameRate_Multiplier();
+}
+
 void SetForce30Hz(BOOL force)
 {
     sForce30Hz = force;
@@ -195,7 +200,7 @@ void NitroMain(void)
 
             if (!gSystem.frameCounter
 #ifdef SDK_PORT
-             && (!FrameRate_Is60Fps() || sForce30Hz)
+             && FrameRate_ActiveMultiplier() == 1
 #endif
             ) {
                 OS_WaitIrq(TRUE, OS_IE_V_BLANK);

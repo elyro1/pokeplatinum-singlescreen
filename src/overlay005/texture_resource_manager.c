@@ -7,6 +7,7 @@
 #include "heap.h"
 #include "narc.h"
 #include "particle_system.h"
+#include "port/visuals/frame_rate.h"
 #include "vram_transfer.h"
 
 typedef struct {
@@ -128,6 +129,7 @@ void TextureResourceManager_Free(FieldTextureManager *textureManager)
         return;
     }
 
+    const int multiplier = FrameRate_Multiplier();
     for (int slotIndex = 0; slotIndex < MAX_TEXTURE_KEYS; slotIndex++) {
         TextureSlot *textureSlot = &textureManager->textureSlots[slotIndex];
 
@@ -135,7 +137,9 @@ void TextureResourceManager_Free(FieldTextureManager *textureManager)
             continue;
         }
 
-        if (textureSlot->animationData->animationData[textureSlot->currentFrame][1] <= textureSlot->frameCounter) {
+        // The original counter runs from zero through the delay, inclusive.
+        const int delay = textureSlot->animationData->animationData[textureSlot->currentFrame][1];
+        if (++textureSlot->frameCounter >= (delay + 1) * multiplier) {
             textureSlot->frameCounter = 0;
             textureSlot->currentFrame++;
 
@@ -144,8 +148,6 @@ void TextureResourceManager_Free(FieldTextureManager *textureManager)
             }
 
             VramTransfer_Request(NNS_GFD_DST_3D_TEX_VRAM, (u32)textureSlot->textureData, GetTextureDataVRAMBuffer(textureSlot->textureResource, textureSlot->animationData->animationData[textureSlot->currentFrame][0]), textureSlot->textureSize);
-        } else {
-            textureSlot->frameCounter++;
         }
     }
 }

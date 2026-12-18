@@ -7,6 +7,7 @@
 #include "graphics.h"
 #include "heap.h"
 #include "narc.h"
+#include "port/visuals/frame_rate.h"
 #include "sys_task.h"
 #include "sys_task_manager.h"
 
@@ -88,6 +89,7 @@ void Easy3DAnim_UpdateLooped(Easy3DAnim *anim, fx32 frameDelta)
 {
     fx32 frameCount = NNS_G3dAnmObjGetNumFrame(anim->animObj);
 
+    frameDelta /= FrameRate_ActiveMultiplier();
     if (frameDelta > 0) {
         anim->frame = (anim->frame + frameDelta) % frameCount;
     } else {
@@ -106,6 +108,7 @@ BOOL Easy3DAnim_Update(Easy3DAnim *anim, fx32 frameDelta)
     fx32 frameCount = NNS_G3dAnmObjGetNumFrame(anim->animObj);
     BOOL finished = FALSE;
 
+    frameDelta /= FrameRate_ActiveMultiplier();
     if (frameDelta > 0) {
         if (anim->frame + frameDelta < frameCount) {
             anim->frame += frameDelta;

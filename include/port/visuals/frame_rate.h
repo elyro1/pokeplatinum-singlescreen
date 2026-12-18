@@ -8,11 +8,19 @@
 #ifdef SDK_PORT
 #include "port/config/sim_config_prj.h"
 
+// The opening and title intro force 30 Hz even with 60 FPS selected.
+int FrameRate_ActiveMultiplier(void);
+
 static inline BOOL FrameRate_Is60Fps(void)
 {
     return SIM_Config_prj_GetConfig()->enable60fps;
 }
 #else
+static inline int FrameRate_ActiveMultiplier(void)
+{
+    return 1;
+}
+
 static inline BOOL FrameRate_Is60Fps(void)
 {
     return FALSE;

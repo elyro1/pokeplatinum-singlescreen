@@ -13,7 +13,7 @@
 | Regional atmosphere | `RegionalAtmosphere` | Distance haze that fits the region |
 | Smooth 3D edges | `Antialias3D` | MSAA + better downsampling |
 | Correct lighting | `CorrectLighting` | Fixes the backend's light math, adds specular highlights |
-| Environmental particles | `EnvironmentalParticles` | Leaves, fireflies, snow, motes, rain splashes |
+| Environmental details | `EnvironmentalParticles` | Indoor lighting, cave atmosphere, moving cloud shade and particles |
 | Soft character shadows | `SoftContactShadows` | Feathered blob under each character |
 | Character cast shadows | `CastShadows` | Sprite-shaped sun shadow |
 | Water shimmer and ripples | `WaterEffects` | Light bands, sparkles, rings when you move through water |
@@ -65,10 +65,20 @@ An older ini without these keys still gets them all on.
   lit/unlit faces.
 - Only affects models that use hardware lighting.
 
-### Environmental particles
-- Forest: leaves (day), fireflies (night).
-- Snow regions: flakes. Caves/coast: motes. Rain: ground splashes.
-- World-anchored and on collision height. Uses **no** gameplay randomness.
+### Environmental details
+
+The existing `EnvironmentalParticles` key controls the whole effect. Older settings carry over.
+
+- Windows cast daylight across the floor. Dust stays in the beam. At night the glass has a warm glow.
+- Windworks terminals, servers and generators pulse independently. Pokémon Center equipment, Mart counters and
+  Galactic tanks have local light pools.
+- Fuego Ironworks has a warm palette and rising furnace sparks. The Old Chateau foyer has a shaft of moonlight.
+- Caves and mines use cooler shadows, low mist, occasional drips and light at exits leading outdoors.
+  Oreburgh Gate 1F has brief glints on rocks. Terrain sets distinguish caves from buildings and temples.
+- Clear daylight brings moving cloud shadows to plains and coasts when the weather mist layer is free.
+  Walking on sand kicks up dust. Tall grass catches wind and Floaroma Meadow has drifting pollen.
+- Forests have daytime leaves and nighttime fireflies. Snowflakes and rain splashes follow the weather.
+- Effects use world coordinates and a separate visual clock. They consume no gameplay randomness.
 
 ### Soft character shadows
 - Replaces the blob shadow with a feathered ellipse.
@@ -210,7 +220,7 @@ flickering TV screen.
 | Atmosphere | Eterna Forest, Snowpoint: look at the far trees. Cities are lighter on purpose. |
 | Smooth edges | Jubilife/Canalave roofs, lamp posts, fences at 2×–4×. |
 | Correct lighting | Building faces, trees, rotating 3D models. Try with richer day/night off first. |
-| Particles | Eterna Forest (day: leaves, Night preview: fireflies), Snowpoint, any cave. |
+| Environmental details | Valley Windworks terminals, Fuego furnace, Twinleaf windows, Oreburgh Gate exits and Eterna Forest at night. |
 | Contact shadows | Town pavement with NPCs. Walk, jump, toggle. |
 | Cast shadows | Jubilife central crossing, day and sunset. |
 | Water | Canalave canal, Lake Verity shore. Surf or wade for rings. |

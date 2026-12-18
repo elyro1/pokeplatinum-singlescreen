@@ -110,6 +110,8 @@ typedef struct FieldGrade {
     float shadows[3], highlights[3];
 } FieldGrade;
 void FieldVisuals_Grade(int seconds, enum FieldAtmosphereRegion region, int weather, FieldGrade *grade);
+BOOL FieldVisuals_IsNaturalCave(int region, int area);
+void FieldVisuals_DetailGrade(int map, BOOL cave, FieldGrade *grade);
 void FieldVisuals_IdentityGrade(FieldGrade *grade);
 BOOL FieldVisuals_IsOrdinaryWeather(int weather);
 void FieldVisuals_Atmosphere(enum FieldAtmosphereRegion region, int weather, int seconds, BOOL dayNight, float color[3], float *strength);

@@ -23,6 +23,7 @@
 #include "message.h"
 #include "narc.h"
 #include "overlay_manager.h"
+#include "port/visuals/frame_rate.h"
 #include "screen_fade.h"
 #include "sound.h"
 #include "sound_playback.h"
@@ -191,7 +192,7 @@ typedef struct TitleScreen {
     BOOL introShown; // Sky pillar portal with Giratina face shown
     int titleCamMoveInCounter;
     int giratinaHoverAngle;
-    int unused1;
+    int giratinaHoverTicks;
 } TitleScreen;
 
 typedef struct TitleScreenAppData {
@@ -401,7 +402,7 @@ static BOOL TitleScreen_Main(ApplicationManager *appMan, int *state)
             break;
         }
 
-        if (appData->titleScreenTimer > TITLE_SCREEN_REPLAY_OPENING_FRAMES) {
+        if (appData->titleScreenTimer >= FrameRate_Scale(TITLE_SCREEN_REPLAY_OPENING_FRAMES + 1)) {
             appData->nextApp = NEXT_APP_REPLAY_OPENING;
             gSystem.showTitleScreenIntro = TRUE;
 
@@ -649,14 +650,19 @@ static void TitleScreen_Render(TitleScreen *titleScreen, TitleScreenGraphics *gf
         Camera_SetAsActive(gfx->titleCamera);
     }
 
-    titleScreen->giratinaHoverAngle += 2;
-    titleScreen->giratinaHoverAngle %= 360;
+    const int multiplier = FrameRate_ActiveMultiplier();
+    // The hover accumulates offsets, so keep the original sequence of samples.
+    if (++titleScreen->giratinaHoverTicks >= multiplier) {
+        titleScreen->giratinaHoverTicks = 0;
+        titleScreen->giratinaHoverAngle += 2;
+        titleScreen->giratinaHoverAngle %= 360;
 
-    // BUG: This should pass the value in directly, since the function takes degrees as input, not an index.
-    // But in practice this just slightly reduces the range of the hover so it isn't very noticeable.
-    fx32 offset = CalcSineDegrees_Wraparound((titleScreen->giratinaHoverAngle * 0xFFFF) / 360);
-    offset *= 0.3;
-    gfx->giratinaPos.y -= offset;
+        // BUG: This should pass the value in directly, since the function takes degrees as input, not an index.
+        // But in practice this just slightly reduces the range of the hover so it isn't very noticeable.
+        fx32 offset = CalcSineDegrees_Wraparound((titleScreen->giratinaHoverAngle * 0xFFFF) / 360);
+        offset *= 0.3;
+        gfx->giratinaPos.y -= offset;
+    }
 
     switch (gfx->renderState) {
     case RENDER_STATE_OFF:
@@ -690,18 +696,20 @@ static void TitleScreen_Render(TitleScreen *titleScreen, TitleScreenGraphics *gf
                 gfx->giratinaAnimState = GIRATINA_ANIM_STATE_DISABLED;
                 break;
             }
-        case GIRATINA_ANIM_STATE_PLAY:
-            gfx->giratinaTexAnim->frame += FX32_ONE;
-            gfx->giratinaAnim->frame += FX32_ONE;
+        case GIRATINA_ANIM_STATE_PLAY: {
+            const fx32 step = FX32_ONE / multiplier;
+            gfx->giratinaTexAnim->frame += step;
+            gfx->giratinaAnim->frame += step;
 
-            if (gfx->giratinaTexAnim->frame == NNS_G3dAnmObjGetNumFrame(gfx->giratinaTexAnim)) {
+            if (gfx->giratinaTexAnim->frame >= NNS_G3dAnmObjGetNumFrame(gfx->giratinaTexAnim)) {
                 gfx->giratinaTexAnim->frame = 0;
             }
 
-            if (gfx->giratinaAnim->frame == NNS_G3dAnmObjGetNumFrame(gfx->giratinaAnim)) {
+            if (gfx->giratinaAnim->frame >= NNS_G3dAnmObjGetNumFrame(gfx->giratinaAnim)) {
                 gfx->giratinaAnim->frame = 0;
             }
             break;
+        }
         }
 
         G3_RequestSwapBuffers(GX_SORTMODE_MANUAL, GX_BUFFERMODE_W);
@@ -1258,13 +1266,13 @@ static BOOL TitleScreen_RenderMain(TitleScreen *titleScreen, BgConfig *bgConfig,
         if (titleScreen->enableInputs == 1) {
             if (titleScreen->blinkCounter == 0) {
                 TogglePressStartLayer(TRUE);
-            } else if (titleScreen->blinkCounter == 16) {
+            } else if (titleScreen->blinkCounter == FrameRate_Scale(16)) {
                 TogglePressStartLayer(FALSE);
             }
         }
 
         titleScreen->blinkCounter++;
-        titleScreen->blinkCounter &= 31;
+        titleScreen->blinkCounter %= FrameRate_Scale(32);
 
         result = TRUE;
         break;

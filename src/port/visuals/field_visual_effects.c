@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "constants/overworld_weather.h"
+#include "map_header_data.h"
 
 #include "field/field_system.h"
 #include "port/visuals/field_lights.h"
@@ -49,7 +50,14 @@ static struct {
     u32 cacheViewWidth;
     float waterCpuMs;
     FieldNightLighting night;
-    BOOL exterior;
+    BOOL exterior, cave, details;
+    struct {
+        VecFx32 pos;
+        int model;
+    } fixtures[48];
+    int fixtureCount;
+    VecFx32 step;
+    float stepAge;
     VecFx32 lights[64];
     u8 lightKind[64];
     s8 lightAim[64]; // Downlights: x offset of the lit spot on the road.
@@ -225,7 +233,7 @@ static void BillboardPatch(FieldSystem *field, const VecFx32 *position, float ha
     EndPatch();
 }
 
-void FieldVisualEffects_SetScene(FieldSystem *field, BOOL allowed, enum FieldAtmosphereRegion region, int weather)
+void FieldVisualEffects_SetScene(FieldSystem *field, BOOL allowed, BOOL details, enum FieldAtmosphereRegion region, int weather)
 {
     int map = field->location->mapHeaderID;
     if (sEffects.owner != field || sEffects.map != map || field->npcSceneRenderFrame <= sEffects.lastFrame) {
@@ -233,6 +241,7 @@ void FieldVisualEffects_SetScene(FieldSystem *field, BOOL allowed, enum FieldAtm
         sEffects.owner = field;
         sEffects.map = map;
         sEffects.cacheAge = 100;
+        sEffects.stepAge = 1;
         for (int i = 0; i < RIPPLE_LIMIT; i++) {
             sEffects.ripples[i].age = 2;
         }
@@ -240,11 +249,12 @@ void FieldVisualEffects_SetScene(FieldSystem *field, BOOL allowed, enum FieldAtm
     sEffects.lastFrame = field->npcSceneRenderFrame;
     sEffects.currentProp = -1;
     sEffects.allowed = allowed && (MapHeader_IsOutdoors(map) || MapHeader_IsCave(map));
-    // Buildings only get the soft contact shadow; every other effect here
-    // checks allowed, so interiors keep their original look.
     sEffects.building = allowed && MapHeader_IsBuilding(map);
     sEffects.modelScopeActive = sEffects.allowed || sEffects.building;
     sEffects.exterior = MapHeader_IsOutdoors(map) || region == FIELD_ATMOSPHERE_FOREST || region == FIELD_ATMOSPHERE_COAST || region == FIELD_ATMOSPHERE_SNOW;
+    sEffects.cave = FieldVisuals_IsNaturalCave(region, MapHeader_GetAreaDataArchiveID(map));
+    sEffects.details = details && (sEffects.modelScopeActive || MapHeader_IsBuilding(map) || map == MAP_HEADER_OLD_CHATEAU);
+    sEffects.fixtureCount = 0;
     FieldVisuals_NightLighting(FieldVisuals_GetTime(GetSecondsSinceMidnight()), &sEffects.night);
     sEffects.lightCount = 0;
     sEffects.castCount = 0;
@@ -300,21 +310,32 @@ void FieldVisualEffects_SetScene(FieldSystem *field, BOOL allowed, enum FieldAtm
     BOOL perspective = field->camera->projection == CAMERA_PROJECTION_PERSPECTIVE;
     // Cast shadows meet the contact shadow at the feet by world position.
     BOOL shadows = config->castShadows && config->softContactShadows;
-    if (outdoors && (config->weatherEffects || reflections || shadows) && perspective) {
+    BOOL clouds = outdoors && sEffects.details && sunTarget && sEffects.night.sunIntensity > 0
+        && (region == FIELD_ATMOSPHERE_PLAIN || region == FIELD_ATMOSPHERE_COAST);
+    BOOL caveMist = sEffects.details && sEffects.cave && weather != OVERWORLD_WEATHER_SLOW_ASHFALL;
+    if (perspective && ((outdoors && (config->weatherEffects || reflections || shadows)) || clouds || caveMist)) {
         float matrix[9], offset[3], camera[3];
         FieldVisuals_WorldFromClip(&field->npcSceneViewMatrix, &field->npcSceneProjectionMatrix, matrix, offset, camera);
         SIM_SetFieldWorld(matrix, offset, camera, sEffects.time);
     }
     SIM_SetFieldWaterReflection(outdoors && reflections && perspective);
-    if (outdoors && config->weatherEffects && field->camera->projection == CAMERA_PROJECTION_PERSPECTIVE) {
-        float mist[3], mistStrength, mistDepth;
+    float mistStrength = 0;
+    if (outdoors && config->weatherEffects && perspective) {
+        float mist[3], mistDepth;
         SIM_SetFieldWetness(wetness);
         // The mist settles around the player's footing; lower ground holds more.
         FieldVisuals_GroundMist(region, weather, FieldVisuals_GetTime(GetSecondsSinceMidnight()), mist, &mistStrength, &mistDepth);
         if (mistStrength > 0)
             SIM_SetFieldMist(mist[0], mist[1], mist[2], mistStrength, PlayerAvatar_GetPos(field->playerAvatar)->y / (float)FX32_ONE - 4, mistDepth);
     }
-    if (!sEffects.allowed) {
+    // Use the world-space noise layer for passing shade only when weather
+    // has left it free. Keep the whole landscape below the cloud layer.
+    if (perspective && caveMist) {
+        SIM_SetFieldMist(0.52f, 0.62f, 0.74f, 0.21f, PlayerAvatar_GetPos(field->playerAvatar)->y / (float)FX32_ONE - 3, 21);
+    } else if (perspective && clouds && mistStrength == 0) {
+        SIM_SetFieldMist(0.09f, 0.13f, 0.23f, 0.12f * sEffects.night.sunIntensity * sSunWeather.clear, 4096, 32);
+    }
+    if (!sEffects.allowed && !sEffects.details) {
         sEffects.wasWet = FALSE;
         for (int i = 0; i < RIPPLE_LIMIT; i++) {
             sEffects.ripples[i].age = 2;
@@ -323,6 +344,7 @@ void FieldVisualEffects_SetScene(FieldSystem *field, BOOL allowed, enum FieldAtm
     }
     float delta = SIM_Config_prj_GetConfig()->enable60fps ? 1.0f / 60 : 1.0f / 30;
     sEffects.time += delta;
+    sEffects.stepAge += delta;
     // The lighthouse turns once every eight seconds; its lantern flares as
     // either of the two opposite beams swings towards the camera (south).
     sEffects.beaconAngle = fmodf(sEffects.time * (2 * 3.14159265f / 8), 2 * 3.14159265f);
@@ -635,13 +657,233 @@ static void DrawRipple(Ripple *ripple)
     sEffects.ripplesDrawn++;
 }
 
+static void DrawQuad(const VecFx32 *center, const float corners[4][3], GXRgb color, int id);
+
+// Keep the dust inside the cone. The two endpoints are in world space so
+// light stays attached to the opening as the camera moves.
+static void DrawShaft(FieldSystem *field, VecFx32 top, VecFx32 floor, GXRgb color, float strength)
+{
+    float x = (floor.x - top.x) / (float)FX32_ONE;
+    float y = (floor.y - top.y) / (float)FX32_ONE;
+    float z = (floor.z - top.z) / (float)FX32_ONE;
+    const float corners[4][3] = { { -9, 0, 0 }, { x - 19, y, z }, { x + 19, y, z }, { 9, 0, 0 } };
+    SetEffect(24, strength);
+    DrawQuad(&top, corners, color, 45);
+    GroundPatch(&floor, 23, 27, 7, strength * 1.4f, color, 46);
+    for (int i = 0; i < 5; i++) {
+        float phase = fmodf(sEffects.time * 0.14f + i * 0.37f, 1);
+        float t = 0.13f + phase * 0.74f;
+        VecFx32 p = { top.x + Fixed(x * t + sinf(i * 5 + phase * 3) * 7),
+            top.y + Fixed(y * t), top.z + Fixed(z * t) };
+        BillboardPatch(field, &p, 0.55f, 0.55f, 4, phase, color, 51 + i);
+        sEffects.particlesDrawn++;
+    }
+}
+
+static void DrawInterior(FieldSystem *field)
+{
+    float sun = sEffects.night.sunIntensity;
+    if (sEffects.map == MAP_HEADER_OLD_CHATEAU) {
+        // Moonlight from the entrance across the foyer.
+        VecFx32 top = { Fixed(136), Fixed(47), Fixed(216) };
+        VecFx32 floor = { Fixed(160), Fixed(0.5f), Fixed(222) };
+        DrawShaft(field, top, floor, GX_RGB(17, 23, 31), 0.19f + 0.05f * sEffects.screenFlicker);
+    }
+    for (int i = 0; i < sEffects.fixtureCount; i++) {
+        VecFx32 p = sEffects.fixtures[i].pos;
+        int model = sEffects.fixtures[i].model;
+        float phase = sEffects.time + p.x / (float)FX32_ONE;
+        float pulse = 0.82f + 0.18f * sinf(phase * 2.3f);
+        GXRgb color = GX_RGB(9, 26, 31);
+        float radius = 12, opacity = 0.38f * pulse;
+        VecFx32 pool = { p.x, Fixed(0.5f), p.z + Fixed(17) };
+        switch (model) {
+        case 79:
+            p.y += Fixed(10);
+            pool.x += Fixed(12);
+            pool.z += Fixed(25);
+            if (sun > 0.1f)
+                DrawShaft(field, p, pool, GX_RGB(31, 29, 21), 0.25f * sun);
+            color = GX_RGB(31, 24, 14);
+            radius = 14;
+            opacity = 0.12f + 0.12f * (1 - sun);
+            break;
+        case 113:
+            p.y += Fixed(13);
+            p.z += Fixed(5);
+            color = GX_RGB(6, 31, 13);
+            opacity = sinf(phase * 4) > 0.35f ? 0.62f : 0.13f;
+            radius = 7;
+            break;
+        case 158:
+            pool.z -= Fixed(7);
+            p.y += Fixed(22);
+            p.z += Fixed(5);
+            color = GX_RGB(31, 21, 5);
+            opacity = 0.50f * pulse;
+            break;
+        case 314:
+            p.y += Fixed(36);
+            p.z += Fixed(5);
+            color = GX_RGB(12, 31, 17);
+            radius = 14;
+            pool.z += Fixed(8);
+            break;
+        case 119: // PC screen
+            p.y += Fixed(28.89f);
+            p.z -= Fixed(0.21f);
+            break;
+        case 122:
+            p.y += Fixed(18);
+            p.z += Fixed(8);
+            color = GX_RGB(31, 10, 14);
+            break;
+        case 124: // Overhead screen
+            p.z -= Fixed(1.75f);
+            break;
+        case 132:
+            radius = 19;
+            pool.z += Fixed(19);
+            break;
+        case 495:
+            p.y += Fixed(30);
+            p.z += Fixed(12);
+            radius = 20;
+            break;
+        case 524:
+            p.y += Fixed(49);
+            p.z += Fixed(20);
+            color = GX_RGB(31, 12, 2);
+            radius = 26;
+            opacity = 0.55f + 0.09f * sinf(phase * 9) + 0.06f * sinf(phase * 14);
+            pool.z += Fixed(10);
+            for (int j = 0; j < 8; j++) {
+                float t = fmodf(sEffects.time * 0.65f + j * 0.381f, 1);
+                VecFx32 ember = p;
+                ember.x += Fixed(6 * sinf(j * 7 + t * 3));
+                ember.y += Fixed(t * 21);
+                BillboardPatch(field, &ember, 0.7f, 1.1f, 6, t, GX_RGB(31, 21, 3), 50 + j);
+                sEffects.particlesDrawn++;
+            }
+            break;
+        default:
+            continue;
+        }
+        if (model == 119 || model == 124) {
+            // A camera-facing quad intersects the upper half of the glass.
+            // Match the pc_moni plane, offset 0.25 units toward the viewer.
+            float w = model == 119 ? 6.52f : 11.70f;
+            float h = model == 119 ? 4.56f : 8.10f;
+            const float corners[4][3] = { { -w, -h, 0 }, { w, -h, 0 }, { w, h, 0 }, { -w, h, 0 } };
+            SetEffect(7, opacity);
+            DrawQuad(&p, corners, color, 42);
+        } else {
+            BillboardPatch(field, &p, radius, radius * 0.85f, 7, opacity, color, 42);
+        }
+        if (model != 79 && model != 124 && model != 113)
+            GroundPatch(&pool, radius * 1.3f, radius * 1.6f, 7, opacity * 0.55f, color, 43);
+    }
+}
+
+// Exposed facets on the baked boulder meshes in Oreburgh Gate 1F.
+// A brief glint stays on the stone and never marks a walkable tile.
+static void DrawMinerals(FieldSystem *field)
+{
+    static const int facets[][3] = {
+        { 71, 27, 324 }, { 138, 35, 327 }, { 184, 27, 292 },
+        { 199, 27, 196 }, { 314, 35, 407 }, { 424, 27, 324 },
+    };
+    for (int i = 0; i < NELEMS(facets); i++) {
+        float t = fmodf(sEffects.time + i * 3.71f, 9);
+        if (t >= 0.6f)
+            continue;
+        VecFx32 p = { Fixed(facets[i][0]), Fixed(facets[i][1]), Fixed(facets[i][2]) };
+        float pulse = sinf(t * 3.14159265f / 0.6f);
+        BillboardPatch(field, &p, 2 * pulse, 0.38f, 7, pulse * 0.72f, GX_RGB(25, 30, 31), 54);
+        BillboardPatch(field, &p, 0.38f, 2.4f * pulse, 7, pulse * 0.72f, GX_RGB(25, 30, 31), 55);
+        sEffects.particlesDrawn++;
+    }
+}
+
+static void DrawCave(FieldSystem *field)
+{
+    if (sEffects.map == MAP_HEADER_OREBURGH_GATE_1F)
+        DrawMinerals(field);
+    const VecFx32 *player = PlayerAvatar_GetPos(field->playerAvatar);
+    const WarpEvent *warp;
+    for (int i = 0; (warp = MapHeaderData_GetWarpEventByIndex(field, i)) != NULL; i++) {
+        if (warp->destHeaderID >= MAP_HEADER_COUNT || !MapHeader_IsOutdoors(warp->destHeaderID)
+            || !ValidTile(field, warp->x, warp->z))
+            continue;
+        VecFx32 floor = { Fixed(warp->x * 16 + 8), player->y, Fixed(warp->z * 16 + 8) };
+        if (!FieldVisuals_WaterTileVisible(&floor, &field->npcSceneViewMatrix, &field->npcSceneProjectionMatrix)
+            || !Ground(field, &floor))
+            continue;
+        VecFx32 top = { floor.x - Fixed(12), floor.y + Fixed(47), floor.z - Fixed(5) };
+        float sun = sEffects.night.sunIntensity;
+        DrawShaft(field, top, floor, sun > 0.5f ? GX_RGB(31, 29, 22) : GX_RGB(16, 22, 31), 0.16f + 0.19f * sun);
+    }
+    // A repeatable set of drips. Avoid blocked tiles, stairs and the void.
+    int cx = PlayerAvatar_GetXPos(field->playerAvatar) / 4;
+    int cz = PlayerAvatar_GetZPos(field->playerAvatar) / 4;
+    for (int z = cz - 2; z <= cz + 2; z++) {
+        for (int x = cx - 2; x <= cx + 2; x++) {
+            u32 seed = Hash(x, z);
+            int tx = x * 4 + (seed & 3), tz = z * 4 + ((seed >> 2) & 3);
+            float t = fmodf(sEffects.time + (seed % 5000) * 0.001f, 5);
+            if (t >= 1.1f || !ValidTile(field, tx, tz))
+                continue;
+            BOOL wet = WetTile(field, tx, tz);
+            if (!wet && (!TileBehavior_IsCaveFloor(TerrainCollisionManager_GetTileBehavior(field, tx, tz))
+                || TerrainCollisionManager_CheckCollision(field, tx, tz)))
+                continue;
+            VecFx32 p = { Fixed(tx * 16 + 8), player->y, Fixed(tz * 16 + 8) };
+            if (!Ground(field, &p))
+                continue;
+            if (t < 0.4f) {
+                p.y += Fixed(23 * (1 - t * t / 0.16f));
+                BillboardPatch(field, &p, 0.52f, 1.5f, 4, t + 0.05f, GX_RGB(21, 27, 31), 52);
+            } else {
+                float age = (t - 0.4f) / 0.7f;
+                float r = 1 + age * (wet ? 8 : 4);
+                GroundPatch(&p, r, r, 2, age, GX_RGB(19, 25, 30), 53);
+            }
+            sEffects.particlesDrawn++;
+        }
+    }
+}
+
+static void DrawSandStep(FieldSystem *field)
+{
+    const VecFx32 *pos = PlayerAvatar_GetPos(field->playerAvatar);
+    int x = PlayerAvatar_GetXPos(field->playerAvatar), z = PlayerAvatar_GetZPos(field->playerAvatar);
+    if (!ValidTile(field, x, z) || !TileBehavior_IsSand(TerrainCollisionManager_GetTileBehavior(field, x, z))) {
+        sEffects.stepAge = 1;
+        sEffects.step = *pos;
+        return;
+    }
+    float dx = (pos->x - sEffects.step.x) / (float)FX32_ONE;
+    float dz = (pos->z - sEffects.step.z) / (float)FX32_ONE;
+    if (dx * dx + dz * dz >= 144) {
+        sEffects.step = *pos;
+        sEffects.stepAge = dx * dx + dz * dz > 1024 ? 1 : 0;
+    }
+    float t = sEffects.stepAge / 0.32f;
+    if (t >= 1)
+        return;
+    VecFx32 p = sEffects.step;
+    p.y += Fixed(1 + 3 * t);
+    BillboardPatch(field, &p, 3 + t * 3, 1 + t * 2, 7, 0.36f * (1 - t), GX_RGB(31, 26, 17), 49);
+    sEffects.particlesDrawn++;
+}
+
 static void DrawParticles(FieldSystem *field)
 {
     BOOL rain = sEffects.weather >= OVERWORLD_WEATHER_RAINING && sEffects.weather <= OVERWORLD_WEATHER_THUNDERSTORM;
     int region = sEffects.region;
-    if (region == FIELD_ATMOSPHERE_PLAIN && !rain) {
-        return;
-    }
+    BOOL meadow = sEffects.map == MAP_HEADER_FLOAROMA_MEADOW;
+    if (!rain && (region == FIELD_ATMOSPHERE_COAST || region == FIELD_ATMOSPHERE_PLAIN))
+        DrawSandStep(field);
     const VecFx32 *player = PlayerAvatar_GetPos(field->playerAvatar);
     int cellX = (int)floorf(player->x / (64.0f *FX32_ONE)), cellZ = (int)floorf(player->z / (64.0f *FX32_ONE));
     int hour = FieldVisuals_GetTime(GetSecondsSinceMidnight()) / 3600;
@@ -653,7 +895,16 @@ static void DrawParticles(FieldSystem *field)
             VecFx32 position = { Fixed(x * 64 + 8 + ((hash >> 10) & 47) + sinf(sEffects.time + hash % 19) * 4), player->y, Fixed(z * 64 + 8 + ((hash >> 16) & 47)) };
             int tileX = (int)floorf(position.x / (16.0f * FX32_ONE));
             int tileZ = (int)floorf(position.z / (16.0f * FX32_ONE));
-            if (!ValidTile(field, tileX, tileZ) || TerrainCollisionManager_GetTileBehavior(field, tileX, tileZ) == 255) {
+            if (!ValidTile(field, tileX, tileZ))
+                continue;
+            u8 behavior = TerrainCollisionManager_GetTileBehavior(field, tileX, tileZ);
+            if (behavior == 255)
+                continue;
+            BOOL grass = TileBehavior_IsTallGrass(behavior) || TileBehavior_IsVeryTallGrass(behavior);
+            if (!rain && !meadow && !grass && (region == FIELD_ATMOSPHERE_PLAIN || region == FIELD_ATMOSPHERE_COAST))
+                continue;
+            if (!rain && region == FIELD_ATMOSPHERE_FOREST && !grass
+                && !TerrainCollisionManager_CheckCollision(field, tileX, tileZ)) {
                 continue;
             }
             if (!Ground(field, &position)) {
@@ -671,6 +922,11 @@ static void DrawParticles(FieldSystem *field)
                 position.y += Fixed(26 * (1 - phase));
                 halfX = halfY = 0.65f;
                 color = GX_RGB(29, 30, 31);
+            } else if (meadow) {
+                position.x += Fixed(phase * 11);
+                position.y += Fixed(4 + phase * 11);
+                color = GX_RGB(31, 28, 12);
+                halfX = halfY = 0.65f;
             } else if (fireflies) {
                 position.y += Fixed(5 + 4 * sinf(sEffects.time + hash % 23));
                 mode = 6;
@@ -683,7 +939,14 @@ static void DrawParticles(FieldSystem *field)
                 halfY = 0.65f;
                 color = GX_RGB(21, 27, 9);
             } else {
-                position.y += Fixed(4 + phase * 12);
+                // A windblown blade just over the grass tips.
+                float gust = sinf(sEffects.time * 2 + tileX * 0.35f + tileZ * 0.18f);
+                position.x += Fixed(2 * gust);
+                position.y += Fixed(5 + gust);
+                mode = 5;
+                halfX = 1.6f;
+                halfY = 0.7f;
+                color = GX_RGB(22, 30, 10);
             }
             BillboardPatch(field, &position, halfX, halfY, mode, phase, color, 50 + hash % 13);
             sEffects.particlesDrawn++;
@@ -695,9 +958,15 @@ static void DrawNightSources(FieldSystem *field);
 
 void FieldVisualEffects_Render(FieldSystem *field)
 {
-    if (sEffects.owner != field || !sEffects.allowed) {
+    if (sEffects.owner != field || (!sEffects.modelScopeActive && !sEffects.details)) {
         return;
     }
+    if (sEffects.details && !sEffects.exterior && !sEffects.cave && sEffects.map != MAP_HEADER_FLOAROMA_MEADOW) {
+        DrawInterior(field);
+        SetEffect(0, 0);
+    }
+    if (!sEffects.allowed)
+        return;
     SIM_Config_prj_type *config = SIM_Config_prj_GetConfig();
     if (config->waterEffects) {
         u64 waterStart = SIM_VisualClockNs();
@@ -719,7 +988,9 @@ void FieldVisualEffects_Render(FieldSystem *field)
         }
     }
     DrawNightSources(field);
-    if (config->environmentalParticles) {
+    if (sEffects.details && sEffects.cave) {
+        DrawCave(field);
+    } else if (sEffects.details && (sEffects.exterior || sEffects.map == MAP_HEADER_FLOAROMA_MEADOW)) {
         DrawParticles(field);
     }
     SetEffect(0, 0);
@@ -864,6 +1135,24 @@ static void RegisterLight(const VecFx32 *position, const VecFx32 *scale, int x, 
 void FieldVisualEffects_RegisterProp(int modelID, const VecFx32 *position, const VecFx32 *scale)
 {
     sEffects.currentProp = modelID;
+    if (sEffects.details && !sEffects.exterior && !sEffects.cave && sEffects.fixtureCount < NELEMS(sEffects.fixtures)) {
+        // Only models with known light sources. Offsets are in model units.
+        switch (modelID) {
+        case 79:  // house window
+        case 113: // server
+        case 119: // PC
+        case 122: // healing machine
+        case 124: // overhead monitor
+        case 132: // mart counter
+        case 158: // terminal
+        case 314: // generator
+        case 495: // Galactic containment tank
+        case 524: // furnace
+            sEffects.fixtures[sEffects.fixtureCount].pos = *position;
+            sEffects.fixtures[sEffects.fixtureCount++].model = modelID;
+            break;
+        }
+    }
     if (!sEffects.modelScopeActive || !sEffects.allowed || !sEffects.exterior) return;
     const FieldPropLight *lights;
     int count = FieldLights_PropLights(&lights);
@@ -1024,6 +1313,7 @@ void FieldVisualEffects_EndProp(void)
 void FieldVisualEffects_EndScene(void)
 {
     sEffects.modelScopeActive = FALSE;
+    sEffects.details = FALSE;
     // Billboards drawn outside the field never match a stale character.
     sEffects.castCount = 0;
 }

@@ -810,6 +810,12 @@ static void FieldMap_ApplyVisualEnhancements(FieldSystem *fieldSystem)
     // Falling ash keeps the game's own haze and colors, but the effects (lava
     // glow, shadows) still run in it.
     BOOL effectsWeather = ordinaryWeather || weather == OVERWORLD_WEATHER_SLOW_ASHFALL;
+    // Retain the game's own fog in the Chateau and Galactic HQ.
+    BOOL details = ordinaryScene && SIM_Config_prj_GetConfig()->environmentalParticles
+        && (effectsWeather || (map == MAP_HEADER_OLD_CHATEAU && weather == OVERWORLD_WEATHER_27)
+            || (MapHeader_IsBuilding(map) && weather == OVERWORLD_WEATHER_26));
+    if (details && !exterior && weather != OVERWORLD_WEATHER_SLOW_ASHFALL)
+        FieldVisuals_DetailGrade(map, FieldVisuals_IsNaturalCave(region, MapHeader_GetAreaDataArchiveID(map)), &grade);
     SIM_SetFieldEmissionDebug(ordinaryScene && exterior && effectsWeather && FieldVisuals_IsEmissionDebug());
     if (ordinaryScene && exterior && effectsWeather && FieldVisuals_EmissiveBloomEnabled()) {
         // Emission already fades with the sun; skip the passes in daylight
@@ -822,7 +828,7 @@ static void FieldMap_ApplyVisualEnhancements(FieldSystem *fieldSystem)
     float distance = FX_FX32_TO_F32(Camera_GetDistance(fieldSystem->camera));
     SIM_SetFieldGrade(grade.shadows, grade.highlights, grade.exposure, grade.saturation, grade.contrast);
     SIM_SetFieldAtmosphere(fog[0], fog[1], fog[2], strength, distance - 80.0f, distance + 120.0f);
-    FieldVisualEffects_SetScene(fieldSystem, ordinaryScene && effectsWeather, region, weather);
+    FieldVisualEffects_SetScene(fieldSystem, ordinaryScene && effectsWeather, details, region, weather);
 }
 #endif
 
