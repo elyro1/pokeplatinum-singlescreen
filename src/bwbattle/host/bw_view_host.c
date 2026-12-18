@@ -1,4 +1,5 @@
 #include "bwbattle.h"
+#include <simulator/sim.h>
 
 #include "types.h"
 #include "constants/arc.h"
@@ -417,12 +418,17 @@ void BwBattleView_ShowBallGauge(unsigned int side, const unsigned char balls[6])
     }
     BtlvEffect_AddBallGauge(&param);
     sBallGauges[side] = TRUE;
+    // The party frame and balls need the wide OBJ pass until both sides are gone.
+    SIM_SetWideUI(TRUE);
 }
 
 void BwBattleView_HideBallGauge(unsigned int side) {
     if (sViewActive && side <= 1 && sBallGauges[side]) {
         BtlvEffect_DelBallGauge(side);
         sBallGauges[side] = FALSE;
+        if (!sBallGauges[side ^ 1]) {
+            SIM_SetWideUI(FALSE);
+        }
     }
 }
 

@@ -131,6 +131,7 @@ struct ClActUnit {
     ClActor *actorList;
     ClActRenderer *renderer;
     u16 count;
+    u8 margin;
     u8 rendererType : 4;
     u8 active : 1;
     u8 unk5 : 1;
@@ -213,6 +214,13 @@ ClActSys *g_ClActSys;
 // bwbattle: whether resources go to OBJ VRAM and OBJ palette RAM, which inside Platinum's battle belong to Platinum's
 // sprites (ClActSys_SetVramWritesEnabled)
 static BOOL sBwVramWrites = TRUE;
+
+// The renderer callbacks run synchronously inside ClAct_DrawActor.
+static const ClActor *sWideActor;
+
+void ClActUnit_SetHorizontalMargin(ClActUnit *unit, u8 margin) {
+    unit->margin = margin;
+}
 
 void ClActSys_SetVramWritesEnabled(BOOL enabled) {
     sBwVramWrites = enabled;
@@ -1260,6 +1268,7 @@ static u16 ClAct_SetupRenderer(ClActRenderer *renderer, ClActor *actor) {
 }
 
 static void ClAct_DrawActor(ClActRenderer *renderer, ClActor *actor, u16 flags) {
+    sWideActor = actor->unit->margin ? actor : NULL;
     NNS_G2dBeginRenderingEx(&renderer->renderer, flags);
     NNS_G2dTranslate(actor->pos.x << FX32_SHIFT, actor->pos.y << FX32_SHIFT, 0);
     if (actor->affineMode != 0) {
@@ -1284,6 +1293,7 @@ static void ClAct_DrawActor(ClActRenderer *renderer, ClActor *actor, u16 flags) 
         break;
     }
     NNS_G2dEndRendering();
+    sWideActor = NULL;
 }
 
 static void ClAct_TickActor(ClActor *actor) {
@@ -1491,6 +1501,17 @@ static BOOL func_0204c94c(ClActOamMan *man, const GXOamAttr *oam, u16 affineIdx,
 }
 
 static BOOL func_0204c9a4(const GXOamAttr *oam, u16 affineIdx, BOOL doubleAffine) {
+    if (sWideActor) {
+        // A gauge frame spans multiple OBJs. Unwrap each X around the actor before
+        // discarding pieces that would otherwise wrap onto the opposite edge.
+        int center = sWideActor->pos.x;
+        int x = center + ((oam->x - center + 256) & 511) - 256;
+        int margin = sWideActor->unit->margin;
+        GXOamShape shape = oam->attr01 & GX_OAM_ATTR01_SHAPE_MASK;
+        if (x + NNS_G2dGetOamSizeX(&shape) <= -margin || x >= 256 + margin) {
+            return TRUE;
+        }
+    }
     return func_0204c94c(&g_ClActSys->oamMans[0], oam, affineIdx, g_ClActSys->palettes[0], g_ClActSys->paletteMode);
 }
 
@@ -1547,7 +1568,8 @@ static BOOL func_0204ca1c(const NNSG2dCellData *cell, const MtxFx32 *mtx, const 
         right = left;
         left = tmp;
     }
-    if (bottom > 0 && top < view->sizeView.y && right > 0 && left < view->sizeView.x) {
+    fx32 margin = sWideActor ? sWideActor->unit->margin * FX32_ONE : 0;
+    if (bottom > 0 && top < view->sizeView.y && right > -margin && left < view->sizeView.x + margin) {
         return TRUE;
     }
     return FALSE;

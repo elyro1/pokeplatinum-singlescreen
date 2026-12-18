@@ -1919,7 +1919,7 @@ BOOL BwAdapter_Draw(BattleSystem *battleSys)
     BwAdapter_StyleTextbox(battleSys);
     BwAdapter_BlendTextbox(TRUE);
     BwAdapter_ShowPlatinumBackground(FALSE);
-    // The arena widescreen, as the field is (its 2D layers stay on the 256 dots in the middle)
+    // The arena and party gauge use the full view width. Other HUD elements keep their native positions.
     BwBattleView_SetViewWidth(SIM_SetFieldWidescreen(TRUE));
     unsigned int frames = BwAdapter_ViewFrames();
     if (sFastPlayerSendOut) {

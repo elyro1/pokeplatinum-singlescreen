@@ -152,6 +152,7 @@ void func_0204befc(ClActRenderer *renderer, u32 surface, ClActorPos *pos);
 void func_0204bf14(ClActRenderer *renderer, BOOL cull);
 
 ClActUnit *func_0204bf1c(u16 count, u8 priority, HeapID heapId);
+void ClActUnit_SetHorizontalMargin(ClActUnit *unit, u8 margin);
 void func_0204bf98(ClActUnit *unit);
 void func_0204bfd4(ClActUnit *unit, BOOL active);
 BOOL func_0204bfe8(ClActUnit *unit);

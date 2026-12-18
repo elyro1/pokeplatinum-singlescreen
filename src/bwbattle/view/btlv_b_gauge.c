@@ -8,12 +8,13 @@
 #include "constants/sound.h"
 #include "gfl/arc.h"
 #include "gfl/clact.h"
+#include "gfl/g3d.h"
 #include "gfl/heap.h"
 #include "gfl/sound.h"
 #include "gfl/tcb.h"
 #include "system/palanm.h"
 
-// A ball, or the gauge's frame as the last, 0x1c bytes
+// A ball, or the gauge's frame as the last
 typedef struct {
     ClActor *actor; // 0x00
     s32 slideEndX;  // 0x04  where the slide stops, past restX
@@ -22,6 +23,7 @@ typedef struct {
     u32 sequence;   // 0x10  its animation once it stopped
     s32 wait;       // 0x14  frames before it starts
     ClActorPos pos; // 0x18
+    int slideDistance; // Original travel before the bounce, in dots
 } BtlvBGaugeBall;
 
 struct BtlvBGauge {
@@ -68,6 +70,7 @@ BtlvBGauge *BtlvBGauge_Create(const BtlvBGaugeParam *param, HeapID heapId) {
     work->param = *param;
     work->heapId = HEAPID_TAIL(heapId);
     work->unit = func_0204bf1c(7, 0, work->heapId);
+    ClActUnit_SetHorizontalMargin(work->unit, (GFL_G3DSysGetViewWidth() - 256) / 2);
     if (param->mode != 2) {
         BtlvBGauge_LoadResources(work);
     }
@@ -92,6 +95,15 @@ BOOL BtlvBGauge_IsBusy(BtlvBGauge *work) {
         return TRUE;
     }
     return FALSE;
+}
+
+// Keep the script's coordinates for the stagger, sounds and bounce. Only the drawn
+// position travels the extra distance from the edge to the original slide endpoint.
+static void BtlvBGauge_DrawSlide(BtlvBGaugeBall *ball) {
+    ClActorPos pos = ball->pos;
+    int margin = (GFL_G3DSysGetViewWidth() - 256) / 2;
+    pos.x += margin * (pos.x - ball->slideEndX) / ball->slideDistance;
+    func_0204c140(ball->actor, &pos, 0);
 }
 
 static void BtlvBGauge_LoadResources(BtlvBGauge *work) {
@@ -141,6 +153,14 @@ static void BtlvBGauge_LoadResources(BtlvBGauge *work) {
         work->balls[i].speed = param->side == 0 ? -16 : 16;
     }
 
+    for (i = 0; i < 7; i++) {
+        BtlvBGaugeBall *ball = &work->balls[i];
+        ball->slideDistance = ball->pos.x - ball->slideEndX;
+        if (ball->slideDistance < 0) {
+            ball->slideDistance = -ball->slideDistance;
+        }
+        BtlvBGauge_DrawSlide(ball);
+    }
     GFL_ArcToolFree(arc);
 }
 
@@ -187,7 +207,7 @@ static void BtlvBGauge_SlideTask(TCB *tcb, void *data) {
                     task->gauge->balls[i].pos.x = task->gauge->balls[i].slideEndX;
                     task->gauge->balls[i].speed = 0;
                 }
-                func_0204c140(task->gauge->balls[i].actor, &task->gauge->balls[i].pos, 0);
+                BtlvBGauge_DrawSlide(&task->gauge->balls[i]);
                 if (task->gauge->balls[i].speed == 0) {
                     func_0204c488(task->gauge->balls[i].actor, task->gauge->balls[i].sequence);
                     switch (task->gauge->balls[i].sequence) {

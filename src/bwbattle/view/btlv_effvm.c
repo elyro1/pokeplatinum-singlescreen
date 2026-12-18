@@ -91,6 +91,7 @@ struct BtlvEffvm {
     u32 lastAttacker;              // 0x2a8
 #ifdef BWBATTLE
     BOOL overlapSendOutCry;
+    fx32 trainerSlideExtra;
 #endif
 };
 
@@ -1846,6 +1847,28 @@ static BOOL BtlvEffvm_CmdCallDisplay(VM *vm, void *env) {
 #define BTLV_SLIDE_IN_TRAVEL 14336
 // Move the opponent's dialogue sprite to the right of its Pokémon.
 #define BTLV_DIALOGUE_TRAINER_OFFSET 0x2000
+
+// The opponent fades in while moving two world units left. Find the additional
+// travel needed to start half a trainer sprite beyond the wide right edge.
+static fx32 BtlvEffvm_TrainerSlideExtra(VecFx32 end) {
+    int width = GFL_G3DSysGetViewWidth();
+    if (width <= 256) {
+        return 0;
+    }
+
+    MtxFx44 viewProj;
+    VecFx32 clip;
+    fx32 w;
+    end.x += FX32_CONST(2);
+    MTX_Copy43To44_(&NNS_G3dGlb.cameraMtx, &viewProj);
+    MTX_Concat44(&viewProj, &NNS_G3dGlb.projMtx, &viewProj);
+    BtlvEffvm_MulVec44(&end, &viewProj, &clip, &w);
+    // Solve (clip.x + dx * m00) / (w + dx * m03) for the desired screen X.
+    fx32 edge = FX32_ONE + FX32_CONST(96) / width;
+    fx32 remaining = FX_Mul(edge, w) - clip.x;
+    fx32 slope = viewProj.m[0][0] - FX_Mul(edge, viewProj.m[0][3]);
+    return remaining > 0 && slope > 0 ? FX_Div(remaining, slope) : 0;
+}
 #endif
 
 static BOOL BtlvEffvm_CmdTrainerMove(VM *vm, void *env) {
@@ -1873,7 +1896,12 @@ static BOOL BtlvEffvm_CmdTrainerMove(VM *vm, void *env) {
                 || BtlvMcss_Exists(BtlvEffect_GetMcss(), 5))) {
             dest.x += BTLV_DIALOGUE_TRAINER_OFFSET;
         }
+        wk->trainerSlideExtra = (pos & 1) ? BtlvEffvm_TrainerSlideExtra(dest) : 0;
         dest.x += (pos & 1) ? -BTLV_SLIDE_IN_TRAVEL : BTLV_SLIDE_IN_TRAVEL;
+        dest.x += wk->trainerSlideExtra;
+    } else if (wk->move == BTLV_EFFECT_TRAINER_SLIDE_IN && type == 1 && dest.x == FX32_CONST(2)) {
+        // Relative X is mirrored for the opponent. Return to the same mark in the original 16 frames.
+        dest.x += wk->trainerSlideExtra;
     }
 #endif
     if (BtlvMcss_SetAnimation(BtlvEffect_GetMcss(), pos, 1) == TRUE) {
