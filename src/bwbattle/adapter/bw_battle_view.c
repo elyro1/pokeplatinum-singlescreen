@@ -1241,19 +1241,19 @@ void BwAdapter_ReleaseAbilityPopups(void)
     }
 }
 
-enum BwAbilityMessage BwAdapter_PrepareAbilityMessage(BattleSystem *battleSys, BattleMessage *message)
+BOOL BwAdapter_ShowAbilityForMessage(BattleSystem *battleSys, const BattleMessage *message)
 {
     int owner = -1;
     int ability = 0;
 
     if (!BwAdapter_IsDrawing()) {
-        return BW_ABILITY_MESSAGE_NONE;
+        return FALSE;
     }
     // A move copying, replacing or suppressing an ability is not an activation of the affected Pokémon's ability.
     if (message->id == BattleStrings_Text_PokemonsAbilityWasSuppressed_Ally
         || message->id == BattleStrings_Text_PokemonAcquiredAbility_Ally
         || message->id == BattleStrings_Text_PokemonCopiedPokemonsAbility_AllyAlly) {
-        return BW_ABILITY_MESSAGE_NONE;
+        return FALSE;
     }
     switch (message->tags) {
     case TAG_NICKNAME_ABILITY:
@@ -1291,48 +1291,13 @@ enum BwAbilityMessage BwAdapter_PrepareAbilityMessage(BattleSystem *battleSys, B
         break;
     }
     if (!BwAdapter_ShowAbility(battleSys, owner, ability)) {
-        return BW_ABILITY_MESSAGE_NONE;
+        return FALSE;
     }
     BwBattleView_SetAbilityPopupHeld(BwAdapter_ViewPos(owner), TRUE);
     if (message->tags == TAG_NICKNAME_ABILITY_NICKNAME_ABILITY) {
         BwAdapter_ShowAbility(battleSys, message->params[2] & 0xff, message->params[3]);
     }
-    switch (message->id) {
-    case BattleStrings_Text_PokemonsAbilityCutsPokemonsStat_AllyAlly:
-        message->id = BattleStrings_Text_PokemonsStatFell_Ally;
-        message->tags = TAG_NICKNAME_STAT;
-        message->params[0] = message->params[2];
-        message->params[1] = message->params[3];
-        break;
-    case BattleStrings_Text_PokemonsAbilityRaisedItsStat_Ally:
-        message->id = BattleStrings_Text_PokemonsStatRose_Ally;
-        message->tags = TAG_NICKNAME_STAT;
-        message->params[1] = message->params[2];
-        break;
-    case BattleStrings_Text_PokemonsAbilityMadeItRain_Ally:
-        message->id = BattleStrings_Text_ItStartedToRain;
-        message->tags = TAG_NONE;
-        break;
-    case BattleStrings_Text_PokemonsAbilityWhippedUpASandstorm_Ally:
-        message->id = BattleStrings_Text_ASandstormBrewed;
-        message->tags = TAG_NONE;
-        break;
-    case BattleStrings_Text_PokemonsAbilityIntensifiedTheSunsRays_Ally:
-        message->id = BattleStrings_Text_TheSunlightTurnedHarsh;
-        message->tags = TAG_NONE;
-        break;
-    case BattleStrings_Text_PokemonsAbilityWhippedUpAHailstorm_Ally:
-        message->id = BattleStrings_Text_ItStartedToHail;
-        message->tags = TAG_NONE;
-        break;
-    case BattleStrings_Text_PokemonIsExertingItsAbility_Ally:
-    case BattleStrings_Text_PokemonWasAbility_Ally:
-        return BW_ABILITY_MESSAGE_POPUP_ONLY;
-    default:
-        // Keep details such as Trace's copied ability, Forewarn's move, Frisk's item, status and immunity messages.
-        break;
-    }
-    return BW_ABILITY_MESSAGE_TEXT;
+    return TRUE;
 }
 
 // The party gauges: BW2's balls stand in for Platinum's, which still run but aren't drawn

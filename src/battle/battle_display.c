@@ -1206,25 +1206,16 @@ void BattleDisplay_PrintMessage(BattleSystem *battleSys, BattlerData *battlerDat
     waitTask->command = battlerData->data[0];
     waitTask->battler = battlerData->battler;
 #ifdef SDK_PORT
-    BattleMessage bwMessage = *battleMsg;
-    enum BwAbilityMessage abilityMessage = BwAdapter_PrepareAbilityMessage(battleSys, &bwMessage);
+    BOOL hasAbilityPopup = BwAdapter_ShowAbilityForMessage(battleSys, battleMsg);
+#endif
+    waitTask->msgIdx = BattleMessage_Print(battleSys, msgLoader, battleMsg, BattleSystem_GetTextSpeed(battleSys));
 
-    if (abilityMessage != BW_ABILITY_MESSAGE_NONE) {
-        if (abilityMessage == BW_ABILITY_MESSAGE_POPUP_ONLY) {
-            Window *window = BattleSystem_GetWindow(battleSys, 0);
-
-            Window_FillTilemap(window, 0xff);
-            Window_CopyToVRAM(window);
-            waitTask->msgIdx = 0xff;
-        } else {
-            waitTask->msgIdx = BattleMessage_Print(battleSys, msgLoader, &bwMessage, BattleSystem_GetTextSpeed(battleSys));
-        }
+#ifdef SDK_PORT
+    if (hasAbilityPopup) {
         SysTask_StartBattleUI(Task_WaitForAbilityMessage, waitTask, 0);
         return;
     }
 #endif
-    waitTask->msgIdx = BattleMessage_Print(battleSys, msgLoader, battleMsg, BattleSystem_GetTextSpeed(battleSys));
-
     SysTask_StartBattleUI(Task_WaitForBattleMessagePrint, waitTask, 0);
 }
 
@@ -5651,7 +5642,7 @@ static void Task_WaitForAbilityMessage(SysTask *task, void *data)
         DestroyWaitDial(BattleSystem_GetWaitDial(waitTask->battleSys));
         BattleSystem_SetWaitDial(waitTask->battleSys, NULL);
     }
-    if (waitTask->msgIdx != 0xff && Text_IsPrinterActive(waitTask->msgIdx)) {
+    if (Text_IsPrinterActive(waitTask->msgIdx)) {
         return;
     }
     BwAdapter_ReleaseAbilityPopups();

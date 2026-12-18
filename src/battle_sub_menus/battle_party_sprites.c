@@ -19,6 +19,7 @@
 #include "palette.h"
 #include "party.h"
 #include "pokemon_icon.h"
+#include "port/visuals/frame_rate.h"
 #include "sprite_system.h"
 #include "type_icon.h"
 #include "unk_0208C098.h"
@@ -758,6 +759,8 @@ static u8 GetPartyPokemonSpriteAnimation(BattlePartyPokemon *battleParty)
 
 void BattlePartySprites_TickPartyPokemonSpriteAnimations(BattleParty *battleParty)
 {
+    const fx32 animFrames = FX32_ONE / FrameRate_Multiplier();
+
     for (u16 i = 0; i < Party_GetCurrentCount(battleParty->context->party); i++) {
         if (battleParty->partyPokemon[i].species == SPECIES_NONE) {
             continue;
@@ -766,7 +769,7 @@ void BattlePartySprites_TickPartyPokemonSpriteAnimations(BattleParty *battlePart
         u16 animationID = GetPartyPokemonSpriteAnimation(&battleParty->partyPokemon[i]);
 
         SetPartyPokemonSpriteAnimation(battleParty->sprites[PARTY_POKEMON_SPRITES_OFFSET + i], animationID);
-        ManagedSprite_TickNFrames(battleParty->sprites[PARTY_POKEMON_SPRITES_OFFSET + i], FX32_ONE);
+        ManagedSprite_TickNFrames(battleParty->sprites[PARTY_POKEMON_SPRITES_OFFSET + i], animFrames);
     }
 }
 

@@ -53,13 +53,8 @@ void BwAdapter_OnTrainerSlideOut(BattleSystem *battleSys, int battler);
 void BwAdapter_OnShowPartyGauge(BattleSystem *battleSys, int battler, const u8 *status);
 void BwAdapter_OnHidePartyGauge(BattleSystem *battleSys, int battler);
 BOOL BwAdapter_IsBusy(void);
-enum BwAbilityMessage {
-    BW_ABILITY_MESSAGE_NONE,
-    BW_ABILITY_MESSAGE_TEXT,
-    BW_ABILITY_MESSAGE_POPUP_ONLY,
-};
-// Queues the ability banner and rewrites redundant announcements to their effect text, for BW2 presentation only.
-enum BwAbilityMessage BwAdapter_PrepareAbilityMessage(BattleSystem *battleSys, BattleMessage *message);
+// Queue the popup alongside the original Platinum message.
+BOOL BwAdapter_ShowAbilityForMessage(BattleSystem *battleSys, const BattleMessage *message);
 BOOL BwAdapter_IsAbilityPopupBusy(void);
 void BwAdapter_ReleaseAbilityPopups(void);
 // An activation with no resulting text (for example Intimidate against an already minimal Attack stat).
