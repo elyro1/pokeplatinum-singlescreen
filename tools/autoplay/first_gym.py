@@ -706,10 +706,7 @@ def file_hash(path):
 # Rows of the new-game setup screen (src/port/gameplay/run_setup.c), in order.
 SETUP_ROWS = {
     'rules': ('single-screen', 'classic'),
-    'wild': ('normal', 'randomized'),
-    'starters': ('normal', 'randomized'),
-    'gym-leaders': ('normal', 'shuffled'),
-    'trainers': ('normal', 'randomized'),
+    'randomizer': ('off', 'on'),
     'level-cap': ('none', 'hard', 'soft'),
     'mode': ('normal', 'nuzlocke'),
     'dupes': ('on', 'off'),
@@ -720,8 +717,7 @@ def parse_setup(text):
     choices = {}
     for item in filter(None, text.split(',')):
         if item == 'randomized':
-            choices.update(wild=1, starters=1, trainers=1)
-            choices['gym-leaders'] = 1
+            choices['randomizer'] = 1
             continue
         row, _, value = item.partition('=')
         if row not in SETUP_ROWS or value not in SETUP_ROWS[row]:

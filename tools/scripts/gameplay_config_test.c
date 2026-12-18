@@ -28,7 +28,8 @@ static void AssertDefaults(void)
     assert(config->feebasWaterStoneEvolution && config->instantHoneyTrees && config->guaranteedFishing);
     assert(config->instantSpiritomb && config->regisWithoutEventRegigigas && config->gbaSlotAllGames && config->raisedRareEncounterRates && config->missingWildSpecies && config->unlimitedVitaminEVs);
     assert(config->bpShopStarters && config->bpShopLegendaries && config->bpShopMythicals);
-    assert(!config->unlearnedHMs && !config->freeMoveTutors && !config->prohibitBattleItems);
+    assert(config->freeMoveRelearning && config->freeMoveTutors && config->mainStoryMoveTutors);
+    assert(!config->unlearnedHMs && !config->prohibitBattleItems);
     assert(config->tradeEvolutionLevel == 40 && config->eggHatchSpeedMultiplier == 5);
     assert(config->shinyRolls == 16 && config->rareCandyBPPrice == 1 && config->bpPricePercent == 25);
     assert(config->friendshipGainMultiplier == 1 && config->catchRateMultiplier == 1);
@@ -58,9 +59,9 @@ static void TestParse(void)
                 "rareCandyBPPrice=0\n"
                 "forgettableHMs=1\n"
                 "unlearnedHMs=true\n"
-                "freeMoveRelearning=true\n"
-                "freeMoveTutors=TRUE\n"
-                "mainStoryMoveTutors=1\n"
+                "freeMoveRelearning=false\n"
+                "freeMoveTutors=FALSE\n"
+                "mainStoryMoveTutors=0\n"
                 "unlimitedGreatMarshSteps=true\n"
                 "zeroEggCycles=TRUE\n"
                 "instantHoneyTrees=1\n"
@@ -94,9 +95,9 @@ static void TestParse(void)
     assert(config->rareCandyBPPrice == 0);
     assert(config->forgettableHMs == TRUE);
     assert(config->unlearnedHMs == TRUE);
-    assert(config->freeMoveRelearning == TRUE);
-    assert(config->freeMoveTutors == TRUE);
-    assert(config->mainStoryMoveTutors == TRUE);
+    assert(config->freeMoveRelearning == FALSE);
+    assert(config->freeMoveTutors == FALSE);
+    assert(config->mainStoryMoveTutors == FALSE);
     assert(config->unlimitedGreatMarshSteps == TRUE);
     assert(config->zeroEggCycles == TRUE);
     assert(config->instantHoneyTrees == TRUE);
@@ -139,7 +140,7 @@ static void TestParse(void)
     assert(config->prohibitBattleItems == TRUE);
     assert(config->forceSetBattleStyle == TRUE);
     assert(config->freeMoveTutors == TRUE);
-    assert(config->freeMoveRelearning == FALSE);
+    assert(config->freeMoveRelearning == TRUE);
     assert(config->bpPricePercent == 25);
     assert(config->rareCandyBPPrice == 1);
     assert(config->tradeEvolutionLevel == 40);

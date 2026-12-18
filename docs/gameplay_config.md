@@ -9,7 +9,7 @@ There are two sets of rules to start from:
 
 ## New games
 
-The [new-game setup screen](nuzlocke.md#the-setup-screen) picks one of the two, plus the randomizers, the level cap and Nuzlocke mode. For other changes, start the game and edit them in the Tab menu.
+The [new-game setup screen](nuzlocke.md#the-setup-screen) picks one of the two, plus the Randomizer toggle, the level cap and Nuzlocke mode. For other changes, start the game and edit them in the Tab menu.
 
 ## Saves without a run file
 
@@ -23,7 +23,7 @@ With a save loaded or a new game started, open **Tab → Gameplay** to see all 3
 
 Changes apply at once, without a restart. They are written to the run file when the game saves, together with the save, so quitting without saving undoes them. This does not undo gameplay changes already saved, such as evolutions or removed egg cycles.
 
-The randomizers (`randomizedStarters`, `shuffledGymLeaders`, `randomizedTrainers` and `randomizedWildEncounters`) are chosen at New Game: the page shows them but can't change them. Nuzlocke mode and the dupes clause aren't on the page.
+The randomizers (`randomizedStarters`, `shuffledGymLeaders`, `randomizedTrainers` and `randomizedWildEncounters`) are switched on or off together at New Game. In Tab → Gameplay, the page shows them but can't change them. Nuzlocke mode and the dupes clause aren't on the page.
 
 ## Editing a run file
 
@@ -33,15 +33,15 @@ To add a run file to a save that has none, load the save and save in game once. 
 
 ```ini
 [Gameplay]
-freeMoveRelearning=true
-freeMoveTutors=true
+freeMoveRelearning=false
+freeMoveTutors=false
 ```
 
 Every omitted option keeps its Single-screen value.
 
 ## Fixed defaults for ROM hacks
 
-Set your hack's defaults in `GameplayConfig_LoadDefaults`, after its call to the Single-screen mod preset, in [`src/port/gameplay/gameplay_config.c`](../src/port/gameplay/gameplay_config.c), and rebuild. These are the rules of the setup screen's **Single-screen mod** choice, of saves without a run file, and of options missing from a run file; the setup screen's randomizer and level cap rows start from them too. **Classic Platinum** ignores them.
+Set your hack's defaults in `GameplayConfig_LoadDefaults`, after its call to the Single-screen mod preset, in [`src/port/gameplay/gameplay_config.c`](../src/port/gameplay/gameplay_config.c), and rebuild. These are the rules of the setup screen's **Single-screen mod** choice, of saves without a run file, and of options missing from a run file; the setup screen also uses the default level cap. Randomizer starts on only if all four randomizer defaults are enabled. **Classic Platinum** ignores them.
 
 ## Run file format
 
@@ -64,9 +64,9 @@ Set an option to `true` to enable the described behavior. **Default** is the Sin
 | `unlimitedVitaminEVs` | `true` | Vitamins can raise a stat past 100 EVs, up to the normal 255 per-stat and 510 total EV limits. EV-reducing berries retain normal behavior. |
 | `forgettableHMs` | `true` | HM moves can be replaced when learning another move, including after leveling up in battle. |
 | `unlearnedHMs` | `false` | Compatible non-egg party members can use HMs without learning them or owning the HM item. Interact with obstacles or use **HMs** in the Pokémon's party menu. Badge and location restrictions still apply; non-HM field moves still need to be learned. |
-| `freeMoveRelearning` | `false` | The Pastoria City Move Maniac requires and consumes no Heart Scale. Other move tutors are unaffected. |
-| `freeMoveTutors` | `false` | All three shard move tutors require and consume no shards. Their displayed costs and greetings follow this setting. |
-| `mainStoryMoveTutors` | `false` | The Route 212 tutor offers all three shard tutors' move lists, including Survival Area moves. Compatibility and known-move checks still apply. Use `freeMoveTutors` separately to remove shard costs. |
+| `freeMoveRelearning` | `true` | The Pastoria City Move Maniac requires and consumes no Heart Scale. Other move tutors are unaffected. |
+| `freeMoveTutors` | `true` | All three shard move tutors require and consume no shards. Their displayed costs and greetings follow this setting. |
+| `mainStoryMoveTutors` | `true` | The Route 212 tutor offers all three shard tutors' move lists, including Survival Area moves. Compatibility and known-move checks still apply. Use `freeMoveTutors` separately to remove shard costs. |
 | `unlimitedGreatMarshSteps` | `false` | Stops counting Great Marsh steps and disables the 500-step exit. The entry fee and Safari Ball limit remain. Disabling this resumes counting from the saved counter. |
 | `zeroEggCycles` | `false` | New eggs have zero remaining hatch cycles; existing party eggs are set to zero at their next hatch check. Hatching still needs a hatch check. Disabling this does not restore cycles already removed. |
 | `instantHoneyTrees` | `true` | Unexpired, slathered trees become encounter-ready when checked again, skipping the six-hour wait. Already-slathered trees work too. Encounter tables, failure chances, Honey costs, and the 24-hour expiration remain. |

@@ -6,16 +6,8 @@
       "en_US": "Rules"
     },
     {
-      "id": "RunSetup_Text_Wild",
-      "en_US": "Wild Pokémon"
-    },
-    {
-      "id": "RunSetup_Text_Starters",
-      "en_US": "Starters"
-    },
-    {
-      "id": "RunSetup_Text_GymLeaders",
-      "en_US": "Gym Leaders"
+      "id": "RunSetup_Text_Randomizer",
+      "en_US": "Randomizer"
     },
     {
       "id": "RunSetup_Text_LevelCap",
@@ -44,14 +36,6 @@
     {
       "id": "RunSetup_Text_Normal",
       "en_US": "Normal"
-    },
-    {
-      "id": "RunSetup_Text_Randomized",
-      "en_US": "Randomized"
-    },
-    {
-      "id": "RunSetup_Text_Shuffled",
-      "en_US": "Shuffled"
     },
     {
       "id": "RunSetup_Text_CapNone",
@@ -85,24 +69,10 @@
       ]
     },
     {
-      "id": "RunSetup_Text_WildDescription",
+      "id": "RunSetup_Text_RandomizerDescription",
       "en_US": [
-        "Wild, static and gift Pokémon\n",
-        "become others of similar strength."
-      ]
-    },
-    {
-      "id": "RunSetup_Text_StartersDescription",
-      "en_US": [
-        "Each type’s starter comes from\n",
-        "Generations 1 to 4."
-      ]
-    },
-    {
-      "id": "RunSetup_Text_GymLeadersDescription",
-      "en_US": [
-        "Each Gym hosts another Leader,\n",
-        "with a team for your badges."
+        "Randomize wild Pokémon, starters\n",
+        "and Trainers. Shuffle Gym Leaders."
       ]
     },
     {
@@ -198,17 +168,6 @@
     {
       "id": "Nuzlocke_Text_PoketchRunFailed",
       "en_US": "NUZLOCKE FAILED"
-    },
-    {
-      "id": "RunSetup_Text_Trainers",
-      "en_US": "Trainers"
-    },
-    {
-      "id": "RunSetup_Text_TrainersDescription",
-      "en_US": [
-        "Trainers’ Pokémon follow the wild\n",
-        "mapping. Leaders and Elite 4 stay."
-      ]
     }
   ]
 }

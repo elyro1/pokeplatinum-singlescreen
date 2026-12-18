@@ -9,15 +9,12 @@ button begins, B goes back to the main menu.
 | Row | Values | Effect |
 | --- | --- | --- |
 | Rules | Single-screen mod / Classic Platinum | The other gameplay options, from [gameplay_config.md](gameplay_config.md) |
-| Wild Pokémon | Normal / Randomized | `randomizedWildEncounters` |
-| Starters | Normal / Randomized | `randomizedStarters` |
-| Gym Leaders | Normal / Shuffled | `shuffledGymLeaders` |
-| Trainers | Normal / Randomized | `randomizedTrainers` |
+| Randomizer | Off / On | Randomizes wild Pokémon, starters and trainers, and shuffles Gym Leaders |
 | Level cap | None / Hard / Soft | `expCap` |
 | Mode | Normal / Nuzlocke | The rules below |
 | Dupes clause | On / Off | Only shown for a Nuzlocke |
 
-Rules starts at Single-screen mod, the randomizers at Normal and the level cap at None (or at a ROM hack's
+Rules starts at Single-screen mod, the Randomizer at Off and the level cap at None (or at a ROM hack's
 [code defaults](gameplay_config.md#fixed-defaults-for-rom-hacks)). The chosen rules belong to the new save from then on.
 **Tab → Gameplay** can change them later, except the randomizers. Nuzlocke mode and the dupes clause can only be
 chosen here.

@@ -165,13 +165,15 @@ static void TestSetup(void)
     u8 values[ROW_COUNT] = { 0 };
     RunConfig run;
     values[ROW_RULES] = RULES_CLASSIC;
-    values[ROW_WILD] = 1;
-    values[ROW_GYM_LEADERS] = 1;
+    values[ROW_RANDOMIZER] = 1;
     values[ROW_LEVEL_CAP] = EXP_CAP_HARD;
     values[ROW_MODE] = 1;
     RunSetup_BuildConfig(values, &run);
     GameplayConfig expected;
     GameplayConfig_LoadPreset(&expected, GAMEPLAY_PRESET_CLASSIC);
+    assert(!expected.freeMoveRelearning && !expected.freeMoveTutors && !expected.mainStoryMoveTutors);
+    expected.randomizedStarters = TRUE;
+    expected.randomizedTrainers = TRUE;
     expected.randomizedWildEncounters = TRUE;
     expected.shuffledGymLeaders = TRUE;
     expected.expCap = EXP_CAP_HARD;
@@ -182,6 +184,7 @@ static void TestSetup(void)
     values[ROW_RULES] = RULES_SINGLE_SCREEN;
     RunSetup_BuildConfig(values, &run);
     assert(run.nuzlocke.enabled && !run.nuzlocke.dupes && run.gameplay.unlimitedVitaminEVs);
+    values[ROW_RANDOMIZER] = 0;
     values[ROW_MODE] = 0;
     values[ROW_DUPES] = 0;
     RunSetup_BuildConfig(values, &run);
@@ -191,8 +194,6 @@ static void TestSetup(void)
     values[ROW_RULES] = RULES_SINGLE_SCREEN;
     RunSetup_BuildConfig(values, &run);
     GameplayConfig_LoadDefaults(&expected);
-    expected.randomizedWildEncounters = TRUE;
-    expected.shuffledGymLeaders = TRUE;
     expected.expCap = EXP_CAP_HARD;
     assert(SameGameplay(&run.gameplay, &expected));
 }
@@ -256,12 +257,12 @@ static void TestSession(void)
     assert(RunConfig_IsActive() && !RunConfig_IsReadOnly() && SameGameplay(GameplayConfig_Get(), &defaults));
     assert(!RunConfig_Get()->nuzlocke.enabled && RunConfig_Get()->nuzlocke.deadCount == 0);
     assert(access("save3.bin.run.ini", F_OK) != 0);
-    GameplayConfig_Get()->freeMoveTutors = TRUE;
+    GameplayConfig_Get()->freeMoveTutors = FALSE;
     RunConfig_OnSaveWritten("save3.bin");
-    assert(RunConfig_ReadForSave("save3.bin", &loaded) && loaded.gameplay.freeMoveTutors && !loaded.nuzlocke.enabled);
+    assert(RunConfig_ReadForSave("save3.bin", &loaded) && !loaded.gameplay.freeMoveTutors && !loaded.nuzlocke.enabled);
     // The rules of the previous session don't carry over.
     remove("save4.bin.run.ini");
-    assert(!RunConfig_LoadForSave("save4.bin") && !GameplayConfig_Get()->freeMoveTutors);
+    assert(!RunConfig_LoadForSave("save4.bin") && GameplayConfig_Get()->freeMoveTutors);
 
     // A save from before run files takes the old game-wide ini's rules once; missing keys stay default.
     remove("save5.bin.run.ini");
@@ -273,7 +274,7 @@ static void TestSession(void)
     WriteAll(RUN_CONFIG_LEGACY_GAMEPLAY_PATH, "[Gameplay]\nrandomizedWildEncounters=false\n");
     assert(RunConfig_LoadForSave("save5.bin") && GameplayConfig_Get()->randomizedWildEncounters);
     // A save with an unreadable run file doesn't take them, nor does a broken ini.
-    WriteAll(RUN_CONFIG_LEGACY_GAMEPLAY_PATH, "[Gameplay]\nfreeMoveTutors=true\n");
+    WriteAll(RUN_CONFIG_LEGACY_GAMEPLAY_PATH, "[Gameplay]\nfreeMoveTutors=false\n");
     WriteAll("save5.bin.run.ini", "[Nuzlocke]\nbroken\n");
     assert(!RunConfig_LoadForSave("save5.bin") && SameGameplay(GameplayConfig_Get(), &defaults));
     remove("save5.bin.run.ini");

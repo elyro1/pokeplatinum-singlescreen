@@ -60,12 +60,11 @@ typedef struct {
     u16 values[EXP_CAP_COUNT]; // The level cap has the most
 } RowInfo;
 
+_Static_assert(ROW_COUNT * ROW_HEIGHT <= ENTRIES_HEIGHT * 8, "All setup rows must fit in the entries window");
+
 static const RowInfo sRows[ROW_COUNT] = {
     [ROW_RULES] = { RunSetup_Text_Rules, RunSetup_Text_RulesDescription, RULES_COUNT, { RunSetup_Text_RulesSingleScreen, RunSetup_Text_RulesClassic } },
-    [ROW_WILD] = { RunSetup_Text_Wild, RunSetup_Text_WildDescription, 2, { RunSetup_Text_Normal, RunSetup_Text_Randomized } },
-    [ROW_STARTERS] = { RunSetup_Text_Starters, RunSetup_Text_StartersDescription, 2, { RunSetup_Text_Normal, RunSetup_Text_Randomized } },
-    [ROW_GYM_LEADERS] = { RunSetup_Text_GymLeaders, RunSetup_Text_GymLeadersDescription, 2, { RunSetup_Text_Normal, RunSetup_Text_Shuffled } },
-    [ROW_TRAINERS] = { RunSetup_Text_Trainers, RunSetup_Text_TrainersDescription, 2, { RunSetup_Text_Normal, RunSetup_Text_Randomized } },
+    [ROW_RANDOMIZER] = { RunSetup_Text_Randomizer, RunSetup_Text_RandomizerDescription, 2, { RunSetup_Text_Off, RunSetup_Text_On } },
     [ROW_LEVEL_CAP] = { RunSetup_Text_LevelCap, RunSetup_Text_LevelCapDescription, EXP_CAP_COUNT, { RunSetup_Text_CapNone, RunSetup_Text_CapHard, RunSetup_Text_CapSoft } },
     [ROW_MODE] = { RunSetup_Text_Mode, RunSetup_Text_ModeDescription, 2, { RunSetup_Text_Normal, RunSetup_Text_Nuzlocke } },
     [ROW_DUPES] = { RunSetup_Text_Dupes, RunSetup_Text_DupesDescription, 2, { RunSetup_Text_On, RunSetup_Text_Off } },
@@ -156,10 +155,8 @@ static void RunSetup_InitValues(RunSetup *setup)
     GameplayConfig defaults;
     GameplayConfig_LoadDefaults(&defaults);
     setup->values[ROW_RULES] = RULES_SINGLE_SCREEN;
-    setup->values[ROW_WILD] = defaults.randomizedWildEncounters ? 1 : 0;
-    setup->values[ROW_STARTERS] = defaults.randomizedStarters ? 1 : 0;
-    setup->values[ROW_GYM_LEADERS] = defaults.shuffledGymLeaders ? 1 : 0;
-    setup->values[ROW_TRAINERS] = defaults.randomizedTrainers ? 1 : 0;
+    setup->values[ROW_RANDOMIZER] = defaults.randomizedWildEncounters && defaults.randomizedStarters
+        && defaults.shuffledGymLeaders && defaults.randomizedTrainers;
     setup->values[ROW_LEVEL_CAP] = defaults.expCap < EXP_CAP_COUNT ? defaults.expCap : EXP_CAP_NONE;
     setup->values[ROW_MODE] = 0;
     setup->values[ROW_DUPES] = 0; // On

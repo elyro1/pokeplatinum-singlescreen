@@ -49,6 +49,9 @@ void GameplayConfig_LoadPreset(GameplayConfig *config, enum GameplayPreset prese
     config->bpPricePercent = 25;
     config->rareCandyBPPrice = 1;
     config->forgettableHMs = TRUE;
+    config->freeMoveRelearning = TRUE;
+    config->freeMoveTutors = TRUE;
+    config->mainStoryMoveTutors = TRUE;
     config->instantHoneyTrees = TRUE;
     config->guaranteedFishing = TRUE;
     config->infiniteTMs = TRUE;

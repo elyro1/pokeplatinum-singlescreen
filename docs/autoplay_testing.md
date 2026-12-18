@@ -75,7 +75,7 @@ loading behavior. Files you do not supply retain the runner's existing defaults.
 A fresh run takes its gameplay rules from the new-game setup screen. The bot keeps
 the screen's defaults unless `--setup` names other choices, for example
 `--setup randomized` (all four randomizers) or
-`--setup wild=randomized,level-cap=hard,mode=nuzlocke`; `--help` lists the rows and
+`--setup randomizer=on,level-cap=hard,mode=nuzlocke`; `--help` lists the rows and
 values, and `report.json` records them under `setup`. A
 checkpoint run uses the run file next to the checkpoint when `--run-file` isn't
 given; every saved `checkpoint-NAME.bin` gets one, so keep the two together.
