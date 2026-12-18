@@ -20,8 +20,7 @@ void GameplayContents()
         !active      ? "Load a save or start a new game to edit its rules."
             : readOnly ? "This save's run file can't be read, so it plays with the default rules. The file is left "
                          "as it is. Close the game, fix or delete the .run.ini next to the save, then load it again."
-                       : "These rules belong to the loaded save. Changes apply at once and are kept when you save "
-                         "the game.");
+                       : "Changes apply now. Save in-game to keep them.");
     if (warn) ImGui::PopStyleColor();
 
     GameplayConfig *config = GameplayConfig_Get();
@@ -39,7 +38,7 @@ void GameplayContents()
             std::string description = option.description ? option.description : "";
             if (option.fixedAtNewGame) {
                 if (!description.empty()) description += ' ';
-                description += "Chosen at New Game; it can't be changed here.";
+                description += "New Game only.";
             }
             SettingsRow(option.label, description.empty() ? nullptr : description.c_str());
             ImGui::PushID(option.name);
@@ -62,7 +61,7 @@ void GameplayContents()
                 if (ImGui::SliderInt("##Value", &number, 0, maximum, "%d", ImGuiSliderFlags_AlwaysClamp))
                     GameplayConfig_SetOptionValue(config, i, std::clamp(number, 0, maximum));
                 if (ImGui::IsItemHovered())
-                    ImGui::SetTooltip("Range: 0-%u. Ctrl+click to type an exact value.", option.maximum);
+                    ImGui::SetTooltip("0-%u. Ctrl+click to type.", option.maximum);
             }
             ImGui::EndDisabled();
             ImGui::PopID();
