@@ -181,9 +181,10 @@ BOOL PokemonReflection_GetWaterPosition(FieldSystem *fieldSystem, const Billboar
     if (!MapObject_RecalculatePositionHeight(fieldSystem, position)) {
         return FALSE;
     }
-    fx32 elevation = Billboard_GetPos(source)->y - position->y;
-    // Mount sprites sit at the waterline; bank-side walking reflections use
-    // the original lower anchor to project down onto the next tile.
+    // Mirror the bob, not the seat correction: lowering the sprite to line
+    // up with the rider must not lift its reflection through the water.
+    fx32 elevation = anchor->y - position->y;
+    position->x = Billboard_GetPos(source)->x;
     position->y -= 6 * FX32_ONE + elevation;
     position->z -= 7 * FX32_ONE;
     return TRUE;

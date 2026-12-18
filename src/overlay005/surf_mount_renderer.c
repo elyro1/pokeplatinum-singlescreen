@@ -87,7 +87,9 @@ typedef struct SurfPokemonVisual {
     BOOL seated;
     BOOL riderBehindHead;
     s8 seatX[4];
-    s8 seatHeight[4];
+    s8 riderHeight[4];
+    u8 bottomPadding[4];
+    int meanRiderHeight;
     BOOL riderBehind;
 } SurfPokemonVisual;
 
@@ -224,6 +226,7 @@ static int TexelAt(const u8 *frame, int width, int x, int y)
 // the tail when it faces sideways. Measured on each facing's first frame.
 static void SurfPokemonVisual_MeasureSeats(SurfPokemonVisual *visual, const NNSG3dResTex *texture, const BillboardAnim *anims, const BillboardGfxSequence *sequence)
 {
+    int totalHeight = 0;
     const u8 *images = (const u8 *)texture + texture->texInfo.ofsTex;
 
     for (int dir = DIR_NORTH; dir <= DIR_EAST; dir++) {
@@ -277,8 +280,12 @@ static void SurfPokemonVisual_MeasureSeats(SurfPokemonVisual *visual, const NNSG
             }
         }
         visual->seatX[dir] = seatX - width / 2;
-        visual->seatHeight[dir] = height - 1 - seatRow;
+        visual->bottomPadding[dir] = height - 1 - bottom;
+        visual->riderHeight[dir] = height - 1 - seatRow - (behindHead ? RIDER_HIP_BEHIND_HEAD : RIDER_HIP);
+        totalHeight += visual->riderHeight[dir];
     }
+    // Keep the rider at one height and distribute the correction across facings.
+    visual->meanRiderHeight = (totalHeight + 2) / 4;
     visual->seated = TRUE;
 }
 
@@ -418,6 +425,11 @@ void PokemonMountVisual_Render(PokemonMountVisual *visual, const VecFx32 *positi
     if (visible) {
         VecFx32 anchor = *position;
         anchor.z += POKEMON_MOUNT_POS_OFFSET_Z;
+        if (visual->seated) {
+            // Turn the mount around the rider, preserving the measured seat.
+            anchor.x -= visual->seatX[direction] * FX32_ONE;
+            anchor.y += TexelsToHeight(visual->player, visual->meanRiderHeight - visual->riderHeight[direction]);
+        }
         visual->riderBehind = visual->seated && visual->riderBehindHead && direction == DIR_SOUTH;
         Billboard_SetPos(billboard, &anchor);
         if (Billboard_GetAnimNum(billboard) != direction) {
@@ -452,6 +464,9 @@ static fx32 SurfMountRenderer_RiderHeight(const SurfMountRenderer *renderer)
 {
     if (renderer->pokemon == NULL) {
         return MAP_OBJECT_BASE_POS_OFFSET_Y;
+    }
+    if (renderer->pokemon->seated) {
+        return TexelsToHeight(renderer->userData.playerMapObj, renderer->pokemon->meanRiderHeight);
     }
     return PokemonMountVisual_RiderHeight(renderer->pokemon);
 }
@@ -600,11 +615,6 @@ static void SurfMountRenderer_AnimTick(OverworldAnimManager *animMan, void *cont
     VecFx32 spritePosOffset;
     spritePosOffset.x = MAP_OBJECT_BASE_POS_OFFSET_X;
     spritePosOffset.y = SurfMountRenderer_RiderHeight(renderer) + renderer->yOffset;
-    if (renderer->pokemon != NULL && renderer->pokemon->ready && renderer->pokemon->seated) {
-        const SurfPokemonVisual *mount = renderer->pokemon;
-        spritePosOffset.x += mount->seatX[renderer->dir] * FX32_ONE;
-        spritePosOffset.y = TexelsToHeight(playerMapObj, mount->seatHeight[renderer->dir] - (renderer->dir == DIR_SOUTH && mount->riderBehindHead ? RIDER_HIP_BEHIND_HEAD : RIDER_HIP)) + renderer->yOffset;
-    }
     spritePosOffset.z = MAP_OBJECT_BASE_POS_OFFSET_Z;
 
     MapObject_SetSpritePosOffset(playerMapObj, &spritePosOffset);
@@ -614,6 +624,22 @@ static void SurfMountRenderer_AnimTick(OverworldAnimManager *animMan, void *cont
     MapObject_GetPosPtr(playerMapObj, &mapObjPos);
     mapObjPos.y += renderer->yOffset - FX32_ONE;
     OverworldAnimManager_SetPosition(animMan, &mapObjPos);
+}
+
+static void SurfPokemonVisual_AlignReflection(const SurfPokemonVisual *visual, int dir, VecFx32 *reflection)
+{
+    const MtxFx43 *view = NNS_G3dGlbGetCameraMtx();
+    VecFx32 delta;
+    VEC_Subtract(Billboard_GetPos(visual->billboard), reflection, &delta);
+    // Allow one row of animation on each side of the measured waterline.
+    fx32 gap = FX_Mul(delta.y, view->_11) + FX_Mul(delta.z, view->_21)
+        + 2 * (visual->bottomPadding[dir] + 1) * FX32_ONE;
+    if (gap > 0 && view->_21 < -FX32_ONE / 8) {
+        // Use the rider reflection's 12-unit depth, compensating along Z
+        // so the top edge stays underwater even at the bottom of the bob.
+        reflection->y -= 6 * FX32_ONE;
+        reflection->z += FX_Div(gap + 6 * view->_11, view->_21);
+    }
 }
 
 static void SurfMountRenderer_AnimRender(OverworldAnimManager *animMan, void *context)
@@ -628,10 +654,12 @@ static void SurfMountRenderer_AnimRender(OverworldAnimManager *animMan, void *co
         OverworldAnimManager_GetPosition(animMan, &position);
         PokemonMountVisual_Render(renderer->pokemon, &position, renderer->dir, visible);
         if (renderer->pokemon->reflection != NULL) {
-            VecFx32 anchor, reflectionPos;
-            OverworldAnimManager_GetPosition(animMan, &anchor);
-            BOOL reflect = visible && PokemonReflection_GetWaterPosition(renderer->userData.fieldEffMan->fieldSystem, billboard, &anchor, &reflectionPos);
+            VecFx32 reflectionPos;
+            BOOL reflect = visible && PokemonReflection_GetWaterPosition(renderer->userData.fieldEffMan->fieldSystem, billboard, &position, &reflectionPos);
             if (reflect) {
+                if (renderer->pokemon->seated) {
+                    SurfPokemonVisual_AlignReflection(renderer->pokemon, renderer->dir, &reflectionPos);
+                }
                 PokemonReflection_Update(renderer->pokemon->reflection, billboard, &reflectionPos, OverworldPokemonAssets_IsLarge(renderer->pokemon->graphicsID));
             } else {
                 Billboard_SetDrawFlag(renderer->pokemon->reflection, FALSE);
