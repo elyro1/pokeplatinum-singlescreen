@@ -212,6 +212,68 @@ static void Tree(int x, int y, int h, int layer)
     }
 }
 
+static void Toadstool(int x, int h, int r)
+{
+    Box(x - 3, 5, 7, h, 0xb08264);
+    Box(x - 2, 6, 4, h - 4, 0xffe6a8);
+    Oval(x, h + 3, r, 4, 0x7d3942);
+    Oval(x, h + 4, r, 3, 0xffb36e);
+    for (int j = 0; j < r; j++) {
+        int w = (int)sqrtf(r * r - j * j);
+        Box(x - w, h + 5 + j, 2 * w + 1, 1, 0xb43639);
+        Box(x - w, h + 5 + j, w * 3 / 2, 1, j > r / 2 ? 0xff8353 : 0xe94e32);
+    }
+    Oval(x - r / 3, h + 5 + r / 2, 2, 2, 0xfff3c6);
+    Oval(x + r / 2, h + 8, 2, 1, 0xffdeb0);
+}
+
+// A fan of arching leaves, with paired leaflets on the fern varieties.
+static void Understory(int kind)
+{
+    BOOL fern = kind == 1 || kind == 4;
+    BOOL flowers = kind == 5 || kind == 6;
+    static const u32 mid[] = { 0x519949, 0x419864, 0x79ad3e, 0x36a377, 0x84b43b };
+    static const u32 tip[] = { 0xa5db59, 0x7acc66, 0xc3de5c, 0x72d984, 0xe7ee7a };
+    int shade = kind % 5;
+    Oval(32, 3, 25, 3, 0x174636);
+    for (int i = 0; i < 7; i++) {
+        int lean = (i % 2 ? 1 : -1) * (i * 4 + RandomBelow(8)) + RandomBelow(7) - 3;
+        int h = 43 - i * 6 + RandomBelow(10);
+        if (flowers || kind == 7) {
+            h = h / 2 + 1;
+        }
+        // Paint the whole underside first so the next stroke leaves
+        // a thin shadow on the right and a light ridge along the leaf.
+        for (int pass = 0; pass < 2; pass++) {
+            for (int j = 0; j < 32; j++) {
+                int x = 32 + lean * j / 32;
+                int y = 5 + h * j / 32 + j * (32 - j) / 18;
+                int w = fern ? 1 + (31 - j) % 6 : 1 + j * (32 - j) / (kind == 2 ? 86 : 50);
+                if (pass == 0) {
+                    Oval(x, y, w + 1, 3, 0x165740);
+                } else {
+                    u32 leaf = j < 12 ? 0x297749 : j < 24 ? mid[shade]
+                                                          : tip[shade];
+                    Box(x - w, y, w * 2, 3, leaf);
+                    Box(x - w, y + 2, w, 2, j < 17 ? mid[shade] : tip[shade]);
+                }
+            }
+        }
+    }
+    if (kind == 7) {
+        Toadstool(38, 27, 13);
+        Toadstool(18, 14, 9);
+    } else if (flowers) {
+        for (int i = 0; i < 4; i++) {
+            int x = 13 + 12 * i, y = 24 + RandomBelow(20);
+            Box(x, 9, 2, y - 9, 0x4e8d38);
+            Oval(x, y, 6, 3, kind == 5 ? 0xffad43 : 0xb7e6ea);
+            Oval(x, y + 1, 3, 6, kind == 5 ? 0xffe769 : 0xfffdda);
+            Oval(x, y, 2, 2, 0xff9632);
+        }
+    }
+}
+
 static void Forest(void)
 {
     Gradient(0xb7dc99, 0x458c83, 44);
@@ -223,12 +285,15 @@ static void Forest(void)
     for (int x = 0; x < WIDTH; x += 6) {
         Oval(x, 0, 6, 2 + RandomBelow(4), RandomBelow(2) ? 0x397851 : 0x528d4f);
     }
-    for (tile = 0; tile < 16; tile++) {
+    for (tile = 0; tile < 8; tile++) {
         Oval(32, 2, 20, 2, 0x244b44);
         Tree(32, 2, 55 + RandomBelow(4), 0);
         for (int k = 0; k < 9; k++) {
             Oval(19 + RandomBelow(26), 4, 4, 2 + RandomBelow(4), k % 2 ? 0x366947 : 0x648f47);
         }
+    }
+    for (tile = 8; tile < 16; tile++) {
+        Understory(tile - 8);
     }
 }
 
@@ -984,6 +1049,31 @@ static void Room(int field)
     RoomFixture(field);
 }
 
+static void StarrySky(void)
+{
+    Gradient(0x090d28, 0x23356e, 55);
+    static const u32 colors[] = { 0x9fe5ff, 0xffdf9c, 0xc2b9ff, 0xf2fbff };
+    for (int i = 0; i < 3000; i++) {
+        int x = RandomBelow(WIDTH), y = 4 + RandomBelow(SKY - 8);
+        int size = RandomBelow(48);
+        u32 color = colors[RandomBelow(NELEMS(colors))];
+        if (size < 2) {
+            int r = size + 2;
+            Box(x - r + 1, y, r * 2 - 1, 1, color);
+            Box(x, y - r, 1, r * 2 + 1, color);
+            if (r == 3) {
+                Box(x - 1, y - 1, 3, 3, Mix(0x263e79, color, 1, 2));
+            }
+            color = 0xffffff;
+        } else {
+            color = Mix(0x304890, color, 1 + RandomBelow(6), 7);
+        }
+        Dot(x, y, color);
+        // Only stars get a twinkle phase. The sky itself stays opaque.
+        pixels[(y * WIDTH + x) * 4 + 3] = RandomBelow(255);
+    }
+}
+
 int ArenaScenery_Load(int field)
 {
     static int loaded;
@@ -991,7 +1081,7 @@ int ArenaScenery_Load(int field)
         return loaded;
     }
     if ((field < 2 || field > 7) && field != 9 && field != 10
-        && (field < 12 || field > 16) && field != 19 && field != 37 && field != 46) {
+        && (field < 12 || field > 16) && field != 18 && field != 19 && field != 37 && field != 46) {
         return 0;
     }
     pixels = calloc(WIDTH * (SKY + TILE), 4);
@@ -1029,6 +1119,9 @@ int ArenaScenery_Load(int field)
     case 15:
     case 46:
         Room(field);
+        break;
+    case 18:
+        StarrySky();
         break;
     case 19:
         Snowfield();

@@ -232,6 +232,11 @@ static const ArenaField *Arena_FindField(unsigned int field, BOOL pixelScenery)
                 SIM_ARENA_SKY_BANDED, 0.35f, 1.0f, ARENA_GRASS_NONE
             };
             return &sand;
+        } else if (sArena.scene == 18) {
+            static const ArenaField sky = {
+                .field = 18, .ground = SIM_ARENA_GROUND_PLAIN, .sky = SIM_ARENA_SKY_PLAIN
+            };
+            return &sky;
         }
     }
     for (int i = 0; i < (int)NELEMS(sFields); i++) {
@@ -379,7 +384,8 @@ static void Arena_StageShape(NNSG3dRS *state)
         state->flag |= NNS_G3D_RSFLAG_SKIP;
         return;
     }
-    Arena_SetEffect(sArena.stage != NULL || Arena_IsPixelRoom() ? ARENA_EFFECT_PLATFORM : ARENA_EFFECT_PLAIN, sArena.sand ? 1 : 0);
+    BOOL platform = sArena.stage != NULL || Arena_IsPixelRoom() || sArena.scene == 18;
+    Arena_SetEffect(platform ? ARENA_EFFECT_PLATFORM : ARENA_EFFECT_PLAIN, sArena.sand ? 1 : 0);
 }
 
 // A model that has a callback of its own keeps it and is drawn as BW2 does
@@ -457,12 +463,23 @@ static void Arena_AddTuft(u32 *random, float x, float z, float width, float heig
     tuft = &sArena.tufts[sArena.tuftCount++];
     tuft->x = x;
     tuft->z = z;
-    tuft->width = width * (sArena.pixelGrass ? 1.65f : 1);
-    tuft->height = height * (sArena.pixelGrass ? 0.72f : 1);
     tuft->turn = (Arena_Random(random) - 0.5f) * 0.9f;
     tuft->seed = (s8)((int)(Arena_Random(random) * 64) - 32);
     tuft->row = 0;
-    tuft->onGround = FALSE;
+    if (sArena.scene == 6) {
+        // The second half of the forest atlas holds ground plants. Reserve
+        // the occasional bright flower and mushroom for a break in the green.
+        int pick = (tuft->seed + 32) % 32;
+        // Tiles 8-12 are leaves, 13-14 flowers, and 15 mushrooms.
+        tuft->seed = pick < 27 ? 8 + pick % 5 : pick < 31 ? 13 + pick % 2 : 15;
+        tuft->height = height * (pick < 27 ? 1.12f : 0.94f);
+        tuft->width = width * (pick < 27 ? 1.55f : 1.12f);
+        tuft->onGround = TRUE;
+    } else {
+        tuft->width = width * (sArena.pixelGrass ? 1.65f : 1);
+        tuft->height = height * (sArena.pixelGrass ? 0.72f : 1);
+        tuft->onGround = FALSE;
+    }
 }
 
 static BOOL Arena_OnPlatform(float x, float z, float margin)
@@ -483,8 +500,8 @@ static BOOL Arena_OnPlatform(float x, float z, float margin)
 static void Arena_PlaceProps(void)
 {
     sArena.propCount = 0;
-    // Indoor fixtures and their mirror images share the shader's wall projection.
-    if (!sArena.scene || Arena_IsPixelRoom()) {
+    // Rooms and Starry Sky have no freestanding scenery.
+    if (!sArena.scene || Arena_IsPixelRoom() || sArena.scene == 18) {
         return;
     }
     u32 random = 0xf6e03ab9u + sArena.scene;
@@ -528,7 +545,7 @@ static void Arena_PlaceProps(void)
         } else if (!town) {
             size = (forest ? 11 : 2) + Arena_Random(&random) * (forest ? 5 : 3.5f);
         }
-        int tile = (int)(Arena_Random(&random) * (splitTiles ? 8 : 16));
+        int tile = (int)(Arena_Random(&random) * (splitTiles || forest ? 8 : 16));
         sArena.props[sArena.propCount++] = (ArenaTuft){
             cosf(angle) * radius, sinf(angle) * radius, size, size * (rocks ? 0.78f : 1), 0, tile, 0, TRUE
         };
@@ -566,6 +583,7 @@ static void Arena_PlantGrass(BOOL ring, BOOL pixelGrass)
 {
     const ArenaField *field = sArena.field;
     u32 random = 0x9e3779b9u;
+    BOOL forest = sArena.scene == 6;
 
     sArena.tuftCount = 0;
     sArena.tuftsField = field;
@@ -595,17 +613,25 @@ static void Arena_PlantGrass(BOOL ring, BOOL pixelGrass)
         }
         for (int row = 0; row < (int)NELEMS(sRows); row++) {
             // Leave gaps between broad clumps so the platform stays legible.
-            if (pixelGrass && row % 2 != 0) {
+            if (pixelGrass && (row % 2 != 0 || (forest && row > 2))) {
                 continue;
             }
             float around = 2 * 3.14159265f * radius * sRows[row][0];
-            int count = (int)(around / (sRows[row][2] * (pixelGrass ? 1.8f : 1)));
+            int count = (int)(around / (sRows[row][2] * (forest ? 3.6f : pixelGrass ? 1.8f : 1)));
 
             for (int n = 0; n < count; n++) {
                 float angle = (n + Arena_Random(&random)) * 2 * 3.14159265f / count;
-                float reach = radius * (sRows[row][0] + (Arena_Random(&random) - 0.5f) * 0.07f);
+                float scatter = (Arena_Random(&random) - 0.5f) * (forest ? 0.18f : 0.07f);
+                float reach = radius * (sRows[row][0] + scatter);
                 float height = sRows[row][1] * (0.75f + 0.5f * Arena_Random(&random));
 
+                if (forest) {
+                    // Low plants on the near side keep the battler's feet visible.
+                    float facing = cosf(angle - 1.2f);
+                    if (facing > 0) {
+                        height *= 1.0f - 0.52f * facing * facing;
+                    }
+                }
                 Arena_AddTuft(&random, sArena.platforms[i][0] + cosf(angle) * reach,
                     sArena.platforms[i][1] + sinf(angle) * reach, 1.0f + 0.5f * Arena_Random(&random), height);
             }
@@ -614,9 +640,9 @@ static void Arena_PlantGrass(BOOL ring, BOOL pixelGrass)
     // A cell holds a tuft or none: most do near the middle of the arena, fewer and fewer further out. The grass
     // grows in patches, taller in their middle and clumped there, with clearings between them
     float cell = field->grass == ARENA_GRASS_LUSH ? 1.3f : 2.4f;
-    float most = field->grass == ARENA_GRASS_LUSH ? 1.00f : 0.70f;
+    float most = field->grass == ARENA_GRASS_LUSH ? 1.00f : forest ? 0.85f : 0.70f;
 
-    if (pixelGrass) {
+    if (pixelGrass && !forest) {
         cell *= 1.5f;
     }
     for (float z = -64; z < 26; z += cell) {
@@ -686,7 +712,7 @@ static void Arena_DrawCards(BOOL props)
     u32 polygonAttr = (sArena.groundPolygonAttr & ~((3u << 6) | (31u << 16))) | (3u << 6) | (31u << 16);
     u32 normal = GX_PACK_NORMAL_PARAM(0, FX16_ONE - 1, 0);
     VecFx32 scale = { 16 * FX32_ONE, 16 * FX32_ONE, 16 * FX32_ONE };
-    float strength = sArena.field->grass == ARENA_GRASS_NONE ? 0 : 1;
+    float strength = sArena.scene == 6 ? 0.16f : 1.0f;
 
     // The whole part of a coordinate has to hold a seed or a row
     if (length < 0.001f || width > (props ? 128 : 64) || (!props && height > 64) || count == 0) {
@@ -694,11 +720,12 @@ static void Arena_DrawCards(BOOL props)
     }
     rightX /= length;
     rightZ /= length;
-    if (!props && sArena.rowsAge++ % 16 == 0) {
+    BOOL cutouts = props || sArena.scene == 6;
+    if (!cutouts && sArena.rowsAge++ % 16 == 0) {
         Arena_ReadRows();
     }
 
-    Arena_SetEffect(ARENA_EFFECT_GRASS, props ? 1 : 0);
+    Arena_SetEffect(ARENA_EFFECT_GRASS, cutouts ? 1 : 0);
     NNS_G3dGeMtxMode(GX_MTXMODE_PROJECTION);
     NNS_G3dGePushMtx();
     NNS_G3dGeLoadMtx44(NNS_G3dGlbGetProjectionMtx());
@@ -729,7 +756,8 @@ static void Arena_DrawCards(BOOL props)
         halfX = (rightX * cosTurn - rightZ * sinTurn) * tuft->width * 0.5f;
         halfZ = (rightX * sinTurn + rightZ * cosTurn) * tuft->width * 0.5f;
         // The top leans with the wind and dips as it does
-        sway = props ? 0 : Arena_Sway(tuft->x, tuft->z, strength);
+        BOOL rigid = props || (sArena.scene == 6 && tuft->seed == 15);
+        sway = rigid ? 0 : Arena_Sway(tuft->x, tuft->z, strength);
         topX = tuft->x + sArena.wind[0] * sway * tuft->height * 0.55f;
         topZ = tuft->z + sArena.wind[1] * sway * tuft->height * 0.55f;
         topY = tuft->height * (1 - 0.12f * sway * sway);
