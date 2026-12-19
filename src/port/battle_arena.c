@@ -8,6 +8,9 @@
 // The Pokémon's and trainers' shadows are soft ones that the ground, the platforms and the grass are shaded with, in
 // place of BW2's, which are the sprites drawn again, dark and flat on the ground.
 //
+// The pixel presets draw the scenery at a lower resolution. They simplify the grass and ground detail here and
+// select libntr's stepped clouds, cooler horizon and banded water through the last component of SIMArena.sky.
+//
 // "Arena reflections" is a setting of its own: the sea and the rooms' floors mirror the sprites that stand on them.
 // BW2's view draws the sprites a second time for it, turned over below the ground, between BwArena_BeginMirror and
 // BwArena_EndMirror, and libntr shows them where the ground is (field effect 35).
@@ -134,7 +137,7 @@ static const ArenaField sFields[] = {
     { 46, SIM_ARENA_GROUND_TILES, "marble", 13, 0.70f, SIM_ARENA_SKY_PLAIN, 0, 0, ARENA_GRASS_NONE, { 0 },
         .mirror = { 0.38f, 7.0f, 0, 1 } },
     // Snow: one texture for the sky's wall and the ground, and lines of falling snow between them
-    { 19, SIM_ARENA_GROUND_DETAIL, "snow", 15, 0.90f, SIM_ARENA_SKY_PLAIN, 0, 0, ARENA_GRASS_NONE, { 0 }, TRUE,
+    { 19, SIM_ARENA_GROUND_DETAIL, "snow", 15, 0.90f, SIM_ARENA_SKY_HAZE, 0, 0, ARENA_GRASS_NONE, { 0 }, TRUE,
         { ARENA_ROLE_SMOOTH, ARENA_ROLE_NONE, ARENA_ROLE_GROUND } },
     // An ice cave: a rock floor, and a haze over its wall that has the floor's name
     { 37, SIM_ARENA_GROUND_DETAIL, "rock", 17, 0.80f, SIM_ARENA_SKY_PLAIN, 0, 0, ARENA_GRASS_NONE, { 0 }, TRUE,
@@ -209,8 +212,21 @@ static struct {
     u32 rowsAge;
 } sArena;
 
-static const ArenaField *Arena_FindField(unsigned int field)
+static const ArenaField *Arena_FindField(unsigned int field, BOOL pixelScenery)
 {
+    if (pixelScenery) {
+        // The alternate meadow and town have matching ground and sky materials.
+        if (field == 1 || field == 3) {
+            field--;
+        } else if (field == 9 || field == 10) {
+            // Desert and beach: the sky textures have vertical streaks.
+            static const ArenaField sand = {
+                9, SIM_ARENA_GROUND_DETAIL, "sand", 15, 0.8f,
+                SIM_ARENA_SKY_BANDED, 0.35f, 1.0f, ARENA_GRASS_NONE
+            };
+            return &sand;
+        }
+    }
     for (int i = 0; i < (int)NELEMS(sFields); i++) {
         if (sFields[i].field == field) {
             return &sFields[i];
@@ -718,9 +734,11 @@ bool BwArena_BeginFrame(const BwArenaFrame *frame)
     if (!SIM_Config_prj_GetConfig()->hdBattleArenas || projection->_33 != 0 || projection->_23 == 0) {
         return FALSE;
     }
+    int height = SIM_Config_prj_GetConfig()->arenaHeight;
+    BOOL pixelScenery = height > 0;
     sArena.active = TRUE;
     sArena.fieldModel = NULL;
-    sArena.field = frame->fieldModel != NULL ? Arena_FindField(frame->fieldId) : NULL;
+    sArena.field = frame->fieldModel != NULL ? Arena_FindField(frame->fieldId, pixelScenery) : NULL;
     sArena.stage = Arena_FindStage(frame->stageId);
 
     if (sArena.startNs == 0) {
@@ -785,6 +803,7 @@ bool BwArena_BeginFrame(const BwArenaFrame *frame)
         arena.sky[0] = sArena.field->sky;
         arena.sky[1] = sArena.field->cover;
         arena.sky[2] = sArena.field->cloudBase;
+        arena.sky[3] = pixelScenery;
         memcpy(arena.grass, sArena.field->tip, sizeof(arena.grass));
         memcpy(arena.mirror, sArena.field->mirror, sizeof(arena.mirror));
         // A move that fades the arena to a color fades what its ground mirrors
@@ -803,9 +822,7 @@ bool BwArena_BeginFrame(const BwArenaFrame *frame)
         arena.platform[2] = sArena.stage->strength;
         arena.platform[3] = sArena.ring ? ARENA_PATCH_EDGE : 0;
     }
-    int height = SIM_Config_prj_GetConfig()->arenaHeight;
-    BOOL pixelGrass = height > 0;
-    if (pixelGrass) {
+    if (pixelScenery) {
         // Keep the palette and cloud shadows, quiet the fine painted highlights.
         arena.ground[2] *= 0.45f;
         arena.platform[2] *= 0.45f;
@@ -821,9 +838,9 @@ bool BwArena_BeginFrame(const BwArenaFrame *frame)
     ArenaTarget_Begin(height);
 
     // The grass belongs to a field and where its platforms stand and show
-    if (sArena.pixelGrass != pixelGrass || sArena.tuftsField != sArena.field || sArena.tuftsRing != sArena.ring
+    if (sArena.pixelGrass != pixelScenery || sArena.tuftsField != sArena.field || sArena.tuftsRing != sArena.ring
         || memcmp(sArena.tuftsPlatforms, sArena.platforms, sizeof(sArena.platforms)) != 0) {
-        Arena_PlantGrass(sArena.ring, pixelGrass);
+        Arena_PlantGrass(sArena.ring, pixelScenery);
     }
     return shadows;
 }
