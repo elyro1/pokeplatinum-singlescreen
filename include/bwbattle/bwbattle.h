@@ -134,6 +134,7 @@ typedef struct BwArenaFrame {
     int stageScale[2];     // fx32
     int daySeconds;        // The time of day that lights the battle, -1 for a battle that it doesn't
     int fieldFade;         // How far the field's palette is faded towards a color, 0 to 16
+    unsigned short fieldFadeColor; // Target RGB555 for scenery outside the model's palette
     int shadowCount;
     BwArenaShadow shadows[BW_ARENA_SHADOWS];
 } BwArenaFrame;

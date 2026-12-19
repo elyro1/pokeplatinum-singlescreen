@@ -304,6 +304,7 @@ void BtlvField_Draw(BtlvField *field) {
 // bwbattle: what the field draws this frame, for the HD arena (BwArena_BeginFrame)
 void BtlvField_GetArena(BtlvField *field, BwArenaFrame *frame) {
     frame->fieldId = field->fieldId;
+    frame->fieldFadeColor = field->palFade.evy ? field->palFade.color : 0;
     frame->fieldModel = field->hidden ? NULL : GFL_G3DMdlGetEngineModel(GFL_G3DActorGetMdl(field->actor));
 }
 

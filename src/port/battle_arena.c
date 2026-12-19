@@ -4,12 +4,13 @@
 // smoothed, with painted detail textures on top (res/bwbattle/arena), clouds in the sky and their shadows on the
 // ground. Grass grows on grassy ground, around the platforms and across the field, and sways in the wind. The
 // sea is water that mirrors its sky, with foam around the platforms, and the rooms' slabs are polished. The
-// models' palettes and lighting still give all the colors, so BW2's palette fades, day times and weathers carry over.
+// models' palettes and lighting carry over BW2's palette fades, day times and weathers.
 // The Pokémon's and trainers' shadows are soft ones that the ground, the platforms and the grass are shaded with, in
 // place of BW2's, which are the sprites drawn again, dark and flat on the ground.
 //
 // The pixel presets draw the scenery at a lower resolution. They simplify the grass and ground detail here and
 // select libntr's stepped clouds, cooler horizon and banded water through the last component of SIMArena.sky.
+// Some pixel fields use a panorama and stationary cutouts (arena_scenery.c) in the same camera and lighting.
 //
 // "Arena reflections" is a setting of its own: the sea and the rooms' floors mirror the sprites that stand on them.
 // BW2's view draws the sprites a second time for it, turned over below the ground, between BwArena_BeginMirror and
@@ -30,6 +31,7 @@
 #include <simulator/sim.h>
 
 #include "bwbattle/bwbattle.h"
+#include "port/arena_scenery.h"
 #include "port/arena_target.h"
 #include "port/visuals/field_visuals.h"
 #include "port/config/sim_config_prj.h"
@@ -210,6 +212,9 @@ static struct {
     const ArenaField *tuftsField;
     BOOL tuftsRing;
     BOOL pixelGrass;
+    int scene;
+    ArenaTuft props[38 + 18 * 18]; // Perimeter plus at most one per grid cell
+    int propCount;
     float tuftsPlatforms[2][4];
     u32 rowsAge;
 } sArena;
@@ -333,6 +338,12 @@ static void Arena_FieldShape(NNSG3dRS *state)
 
     if (role == ARENA_ROLE_BY_NAME) {
         role = state->currentMat < ARENA_MAX_MATERIALS ? sArena.roles[0][state->currentMat] : ARENA_ROLE_NONE;
+    }
+    // The panorama replaces the town skyline and the ice cave's haze.
+    if (((sArena.scene == 2 || sArena.scene == 3) && role == ARENA_ROLE_SMOOTH)
+        || (sArena.scene == 37 && shape == 2)) {
+        state->flag |= NNS_G3D_RSFLAG_SKIP;
+        return;
     }
     if (role == ARENA_ROLE_GROUND) {
         const NNSG3dMatAnmResult *material = state->pMatAnmResult;
@@ -462,6 +473,49 @@ static BOOL Arena_OnPlatform(float x, float z, float margin)
     return FALSE;
 }
 
+// Keep tall scenery on the perimeter, leaving the battle camera room to move.
+// Shorter clusters can also sit between and around the two platforms.
+static void Arena_PlaceProps(void)
+{
+    sArena.propCount = 0;
+    if (!sArena.scene) {
+        return;
+    }
+    u32 random = 0xf6e03ab9u + sArena.scene;
+    BOOL forest = sArena.scene == 6;
+    BOOL town = sArena.scene == 2 || sArena.scene == 3;
+    BOOL rocks = sArena.scene == 7 || sArena.scene == 16;
+    int count = town ? 20 : forest ? 38 : 28;
+    for (int i = 0; i < count; i++) {
+        float angle = (i + (town ? 0 : Arena_Random(&random) * 0.6f)) * 6.2831853f / count;
+        float radius = town ? 42 : 46 + Arena_Random(&random) * 9;
+        float size = town ? 6 : (forest ? 11 : 2) + Arena_Random(&random) * (forest ? 5 : 3.5f);
+        int tile = (int)(Arena_Random(&random) * 16);
+        sArena.props[sArena.propCount++] = (ArenaTuft){
+            cosf(angle) * radius, sinf(angle) * radius, size, size * (rocks ? 0.78f : 1), 0, tile, 0, TRUE
+        };
+    }
+    if (forest || town) {
+        return;
+    }
+    for (int z = -44; z < 44; z += 5) {
+        for (int x = -44; x < 44; x += 5) {
+            float px = x + Arena_Random(&random) * 5;
+            float pz = z + Arena_Random(&random) * 5;
+            float size = 0.65f + Arena_Random(&random) * 1.6f;
+            int tile = (int)(Arena_Random(&random) * 16);
+            float d = sqrtf(px * px + pz * pz);
+            if (d > 44 || Arena_Random(&random) > (rocks ? 0.46f : 0.25f) || Arena_OnPlatform(px, pz, 1.2f)) {
+                continue;
+            }
+            if (d < 26) {
+                size *= 0.60f;
+            }
+            sArena.props[sArena.propCount++] = (ArenaTuft){ px, pz, size, size * (rocks ? 0.75f : 1), 0, tile, 0, TRUE };
+        }
+    }
+}
+
 // Lays the grass out: rings of tall tufts around the platforms, and tufts across the field that thin out away from
 // them. The same field and platforms always give the same grass
 static void Arena_PlantGrass(BOOL ring, BOOL pixelGrass)
@@ -475,7 +529,7 @@ static void Arena_PlantGrass(BOOL ring, BOOL pixelGrass)
     sArena.pixelGrass = pixelGrass;
     memcpy(sArena.tuftsPlatforms, sArena.platforms, sizeof(sArena.tuftsPlatforms));
     sArena.rowsAge = 0;
-    if (field == NULL || field->grass == ARENA_GRASS_NONE) {
+    if (field == NULL || field->grass == ARENA_GRASS_NONE || sArena.scene == 7 || sArena.scene == 16) {
         return;
     }
     for (int i = 0; ring && i < 2; i++) {
@@ -573,8 +627,9 @@ static void Arena_ReadRows(void)
 // turned a little, with its top edge moved by the wind. The texture coordinates aren't the texture's: the shader
 // reads the card's seed and the place across it from s, and the ground's row and the height up the card from t
 // (field effect 33)
-static void Arena_DrawGrass(void)
+static void Arena_DrawCards(BOOL props)
 {
+    int count = props ? sArena.propCount : sArena.tuftCount;
     const MtxFx43 *camera = NNS_G3dGlbGetCameraMtx();
     // The camera's right in the world, along the ground
     float rightX = camera->_00 / (float)FX32_ONE, rightZ = camera->_20 / (float)FX32_ONE;
@@ -590,16 +645,16 @@ static void Arena_DrawGrass(void)
     float strength = sArena.field->grass == ARENA_GRASS_NONE ? 0 : 1;
 
     // The whole part of a coordinate has to hold a seed or a row
-    if (length < 0.001f || width > 64 || height > 64 || sArena.tuftCount == 0) {
+    if (length < 0.001f || width > (props ? 128 : 64) || (!props && height > 64) || count == 0) {
         return;
     }
     rightX /= length;
     rightZ /= length;
-    if (sArena.rowsAge++ % 16 == 0) {
+    if (!props && sArena.rowsAge++ % 16 == 0) {
         Arena_ReadRows();
     }
 
-    Arena_SetEffect(ARENA_EFFECT_GRASS, 0);
+    Arena_SetEffect(ARENA_EFFECT_GRASS, props ? 1 : 0);
     NNS_G3dGeMtxMode(GX_MTXMODE_PROJECTION);
     NNS_G3dGePushMtx();
     NNS_G3dGeLoadMtx44(NNS_G3dGlbGetProjectionMtx());
@@ -617,8 +672,8 @@ static void Arena_DrawGrass(void)
     NNS_G3dGeBufferOP_N(G3OP_TEXPLTT_BASE, &sArena.groundTexPltt, 1);
     NNS_G3dGeBegin(GX_BEGIN_QUADS);
     NNS_G3dGeBufferOP_N(G3OP_NORMAL, &normal, 1);
-    for (int i = 0; i < sArena.tuftCount; i++) {
-        const ArenaTuft *tuft = &sArena.tufts[i];
+    for (int i = 0; i < count; i++) {
+        const ArenaTuft *tuft = props ? &sArena.props[i] : &sArena.tufts[i];
         float cosTurn, sinTurn, halfX, halfZ, sway, topX, topZ, topY;
         fx32 s0, s1, t0, t1;
 
@@ -630,7 +685,7 @@ static void Arena_DrawGrass(void)
         halfX = (rightX * cosTurn - rightZ * sinTurn) * tuft->width * 0.5f;
         halfZ = (rightX * sinTurn + rightZ * cosTurn) * tuft->width * 0.5f;
         // The top leans with the wind and dips as it does
-        sway = Arena_Sway(tuft->x, tuft->z, strength);
+        sway = props ? 0 : Arena_Sway(tuft->x, tuft->z, strength);
         topX = tuft->x + sArena.wind[0] * sway * tuft->height * 0.55f;
         topZ = tuft->z + sArena.wind[1] * sway * tuft->height * 0.55f;
         topY = tuft->height * (1 - 0.12f * sway * sway);
@@ -744,6 +799,8 @@ bool BwArena_BeginFrame(const BwArenaFrame *frame)
     BOOL pixelScenery = height > 0;
     sArena.active = TRUE;
     sArena.fieldModel = NULL;
+    int previousScene = sArena.scene;
+    sArena.scene = pixelScenery && frame->fieldModel != NULL ? ArenaScenery_Load(frame->fieldId) : 0;
     sArena.field = frame->fieldModel != NULL ? Arena_FindField(frame->fieldId, pixelScenery) : NULL;
     // Stage 6 is the alternate meadow's grass. Give it the same clearing
     // and grass ring as stage 5 without changing the model.
@@ -767,7 +824,7 @@ bool BwArena_BeginFrame(const BwArenaFrame *frame)
 
     sArena.afloat = sArena.stage != NULL && sArena.stage->water && sArena.field != NULL
         && sArena.field->ground == SIM_ARENA_GROUND_WATER;
-    sArena.ring = sArena.stage != NULL && sArena.stage->ring && sArena.field != NULL
+    sArena.ring = sArena.scene != 7 && sArena.scene != 16 && sArena.stage != NULL && sArena.stage->ring && sArena.field != NULL
         && sArena.field->grass != ARENA_GRASS_NONE;
 
     if (sArena.field != NULL) {
@@ -799,6 +856,9 @@ bool BwArena_BeginFrame(const BwArenaFrame *frame)
     arena.wind[0] = sArena.wind[0];
     arena.wind[1] = sArena.wind[1];
     arena.wind[2] = 1;
+    arena.scenery[0] = sArena.scene;
+    arena.scenery[2] = frame->fieldFadeColor;
+    arena.scenery[1] = (frame->fieldFade < 0 ? 0 : frame->fieldFade > 16 ? 16 : frame->fieldFade) / 16.0f;
     memcpy(arena.platforms, sArena.platforms, sizeof(arena.platforms));
     // libntr's 2: a place in open water
     for (int i = 0; sArena.afloat && i < 2; i++) {
@@ -818,7 +878,7 @@ bool BwArena_BeginFrame(const BwArenaFrame *frame)
         memcpy(arena.grass, sArena.field->tip, sizeof(arena.grass));
         memcpy(arena.mirror, sArena.field->mirror, sizeof(arena.mirror));
         // A move that fades the arena to a color fades what its ground mirrors
-        arena.mirror[0] *= 1 - (frame->fieldFade < 0 ? 0 : frame->fieldFade > 16 ? 16 : frame->fieldFade) / 16.0f;
+        arena.mirror[0] *= 1 - arena.scenery[1];
     }
     if (sArena.afloat) {
         arena.mirror[3] = 1;
@@ -849,9 +909,10 @@ bool BwArena_BeginFrame(const BwArenaFrame *frame)
     ArenaTarget_Begin(height);
 
     // The grass belongs to a field and where its platforms stand and show
-    if (sArena.pixelGrass != pixelScenery || sArena.tuftsField != sArena.field || sArena.tuftsRing != sArena.ring
+    if (previousScene != sArena.scene || sArena.pixelGrass != pixelScenery || sArena.tuftsField != sArena.field || sArena.tuftsRing != sArena.ring
         || memcmp(sArena.tuftsPlatforms, sArena.platforms, sizeof(sArena.platforms)) != 0) {
         Arena_PlantGrass(sArena.ring, pixelScenery);
+        Arena_PlaceProps();
     }
     return shadows;
 }
@@ -921,8 +982,13 @@ void BwArena_EndFrame(void)
         Arena_Unhook(sArena.stageModels[i]);
         sArena.stageModels[i] = NULL;
     }
-    if (sArena.field != NULL && sArena.field->grass != ARENA_GRASS_NONE && sArena.groundSeen) {
-        Arena_DrawGrass();
+    if (sArena.field != NULL && sArena.groundSeen) {
+        if (sArena.tuftCount) {
+            Arena_DrawCards(FALSE);
+        }
+        if (sArena.propCount) {
+            Arena_DrawCards(TRUE);
+        }
     }
     ArenaTarget_End();
 }

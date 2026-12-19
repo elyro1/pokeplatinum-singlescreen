@@ -1052,6 +1052,7 @@ port_c += files(
     'port/gameplay/run_config.c',
     'port/gameplay/run_setup.c',
     'port/gameplay/nuzlocke.c',
+    'port/arena_scenery.c',
     'port/arena_target.c',
     'port/battle_arena.c',
     'port/visuals/battle_smoothing.c',
