@@ -1,4 +1,4 @@
-// The "HD battle arenas" setting: BW2's battle arena (src/bwbattle) drawn for a large screen. BW2's backdrop is a
+// The "BW2 Arena Upgrade" setting: BW2's battle arena (src/bwbattle) drawn for a large screen. BW2's backdrop is a
 // level disc of ground under a cylinder of sky, with a 64x64 and a 128x64 texture, and its platforms have 16x16 and
 // 32x32 ones. Here libntr's arena field effects (SIM_SetArena) shade those same polygons: the textures' colors,
 // smoothed, with painted detail textures on top (res/bwbattle/arena), clouds in the sky and their shadows on the

@@ -38,6 +38,12 @@ int main(void)
     assert(config->arenaHeight == 360);
     Load("[Graphics]\nHDBattleArenas=false\nArenaHeight=540\n");
     assert(!config->hdBattleArenas && config->arenaHeight == 540);
+    SIM_Config_prj_SaveConfigFile(config);
+    SIM_Config_prj_LoadDefaults(config);
+    assert(SIM_Config_prj_LoadConfigFile(config));
+    assert(!config->hdBattleArenas && config->arenaHeight == 540);
+    Load("[Graphics]\nArenaHeight=270\n");
+    assert(config->hdBattleArenas && config->arenaHeight == 270);
     assert(config->fastWildBattleIntro == TRUE);
     assert(config->autosave == TRUE);
     Load("[Developer]\nAutosave=false\n");

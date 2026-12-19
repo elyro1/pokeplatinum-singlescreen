@@ -111,7 +111,7 @@ void BwBattle_SetSetup(const BwBattleSetup *setup);
 bool BwBattle_PlayIrisMusic(void *handle, unsigned int player);
 void BwBattle_StopMusic(void);
 
-// The arena in high resolution (src/port/battle_arena.c, on Platinum's side: the "HD battle arenas" setting). The view
+// The arena in high resolution (src/port/battle_arena.c, on Platinum's side: the "BW2 Arena Upgrade" setting). The view
 // tells it each frame what its stage and field are about to draw, and that they have drawn, before the Pokémon do
 #define BW_ARENA_SHADOWS 8
 

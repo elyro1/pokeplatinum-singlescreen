@@ -21,7 +21,7 @@
 | Coherent night lighting | `NightLighting` | Real dusk/dawn, shadows fade at night |
 | Night window and lamp glow | `NightGlows` | Windows, signs, lamps light up |
 | Emissive bloom | `EmissiveBloom` | Soft halo around glowing things + reflections on water |
-| HD battle arenas | `HDBattleArenas` | Adds detailed scenery to BW2 battles |
+| BW2 Arena Upgrade | `HDBattleArenas` | Adds detailed scenery to BW2 battles |
 | Arena reflections | `ArenaReflections` | Mirrors battlers on water and polished floors |
 | Battle sprite lighting | `BattleSpriteLighting` | Tints BW2 battlers to match the time of day |
 
@@ -199,13 +199,9 @@ flickering TV screen.
 
 ### BW2 battles
 
-- **HD battle arenas** redraws the Black 2 / White 2 battle arena for a large
-  screen. It only applies with **BW2 battle visuals**; off, the arena is drawn
-  as BW2 draws it. BW2's backdrop is a disc of ground inside a wall of sky with
-  64-pixel textures, and its platforms have 16- and 32-pixel ones. The models
-  and their textures stay: the shader smooths the textures' colors and adds
-  what their resolution lacks, so BW2's palette fades, times of day and
-  weather light still apply.
+- **BW2 Arena Upgrade** is on by default. It applies when **General → BW2 battle visuals** is enabled. Turn it off to restore the original BW2 scenery. Your resolution and reflection preferences are saved either way.
+
+  **Arena resolution** defaults to Pixel 360p. Pixel 270p and 540p change the size of the scenery pixels. Full detail uses the internal 3D resolution. Sprites and menus keep their usual resolution.
 
   ![HD battle arena on the grass field](../images/hd_battle_arena_grass.png)
 
@@ -235,26 +231,26 @@ flickering TV screen.
     fainter under a sprite that is off the ground. A platform that is not
     listed still takes them.
 
-  `src/port/battle_arena.c` lists how each BW2 field and stage is drawn; one
-  that is not listed (the starry arena, the desert and beach) stays as BW2
-  draws it. The shading is libntr's field effects 30 to 35 (`SIM_SetArena`).
+  `src/port/battle_arena.c` selects the field and platform effects.
+  `src/port/arena_scenery.c` draws the pixel panoramas and scenery objects.
+  The shading uses libntr field effects 30 to 35 (`SIM_SetArena`).
   The detail paintings were generated for this project and made tileable with
   `tools/scripts/make_arena_texture.py`.
 
-- **Arena reflections** (with HD battle arenas) mirrors Pokémon and trainers
+- **Arena reflections** (with BW2 Arena Upgrade) mirrors Pokémon and trainers
   in the sea and in the rooms' polished floors and platforms. The view draws
   each sprite a second time, turned over about the line where it stands
   (`MCSSSys_DrawMirrored`), and libntr's field effect 35 blends it over the
   ground before the sprite itself is drawn: it fades with the height of what
   it shows, the sea's swell shifts and breaks it into streaks, and the sea's
   platforms hide it. A move that fades the arena to a color fades the images
-  with it. Off, the water and floors stay as HD battle arenas draws them.
+  with it. Turning reflections off keeps the upgraded water and floors.
 
 - **Battle sprite lighting** (with BW2 battle visuals) tints Pokémon and
   trainers with about half of the light the arena's ground gets, so they dim
   and cool at night and warm at dawn and dusk instead of keeping full daylight
   colors. Battles that the time of day doesn't light are unchanged. It works
-  with or without HD battle arenas (`BwArena_SpriteColor`).
+  with or without BW2 Arena Upgrade (`BwArena_SpriteColor`).
 
 ## Edge cases
 

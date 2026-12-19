@@ -75,7 +75,7 @@ Out of the box: one screen, 60 FPS, Smooth battle pacing, Fast text, Fast HP/EXP
 | Page | What's there |
 | --- | --- |
 | **General** | Fullscreen, menu scale, master volume, ROM info, BW2 battle visuals |
-| **Graphics** | Internal resolution, VSync, frame cap, lighting, atmosphere, shadows, water, weather, bloom, HD battle arenas |
+| **Graphics** | Internal resolution, VSync, frame cap, lighting, atmosphere, shadows, water, weather, bloom, BW2 Arena Upgrade |
 | **Speed & text** | Fast-forward speed, fast wild intros (BW2), battle pacing, text speed, HP/EXP bar speed, low-HP beep toggle, Improved Pokétch, party Pokédex shortcut, single-screen bag |
 | **Controls** | Keyboard and controller mappings, directions, deadzone, PC shortcuts |
 | **Gameplay** | The loaded save's gameplay rules |
@@ -83,7 +83,9 @@ Out of the box: one screen, 60 FPS, Smooth battle pacing, Fast text, Fast HP/EXP
 | **Multiplayer** | Host/connect settings, player info |
 | **Developer** | 30/60 FPS, screen layout and swap, frame/GPU timings, lighting previews, assertions, build info, ImGui demo |
 
-With **BW2 battle visuals** and **HD battle arenas** enabled, **Graphics → Arena resolution** controls the scenery independently of the sprites and HUD. Pixel 360p is the default (640×360 at 16:9). Choose 270p for coarser pixels, 540p for finer pixels, or **Full detail** for the original HD grass and textures. Turn off **HD battle arenas** for the original BW2 scenery.
+**Graphics → BW2 Arena Upgrade** is on by default and applies when **General → BW2 battle visuals** is enabled. Turn the upgrade off for the original BW2 scenery.
+
+**Arena resolution** controls the scenery independently of the sprites and HUD. Pixel 360p is the default (640×360 at 16:9). Choose 270p for coarser pixels, 540p for finer pixels, or **Full detail** for the original HD grass and textures.
 
 In the pixel presets, outdoor clouds have stepped edges and the bright horizon takes on a blue tint. Both meadows use layered hills, wildflowers and sunlit clearings. Beach and desert battles use sand platforms for dry terrain with HD arenas enabled. Open water uses broad bands of color, short moving highlights and concentric ripples. The water updates eight times a second. **Arena reflections** still controls the reflections of Pokémon and trainers.
 
