@@ -364,6 +364,11 @@ static void Arena_FieldShape(NNSG3dRS *state)
     }
 }
 
+static BOOL Arena_IsPixelRoom(void)
+{
+    return (sArena.scene >= 12 && sArena.scene <= 15) || sArena.scene == 46;
+}
+
 static void Arena_StageShape(NNSG3dRS *state)
 {
     const u8 *roles = sArena.roles[state->pRenderObj == sArena.stageModels[1] ? 2 : 1];
@@ -374,7 +379,7 @@ static void Arena_StageShape(NNSG3dRS *state)
         state->flag |= NNS_G3D_RSFLAG_SKIP;
         return;
     }
-    Arena_SetEffect(sArena.stage != NULL ? ARENA_EFFECT_PLATFORM : ARENA_EFFECT_PLAIN, sArena.sand ? 1 : 0);
+    Arena_SetEffect(sArena.stage != NULL || Arena_IsPixelRoom() ? ARENA_EFFECT_PLATFORM : ARENA_EFFECT_PLAIN, sArena.sand ? 1 : 0);
 }
 
 // A model that has a callback of its own keeps it and is drawn as BW2 does
@@ -478,7 +483,8 @@ static BOOL Arena_OnPlatform(float x, float z, float margin)
 static void Arena_PlaceProps(void)
 {
     sArena.propCount = 0;
-    if (!sArena.scene) {
+    // Indoor fixtures and their mirror images share the shader's wall projection.
+    if (!sArena.scene || Arena_IsPixelRoom()) {
         return;
     }
     u32 random = 0xf6e03ab9u + sArena.scene;
@@ -924,6 +930,10 @@ bool BwArena_BeginFrame(const BwArenaFrame *frame)
     arena.depth[0] = (float)projection->_22 / (float)projection->_23;
     arena.depth[1] = projection->_32 / (float)FX32_ONE;
     sArena.mirror = sArena.fieldModel != NULL && arena.mirror[0] > 0 && SIM_Config_prj_GetConfig()->arenaReflections;
+    // Reflected architecture shares the same switch as the sprite pass.
+    if (Arena_IsPixelRoom() && !sArena.mirror) {
+        arena.mirror[0] = 0;
+    }
     if (sArena.stage != NULL) {
         Arena_LoadImage(1, sArena.stage->image);
         arena.platform[0] = sArena.stage->image != NULL ? 1 : 0;

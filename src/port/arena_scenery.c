@@ -556,6 +556,434 @@ static void Snowfield(void)
     }
 }
 
+// The room wall wraps at the same seam as the outdoor panorama. Each of
+// the four wings has a central bay facing the court and five side bays.
+static void Diamond(int x, int y, int r, int h, u32 color)
+{
+    for (int j = -h; j <= h; j++) {
+        int w = r * (h - abs(j)) / h;
+        Box(x - w, y + j, 2 * w + 1, 1, color);
+    }
+}
+
+static void Column(int x, u32 shade, u32 stone, u32 trim)
+{
+    Box(x - 13, 0, 27, SKY, shade);
+    for (int i = -10; i <= 10; i++) {
+        int light = 14 - abs(i + 3) - (i % 5 == 0 ? 5 : 0);
+        Box(x + i, 12, 1, 89, Mix(shade, stone, light, 14));
+    }
+    for (int i = 0; i < 2; i++) {
+        int y = i ? 98 : 3;
+        Box(x - 16, y, 33, 11, shade);
+        Box(x - 14, y + 2, 29, 6, stone);
+        Box(x - 16, y + 7, 33, 2, trim);
+        Box(x - 12, y + 10, 25, 1, trim);
+    }
+    Diamond(x, 90, 6, 9, shade);
+    Diamond(x, 90, 4, 6, trim);
+}
+
+static void Observatory(int x, BOOL center)
+{
+    // Lancet windows, a starry sky and a low silhouette of distant towers.
+    for (int i = -47; i <= 47; i++) {
+        int top = 111 - abs(i) / 2 - i * i / 90;
+        Box(x + i, 12, 1, top - 8, 0x8764ae);
+        Box(x + i, 14, 1, top - 13, 0x151538);
+        for (int y = 18; y < top - 5; y++) {
+            u32 sky = Mix(0xe482b4, 0x643aa0, y - 18, 30);
+            Dot(x + i, y, Mix(sky, 0x19184f, y - 48, 46));
+        }
+    }
+    for (int k = 0; k < 64; k++) {
+        int sx = RandomBelow(78) - 39;
+        int sy = 34 + RandomBelow(63 - abs(sx));
+        int r = k % 10 == 0 ? 2 : 0;
+        Box(x + sx - r, sy, 2 * r + 1, 1, 0xf6c8fe);
+        Box(x + sx, sy - r, 1, 2 * r + 1, 0xffeff2);
+    }
+    for (int i = -46; i < 44; i += 6) {
+        int h = 3 + RandomBelow(14);
+        Box(x + i, 18, 7, h, 0x352255);
+        if (h > 10) {
+            Diamond(x + i + 3, 17 + h, 4, 9, 0x352255);
+        }
+        Dot(x + i + 2, 16 + h, 0xffb688);
+    }
+    if (center) {
+        Oval(x, 64, 21, 21, 0x9463c9);
+        Oval(x, 64, 18, 18, 0xffe6a3);
+        Oval(x + 6, 68, 15, 15, 0x483484);
+        Diamond(x + 7, 68, 3, 7, 0xffedb7);
+    }
+    for (int side = -1; side <= 1; side += 2) {
+        int post = x + side * (center ? 29 : 19);
+        Box(post - 1, 17, 3, center ? 70 : 83, 0x2d1f58);
+        Box(post, 17, 1, 66, 0x9878c3);
+        Diamond(post, 45, 6, 10, 0x40235b);
+        Diamond(post, 45, 3, 7, 0xfac37d);
+    }
+    Box(x - 49, 12, 99, 5, 0x171439);
+    Box(x - 49, 16, 99, 1, 0xe7a66e);
+}
+
+static void SunGallery(int x, BOOL center)
+{
+    // Stepped bronze frames and a fan of sunbeams above the jade panels.
+    for (int i = -49; i <= 49; i++) {
+        int top = 109 - abs(i) / 11 * 7;
+        Box(x + i, 10, 1, top, 0x734423);
+        Box(x + i, 15, 1, top - 7, 0xffcf6a);
+        Box(x + i, 16, 1, top - 12, 0x5a3926);
+        for (int y = 28; y < top; y++) {
+            float angle = atan2f(i, y - 24);
+            u32 ray = cosf(angle * 28) < 0 ? 0xf2a946 : 0xffda73;
+            Dot(x + i, y, Mix(0xfff9cd, ray, y - 28, 62));
+        }
+    }
+    for (int i = -42; i <= 42; i += 14) {
+        int height = 50 - abs(i) / 2;
+        Box(x + i - 1, 29, 3, height, 0x9e6023);
+        Box(x + i, 29, 1, height, 0xffeb9c);
+        Diamond(x + i, 29 + height, 3, 5, 0xd98932);
+    }
+    Box(x - 49, 9, 99, 20, 0x21464b);
+    Box(x - 49, 26, 99, 3, 0xc07d2c);
+    Box(x - 49, 28, 99, 1, 0xffef99);
+    for (int i = -40; i <= 40; i += 16) {
+        Diamond(x + i, 17, 5, 5, 0xd19943);
+        Diamond(x + i, 17, 3, 3, 0x35786c);
+    }
+    if (center) {
+        for (int i = 0; i < 16; i++) {
+            float a = i * 0.39269908f;
+            Diamond(x + (int)(cosf(a) * 28), 56 + (int)(sinf(a) * 28), 4, 6, 0xaf6224);
+        }
+        Oval(x, 56, 23, 23, 0x985a22);
+        Oval(x, 56, 21, 21, 0xffe079);
+        Oval(x, 56, 17, 17, 0x21505a);
+        Diamond(x, 56, 11, 16, 0xffda65);
+        Diamond(x, 56, 7, 11, 0xfff9bf);
+    }
+}
+
+static void Lantern(int x, int y)
+{
+    Box(x - 1, y - 23, 3, 12, 0xf39235);
+    Box(x - 6, y - 14, 13, 29, 0x3c1b2b);
+    Oval(x, y, 11, 12, 0xb72331);
+    Oval(x, y, 8, 12, 0xf24b26);
+    Oval(x, y, 5, 11, 0xffae41);
+    for (int j = -8; j <= 8; j += 4) {
+        Box(x - 8, y + j, 17, 1, 0xe45128);
+    }
+    Box(x - 6, y + 12, 13, 1, 0xffc867);
+}
+
+static void LanternHall(int x, BOOL center)
+{
+    if (center) {
+        Oval(x, 58, 52, 52, 0x2a1325);
+        Oval(x, 58, 49, 49, 0xe29b52);
+        Oval(x, 58, 46, 46, 0x512139);
+        for (int j = -43; j <= 43; j++) {
+            int w = (int)sqrtf(43 * 43 - j * j);
+            Box(x - w, 58 + j, 2 * w + 1, 1, Mix(0xffbf6b, 0xb53f57, j + 15, 54));
+        }
+        Oval(x + 8, 63, 18, 18, 0xffed9d);
+        for (int i = -39; i <= 39; i++) {
+            int h = 20 - abs(i + 16) / 2 + (int)(3 * sinf(i * 0.21f));
+            Box(x + i, 39, 1, h, 0x9c3542);
+            Box(x + i, 38, 1, 12 - abs(i - 19) / 3, 0x562334);
+        }
+        // The silhouette of a tiered roof on the ridge outside the moon gate.
+        Box(x - 17, 44, 2, 35, 0x502035);
+        for (int k = 0; k < 3; k++) {
+            int y = 52 + k * 8;
+            Box(x - 23 + k, y - 6, 14 - 2 * k, 7, 0x502035);
+            for (int i = -12 + k; i <= 12 - k; i++) {
+                int rise = abs(i) > 8 ? 2 : 5 - abs(i) / 2;
+                Box(x - 16 + i, y, 1, rise, 0x502035);
+            }
+            Box(x - 20, y - 4, 2, 2, 0xff9f4b);
+            Box(x - 15, y - 4, 2, 2, 0xff9f4b);
+        }
+        Box(x - 35, 24, 71, 15, 0x4a1c30);
+        for (int i = -28; i <= 28; i += 7) {
+            Box(x + i, 29, 2, 18, 0x311427);
+        }
+        Box(x - 41, 46, 83, 3, 0x491526);
+    } else {
+        for (int i = -47; i <= 47; i++) {
+            for (int j = 22; j < 93; j++) {
+                u32 paper = Mix(0xffcb76, 0xbc4938, abs(i) + abs(j - 51), 78);
+                Dot(x + i, j, paper);
+            }
+        }
+        for (int i = -48; i <= 48; i += 12) {
+            Box(x + i - 1, 20, 2, 74, 0x6c2229);
+        }
+        for (int j = 21; j <= 94; j += 12) {
+            Box(x - 48, j, 97, 2, 0x6c2229);
+        }
+        Box(x - 2, 20, 5, 76, 0x3c1526);
+    }
+    for (int i = 0; i < 3; i++) {
+        Box(x - 64, 7 + i * 5, 128, 3, 0x9f352c);
+        Box(x - 64, 104 + i * 5, 128, 3, 0x9f352c);
+    }
+    for (int side = -1; side <= 1; side += 2) {
+        if (center) {
+            continue;
+        }
+        int p = x + side * 36;
+        Box(p, 75, 2, 34, 0x391522);
+        Lantern(p, 69);
+    }
+}
+
+static void SteelBay(int x, BOOL center)
+{
+    // Recessed blast doors with clipped corners, vents and warning stripes.
+    for (int j = 0; j < 96; j++) {
+        int w = 51 - (abs(j - 48) > 33 ? abs(j - 48) - 33 : 0);
+        Box(x - w, j + 9, 2 * w + 1, 1, 0x152436);
+        Box(x - w + 4, j + 9, 2 * w - 7, 1, 0x697f94);
+        Box(x - w + 6, j + 9, 2 * w - 11, 1, 0x28374d);
+    }
+    if (center) {
+        Box(x - 1, 11, 3, 89, 0x101e2b);
+        for (int j = 0; j < 6; j++) {
+            Box(x - 38, 16 + j * 15, 77, 2, 0x132235);
+        }
+        Oval(x, 56, 26, 26, 0x182435);
+        Oval(x, 56, 22, 22, 0x51cbec);
+        Oval(x, 56, 19, 19, 0x263e52);
+        Box(x - 23, 53, 47, 6, 0x162635);
+        Oval(x, 56, 10, 10, 0x122238);
+        Oval(x, 56, 6, 6, 0xafedff);
+    } else {
+        for (int i = -1; i <= 1; i += 2) {
+            Box(x + 19 * i - 15, 28, 31, 57, 0x111f2f);
+            for (int j = 0; j < 9; j++) {
+                Box(x + 19 * i - 14, 30 + j * 6, 29, 3, 0x405a71);
+                Box(x + 19 * i - 14, 32 + j * 6, 29, 1, 0x6c8499);
+            }
+        }
+    }
+    for (int i = -32; i < 32; i++) {
+        for (int j = 0; j < 6; j++) {
+            Dot(x + i, 9 + j, ((i + j + 32) % 12 < 6) ? 0xeaaa3e : 0x142436);
+        }
+    }
+    Box(x - 27, 95, 55, 3, 0x65dfff);
+    Box(x - 23, 96, 47, 1, 0xe6ffff);
+    Box(x - 10, 108, 21, 3, 0x0e1c2a);
+    for (int i = -8; i <= 8; i += 5) {
+        Box(x + i, 109, 3, 2, i == 7 ? 0xf59747 : 0x4de8ff);
+    }
+}
+
+static void GrandHall(int x, BOOL center)
+{
+    // Vaulted windows alternate blue and scarlet glass around a brass door.
+    BOOL blue = (x / 128) % 2 == 0;
+    u32 glass = blue ? 0x4267b4 : 0xb74360;
+    Oval(x, 62, 49, 49, 0x606580);
+    Box(x - 49, 11, 99, 52, 0x606580);
+    Oval(x, 62, 46, 46, 0xffdf9a);
+    Box(x - 46, 11, 93, 52, 0xffdf9a);
+    Oval(x, 62, 42, 42, glass);
+    Box(x - 42, 11, 85, 52, glass);
+    if (center) {
+        for (int i = -40; i < 40; i += 20) {
+            Box(x + i, 20, 20, 53, 0x282e57);
+            Box(x + i + 2, 24, 16, 46, 0xb48a53);
+            Box(x + i + 4, 26, 12, 42, 0x455487);
+            Diamond(x + i + 10, 48, 5, 15, 0xffdd85);
+        }
+        Oval(x, 78, 24, 24, 0x37406a);
+        Oval(x, 78, 21, 21, 0xffe399);
+        Oval(x, 78, 18, 18, 0xb94455);
+        for (int j = 0; j < 19; j++) {
+            int w = (int)sqrtf(324 - j * j);
+            Box(x - w, 78 - j, 2 * w + 1, 1, 0xfff9dd);
+        }
+        Box(x - 19, 76, 39, 5, 0x51344c);
+        Oval(x, 78, 8, 8, 0x51344c);
+        Oval(x, 78, 5, 5, 0xffe399);
+        for (int i = 0; i < 6; i++) {
+            int w = 62 - i * 3;
+            Box(x - w, i * 4, 2 * w + 1, 4, 0x8687a1);
+            Box(x - w, i * 4 + 2, 2 * w + 1, 2, 0xffefd7);
+            Box(x - w / 2, i * 4, w, 4, i % 2 ? 0x93334f : 0xb74257);
+        }
+    } else {
+        for (int i = -2; i <= 2; i++) {
+            int p = x + 15 * i;
+            int h = 74 - i * i * 4;
+            Box(p - 6, 18, 13, h, 0xfff6cc);
+            for (int y = 0; y < h - 6; y++) {
+                Box(p - 6, 21 + y, 13, 1, Mix(0xfff9df, glass, y + 9, h));
+            }
+            for (int j = 33; j < 18 + h; j += 19) {
+                Diamond(p, j, 6, 9, glass);
+                Diamond(p, j, 3, 5, 0xffdf96);
+            }
+        }
+        Box(x - 48, 8, 97, 9, 0xa39cb0);
+        Box(x - 48, 12, 97, 5, 0xeee2cd);
+        Box(x - 48, 16, 97, 2, 0xe9a954);
+    }
+}
+
+// Free-standing objects use a transparent cutout, so their bases stay
+// grounded as the camera moves independently of the painted walls.
+static void RoomFixture(int field)
+{
+    BOOL steel = field == 15;
+    u32 bronze = steel ? 0x688299 : 0xc98b47;
+    u32 highlight = steel ? 0x9feafa : 0xffdf85;
+    u32 ink = field == 14 ? 0x351b29 : 0x212139;
+    Oval(32, 3, 20, 3, ink);
+    Box(21, 4, 23, 5, bronze);
+    Box(25, 9, 15, 17, ink);
+    Box(27, 9, 3, 18, bronze);
+    Box(24, 9, 17, 2, highlight);
+    Box(20, 25, 25, 5, bronze);
+    Box(18, 29, 29, 2, highlight);
+    switch (field) {
+    case 12:
+        Diamond(32, 47, 10, 15, 0xc779ff);
+        Diamond(32, 47, 7, 13, 0x794cd5);
+        Diamond(30, 50, 4, 9, 0x8be4ff);
+        Diamond(31, 51, 2, 6, 0xe6fcff);
+        break;
+    case 13:
+        for (int side = -1; side <= 1; side += 2) {
+            Oval(32 + side * 11, 48, 8, 8, bronze);
+            Oval(32 + side * 11, 48, 5, 5, ink);
+        }
+        Box(29, 30, 7, 15, bronze);
+        Oval(32, 49, 13, 11, bronze);
+        Box(20, 50, 25, 7, bronze);
+        Box(18, 55, 29, 3, highlight);
+        Box(23, 46, 4, 9, highlight);
+        Diamond(32, 49, 4, 6, 0x327e74);
+        break;
+    case 14:
+        Lantern(32, 43);
+        for (int i = 0; i < 4; i++) {
+            Box(16 + i * 3, 56 + i * 2, 33 - i * 6, 2, ink);
+        }
+        break;
+    case 15:
+        Box(22, 14, 21, 43, ink);
+        Box(24, 14, 17, 39, 0x327ea8);
+        Box(27, 14, 11, 39, 0x55dffb);
+        for (int j = 0; j < 6; j++) {
+            Box(24, 16 + j * 6, 17, 1, 0x213a5a);
+        }
+        Box(20, 53, 25, 4, bronze);
+        break;
+    case 46:
+        Oval(32, 46, 11, 13, 0xff9f40);
+        Oval(32, 45, 8, 11, 0xffd967);
+        Oval(32, 45, 5, 9, 0xfffbe0);
+        Box(30, 29, 5, 7, bronze);
+        Box(20, 34, 25, 4, bronze);
+        Box(20, 55, 25, 3, bronze);
+        Diamond(32, 59, 5, 4, highlight);
+        break;
+    }
+}
+
+static void Room(int field)
+{
+    u32 wall, trim, stone;
+    switch (field) {
+    case 12:
+        wall = 0x201944;
+        stone = 0x624f9b;
+        trim = 0xe7b279;
+        break;
+    case 13:
+        wall = 0x143036;
+        stone = 0xc58a42;
+        trim = 0xffde80;
+        break;
+    case 14:
+        wall = 0x381726;
+        stone = 0xc6432f;
+        trim = 0xffbd66;
+        break;
+    case 15:
+        wall = 0x152334;
+        stone = 0x566e89;
+        trim = 0x71dcff;
+        break;
+    default:
+        wall = 0x656587;
+        stone = 0xfff1de;
+        trim = 0xf4c66b;
+        break;
+    }
+    Gradient(wall, Mix(wall, stone, 1, 3), SKY);
+    for (int x = 0; x < WIDTH; x += 128) {
+        BOOL center = x % 768 == 0;
+        switch (field) {
+        case 12:
+            Observatory(x, center);
+            break;
+        case 13:
+            SunGallery(x, center);
+            break;
+        case 14:
+            LanternHall(x, center);
+            break;
+        case 15:
+            SteelBay(x, center);
+            break;
+        case 46:
+            GrandHall(x, center);
+            break;
+        }
+    }
+    for (int x = 64; x < WIDTH; x += 128) {
+        Column(x, wall, stone, trim);
+        if (field == 15) {
+            Box(x - 12, 12, 25, 88, 0x1f2c3c);
+            for (int side = -1; side <= 1; side += 2) {
+                for (int i = 0; i < 17; i++) {
+                    int p = x + side * (i + 7);
+                    Box(p, 81 + i, 1, 21, 0x232e40);
+                    Box(p, 83 + i, 1, 10, 0x637186);
+                    Box(p, 83 + i, 1, 2, 0x95a3af);
+                }
+                for (int i = 18; i <= 90; i += 17) {
+                    Box(x + side * 9 - 1, i, 3, 3, 0x8192a3);
+                }
+            }
+            Box(x - 4, 19, 9, 63, 0x102136);
+            Box(x - 2, 21, 5, 59, trim);
+        } else if (field == 46) {
+            for (int i = -11; i <= 11; i++) {
+                Box(x + i, 36 + abs(i), 1, 58 - abs(i), x / 128 % 2 ? 0xb33049 : 0x35569f);
+                Box(x + i, 36 + abs(i), 1, 2, trim);
+            }
+            Diamond(x, 66, 7, 13, trim);
+            Diamond(x, 66, 4, 8, stone);
+        }
+    }
+    Box(0, 0, WIDTH, 3, wall);
+    Box(0, 3, WIDTH, 1, trim);
+    Box(0, 113, WIDTH, 8, wall);
+    Box(0, 114, WIDTH, 2, trim);
+    tile = 0;
+    RoomFixture(field);
+}
+
 int ArenaScenery_Load(int field)
 {
     static int loaded;
@@ -563,7 +991,7 @@ int ArenaScenery_Load(int field)
         return loaded;
     }
     if ((field < 2 || field > 7) && field != 9 && field != 10
-        && field != 16 && field != 19 && field != 37) {
+        && (field < 12 || field > 16) && field != 19 && field != 37 && field != 46) {
         return 0;
     }
     pixels = calloc(WIDTH * (SKY + TILE), 4);
@@ -594,6 +1022,13 @@ int ArenaScenery_Load(int field)
         break;
     case 10:
         Beach();
+        break;
+    case 12:
+    case 13:
+    case 14:
+    case 15:
+    case 46:
+        Room(field);
         break;
     case 19:
         Snowfield();
