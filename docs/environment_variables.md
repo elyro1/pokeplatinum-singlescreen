@@ -109,7 +109,9 @@ frame), so set them before launching the game.
 | Variable | Value | Effect |
 | --- | --- | --- |
 | `PLATINUM_BWBATTLE_WEATHER` | overworld weather ID | Uses that weather instead of the map's when choosing the BW2 battle weather |
+| `PLATINUM_BWBATTLE_BG` | `background[:terrain]` | Overrides the BW2 battle background (0–20) and optionally its terrain (0–19) |
 | `PLATINUM_BWBATTLE_BG_CYCLE` | directory | Steps through every BW2 battle background and terrain and saves a screenshot of each to `<dir>/bgNN_tNN.ppm` |
+| `PLATINUM_BWBATTLE_BG_GALLERY` | directory | Captures each BW2 battle background with a matching platform after the opening sequence |
 | `PLATINUM_BWBATTLE_MOVE_CYCLE` | list such as `38,90,200-202` | Plays those moves' effects one after another once the battle waits for a command, and logs any that doesn't end. Numbers may be hex; from `0x231` on they are BW2's other effects. Always pass a short list: all moves take over 10 minutes |
 
 ### Performance and loading

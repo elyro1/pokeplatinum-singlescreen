@@ -85,7 +85,7 @@ Out of the box: one screen, 60 FPS, Smooth battle pacing, Fast text, Fast HP/EXP
 
 With **BW2 battle visuals** and **HD battle arenas** enabled, **Graphics → Arena resolution** controls the scenery independently of the sprites and HUD. Pixel 360p is the default (640×360 at 16:9). Choose 270p for coarser pixels, 540p for finer pixels, or **Full detail** for the original HD grass and textures. Turn off **HD battle arenas** for the original BW2 scenery.
 
-In the pixel presets, outdoor clouds have stepped edges and the bright horizon takes on a blue tint. Open water uses broad bands of color, short moving highlights and concentric ripples. The water updates eight times a second. **Arena reflections** still controls the reflections of Pokémon and trainers.
+In the pixel presets, outdoor clouds have stepped edges and the bright horizon takes on a blue tint. Both meadows use layered hills, wildflowers and sunlit clearings. Beach and desert battles use sand platforms for dry terrain with HD arenas enabled. Open water uses broad bands of color, short moving highlights and concentric ripples. The water updates eight times a second. **Arena reflections** still controls the reflections of Pokémon and trainers.
 
 The pixel presets use the current aspect ratio and never exceed the internal 3D resolution. With multisample antialiasing active, the arena keeps the simplified grass and textures at full internal resolution. The setting is stored as `ArenaHeight` under `[Graphics]` in `sim_config_prj.ini` (0 for full detail).
 

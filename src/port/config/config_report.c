@@ -15,7 +15,9 @@ extern char **environ;
 // test_config_check.py keeps this list, the getenv calls and the docs in step
 static const char *const sEnvironmentVariables[] = {
     "PLATINUM_AUTOPILOT",
+    "PLATINUM_BWBATTLE_BG",
     "PLATINUM_BWBATTLE_BG_CYCLE",
+    "PLATINUM_BWBATTLE_BG_GALLERY",
     "PLATINUM_BWBATTLE_MOVE_CYCLE",
     "PLATINUM_BWBATTLE_WEATHER",
     "PLATINUM_CACHE_MB",

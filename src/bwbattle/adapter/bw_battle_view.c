@@ -283,6 +283,17 @@ static const u8 sBw2WeatherOfOverworldWeather[] = {
     [OVERWORLD_WEATHER_DEEP_FOG] = 12,
 };
 
+// The generic grass, dirt and rock entries clash with the desert and beach.
+// Select their sand stage from the same table, keeping water and special stages.
+static u8 BwAdapter_ArenaTerrain(u8 background, u8 terrain)
+{
+    if ((background == 9 || background == 10) && (terrain == 0 || terrain == 1 || terrain == 4)
+        && SIM_Config_prj_GetConfig()->hdBattleArenas) {
+        return sBw2TerrainOfTerrain[TERRAIN_SAND];
+    }
+    return terrain;
+}
+
 static void BwAdapter_GetArena(BattleSystem *battleSys, BwBattleSetup *setup)
 {
     enum BattleBackground background = BattleSystem_GetBackground(battleSys);
@@ -310,6 +321,7 @@ static void BwAdapter_GetArena(BattleSystem *battleSys, BwBattleSetup *setup)
             setup->terrain = bwTerrain;
         }
     }
+    setup->terrain = BwAdapter_ArenaTerrain(setup->bgType, setup->terrain);
 }
 
 // Platinum's battle background (BG 3) is BW2's stage and field here: it would show wherever the 3D scene is clear,
@@ -1771,27 +1783,44 @@ void BwAdapter_BattleDelete(BattleSystem *battleSys)
 
 void SIM_Autopilot_RequestShot(const char *path);
 
+// PLATINUM_BWBATTLE_BG_GALLERY=<directory> waits for the opening sequence,
+// then photographs each background with a representative platform.
 static void BwAdapter_DebugCycleArena(void)
 {
+    static const u8 galleryTerrain[BW_BG_TYPES] = {
+        [2] = 4, [3] = 4, // Towns
+        [4] = 4, [5] = 4, // Caves
+        [7] = 4, [8] = 6, // Mountain, open sea
+    };
+    static BOOL gallery;
+    static int delay;
     static int sFrame = -1;
     static const char *sDir;
     static char sPath[256];
     int step;
 
     if (sFrame < 0) {
-        sDir = getenv("PLATINUM_BWBATTLE_BG_CYCLE");
+        sDir = getenv("PLATINUM_BWBATTLE_BG_GALLERY");
+        gallery = sDir != NULL;
+        if (!gallery) {
+            sDir = getenv("PLATINUM_BWBATTLE_BG_CYCLE");
+        }
         sFrame = 0;
     }
     if (sDir == NULL) {
         return;
     }
 
+    if (gallery && (sFrame >= BW_BG_TYPES * BW_BG_CYCLE_FRAMES || delay++ < 420)) {
+        return;
+    }
     step = sFrame / BW_BG_CYCLE_FRAMES;
     if (sFrame % BW_BG_CYCLE_FRAMES == BW_BG_CYCLE_FRAMES - 1) {
         SIM_Autopilot_RequestShot(sPath);
     } else if (sFrame % BW_BG_CYCLE_FRAMES == 0 && step < BW_BG_TYPES + BW_TERRAINS - 1) {
         sSetup.bgType = step < BW_BG_TYPES ? step : 0;
-        sSetup.terrain = step < BW_BG_TYPES ? 0 : step - BW_BG_TYPES + 1;
+        u8 terrain = step < BW_BG_TYPES ? 0 : step - BW_BG_TYPES + 1;
+        sSetup.terrain = BwAdapter_ArenaTerrain(sSetup.bgType, gallery ? galleryTerrain[step] : terrain);
         snprintf(sPath, sizeof(sPath), "%s/bg%02u_t%02u.ppm", sDir, sSetup.bgType, sSetup.terrain);
         BwBattleView_Delete();
         BwBattleView_Create(&sSetup);

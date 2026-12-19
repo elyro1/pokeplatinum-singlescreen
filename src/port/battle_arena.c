@@ -83,6 +83,7 @@ enum ArenaRole {
     ARENA_ROLE_SKY,
     ARENA_ROLE_SMOOTH,  // Only smoothed: a skyline, a haze
     ARENA_ROLE_PLATFORM,
+    ARENA_ROLE_BORDER, // The dark silhouette underneath the stage, including its tufts
     ARENA_ROLE_LEAVES,  // A platform's own tufts, which the grass around it replaces
 };
 
@@ -191,6 +192,7 @@ static struct {
     u8 roles[3][ARENA_MAX_MATERIALS];
     const NNSG3dResMdl *groundOf;
     BOOL ring; // Grass stands around the platforms
+    BOOL sand; // Beach and desert platforms have a sand lip instead of turf
     BOOL mirror; // The ground mirrors the sprites this frame
     BOOL afloat; // The platforms are open water's, and not drawn
     // The ground material as the model last set it, for the grass, which is drawn in its texture and light
@@ -290,6 +292,9 @@ static BOOL Arena_NameHas(const NNSG3dResName *name, const char *part)
 static u8 Arena_RoleOfTexture(const NNSG3dResName *name, BOOL platform)
 {
     if (platform) {
+        if (Arena_NameHas(name, "batt_bk")) {
+            return ARENA_ROLE_BORDER;
+        }
         return Arena_NameHas(name, "leaf") ? ARENA_ROLE_LEAVES : ARENA_ROLE_PLATFORM;
     }
     if (Arena_NameHas(name, "field")) {
@@ -353,11 +358,12 @@ static void Arena_StageShape(NNSG3dRS *state)
     const u8 *roles = sArena.roles[state->pRenderObj == sArena.stageModels[1] ? 2 : 1];
     u8 role = state->currentMat < ARENA_MAX_MATERIALS ? roles[state->currentMat] : ARENA_ROLE_PLATFORM;
 
-    if ((role == ARENA_ROLE_LEAVES && sArena.ring) || sArena.afloat) {
+    if (sArena.afloat || (sArena.sand && role == ARENA_ROLE_BORDER)
+        || (role == ARENA_ROLE_LEAVES && (sArena.ring || sArena.sand))) {
         state->flag |= NNS_G3D_RSFLAG_SKIP;
         return;
     }
-    Arena_SetEffect(sArena.stage != NULL ? ARENA_EFFECT_PLATFORM : ARENA_EFFECT_PLAIN, 0);
+    Arena_SetEffect(sArena.stage != NULL ? ARENA_EFFECT_PLATFORM : ARENA_EFFECT_PLAIN, sArena.sand ? 1 : 0);
 }
 
 // A model that has a callback of its own keeps it and is drawn as BW2 does
@@ -739,7 +745,11 @@ bool BwArena_BeginFrame(const BwArenaFrame *frame)
     sArena.active = TRUE;
     sArena.fieldModel = NULL;
     sArena.field = frame->fieldModel != NULL ? Arena_FindField(frame->fieldId, pixelScenery) : NULL;
-    sArena.stage = Arena_FindStage(frame->stageId);
+    // Stage 6 is the alternate meadow's grass. Give it the same clearing
+    // and grass ring as stage 5 without changing the model.
+    BOOL alternateGrass = pixelScenery && frame->fieldId == 1 && frame->stageId == 6;
+    sArena.stage = Arena_FindStage(alternateGrass ? 5 : frame->stageId);
+    sArena.sand = (frame->fieldId == 9 || frame->fieldId == 10) && frame->stageId == 1;
 
     if (sArena.startNs == 0) {
         sArena.startNs = SIM_VisualClockNs();
@@ -800,7 +810,8 @@ bool BwArena_BeginFrame(const BwArenaFrame *frame)
         arena.ground[1] = sArena.field->size;
         arena.ground[2] = sArena.field->strength;
         arena.ground[3] = ARENA_GROUND_RADIUS;
-        arena.sky[0] = sArena.field->sky;
+        arena.sky[0] = pixelScenery && sArena.field->grass == ARENA_GRASS_LUSH
+            ? SIM_ARENA_SKY_MEADOW : sArena.field->sky;
         arena.sky[1] = sArena.field->cover;
         arena.sky[2] = sArena.field->cloudBase;
         arena.sky[3] = pixelScenery;
