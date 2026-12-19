@@ -27,6 +27,7 @@
 #include <simulator/sim.h>
 
 #include "bwbattle/bwbattle.h"
+#include "port/arena_target.h"
 #include "port/visuals/field_visuals.h"
 #include "port/config/sim_config_prj.h"
 
@@ -203,6 +204,7 @@ static struct {
     int tuftCount;
     const ArenaField *tuftsField;
     BOOL tuftsRing;
+    BOOL pixelGrass;
     float tuftsPlatforms[2][4];
     u32 rowsAge;
 } sArena;
@@ -417,8 +419,8 @@ static void Arena_AddTuft(u32 *random, float x, float z, float width, float heig
     tuft = &sArena.tufts[sArena.tuftCount++];
     tuft->x = x;
     tuft->z = z;
-    tuft->width = width;
-    tuft->height = height;
+    tuft->width = width * (sArena.pixelGrass ? 1.65f : 1);
+    tuft->height = height * (sArena.pixelGrass ? 0.72f : 1);
     tuft->turn = (Arena_Random(random) - 0.5f) * 0.9f;
     tuft->seed = (s8)((int)(Arena_Random(random) * 64) - 32);
     tuft->row = 0;
@@ -440,7 +442,7 @@ static BOOL Arena_OnPlatform(float x, float z, float margin)
 
 // Lays the grass out: rings of tall tufts around the platforms, and tufts across the field that thin out away from
 // them. The same field and platforms always give the same grass
-static void Arena_PlantGrass(BOOL ring)
+static void Arena_PlantGrass(BOOL ring, BOOL pixelGrass)
 {
     const ArenaField *field = sArena.field;
     u32 random = 0x9e3779b9u;
@@ -448,6 +450,7 @@ static void Arena_PlantGrass(BOOL ring)
     sArena.tuftCount = 0;
     sArena.tuftsField = field;
     sArena.tuftsRing = ring;
+    sArena.pixelGrass = pixelGrass;
     memcpy(sArena.tuftsPlatforms, sArena.platforms, sizeof(sArena.tuftsPlatforms));
     sArena.rowsAge = 0;
     if (field == NULL || field->grass == ARENA_GRASS_NONE) {
@@ -471,8 +474,12 @@ static void Arena_PlantGrass(BOOL ring)
             continue;
         }
         for (int row = 0; row < (int)NELEMS(sRows); row++) {
+            // Leave gaps between broad clumps so the platform stays legible.
+            if (pixelGrass && row % 2 != 0) {
+                continue;
+            }
             float around = 2 * 3.14159265f * radius * sRows[row][0];
-            int count = (int)(around / sRows[row][2]);
+            int count = (int)(around / (sRows[row][2] * (pixelGrass ? 1.8f : 1)));
 
             for (int n = 0; n < count; n++) {
                 float angle = (n + Arena_Random(&random)) * 2 * 3.14159265f / count;
@@ -489,6 +496,9 @@ static void Arena_PlantGrass(BOOL ring)
     float cell = field->grass == ARENA_GRASS_LUSH ? 1.3f : 2.4f;
     float most = field->grass == ARENA_GRASS_LUSH ? 1.00f : 0.70f;
 
+    if (pixelGrass) {
+        cell *= 1.5f;
+    }
     for (float z = -64; z < 26; z += cell) {
         for (float x = -56; x < 56; x += cell) {
             float px = x + Arena_Random(&random) * cell, pz = z + Arena_Random(&random) * cell;
@@ -504,7 +514,7 @@ static void Arena_PlantGrass(BOOL ring)
             size = size * 0.6f + thick * 0.4f;
             Arena_AddTuft(&random, px, pz, 0.9f + 0.6f * size, 0.36f + 0.55f * size);
             // A thick patch's tufts grow in clumps
-            for (int n = thick > 0.6f ? 2 : 0; n > 0; n--) {
+            for (int n = thick > 0.6f ? (pixelGrass ? 1 : 2) : 0; n > 0; n--) {
                 float angle = Arena_Random(&random) * 2 * 3.14159265f;
                 float reach = (0.3f + 0.4f * Arena_Random(&random)) * cell;
                 float qx = px + cosf(angle) * reach, qz = pz + sinf(angle) * reach;
@@ -793,6 +803,14 @@ bool BwArena_BeginFrame(const BwArenaFrame *frame)
         arena.platform[2] = sArena.stage->strength;
         arena.platform[3] = sArena.ring ? ARENA_PATCH_EDGE : 0;
     }
+    int height = SIM_Config_prj_GetConfig()->arenaHeight;
+    BOOL pixelGrass = height > 0;
+    if (pixelGrass) {
+        // Keep the palette and cloud shadows, quiet the fine painted highlights.
+        arena.ground[2] *= 0.45f;
+        arena.platform[2] *= 0.45f;
+        arena.grass[3] = 0.55f;
+    }
     FieldVisuals_WorldFromClip(NNS_G3dGlbGetCameraMtx(), projection, matrix, offset, camera);
     if (shadows) {
         arena.shadowCount = Arena_LayShadows(frame, camera, arena.shadows);
@@ -800,11 +818,12 @@ bool BwArena_BeginFrame(const BwArenaFrame *frame)
     NNS_G3dGeFlushBuffer();
     SIM_SetFieldWorld(matrix, offset, camera, sArena.time);
     SIM_SetArena(&arena);
+    ArenaTarget_Begin(height);
 
     // The grass belongs to a field and where its platforms stand and show
-    if (sArena.tuftsField != sArena.field || sArena.tuftsRing != sArena.ring
+    if (sArena.pixelGrass != pixelGrass || sArena.tuftsField != sArena.field || sArena.tuftsRing != sArena.ring
         || memcmp(sArena.tuftsPlatforms, sArena.platforms, sizeof(sArena.platforms)) != 0) {
-        Arena_PlantGrass(sArena.ring);
+        Arena_PlantGrass(sArena.ring, pixelGrass);
     }
     return shadows;
 }
@@ -877,4 +896,5 @@ void BwArena_EndFrame(void)
     if (sArena.field != NULL && sArena.field->grass != ARENA_GRASS_NONE && sArena.groundSeen) {
         Arena_DrawGrass();
     }
+    ArenaTarget_End();
 }

@@ -177,6 +177,16 @@ void GraphicsContents()
     ConfigCheckBox("HD battle arenas", &myConfig->hdBattleArenas, configChanged);
     if (ImGui::IsItemHovered())
         ImGui::SetTooltip("Detailed ground, clouds, swaying grass and soft shadows in battles shown with BW2 battle visuals.");
+    ImGui::BeginDisabled(!myConfig->hdBattleArenas);
+    SettingsRow("Arena resolution", "Only the environment changes. Sprites and menus keep their usual resolution.");
+    static const int heights[] = { 270, 360, 540, 0 };
+    int preset = 0;
+    while (preset < 3 && heights[preset] != myConfig->arenaHeight) preset++;
+    if (ImGui::Combo("##ArenaResolution", &preset, "Pixel 270p\0Pixel 360p\0Pixel 540p\0Full detail\0")) {
+        myConfig->arenaHeight = heights[preset];
+        configChanged = true;
+    }
+    ImGui::EndDisabled();
     ConfigCheckBox("Arena reflections", &myConfig->arenaReflections, configChanged);
     if (ImGui::IsItemHovered())
         ImGui::SetTooltip("Water and polished floors of HD battle arenas mirror the Pok\xc3\xa9mon and trainers standing on them.");

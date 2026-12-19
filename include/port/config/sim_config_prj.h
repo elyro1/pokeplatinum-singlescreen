@@ -79,6 +79,7 @@ typedef struct {
     BOOL nightLighting;
     BOOL nightGlows;
     BOOL emissiveBloom;
+    int arenaHeight; // 0 uses the full internal resolution
     BOOL hdBattleArenas; // BW2's battle arenas drawn for a large screen (port/battle_arena.c); needs bw2BattleVisuals
     BOOL arenaReflections; // An HD arena's water and polished floors mirror the sprites (BwArena_BeginMirror)
     BOOL battleSpriteLighting; // The sprites of a BW2 battle take the arena's light (BwArena_SpriteColor)

@@ -83,6 +83,9 @@ Out of the box: one screen, 60 FPS, Smooth battle pacing, Fast text, Fast HP/EXP
 | **Multiplayer** | Host/connect settings, player info |
 | **Developer** | 30/60 FPS, screen layout and swap, frame/GPU timings, lighting previews, assertions, build info, ImGui demo |
 
+With **BW2 battle visuals** and **HD battle arenas** enabled, **Graphics → Arena resolution** controls the scenery independently of the sprites and HUD. Pixel 360p is the default (640×360 at 16:9). Choose 270p for coarser pixels, 540p for finer pixels, or **Full detail** for the original HD grass and textures. Turn off **HD battle arenas** for the original BW2 scenery.
+
+The pixel presets use the current aspect ratio and never exceed the internal 3D resolution. With multisample antialiasing active, the arena keeps the simplified grass and textures at full internal resolution. The setting is stored as `ArenaHeight` under `[Graphics]` in `sim_config_prj.ini` (0 for full detail).
 
 <details>
 <summary>Speed & text options</summary>
