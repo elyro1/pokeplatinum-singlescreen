@@ -339,9 +339,9 @@ static void Arena_FieldShape(NNSG3dRS *state)
     if (role == ARENA_ROLE_BY_NAME) {
         role = state->currentMat < ARENA_MAX_MATERIALS ? sArena.roles[0][state->currentMat] : ARENA_ROLE_NONE;
     }
-    // The panorama replaces the town skyline and the ice cave's haze.
+    // The panoramas replace the town skyline, snow streaks and ice cave haze.
     if (((sArena.scene == 2 || sArena.scene == 3) && role == ARENA_ROLE_SMOOTH)
-        || (sArena.scene == 37 && shape == 2)) {
+        || (sArena.scene == 19 && shape == 1) || (sArena.scene == 37 && shape == 2)) {
         state->flag |= NNS_G3D_RSFLAG_SKIP;
         return;
     }
@@ -485,12 +485,44 @@ static void Arena_PlaceProps(void)
     BOOL forest = sArena.scene == 6;
     BOOL town = sArena.scene == 2 || sArena.scene == 3;
     BOOL rocks = sArena.scene == 7 || sArena.scene == 16;
+    // Split atlases use 0..7 for the perimeter, 8..15 for small details.
+    // Keep palms and shells on the dry side of the animated high tide line.
+    static const struct {
+        int count;
+        float minSize, sizeRange;
+        float density;
+    } split[] = {
+        [9] = { 19, 3, 3.5f, 0.29f }, // Cacti, sandstone
+        [10] = { 11, 6, 1.5f, 0.25f }, // Palms, shells
+        [19] = { 34, 3, 5, 0.24f }, // Firs, snowbanks
+    };
+    BOOL beach = sArena.scene == 10;
+    BOOL splitTiles = sArena.scene < (int)NELEMS(split) && split[sArena.scene].count > 0;
     int count = town ? 20 : forest ? 38 : 28;
+    float density = rocks ? 0.46f : 0.25f;
+    if (splitTiles) {
+        count = split[sArena.scene].count;
+        density = split[sArena.scene].density;
+    }
     for (int i = 0; i < count; i++) {
-        float angle = (i + (town ? 0 : Arena_Random(&random) * 0.6f)) * 6.2831853f / count;
+        float offset = town ? 0 : Arena_Random(&random) * 0.6f;
+        if (beach) {
+            offset -= 0.40f;
+        } else if (sArena.scene == 9) {
+            offset -= 0.50f;
+        }
+        float angle = (i + offset) * 6.2831853f / count;
         float radius = town ? 42 : 46 + Arena_Random(&random) * 9;
-        float size = town ? 6 : (forest ? 11 : 2) + Arena_Random(&random) * (forest ? 5 : 3.5f);
-        int tile = (int)(Arena_Random(&random) * 16);
+        float size = 6;
+        if (splitTiles) {
+            size = split[sArena.scene].minSize + Arena_Random(&random) * split[sArena.scene].sizeRange;
+            if (beach) {
+                radius = 32 + Arena_Random(&random) * 4;
+            }
+        } else if (!town) {
+            size = (forest ? 11 : 2) + Arena_Random(&random) * (forest ? 5 : 3.5f);
+        }
+        int tile = (int)(Arena_Random(&random) * (splitTiles ? 8 : 16));
         sArena.props[sArena.propCount++] = (ArenaTuft){
             cosf(angle) * radius, sinf(angle) * radius, size, size * (rocks ? 0.78f : 1), 0, tile, 0, TRUE
         };
@@ -505,8 +537,14 @@ static void Arena_PlaceProps(void)
             float size = 0.65f + Arena_Random(&random) * 1.6f;
             int tile = (int)(Arena_Random(&random) * 16);
             float d = sqrtf(px * px + pz * pz);
-            if (d > 44 || Arena_Random(&random) > (rocks ? 0.46f : 0.25f) || Arena_OnPlatform(px, pz, 1.2f)) {
+            if (d > (beach ? 37 : 44) || Arena_Random(&random) > density || Arena_OnPlatform(px, pz, 1.2f)) {
                 continue;
+            }
+            if (splitTiles) {
+                tile = 8 + tile % 8;
+                if (beach) {
+                    size *= 0.68f;
+                }
             }
             if (d < 26) {
                 size *= 0.60f;

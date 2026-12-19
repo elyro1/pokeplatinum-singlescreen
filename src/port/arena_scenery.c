@@ -339,13 +339,231 @@ static void Mountain(BOOL plain)
     }
 }
 
+// The first eight cutouts stand at the edge of the arena. The other eight
+// are short enough to scatter on the field between the platforms.
+static void CactusStem(int x, int y, int h, int r)
+{
+    Oval(x, y + h, r, r, 0x29615d);
+    Box(x - r, y, 2 * r + 1, h, 0x29615d);
+    Box(x - r + 1, y + 1, r + 1, h, 0x469566);
+    Box(x - r + 1, y + 2, 1, h, 0xaac66a);
+    for (int j = 3; j < h; j += 5) {
+        Dot(x, y + j, 0xf6d889);
+    }
+}
+
+static void Desert(void)
+{
+    Gradient(0xffb378, 0xffd48d, 25);
+    for (int y = 25; y < SKY; y++) {
+        Box(0, y, WIDTH, 1, Mix(0xffd48d, 0x518fd0, y - 25, 26));
+    }
+    Oval(1200, 29, 14, 14, 0xffdd8d);
+    Oval(1200, 29, 11, 11, 0xfff6bf);
+    for (int i = 0; i < 76; i++) {
+        int x = RandomBelow(WIDTH), y = 16 + RandomBelow(56);
+        Box(x, y, 20 + RandomBelow(45), 1, 0xffdfae);
+        Box(x + 8, y + 1, 11 + RandomBelow(13), 2, 0xffdfae);
+    }
+    // Sunlit and sheltered slopes meet along a curved crest.
+    for (int layer = 0; layer < 3; layer++) {
+        u32 sand = Mix(0xffce8a, 0xf6ac5a, layer, 2);
+        u32 shadow = Mix(0xdb8570, 0xc36643, layer, 2);
+        for (int x = 0; x < WIDTH; x += 75 + RandomBelow(40)) {
+            int h = 20 - layer * 7 + RandomBelow(10);
+            for (int y = 0; y < h; y++) {
+                float t = (h - y) / (float)h;
+                int crest = x + (int)(32 * t * (1 - 2 * t));
+                int left = x - (int)(135 * t);
+                Box(left, y, crest - left, 1, sand);
+                Box(crest, y, x + (int)(68 * t) - crest + 1, 1, shadow);
+                Box(left, y, 6, 1, 0xffde93);
+            }
+        }
+    }
+    Box(0, 0, WIDTH, 2, 0xf4af62);
+    for (tile = 0; tile < 8; tile++) {
+        int h = 38 + RandomBelow(14);
+        Oval(32, 4, 24, 3, 0xc67746);
+        for (int side = -1; side <= 1; side += 2) {
+            int y = 16 + RandomBelow(10);
+            int x = 31 + side * (11 + RandomBelow(5));
+            Box(side < 0 ? x : 31, y, abs(x - 31), 6, 0x29615d);
+            Box(side < 0 ? x : 31, y + 4, abs(x - 31), 2, 0x64a25e);
+            CactusStem(x, y, 8 + RandomBelow(9), 3);
+        }
+        CactusStem(31, 5, h, 5);
+        if (tile % 3) {
+            Oval(29, h + 11, 5, 3, 0xe94b50);
+            Box(27, h + 12, 4, 2, 0xffca64);
+        }
+        Rock(41, 5, 9, 10, TRUE);
+        Rock(21, 4, 6, 6, TRUE);
+    }
+    for (tile = 8; tile < 16; tile++) {
+        Oval(32, 4, 27, 4, 0xd98949);
+        Rock(25, 6, 16, 10 + RandomBelow(13), TRUE);
+        Rock(46, 5, 9, 9, TRUE);
+        if (tile % 2) {
+            CactusStem(39, 7, 22, 6);
+            CactusStem(48, 7, 13, 4);
+            Oval(40, 35, 5, 3, 0xf45258);
+        }
+    }
+}
+
+static void Palm(int x, int y, int h, int lean)
+{
+    for (int j = 0; j < h; j++) {
+        int p = x + lean * j * j / (h * h);
+        Box(p - 2, y + j, 5, 1, 0x925044);
+        Box(p - 2, y + j, 3, 1, j % 5 == 0 ? 0xb46a3c : 0xe7a352);
+    }
+    x += lean;
+    y += h;
+    for (int side = -1; side <= 1; side += 2) {
+        for (int k = 0; k < 3; k++) {
+            int length = 23 - k * 5 + RandomBelow(4);
+            for (int i = 0; i < length; i++) {
+                float t = i / (float)length;
+                int p = x + side * i;
+                int top = y + (int)(t * (26 + k * 12 - 43 * t));
+                int w = 2 + (int)(18 * t * (1 - t));
+                if (i % 5 == 0) {
+                    w /= 2;
+                }
+                Box(p, top - w, 1, w + 1, k == 0 ? 0x146553 : 0x239052);
+                Box(p, top - 1, 1, 2, k == 0 ? 0x55ad50 : 0x9aca4a);
+            }
+        }
+        Oval(x + side * 3, y - 2, 3, 3, 0x7f5230);
+    }
+}
+
+static void Beach(void)
+{
+    Gradient(0xbaeff8, 0x348acf, 46);
+    for (int x = 0; x < WIDTH; x += 48 + RandomBelow(70)) {
+        int y = 22 + RandomBelow(32);
+        Box(x, y, 43, 3, 0xd3f4fd);
+        Oval(x + 14, y + 4, 10, 4, 0xfffaf0);
+        Oval(x + 25, y + 5, 8, 8, 0xfffaf0);
+        Box(x + 4, y + 2, 33, 3, 0xfffaf0);
+    }
+    for (int x = 0; x < WIDTH; x += 134 + RandomBelow(144)) {
+        for (int i = 0; i < 9; i++) {
+            int p = x + RandomBelow(68);
+            int h = 3 + RandomBelow(11);
+            Oval(p, 11, 17, h, 0x408893);
+            Oval(p - 3, 13, 12, h - 2, 0x63ae83);
+        }
+        Box(x - 12, 11, 90, 2, 0xffdb94);
+    }
+    for (int y = 0; y < 12; y++) {
+        Box(0, y, WIDTH, 1, Mix(0x20bfc9, 0x2977b9, y, 11));
+        for (int i = 0; i < 32; i++) {
+            Box(RandomBelow(WIDTH), y, 3 + RandomBelow(12), 1, 0x9ce8ec);
+        }
+    }
+    for (tile = 0; tile < 8; tile++) {
+        int lean = tile % 2 ? 10 : -10;
+        Oval(32, 3, 26, 3, 0xda9a59);
+        Palm(32 - lean, 4, 30 + RandomBelow(9), lean);
+        for (int k = 0; k < 7; k++) {
+            Oval(32 - lean - 9 + RandomBelow(20), 6, 5, 2 + RandomBelow(5), k % 2 ? 0x419459 : 0x91bc4b);
+        }
+    }
+    for (tile = 8; tile < 16; tile++) {
+        Oval(32, 10, 29, 8, 0xe0a766);
+        if (tile % 3 == 0) {
+            // Five arms, with a bright ridge down each one.
+            for (int k = 0; k < 5; k++) {
+                float a = k * 1.256637f + 0.18f * tile;
+                for (int j = 0; j < 27; j++) {
+                    int x = 32 + (int)(sinf(a) * j);
+                    int y = 19 + (int)(cosf(a) * j * 0.58f);
+                    Oval(x, y, 8 - j / 4, 5 - j / 6, 0xdc583c);
+                    Dot(x, y + 3, 0xffbf6a);
+                }
+            }
+        } else {
+            Oval(30, 18, 22, 13, 0xde8868);
+            for (int k = -2; k <= 2; k++) {
+                Oval(30 + k * 8, 19 - k * k, 6, 14 - k * k, 0xfff0ce);
+                Box(30 + k * 8, 10, 3, 15 - k * k, 0xffbd9c);
+            }
+        }
+    }
+}
+
+static void Fir(int x, int y, int h, u32 shade, u32 snow)
+{
+    Box(x - 2, y, 5, h / 3, shade);
+    for (int k = 0; k < 4; k++) {
+        int top = y + h * (11 + k * 3) / 20;
+        int depth = h * (9 - k) / 20;
+        // A scalloped lower edge lets the snow hang over the tips.
+        int radius = depth * 2 / 3;
+        for (int i = -radius; i <= radius; i++) {
+            int tip = top - abs(i) * 3 / 2;
+            int base = top - depth + (radius - abs(i)) / 3;
+            int sag = (abs(i + k) % 4) * depth / 25;
+            int cap = base + depth / 4 - sag;
+            u32 leaf = i < 0 ? Mix(shade, 0x4cb4b7, 1, 3) : shade;
+            Box(x + i, base - sag, 1, tip - base + sag + 1, leaf);
+            if (tip >= cap) {
+                Box(x + i, cap, 1, tip - cap + 1, i <= 0 ? snow : Mix(snow, shade, 1, 4));
+            }
+        }
+    }
+}
+
+static void Snowfield(void)
+{
+    Gradient(0xfde5df, 0x779add, 46);
+    for (int x = 0; x < WIDTH; x += 33 + RandomBelow(62)) {
+        int h = 20 + RandomBelow(20);
+        for (int j = 0; j < h; j++) {
+            int w = j * 3 / 2;
+            Box(x - w, h - j, w, 1, 0xfdf3fc);
+            Box(x, h - j, w + 1, 1, 0x9cb6df);
+            Box(x + j / 2, h - j, j / 2, 1, 0xc4d8ed);
+        }
+    }
+    for (int x = 0; x < WIDTH; x += 5 + RandomBelow(7)) {
+        Fir(x, 0, 9 + RandomBelow(18), 0x6485ad, 0xc2dcf3);
+    }
+    for (int x = 0; x < WIDTH; x += 20) {
+        Oval(x, 0, 30, 2 + RandomBelow(5), 0xd9ecfa);
+    }
+    for (tile = 0; tile < 8; tile++) {
+        Oval(32, 4, 28, 4, 0x95b5de);
+        Fir(32, 5, 45 + RandomBelow(13), 0x295074, 0xf3fbff);
+        if (tile % 3 != 1) {
+            Fir(tile % 2 ? 49 : 14, 4, 24 + tile * 2, 0x356584, 0xd4eafa);
+        }
+        Oval(30, 5, 15, 3, 0xeaf7ff);
+    }
+    for (tile = 8; tile < 16; tile++) {
+        Oval(32, 5, 30, 5, 0x94b2dc);
+        for (int k = 0; k < 3; k++) {
+            int h = 7 + RandomBelow(18);
+            int x = 13 + k * 16;
+            Oval(x, 6, 13, h, 0x607a9c);
+            Oval(x - 1, 10 + h / 2, 13, h / 2 + 1, 0xc9dff5);
+            Oval(x - 4, 11 + h / 2, 10, h / 2, 0xfafdff);
+        }
+    }
+}
+
 int ArenaScenery_Load(int field)
 {
     static int loaded;
     if (field == loaded) {
         return loaded;
     }
-    if ((field < 2 || field > 7) && field != 16 && field != 37) {
+    if ((field < 2 || field > 7) && field != 9 && field != 10
+        && field != 16 && field != 19 && field != 37) {
         return 0;
     }
     pixels = calloc(WIDTH * (SKY + TILE), 4);
@@ -370,6 +588,15 @@ int ArenaScenery_Load(int field)
     case 7:
     case 16:
         Mountain(field == 16);
+        break;
+    case 9:
+        Desert();
+        break;
+    case 10:
+        Beach();
+        break;
+    case 19:
+        Snowfield();
         break;
     }
     SIM_SetArenaTexture(2, pixels, WIDTH, SKY + TILE);

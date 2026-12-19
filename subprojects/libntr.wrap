@@ -1,6 +1,6 @@
 [wrap-git]
 url = https://github.com/elyro1/libntr.git
-revision = a6b2e4a834575f6b4370e5732ad5d4218c748770
+revision = 1a70c767b085ca8a369385cb8676b90f6fc70000
 depth = 1
 directory = libntr
 
