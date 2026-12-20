@@ -1,7 +1,8 @@
 // Wraparound pixel scenery for BW battles. One RGBA texture contains the
 // horizon (bottom 128 rows) and sixteen 64px cutouts for the field above it.
-// Draw it once on a change of environment, never per frame.
+// Draw it once on a change of environment or lighting, never per frame.
 #include "port/arena_scenery.h"
+#include "port/visuals/field_visuals.h"
 
 #include <math.h>
 #include <nitro.h>
@@ -16,6 +17,43 @@ enum {
 static u8 *pixels;
 static int tile;
 static u32 seed;
+
+// BW2 takes its time and weather at battle start. Keep its palette changes
+// and use the same twilight as the field for the additional light sources.
+ArenaLight ArenaScenery_Light(int seconds, int weather)
+{
+    ArenaLight light = { .shadowReach = 0.30f, .shadowStrength = 0.40f };
+    if (seconds < 0) {
+        return light;
+    }
+    const SIM_Config_prj_type *config = SIM_Config_prj_GetConfig();
+    FieldNightLighting sky;
+    FieldVisuals_NightLighting(seconds, &sky);
+    float hour = seconds / 3600.0f;
+    float lowSun = fmaxf(0, 1 - fabsf(hour - 18) * 0.5f);
+    lowSun = lowSun * lowSun * (3 - 2 * lowSun);
+    if (config->enhancedDayNight) {
+        light.sunset = lowSun * (weather ? 0.25f : 1);
+        light.night = sky.emissionActivation;
+    }
+    // Let the first lamps and fireflies come on before sunset. Once
+    // the sun is down the rest follow the field's twilight transition.
+    float dusk = (hour < 18 ? lowSun : 1) * sky.sunIntensity;
+    light.lamps = config->nightGlows ? sky.emissionActivation + 0.65f * dusk : 0;
+    light.fireflies = sky.emissionActivation + 0.35f * dusk;
+
+    // Keep the low sun's cast through sunset. By night only the
+    // short contact shadow remains, as it does in unlit battles.
+    float altitude = sinf(3.14159265f * (hour - 6) / 12);
+    float day = fminf(1, fmaxf(0, (altitude + 0.15f) * 4));
+    light.shadowReach += (FieldVisuals_SunShadowLength(seconds) - light.shadowReach) * day;
+    light.shadowReach += (1.55f - light.shadowReach) * light.sunset;
+    light.shadowStrength = 0.32f + 0.16f * fmaxf(day, light.sunset);
+    return light;
+}
+
+// Only the painted atlas uses discrete palette steps.
+static int sunset, night, lamps;
 
 static int RandomBelow(int n)
 {
@@ -83,25 +121,65 @@ static void Gradient(u32 low, u32 high, int height)
     }
 }
 
+static void OutdoorSky(u32 low, u32 high, int height, int sunY)
+{
+    for (int y = 0; y < SKY; y++) {
+        u32 sky = Mix(low, high, y, height);
+        u32 dusk = y < 28 ? Mix(0xffed96, 0xffaa62, y, 28) : Mix(0xffaa62, 0x965796, y - 28, 38);
+        u32 blue = Mix(0x779bc8, 0x212555, y, height);
+        sky = Mix(Mix(sky, dusk, sunset, 32), blue, night, 32);
+        Box(0, y, WIDTH, 1, sky);
+        if (sunset > 8) {
+            // The clouds and silhouettes painted next can hide part of
+            // the disc. Use the same angle around the drum in every scene.
+            int dy = y - sunY;
+            for (int dx = -40; dx <= 40; dx++) {
+                int d = dx * dx + dy * dy;
+                if (d < 1600) {
+                    u32 glow = d <= 100 ? Mix(0xffda73, 0xfffadc, dy + 10, 20)
+                                        : Mix(0xffe270, sky, (int)sqrtf(d), 40);
+                    Dot(1316 + dx, y, Mix(sky, glow, sunset - 8, 24));
+                }
+            }
+        }
+        if (night && y > 24) {
+            // Use an independent sequence so time never moves a building or tree.
+            for (int i = 0; i < 7; i++) {
+                int x = (y * 1093 + i * 427 + i * y * y) % WIDTH;
+                Dot(x, y, Mix(sky, 0xc3ebff, night, 36 + i * 9));
+            }
+        }
+    }
+}
+
+// Keep the same houses dark each night. A pair of warm shades breaks
+// up long runs of identical windows without changing the layout's seed.
+static u32 Window(int x, int y, u32 glass)
+{
+    int room = (x * 7 + y * 13 + x / 11) % 9;
+    u32 unlit = Mix(glass, 0x415083, night, 32);
+    return room < 2 ? unlit : Mix(unlit, room < 5 ? 0xffbd63 : 0xffed9b, lamps, 32);
+}
+
 static void Lamp(int x, int y, int h)
 {
     Box(x - 1, y, 3, h, 0x374662);
     Box(x, y + 2, 1, h - 1, 0x7787a0);
     Box(x - 2, y, 5, h / 6, 0x344055);
     Box(x - 3, y + h, 7, 9, 0x33405b);
-    Box(x - 2, y + h + 1, 5, 6, 0xffc478);
-    Box(x - 1, y + h + 2, 3, 5, 0xfff4bc);
+    Box(x - 2, y + h + 1, 5, 6, Mix(0xb7c7cf, 0xffaf52, lamps, 32));
+    Box(x - 1, y + h + 2, 3, 5, Mix(0xecebdc, 0xfff9bf, lamps, 32));
     Box(x - 4, y + h + 8, 9, 1, 0x2e3751);
     Box(x - 2, y + h + 9, 5, 2, 0x475476);
     Box(x, y + h + 11, 1, 2, 0x33405b);
 }
 
-static void Town(BOOL evening)
+static void Town(BOOL alternate)
 {
-    Gradient(evening ? 0xffc396 : 0xffebce, evening ? 0x655ead : 0x418ee2, 48);
+    OutdoorSky(alternate ? 0xffc396 : 0xffebce, alternate ? 0x655ead : 0x418ee2, 48, 37);
     for (int i = 0; i < 80; i++) {
         int x = RandomBelow(WIDTH), y = 25 + RandomBelow(60);
-        u32 glow = evening ? 0xffd0b1 : 0xfff6e1;
+        u32 glow = Mix(alternate ? 0xffd0b1 : 0xfff6e1, 0x586299, night, 32);
         Box(x, y, 28, 2, glow);
         Oval(x + 12, y + 2, 7, 4, glow);
         Oval(x + 19, y + 2, 5, 2, glow);
@@ -109,19 +187,21 @@ static void Town(BOOL evening)
     // A distant skyline behind two- and three-storey shop fronts.
     for (int x = 0; x < WIDTH; x += 16) {
         int h = 15 + RandomBelow(20);
-        u32 wall = Mix(evening ? 0x827899 : 0x8fa9c6, 0xffd2ae, RandomBelow(5), 10);
+        u32 wall = Mix(alternate ? 0x827899 : 0x8fa9c6, 0xffd2ae, RandomBelow(5), 10);
+        wall = Mix(wall, 0x343760, night, 38);
         Box(x, 0, 17, h, wall);
         Box(x + 3, h, 7, 3, wall);
         for (int y = 9; y < h - 2; y += 5) {
             for (int k = 2; k < 15; k += 4) {
-                Box(x + k, y, 2, 3, Mix(wall, 0xfff0cc, RandomBelow(5), 10));
+                u32 glass = Mix(wall, 0xfff0cc, RandomBelow(5), 10);
+                Box(x + k, y, 2, 3, Mix(wall, Window(x + k, y, glass), 64 - night, 64));
             }
         }
     }
     // A clocktower breaks up the roofline once per neighbourhood.
     for (int x = 68; x < WIDTH; x += 384) {
-        u32 stone = evening ? 0xb9806d : 0xe7b587;
-        u32 trim = evening ? 0x493755 : 0x465679;
+        u32 stone = Mix(alternate ? 0xb9806d : 0xe7b587, 0x6a587c, night, 32);
+        u32 trim = alternate ? 0x493755 : 0x465679;
         Box(x - 9, 0, 19, 40, stone);
         Box(x + 6, 0, 4, 40, Mix(stone, trim, 2, 5));
         Box(x - 10, 26, 21, 2, trim);
@@ -139,11 +219,14 @@ static void Town(BOOL evening)
     for (int x = 0; x < WIDTH; x += 32) {
         int h = 14 + 7 * RandomBelow(2);
         u32 wall = walls[RandomBelow(5)], roof = roofs[RandomBelow(4)];
-        u32 ink = evening ? 0x373453 : 0x485474;
-        if (evening) {
+        u32 ink = alternate ? 0x373453 : 0x485474;
+        if (alternate) {
             wall = Mix(wall, 0x654e80, 5, 10);
             roof = Mix(roof, 0x543a63, 4, 10);
         }
+        wall = Mix(wall, 0x484774, night, 45);
+        roof = Mix(roof, 0x252044, night, 49);
+        ink = Mix(ink, 0x201e3c, night, 32);
         Box(x, 0, 32, h, wall);
         Box(x + 26, 0, 6, h, Mix(wall, ink, 3, 8));
         Box(x + 22, h, 4, 8, Mix(wall, ink, 2, 5));
@@ -155,13 +238,14 @@ static void Town(BOOL evening)
         for (int y = 9; y < h - 3; y += 7) {
             for (int k = 3; k < 25; k += 7) {
                 Box(x + k, y, 4, 4, ink);
-                Box(x + k + 1, y + 1, 2, 3, evening ? 0xffcc79 : 0x91c5da);
-                Box(x + k - 1, y - 1, 6, 1, Mix(wall, 0xffffff, 1, 2));
+                u32 glass = Window(x + k, y, 0x91c5da);
+                Box(x + k + 1, y + 1, 2, 3, glass);
+                Box(x + k - 1, y - 1, 6, 1, Mix(wall, Mix(0xffffff, glass, lamps, 32), 1, 2));
             }
         }
         for (int k = 2; k < 24; k += 17) {
             Box(x + k, 1, 9, 5, ink);
-            Box(x + k + 1, 2, 7, 4, evening ? 0xffb066 : 0x92bcd3);
+            Box(x + k + 1, 2, 7, 4, Window(x + k, 2, 0x92bcd3));
             Box(x + k + 4, 1, 1, 5, ink);
         }
         for (int k = 0; k < 14; k++) {
@@ -190,7 +274,7 @@ static void Town(BOOL evening)
 
 static void Tree(int x, int y, int h, int layer)
 {
-    u32 mist = 0xb2d9a1;
+    u32 mist = Mix(Mix(0xb2d9a1, 0xffcd83, sunset, 32), 0x74cafa, night, 32);
     int r = h / 4;
     u32 bark = Mix(0x413541, mist, layer, 5);
     Box(x - h / 14, y, h / 7, h * 2 / 3, bark);
@@ -276,7 +360,7 @@ static void Understory(int kind)
 
 static void Forest(void)
 {
-    Gradient(0xb7dc99, 0x458c83, 44);
+    OutdoorSky(0xb7dc99, 0x458c83, 44, 26);
     for (int layer = 3; layer >= 1; layer--) {
         for (int x = 0; x < WIDTH; x += layer * 9 + 12) {
             Tree(x, 0, 35 + RandomBelow(28), layer);
@@ -371,7 +455,7 @@ static void Rock(int x, int y, int r, int h, BOOL plain)
 
 static void Mountain(BOOL plain)
 {
-    Gradient(plain ? 0xffdb94 : 0xffe6c1, plain ? 0x58abdc : 0x5291d0, 45);
+    OutdoorSky(plain ? 0xffdb94 : 0xffe6c1, plain ? 0x58abdc : 0x5291d0, 45, 37);
     for (int layer = 0; layer < 3; layer++) {
         u32 shade = plain ? Mix(0xe69768, 0x985253, layer, 2) : Mix(0x9cadc5, 0x515773, layer, 2);
         u32 lit = Mix(shade, 0xffdc9e, 2, 5);
@@ -507,13 +591,14 @@ static void Palm(int x, int y, int h, int lean)
 
 static void Beach(void)
 {
-    Gradient(0xbaeff8, 0x348acf, 46);
+    OutdoorSky(0xbaeff8, 0x348acf, 46, 24);
     for (int x = 0; x < WIDTH; x += 48 + RandomBelow(70)) {
         int y = 22 + RandomBelow(32);
-        Box(x, y, 43, 3, 0xd3f4fd);
-        Oval(x + 14, y + 4, 10, 4, 0xfffaf0);
-        Oval(x + 25, y + 5, 8, 8, 0xfffaf0);
-        Box(x + 4, y + 2, 33, 3, 0xfffaf0);
+        u32 cloud = Mix(0xfffaf0, 0x576797, night, 32);
+        Box(x, y, 43, 3, Mix(0xd3f4fd, 0x455487, night, 32));
+        Oval(x + 14, y + 4, 10, 4, cloud);
+        Oval(x + 25, y + 5, 8, 8, cloud);
+        Box(x + 4, y + 2, 33, 3, cloud);
     }
     for (int x = 0; x < WIDTH; x += 134 + RandomBelow(144)) {
         for (int i = 0; i < 9; i++) {
@@ -1074,10 +1159,13 @@ static void StarrySky(void)
     }
 }
 
-int ArenaScenery_Load(int field)
+int ArenaScenery_Load(int field, ArenaLight light)
 {
     static int loaded;
-    if (field == loaded) {
+    int gold = (int)(light.sunset * 32 + 0.5f);
+    int blue = (int)(light.night * 32 + 0.5f);
+    int glow = field == 2 || field == 3 ? (int)(light.lamps * 32 + 0.5f) : 0;
+    if (field == loaded && gold == sunset && blue == night && glow == lamps) {
         return loaded;
     }
     if ((field < 2 || field > 7) && field != 9 && field != 10
@@ -1088,6 +1176,9 @@ int ArenaScenery_Load(int field)
     if (!pixels) {
         return 0;
     }
+    sunset = gold;
+    night = blue;
+    lamps = glow;
     seed = 0x37b0ac91u + field;
     tile = -1;
     switch (field) {

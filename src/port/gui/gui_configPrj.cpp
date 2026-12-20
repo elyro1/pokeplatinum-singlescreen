@@ -182,6 +182,8 @@ void GraphicsContents()
     ImGui::SeparatorText("Visual effects");
     if (BeginSettings("GraphicsSettings")) {
         ConfigCheckBox("Richer day/night lighting", &myConfig->enhancedDayNight, configChanged);
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("Also adds golden sunsets, longer evening shadows and moonlit forests to upgraded BW2 arenas.");
         ConfigCheckBox("Regional atmosphere", &myConfig->regionalAtmosphere, configChanged);
         // Keep the edge-smoothing control hidden for now. Antialias3D remains available in the INI.
         // ConfigCheckBox("Smooth 3D edges", &myConfig->antialias3D, configChanged);
@@ -192,12 +194,16 @@ void GraphicsContents()
         // }
         ConfigCheckBox("Correct model lighting", &myConfig->correctLighting, configChanged);
         ConfigCheckBox("Environmental details", &myConfig->environmentalParticles, configChanged);
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("Also adds leaves, pollen, fireflies, dust and embers to upgraded BW2 arenas.");
         ConfigCheckBox("Soft character shadows", &myConfig->softContactShadows, configChanged);
         ConfigCheckBox("Character cast shadows", &myConfig->castShadows, configChanged);
         ConfigCheckBox("Water shimmer and ripples", &myConfig->waterEffects, configChanged);
         ConfigCheckBox("Weather effects", &myConfig->weatherEffects, configChanged);
         ConfigCheckBox("Coherent night lighting", &myConfig->nightLighting, configChanged);
         ConfigCheckBox("Night window and lamp glow", &myConfig->nightGlows, configChanged);
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("Also lights windows and street lamps in upgraded BW2 town arenas.");
         ConfigCheckBox("Emissive bloom", &myConfig->emissiveBloom, configChanged);
         ImGui::EndTable();
     }

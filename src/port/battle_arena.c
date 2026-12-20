@@ -58,6 +58,12 @@ typedef struct ArenaImage {
 #define ARENA_EFFECT_PLAIN 34 // As BW2 draws it, with the sprites' shadows
 #define ARENA_EFFECT_MIRROR 35 // A sprite's image in the ground
 
+// Untextured field effects also used by the overworld.
+#define ARENA_MOTE 4
+#define ARENA_LEAF 5
+#define ARENA_SPARK 6
+#define ARENA_GLOW 7
+
 // The grounds' models are discs of this radius at scale 1 (archive 11's batt_stage*), and the backdrops' ground one of
 // this radius (batt_bg*)
 #define ARENA_PLATFORM_RADIUS 5.48f
@@ -204,6 +210,10 @@ static struct {
     float platforms[2][4];
     float wind[2];
     float time;
+    ArenaLight light;
+    float visibility;
+    BOOL graded;
+    BOOL haze;
     u64 startNs;
     // The grass, laid out for a field and its platforms
     ArenaTuft tufts[ARENA_MAX_TUFTS];
@@ -359,6 +369,12 @@ static void Arena_FieldShape(NNSG3dRS *state)
         }
         Arena_SetEffect(ARENA_EFFECT_GROUND, sArena.field->mapped ? 1 : 0);
     } else if (role == ARENA_ROLE_SKY || role == ARENA_ROLE_SMOOTH) {
+        if ((sArena.scene == 2 || sArena.scene == 3) && sArena.light.lamps > 0) {
+            // The atlas already darkens the walls. Restore the warm
+            // channels lost to BW2's night light as the lamps come on.
+            int warm = (int)(12 * sArena.light.night * sArena.visibility + 0.5f);
+            NNS_G3dGeMaterialColorSpecEmi(0, GX_RGB(warm, warm, warm / 5), FALSE);
+        }
         Arena_SetEffect(ARENA_EFFECT_SKY, role == ARENA_ROLE_SMOOTH ? 1 : 0);
     } else {
         Arena_SetEffect(0, 0);
@@ -681,6 +697,30 @@ static void Arena_ReadRows(void)
     }
 }
 
+static void Arena_BeginScenery(void)
+{
+    VecFx32 scale = { 16 * FX32_ONE, 16 * FX32_ONE, 16 * FX32_ONE };
+    NNS_G3dGeMtxMode(GX_MTXMODE_PROJECTION);
+    NNS_G3dGePushMtx();
+    NNS_G3dGeLoadMtx44(NNS_G3dGlbGetProjectionMtx());
+    NNS_G3dGeMtxMode(GX_MTXMODE_POSITION_VECTOR);
+    NNS_G3dGePushMtx();
+    NNS_G3dGeLoadMtx43(NNS_G3dGlbGetCameraMtx());
+    // Vertices are in sixteenths of the world's units, to reach across the arena; the light's vectors aren't scaled
+    NNS_G3dGeMtxMode(GX_MTXMODE_POSITION);
+    NNS_G3dGeScaleVec(&scale);
+    NNS_G3dGeMtxMode(GX_MTXMODE_POSITION_VECTOR);
+}
+
+static void Arena_EndScenery(void)
+{
+    NNS_G3dGePopMtx(1);
+    NNS_G3dGeMtxMode(GX_MTXMODE_PROJECTION);
+    NNS_G3dGePopMtx(1);
+    NNS_G3dGeMtxMode(GX_MTXMODE_POSITION_VECTOR);
+    NNS_G3dGeFlushBuffer();
+}
+
 // The grass, as quads in the ground material's texture and light. A card stands on the ground facing the camera,
 // turned a little, with its top edge moved by the wind. The texture coordinates aren't the texture's: the shader
 // reads the card's seed and the place across it from s, and the ground's row and the height up the card from t
@@ -699,7 +739,6 @@ static void Arena_DrawCards(BOOL props)
     // Both faces, opaque, in the ground's light
     u32 polygonAttr = (sArena.groundPolygonAttr & ~((3u << 6) | (31u << 16))) | (3u << 6) | (31u << 16);
     u32 normal = GX_PACK_NORMAL_PARAM(0, FX16_ONE - 1, 0);
-    VecFx32 scale = { 16 * FX32_ONE, 16 * FX32_ONE, 16 * FX32_ONE };
     float strength = sArena.scene == 6 ? 0.16f : 1.0f;
 
     // The whole part of a coordinate has to hold a seed or a row
@@ -714,16 +753,6 @@ static void Arena_DrawCards(BOOL props)
     }
 
     Arena_SetEffect(ARENA_EFFECT_GRASS, cutouts ? 1 : 0);
-    NNS_G3dGeMtxMode(GX_MTXMODE_PROJECTION);
-    NNS_G3dGePushMtx();
-    NNS_G3dGeLoadMtx44(NNS_G3dGlbGetProjectionMtx());
-    NNS_G3dGeMtxMode(GX_MTXMODE_POSITION_VECTOR);
-    NNS_G3dGePushMtx();
-    NNS_G3dGeLoadMtx43(camera);
-    // Vertices are in sixteenths of the world's units, to reach across the arena; the light's vectors aren't scaled
-    NNS_G3dGeMtxMode(GX_MTXMODE_POSITION);
-    NNS_G3dGeScaleVec(&scale);
-    NNS_G3dGeMtxMode(GX_MTXMODE_POSITION_VECTOR);
     NNS_G3dGeBufferOP_N(G3OP_DIF_AMB, &sArena.groundDiffAmb, 1);
     NNS_G3dGeBufferOP_N(G3OP_SPE_EMI, &sArena.groundSpecEmi, 1);
     NNS_G3dGeBufferOP_N(G3OP_POLYGON_ATTR, &polygonAttr, 1);
@@ -764,10 +793,272 @@ static void Arena_DrawCards(BOOL props)
         NNS_G3dGeVtx((fx16)((topX - halfX) * 256), (fx16)(topY * 256), (fx16)((topZ - halfZ) * 256));
     }
     NNS_G3dGeEnd();
-    NNS_G3dGePopMtx(1);
-    NNS_G3dGeMtxMode(GX_MTXMODE_PROJECTION);
-    NNS_G3dGePopMtx(1);
-    NNS_G3dGeMtxMode(GX_MTXMODE_POSITION_VECTOR);
+    Arena_SetEffect(0, 0);
+}
+
+// BW2 already lights the models. Shape the remaining shadows and highlights
+// separately so the canopy can stay dark above a silver clearing.
+static void Arena_BeginLighting(void)
+{
+    float gold = sArena.light.sunset * sArena.visibility;
+    float night = sArena.light.night * sArena.visibility;
+    BOOL forest = sArena.scene == 6;
+    BOOL town = sArena.scene == 2 || sArena.scene == 3;
+    sArena.graded = sArena.fieldModel && (gold > 0 || night > 0);
+    sArena.haze = sArena.graded && gold > 0 && !sArena.scene;
+    if (!sArena.graded) {
+        return;
+    }
+
+    // At dusk the blue channel already falls sharply in the battle light
+    // table. Leave some violet in the shade and turn the brightest greens gold.
+    float shadows[] = {
+        1 - 0.14f * gold - 0.46f * night,
+        1 - 0.16f * gold - 0.28f * night,
+        1 + 0.27f * gold + 0.28f * night
+    };
+    float highlights[] = {
+        1 + (town ? 0.12f : 0.39f) * gold - (town ? 0.08f : 0.22f) * night,
+        1 + 0.07f * gold - 0.04f * night,
+        1 - 0.18f * gold + (forest ? 0.54f : 0.06f) * night
+    };
+    float saturation = 1 - 0.16f * gold - (forest ? 0.58f : 0.13f) * night;
+    SIM_SetFieldGrade(shadows, highlights, 1, saturation, 1 + 0.05f * night);
+    if (sArena.haze) {
+        // The procedural meadow and open water have no painted sky.
+        SIM_SetFieldAtmosphere(1, 0.56f, 0.29f, 0.34f * gold, 34, 105);
+    }
+}
+
+static void Arena_EndLighting(void)
+{
+    if (sArena.graded) {
+        static const float white[] = { 1, 1, 1 };
+        NNS_G3dGeFlushBuffer();
+        SIM_SetFieldGrade(white, white, 1, 1, 1);
+        if (sArena.haze) {
+            SIM_SetFieldAtmosphere(0, 0, 0, 0, 0, 1);
+        }
+    }
+}
+
+// Translucent quads in the scenery pass. Each batch shares a material
+// and polygon ID. Leave depth intact for the sprites that follow.
+static void Arena_BeginOverlay(int effect, float opacity, int id)
+{
+    Arena_SetEffect(effect, effect == ARENA_GLOW ? 1 : 0.5f);
+    NNS_G3dGeTexImageParam(GX_TEXFMT_NONE, GX_TEXGEN_NONE, GX_TEXSIZE_S8, GX_TEXSIZE_T8,
+        GX_TEXREPEAT_NONE, GX_TEXFLIP_NONE, GX_TEXPLTTCOLOR0_USE, 0);
+    NNS_G3dGePolygonAttr(GX_LIGHTMASK_NONE, GX_POLYGONMODE_MODULATE, GX_CULL_NONE, id,
+        (int)fmaxf(1, 30 * opacity * sArena.visibility + 0.5f), 0);
+    NNS_G3dGeBegin(GX_BEGIN_QUADS);
+}
+
+static void Arena_Billboard(float x, float y, float z, float w, float h, float angle, GXRgb color)
+{
+    const MtxFx43 *view = NNS_G3dGlbGetCameraMtx();
+    float c = cosf(angle), s = sinf(angle);
+    NNS_G3dGeColor(color);
+    for (int i = 0; i < 4; i++) {
+        int u = i == 1 || i == 2, v = i >= 2;
+        float right = (u ? w : -w) * c - (v ? h : -h) * s;
+        float up = (u ? w : -w) * s + (v ? h : -h) * c;
+        NNS_G3dGeTexCoord(u * 8 * FX32_ONE, v * 8 * FX32_ONE);
+        NNS_G3dGeVtx((fx16)(x * 256 + (right * view->_00 + up * view->_01) / 16),
+            (fx16)(y * 256 + (right * view->_10 + up * view->_11) / 16),
+            (fx16)(z * 256 + (right * view->_20 + up * view->_21) / 16));
+    }
+}
+
+// The meadow and sea skies are procedural. Put a stepped disc just
+// inside their sky cylinder, with the same bearing as the painted sun.
+static void Arena_DrawSun(void)
+{
+    float light = (sArena.light.sunset - 0.25f) / 0.75f;
+    if (light <= 0) {
+        return;
+    }
+    float x = -24.8f, z = -51.3f;
+    float y = sArena.field->ground == SIM_ARENA_GROUND_WATER ? 3.1f : 5.1f;
+    Arena_BeginOverlay(ARENA_GLOW, 0.74f * light, 56);
+    Arena_Billboard(x, y, z, 10, 7, 0, GX_RGB(31, 23, 7));
+    NNS_G3dGeEnd();
+    Arena_BeginOverlay(ARENA_EFFECT_PLAIN, light, 57);
+    for (int j = -8; j <= 8; j++) {
+        float w = floorf(sqrtf(76 - j * j)) * 0.19f;
+        Arena_Billboard(x, y + j * 0.19f, z, w, 0.11f, 0, GX_RGB(31, 29 + j / 5, 16 + j));
+    }
+    NNS_G3dGeEnd();
+}
+
+static void Arena_DrawLightShafts(void)
+{
+    // Stripes of light through gaps in the canopy. Keep them behind
+    // the combatants, and let the existing dappled floor show through.
+    float strength = sArena.light.night * 0.18f + sArena.light.sunset * 0.12f;
+    if (strength <= 0) {
+        return;
+    }
+    GXRgb color = sArena.light.night > sArena.light.sunset ? GX_RGB(15, 24, 31) : GX_RGB(31, 24, 8);
+    Arena_BeginOverlay(ARENA_GLOW, strength, 56);
+    for (int i = 0; i < 15; i++) {
+        float angle = (i + 0.5f) * 6.2831853f / 15;
+        float x = 28 * cosf(angle), z = 28 * sinf(angle);
+        float width = 1.5f + 0.45f * sinf(sArena.time * 0.6f + i);
+        Arena_Billboard(x, 6, z, width, 9, 0.48f, color);
+        Arena_Billboard(x + 2, 6, z, 0.48f, 8, 0.48f, color);
+    }
+    NNS_G3dGeEnd();
+}
+
+enum ArenaParticle {
+    POLLEN,
+    LEAF,
+    FIREFLY,
+    DUST,
+    EMBER,
+};
+
+// Sample independent paths from the visual clock, without advancing the
+// game's RNG or keeping particles alive across battles. World-space cells
+// give the nearer motes more parallax as the camera travels.
+static void Arena_DrawMotes(enum ArenaParticle kind, float amount)
+{
+    if (amount <= 0) {
+        return;
+    }
+    const MtxFx43 *view = NNS_G3dGlbGetCameraMtx();
+    BOOL luminous = kind == FIREFLY || kind == EMBER;
+    int effect = kind == LEAF ? ARENA_LEAF : luminous ? ARENA_SPARK : ARENA_MOTE;
+    float time = sArena.time;
+    Arena_BeginOverlay(effect, 1, 50 + kind);
+    for (int j = -10; j < 6; j++) {
+        for (int i = -9; i < 9; i++) {
+            u32 seed = Arena_Hash(i + 31 * kind, j);
+            // Thin the outer rings so the horizon doesn't fill with specks.
+            if (Arena_Random(&seed) * (1 + 0.022f * (i * i + j * j)) >= amount) {
+                continue;
+            }
+            float x = 3.6f * (i + Arena_Random(&seed)), z = 3.6f * (j + Arena_Random(&seed));
+            float spin = Arena_Random(&seed) * 6.2831853f;
+            float speed = 0.75f + 0.5f * Arena_Random(&seed);
+            float t = time * speed;
+            float phase = fmodf(Arena_Random(&seed) + t / (kind == EMBER ? 4 : 9), 1);
+            float life = fminf(1, 7 * fminf(phase, 1 - phase));
+            float y, angle = 0, aspect = 1;
+            float size = 0.060f + 0.05f * Arena_Random(&seed);
+            GXRgb color;
+            switch (kind) {
+            case LEAF:
+                // Tumble edge-on, then catch the wind broadside.
+                x += 5 * phase + 1.15f * sinf(2 * t + spin);
+                z += 2 * phase;
+                y = 9 * (1 - phase) + 0.22f * cosf(4 * t + spin);
+                angle = 0.9f * sinf(2 * t + spin);
+                aspect = 0.28f + 0.55f * fabsf(cosf(3 * t + spin));
+                size *= 2.8f;
+                color = sArena.light.night > 0.5f ? GX_RGB(9, 21, 21)
+                    : spin < 2 || sArena.light.sunset > 0.5f ? GX_RGB(31, 20, 5) : GX_RGB(23, 30, 7);
+                break;
+            case FIREFLY:
+                x += 1.1f * sinf(t + spin);
+                z += cosf(t * 0.78f + spin);
+                y = 1.2f + 2.4f * Arena_Random(&seed) + 0.65f * sinf(t * 1.55f + spin);
+                size *= 1.4f + 0.8f * sinf(3.2f * t + spin);
+                color = GX_RGB(30, 31, 8);
+                break;
+            case EMBER:
+                x += 1.7f * phase + 0.55f * sinf(t * 3 + spin);
+                y = 0.3f + 7.5f * phase;
+                angle = 0.3f * sinf(t * 3 + spin);
+                aspect = 1.8f;
+                color = phase < 0.45f ? GX_RGB(31, 23, 5) : GX_RGB(31, 10, 3);
+                break;
+            case POLLEN:
+                x += 4 * phase + sinf(t + spin);
+                z += 2 * phase;
+                y = 1 + 4 * phase + 0.45f * sinf(1.7f * t + spin);
+                color = GX_RGB(31, 30, 15);
+                break;
+            default: // Dust sinks slowly in still cave air.
+                x += 0.6f * sinf(t + spin);
+                y = 7 * (1 - phase);
+                size *= 0.86f;
+                color = GX_RGB(24, 28, 31);
+                break;
+            }
+            float depth = -(x * view->_02 + y * view->_12 + z * view->_22 + view->_32) / FX32_ONE;
+            if (depth < 6 || y < 0) {
+                continue;
+            }
+            // Fade out near the combatants.
+            for (int k = 0; k < 2; k++) {
+                const float *platform = sArena.platforms[k];
+                if (platform[3] > 0) {
+                    float dx = x - platform[0], dz = z - platform[1];
+                    life = fminf(life, sqrtf(dx * dx + dz * dz) - 0.75f * platform[2]);
+                }
+            }
+            if (life <= 0) {
+                continue;
+            }
+            // Suppress giant foreground flecks and keep distant ones legible.
+            size *= life * fminf((depth - 6) / 10, 0.62f + depth * 0.022f);
+            Arena_Billboard(x, y, z, size, size * aspect, angle, color);
+        }
+    }
+    NNS_G3dGeEnd();
+}
+
+static void Arena_DrawLamps(void)
+{
+    const MtxFx43 *view = NNS_G3dGlbGetCameraMtx();
+    for (int pass = 0; pass < 2; pass++) {
+        BOOL core = pass == 1;
+        Arena_BeginOverlay(ARENA_GLOW, (core ? 1 : 0.55f) * sArena.light.lamps, 55 + pass);
+        for (int i = 0; i < sArena.propCount; i++) {
+            const ArenaTuft *lamp = &sArena.props[i];
+            // The lens is on row 50 of a 64-pixel cutout. Bring the halo
+            // just in front of it along the view ray to avoid clipping.
+            VecFx32 lens = { lamp->x * FX32_ONE, lamp->height * 50 * FX32_ONE / 64, lamp->z * FX32_ONE };
+            VecFx32 halo;
+            float scale = FieldVisuals_PositionHalo(&lens, view, 0.55f, TRUE, &halo);
+            float radius = scale * (core ? 0.48f : 1.6f);
+            Arena_Billboard(halo.x / (float)FX32_ONE, halo.y / (float)FX32_ONE, halo.z / (float)FX32_ONE,
+                radius, radius, 0, core ? GX_RGB(31, 30, 18) : GX_RGB(31, 20, 6));
+            if (!core) {
+                Arena_Billboard(lamp->x, 0.12f, lamp->z, 4.5f, 0.68f, 0, GX_RGB(31, 18, 5));
+            }
+        }
+        NNS_G3dGeEnd();
+    }
+}
+
+static void Arena_DrawAtmosphere(void)
+{
+    if (sArena.visibility <= 0) {
+        return;
+    }
+    if (sArena.field->grass == ARENA_GRASS_LUSH || sArena.field->ground == SIM_ARENA_GROUND_WATER) {
+        Arena_DrawSun();
+    } else if (sArena.scene == 6) {
+        Arena_DrawLightShafts();
+    } else if ((sArena.scene == 2 || sArena.scene == 3) && sArena.light.lamps > 0) {
+        Arena_DrawLamps();
+    }
+    if (SIM_Config_prj_GetConfig()->environmentalParticles) {
+        if (sArena.scene == 6 || sArena.field->grass == ARENA_GRASS_LUSH) {
+            if (sArena.scene == 6) {
+                Arena_DrawMotes(LEAF, 0.42f - 0.28f * sArena.light.fireflies);
+            }
+            Arena_DrawMotes(POLLEN, 0.8f * (1 - sArena.light.fireflies));
+            Arena_DrawMotes(FIREFLY, 0.86f * sArena.light.fireflies);
+        } else if (sArena.scene == 4 || sArena.scene == 37) {
+            Arena_DrawMotes(DUST, 0.87f);
+        } else if (sArena.scene == 5) {
+            Arena_DrawMotes(EMBER, 0.73f);
+        }
+    }
     Arena_SetEffect(0, 0);
 }
 
@@ -781,7 +1072,7 @@ static int Arena_LayShadows(const BwArenaFrame *frame, const float eye[3], float
     const MtxFx43 *camera = NNS_G3dGlbGetCameraMtx();
     float rightX = camera->_00 / (float)FX32_ONE, rightZ = camera->_20 / (float)FX32_ONE;
     float right = sqrtf(rightX * rightX + rightZ * rightZ);
-    float awayX, awayZ, reach = 0.30f, strength = 0.40f;
+    float awayX, awayZ;
     int count = 0;
 
     if (right < 0.001f) {
@@ -792,16 +1083,6 @@ static int Arena_LayShadows(const BwArenaFrame *frame, const float eye[3], float
     // Towards the camera along the ground: the camera's right turned a quarter
     awayX = rightX * 0.72f - rightZ * 0.69f;
     awayZ = rightZ * 0.72f + rightX * 0.69f;
-    if (frame->daySeconds >= 0) {
-        float sun = sinf(3.14159265f * (frame->daySeconds / 3600.0f - 6) / 12);
-        // The arena is still lit for a while after the sun is down
-        float day = (sun + 0.15f) * 4;
-
-        day = day < 0 ? 0 : day > 1 ? 1 : day;
-
-        reach += (FieldVisuals_SunShadowLength(frame->daySeconds) - reach) * day;
-        strength = 0.32f + 0.16f * day;
-    }
 
     for (int i = 0; i < frame->shadowCount && count < SIM_ARENA_SHADOWS; i++) {
         const BwArenaShadow *sprite = &frame->shadows[i];
@@ -809,7 +1090,7 @@ static int Arena_LayShadows(const BwArenaFrame *frame, const float eye[3], float
         float width = sprite->width / (float)FX32_ONE, height = sprite->height / (float)FX32_ONE;
         float lift = sprite->lift > 0 ? sprite->lift / (float)FX32_ONE : 0;
         float shift = sprite->shift / (float)FX32_ONE;
-        float half = width * 0.46f, length = height * reach * 0.8f;
+        float half = width * 0.46f, length = height * sArena.light.shadowReach * 0.8f;
         float *shadow = shadows[count];
         // The nearer platform's height is the ground's
         int stage = frame->stageModels[1] != NULL && (frame->stageModels[0] == NULL
@@ -836,7 +1117,7 @@ static int Arena_LayShadows(const BwArenaFrame *frame, const float eye[3], float
         shadow[4] = half + length * 0.5f;
         shadow[5] = half;
         // A sprite off the ground casts a fainter, wider one
-        shadow[6] = strength * sprite->alpha / 31.0f / (1 + 0.35f * lift);
+        shadow[6] = sArena.light.shadowStrength * sprite->alpha / 31.0f / (1 + 0.35f * lift);
         count++;
     }
     return count;
@@ -859,7 +1140,8 @@ bool BwArena_BeginFrame(const BwArenaFrame *frame)
     sArena.active = TRUE;
     sArena.fieldModel = NULL;
     int previousScene = sArena.scene;
-    sArena.scene = frame->fieldModel != NULL ? ArenaScenery_Load(frame->fieldId) : 0;
+    sArena.light = ArenaScenery_Light(frame->daySeconds, frame->weather);
+    sArena.scene = frame->fieldModel != NULL ? ArenaScenery_Load(frame->fieldId, sArena.light) : 0;
     sArena.field = frame->fieldModel != NULL ? Arena_FindField(frame->fieldId) : NULL;
     // Stage 6 is the alternate meadow's grass. Give it the same clearing
     // and grass ring as stage 5 without changing the model.
@@ -918,6 +1200,7 @@ bool BwArena_BeginFrame(const BwArenaFrame *frame)
     arena.scenery[0] = sArena.scene;
     arena.scenery[2] = frame->fieldFadeColor;
     arena.scenery[1] = (frame->fieldFade < 0 ? 0 : frame->fieldFade > 16 ? 16 : frame->fieldFade) / 16.0f;
+    sArena.visibility = 1 - arena.scenery[1];
     memcpy(arena.platforms, sArena.platforms, sizeof(arena.platforms));
     // libntr's 2: a place in open water
     for (int i = 0; sArena.afloat && i < 2; i++) {
@@ -968,6 +1251,7 @@ bool BwArena_BeginFrame(const BwArenaFrame *frame)
     SIM_SetFieldWorld(matrix, offset, camera, sArena.time);
     SIM_SetArena(&arena);
     ArenaTarget_Begin(height);
+    Arena_BeginLighting();
 
     // The grass belongs to a field and where its platforms stand and show
     if (previousScene != sArena.scene || sArena.tuftsField != sArena.field || sArena.tuftsRing != sArena.ring
@@ -1038,18 +1322,24 @@ void BwArena_EndFrame(void)
     sArena.active = FALSE;
     Arena_SetEffect(0, 0);
     Arena_Unhook(sArena.fieldModel);
-    sArena.fieldModel = NULL;
     for (int i = 0; i < 2; i++) {
         Arena_Unhook(sArena.stageModels[i]);
         sArena.stageModels[i] = NULL;
     }
-    if (sArena.field != NULL && sArena.groundSeen) {
+    if (sArena.fieldModel && sArena.groundSeen) {
+        Arena_BeginScenery();
         if (sArena.tuftCount) {
             Arena_DrawCards(FALSE);
         }
         if (sArena.propCount) {
             Arena_DrawCards(TRUE);
         }
+        Arena_EndLighting();
+        Arena_DrawAtmosphere();
+        Arena_EndScenery();
+    } else {
+        Arena_EndLighting();
     }
+    sArena.fieldModel = NULL;
     ArenaTarget_End();
 }

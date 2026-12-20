@@ -205,6 +205,16 @@ flickering TV screen.
 
   ![HD battle arena on the grass field](../images/hd_battle_arena_grass.png)
 
+  The pixel presets share three **Graphics → Visual effects** controls with the overworld.
+
+  - **Richer day/night lighting** brings golden skies and longer shadows to outdoor arenas from 16:00 to 20:00, strongest at 18:00. Overcast weather softens the sunset. Moonlight picks out the forest clearing and foliage at night.
+  - **Night window and lamp glow** lights the windows and street lamps in both town variants through dusk and night.
+  - **Environmental details** adds pollen in meadows and forests, falling leaves in forests and fireflies as daylight fades. Dust drifts through crystal and ice caves. Embers rise in the warm cave.
+
+  BW2 samples the clock when a battle starts. To preview a different time, use **Developer → Cycle time of day** before starting the battle. The preview leaves the gameplay clock alone.
+
+  **Scenery and surfaces**
+
   - Ground: the texture's colors as a smooth gradient, with a painted detail
     texture on top (grass, dirt, sand, rock, snow, marble or forest floor;
     `res/bwbattle/arena`, built into the game). Rooms and towns cut it into
@@ -231,7 +241,7 @@ flickering TV screen.
 
   `src/port/battle_arena.c` selects the field and platform effects.
   `src/port/arena_scenery.c` draws the pixel panoramas and scenery objects.
-  The shading uses libntr field effects 30 to 35 (`SIM_SetArena`).
+  The shading uses libntr field effects 30 to 35 (`SIM_SetArena`) and the overworld's particle and glow effects 4 to 7.
   The detail paintings were generated for this project and made tileable with
   `tools/scripts/make_arena_texture.py`.
 

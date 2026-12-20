@@ -25,6 +25,7 @@
 #include "port/gameplay/game_speed.h"
 #include "port/gameplay/port_options.h"
 #include "port/visuals/frame_rate.h"
+#include "port/visuals/field_visuals.h"
 #include "port/gameplay/battle_timing.h"
 
 #include "battle/battle_display.h"
@@ -886,6 +887,11 @@ void BwAdapter_BattleCreate(BattleSystem *battleSys)
     RTC_GetCurrentTime(&time);
     setup.hour = time.hour;
     setup.minute = time.minute;
+    if (SIM_Config_prj_GetConfig()->hdBattleArenas) {
+        int seconds = FieldVisuals_GetTime(time.hour * 3600 + time.minute * 60);
+        setup.hour = seconds / 3600;
+        setup.minute = seconds / 60 % 60;
+    }
 
     sSetup = setup;
     if (!BwBattleView_Create(&setup)) {

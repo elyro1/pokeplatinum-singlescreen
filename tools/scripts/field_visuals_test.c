@@ -6,12 +6,69 @@
 #include "res/field/area_data/area_data.naix"
 #include "constants/overworld_weather.h"
 #include "generated/map_headers.h"
+#include "port/arena_scenery.h"
 #include "port/visuals/field_lights.h"
 #include "port/visuals/field_visuals.h"
 #include "overlay005/area_light.h"
 #include "port/config/sim_config_prj.h"
 
 #include "lighting_fixtures.h"
+
+// Inspect the painted first-floor windows before the renderer uploads them.
+static int uploads, warmWindows;
+
+void SIM_SetArenaTexture(int slot, const u8 *pixels, int width, int height)
+{
+    assert(slot == 2 && height >= 128 && width >= 32);
+    uploads++;
+    warmWindows = 0;
+    // Sample one pane in each 32-pixel storefront.
+    for (int x = 4; x < width; x += 32) {
+        const u8 *rgb = pixels + (10 * width + x) * 4;
+        if (rgb[0] > 245 && rgb[1] > 175 && rgb[2] < 160) {
+            warmWindows++;
+        }
+    }
+}
+
+static void CheckArenaLighting(void)
+{
+    SIM_Config_prj_type *settings = SIM_Config_prj_GetConfig();
+    SIM_Config_prj_LoadDefaults(settings);
+    ArenaLight noon = ArenaScenery_Light(12 * 3600, 0);
+    ArenaLight gold = ArenaScenery_Light(18 * 3600, 0);
+    ArenaLight night = ArenaScenery_Light(0, 0);
+    ArenaLight unlit = ArenaScenery_Light(-1, 0);
+    assert(noon.sunset == 0 && noon.night == 0 && noon.lamps == 0 && noon.fireflies == 0);
+    assert(gold.sunset == 1 && gold.shadowReach > 2 * noon.shadowReach);
+    assert(ArenaScenery_Light(18 * 3600, 6).sunset < gold.sunset);
+    assert(night.night == 1 && night.fireflies == 1 && night.lamps == 1);
+    assert(night.shadowReach < noon.shadowReach && unlit.shadowReach == night.shadowReach);
+    assert(unlit.night == 0 && unlit.lamps == 0 && unlit.fireflies == 0);
+    ArenaLight previous = noon;
+    for (int t = 16 * 3600; t <= 20 * 3600; t += 60) {
+        ArenaLight light = ArenaScenery_Light(t, 0);
+        assert(light.lamps >= previous.lamps && light.fireflies >= previous.fireflies);
+        previous = light;
+    }
+
+    for (int town = 2; town <= 3; town++) {
+        assert(ArenaScenery_Load(town, noon) == town);
+        int dayWindows = warmWindows;
+        int before = uploads;
+        assert(ArenaScenery_Load(town, night) == town);
+        assert(dayWindows == 0 && warmWindows > 50 && warmWindows < 96);
+        assert(uploads == before + 1);
+        assert(ArenaScenery_Load(town, night) == town && uploads == before + 1);
+        assert(ArenaScenery_Load(town, noon) == town && warmWindows == dayWindows);
+    }
+    settings->enhancedDayNight = settings->nightGlows = FALSE;
+    ArenaLight disabled = ArenaScenery_Light(0, 0);
+    assert(disabled.lamps == 0 && disabled.night == 0 && disabled.fireflies == 1);
+    assert(ArenaScenery_Light(18 * 3600, 0).sunset == 0);
+    SIM_Config_prj_LoadDefaults(settings);
+    puts("PASS: arena twilight, shadow length, town window lighting and atlas reuse");
+}
 
 static int Channel(GXRgb color, int shift)
 {
@@ -63,6 +120,7 @@ static void CheckHaloAlignment(void)
 
 int main(void)
 {
+    CheckArenaLighting();
     CheckHaloAlignment();
     assert(ROLE("h_kage") == FIELD_NIGHT_MATERIAL_SHADOW);
     assert(ROLE("h_kage_lm3") == FIELD_NIGHT_MATERIAL_SHADOW);

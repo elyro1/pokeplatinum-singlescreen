@@ -49,6 +49,7 @@ def main():
                                 '-o', str(test_object)], cwd=build, check=True)
         executable = temp / 'lighting-test'
         subprocess.run([flags[0], str(test_object),
+                        str(build / 'libport.a.p/src_port_arena_scenery.c.o'),
                         str(build / 'libport.a.p/src_port_visuals_field_visuals.c.o'),
                         str(build / 'libport.a.p/src_port_visuals_field_lights.c.o'),
                         str(build / 'libport.a.p/src_port_config_sim_config_prj.c.o'),

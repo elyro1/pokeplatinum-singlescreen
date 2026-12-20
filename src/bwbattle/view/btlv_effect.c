@@ -456,6 +456,7 @@ void BtlvEffect_Main(void) {
             BtlvField_GetArena(sBtlvEffect->field, &arena);
             BtlvMcss_GetArena(sBtlvEffect->mcss, &arena);
             arena.daySeconds = sArenaDaySeconds;
+            arena.weather = sBtlvEffect->setup.fieldEnv.weather;
             arena.fieldFade = BtlvField_GetPaletteFade(sBtlvEffect->field);
             shadows = BwArena_BeginFrame(&arena);
             BtlvMcss_SetArenaLook(sBtlvEffect->mcss, shadows,
