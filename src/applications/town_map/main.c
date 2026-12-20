@@ -186,7 +186,12 @@ static void TownMapAppVBlankCB(void *_appData)
 
 #ifndef SDK_BUILD_ARM
     if (appData->mode == TOWN_MAP_MODE_ITEM && Widescreen_IsSingleScreen()) {
-        GX_SetDispSelect(appData->graphicsMan->showingDetailsOnTop ? GX_DISP_SELECT_SUB_MAIN : GX_DISP_SELECT_MAIN_SUB);
+        BOOL details = appData->graphicsMan->showingDetailsOnTop;
+        GX_SetDispSelect(details ? GX_DISP_SELECT_SUB_MAIN : GX_DISP_SELECT_MAIN_SUB);
+#ifdef SDK_PORT
+        // The zoomed map scrolls under the description, so keep its terrain out of the margins.
+        SIM_SetMenuBackground(details, details ? SIM_MENU_BACKGROUND_BACKDROP : GX_PLANEMASK_BG3, SIM_MENU_BACKGROUND_EXTEND_EDGES);
+#endif
     }
 #endif
 
@@ -244,6 +249,10 @@ static BOOL InitDefaultAppResources(TownMapAppData *appData)
         appData->bgConfig = BgConfig_New(appData->heapID);
         InitBGLayers(appData, appData->bgConfig);
         LoadBGGraphics(appData);
+#ifdef SDK_PORT
+        // Only BG3 has the plain ocean and location bar edges shared by all map modes.
+        SIM_SetMenuBackground(FALSE, GX_PLANEMASK_BG3, SIM_MENU_BACKGROUND_EXTEND_EDGES);
+#endif
         EnableTouchPad();
         InitializeTouchPad(4);
         TownMap_InitSpriteSystem(appData);
@@ -266,6 +275,9 @@ static void FreeDefaultAppResources(TownMapAppData *appData)
     GXLayers_EngineBToggleLayers(GX_PLANEMASK_BG0 | GX_PLANEMASK_BG1 | GX_PLANEMASK_BG2 | GX_PLANEMASK_BG3 | GX_PLANEMASK_OBJ, FALSE);
     SetVBlankCallback(NULL, NULL);
     DisableHBlank();
+#ifdef SDK_PORT
+    SIM_SetMenuBackground(FALSE, 0, SIM_MENU_BACKGROUND_EXTEND_EDGES);
+#endif
 
     TownMap_FreeSpriteSystem(appData);
     FreeTilemapFiles(appData);
