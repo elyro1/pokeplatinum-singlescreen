@@ -60,7 +60,8 @@ def main():
         gpu = temp / 'gpu-test'
         sdl = shlex.split(subprocess.check_output(['pkg-config', '--cflags', '--libs', 'sdl2'], text=True))
         subprocess.run(['g++', '-std=c++11', f'-I{ROOT / "subprojects/libntr/include"}',
-                        str(ROOT / 'tools/scripts/field_visuals_gpu_test.cpp'),
+                        f'-I{ROOT / "include"}', str(ROOT / 'tools/scripts/field_visuals_gpu_test.cpp'),
+                        str(build / 'libport.a.p/src_port_arena_target.c.o'),
                         str(build / 'subprojects/libntr/libraries/sim/libsim_vendor.a.p/src_glad.c.o'),
                         *sdl, '-ldl', '-o', str(gpu)], check=True)
         env = dict(os.environ, SDL_VIDEODRIVER=os.environ.get('SDL_VIDEODRIVER', 'offscreen'))

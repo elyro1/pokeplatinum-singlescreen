@@ -13,6 +13,59 @@
 #include <utility>
 #include <vector>
 
+extern "C" {
+#include "port/arena_target.h"
+// The test writes directly into the arena, with no pending DS polygons.
+void G3SIM_FlushArray() {}
+void G3SIM_DrawItems() {}
+}
+
+static void TestArenaPixels(GLuint scene)
+{
+    // Exercise enlargement, direct resolve at low internal resolution and buffer reuse.
+    for (int height : { 16, 48, 16, 16 }) {
+        glBindFramebuffer(GL_FRAMEBUFFER, scene);
+        glViewport(8, 8, 48, 48);
+        glReadBuffer(GL_COLOR_ATTACHMENT1);
+        glClearColor(0, 0, 0, 0);
+        glClear(GL_COLOR_BUFFER_BIT);
+        glClearBufferfi(GL_DEPTH_STENCIL, 0, 1, 0);
+        ArenaTarget_Begin(height);
+        glClearBufferfi(GL_DEPTH_STENCIL, 0, 0.25f, 7);
+        // Cover one corner of the first scenery pixel, as a thin blade would.
+        glEnable(GL_SCISSOR_TEST);
+        glScissor(0, 0, 1, 1);
+        for (int i = 0; i < 3; i++) {
+            const float color[] = { float(i + 1) / 4, 0, 0, 1 };
+            glClearBufferfv(GL_COLOR, i, color);
+        }
+        glDisable(GL_SCISSOR_TEST);
+        ArenaTarget_End();
+
+        GLint view[4], read;
+        glGetIntegerv(GL_VIEWPORT, view);
+        glGetIntegerv(GL_READ_BUFFER, &read);
+        assert(view[0] == 8 && view[1] == 8 && view[2] == 48 && view[3] == 48);
+        assert(read == GL_COLOR_ATTACHMENT1);
+        for (int i = 0; i < 3; i++) {
+            glReadBuffer(GL_COLOR_ATTACHMENT0 + i);
+            unsigned char row[4][4];
+            glReadPixels(8, 8, 4, 1, GL_RGBA, GL_UNSIGNED_BYTE, row);
+            for (int x = 0; x < 4; x++) {
+                // Quarter coverage across the entire block, no bleed into its neighbor.
+                int alpha = x < 48 / height ? 64 : 0;
+                assert(std::abs(row[x][0] - alpha * (i + 1) / 4) <= 1);
+                assert(std::abs(row[x][3] - alpha) <= 1);
+            }
+        }
+        GLuint packed;
+        glReadPixels(8, 8, 1, 1, GL_DEPTH_STENCIL, GL_UNSIGNED_INT_24_8, &packed);
+        assert((packed & 255) == 7 && std::abs(int(packed >> 8) - 0x400000) <= 1);
+        assert(glGetError() == GL_NO_ERROR);
+    }
+    std::cout << "PASS: arena subpixel coverage, sharp enlargement and depth/stencil preservation\n";
+}
+
 static GLuint CompileShader(GLenum type, const std::string &source)
 {
     const char *pointer = source.c_str();
@@ -105,6 +158,7 @@ int main(int argc, char **argv)
         glBindRenderbuffer(GL_RENDERBUFFER, 0);
     };
     resizeResolve(64);
+    TestArenaPixels(resolve);
     SIM3DTarget target;
     target.Resize(64, 64, true);
     assert(target.Enabled());
