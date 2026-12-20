@@ -13,6 +13,12 @@
 #include "overlay005/dynamic_terrain_height.h"
 #include "overlay005/map_prop.h"
 
+#ifdef SDK_PORT
+#include "bwbattle/bw_adapter.h"
+#include "overlay005/area_data.h"
+#include "port/config/sim_config_prj.h"
+#endif
+
 #include "field_system.h"
 #include "overworld_pokemon.h"
 #include "field_task.h"
@@ -170,12 +176,70 @@ static const PlatformLiftConfiguration sPerMapPlatformLiftConfiguration[PLATFORM
     }
 };
 
+#ifdef SDK_PORT
+// The League rooms share a prop archive. Replace only the loaded Champion
+// room's two palettes, retaining the lift's shading and the shaft light's ramp.
+static void PlatformLift_ApplyChampionColors(const AreaDataManager *area)
+{
+    static const struct {
+        NNSG3dResName name;
+        GXRgb colors[16];
+    } palettes[] = {
+        {
+            // Centre stripe, recessed studs, graphite deck, then silver edging.
+            .name = { "leage_lift_pl" },
+            .colors = {
+                GX_RGB(5, 24, 22), GX_RGB(4, 4, 5), GX_RGB(5, 5, 6), GX_RGB(6, 6, 7),
+                GX_RGB(7, 7, 8), GX_RGB(8, 8, 9), GX_RGB(9, 9, 10), GX_RGB(11, 11, 12),
+                GX_RGB(14, 14, 15), GX_RGB(16, 16, 17), GX_RGB(18, 18, 19), GX_RGB(20, 20, 21),
+                GX_RGB(22, 22, 22), GX_RGB(31, 31, 31), GX_RGB(31, 31, 31), GX_RGB(31, 31, 31)
+            }
+        },
+        {
+            .name = { "m_den_line_pl" },
+            .colors = {
+                GX_RGB(4, 5, 5), GX_RGB(4, 10, 9), GX_RGB(4, 14, 13), GX_RGB(4, 12, 11),
+                GX_RGB(4, 19, 17), GX_RGB(4, 17, 15), GX_RGB(4, 16, 14), GX_RGB(6, 25, 21),
+                GX_RGB(5, 23, 20), GX_RGB(5, 21, 18), GX_RGB(31, 31, 31), GX_RGB(31, 31, 31),
+                GX_RGB(31, 31, 31), GX_RGB(31, 31, 31), GX_RGB(31, 31, 31), GX_RGB(31, 31, 31)
+            }
+        }
+    };
+
+    NNSG3dResTex *texture = AreaDataManager_GetMapPropTexture(area);
+    if (texture == NULL) {
+        return;
+    }
+
+    u32 base = NNS_GfdGetPlttKeyAddr(texture->plttInfo.vramKey);
+    GX_BeginLoadTexPltt();
+    for (int i = 0; i < NELEMS(palettes); i++) {
+        const NNSG3dResDictPlttData *entry = NNS_G3dGetPlttDataByName(texture, &palettes[i].name);
+        if (entry == NULL) {
+            continue;
+        }
+        u32 offset = entry->offset << NNS_GFD_PLTTKEY_ADDR_SHIFT;
+        if (offset + sizeof(palettes[i].colors) <= NNS_G3dPlttGetRequiredSize(texture)) {
+            GX_LoadTexPltt(palettes[i].colors, base + offset, sizeof(palettes[i].colors));
+        }
+    }
+    GX_EndLoadTexPltt();
+}
+#endif
+
 void PlatformLift_DynamicMapFeaturesInit(FieldSystem *fieldSystem)
 {
     PersistedMapFeatures *persistedMapFeatures = MiscSaveBlock_GetPersistedMapFeatures(FieldSystem_GetSaveData(fieldSystem));
     PlatformLiftPersistedData *data = PersistedMapFeatures_GetBuffer(persistedMapFeatures, DYNAMIC_MAP_FEATURES_PLATFORM_LIFT_ROOM);
     const PlatformLiftConfiguration *platformLiftConfiguration = &sPerMapPlatformLiftConfiguration[data->id];
     fx32 currentHeight = platformLiftConfiguration->floorHeights[data->floorID];
+
+#ifdef SDK_PORT
+    if (data->id == PLATFORM_LIFT_POKEMON_LEAGUE_CHAMPION_ROOM
+        && SIM_Config_prj_GetConfig()->hdBattleArenas && BwAdapter_IsEnabled()) {
+        PlatformLift_ApplyChampionColors(fieldSystem->areaDataManager);
+    }
+#endif
 
     MapProp *platformLiftMapProp;
 

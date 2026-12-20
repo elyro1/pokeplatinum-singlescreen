@@ -201,7 +201,9 @@ flickering TV screen.
 
 - **BW2 Arena Upgrade** is on by default. It applies when **General → BW2 battle visuals** is enabled. Turn it off to restore the original BW2 scenery. Your resolution and reflection preferences are saved either way.
 
-  Cynthia's first battle and rematch use the Sinnoh Champion room with its glass elevator, illuminated cubes and teal-ringed court. Iris always keeps her original BW2 starry arena. The Distortion World keeps the upgraded star field.
+  Cynthia's first battle and rematch use the Sinnoh Champion room with its glass elevator, illuminated cubes and teal-ringed court. When the room loads in the overworld, the upgrade gives its elevator the same graphite platform and teal lighting. Other League elevators keep their original colors.
+
+  Iris always keeps her original BW2 starry arena. The Distortion World keeps the upgraded star field.
 
   **Arena resolution** defaults to Pixel 360p. Pixel 270p and 540p change the size of the scenery pixels. Each pixel averages four samples to reduce shimmer during camera movement. Sprites and menus keep their usual resolution.
 
