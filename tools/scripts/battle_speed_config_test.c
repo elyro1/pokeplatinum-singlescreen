@@ -23,7 +23,7 @@ int main(void)
     assert(config->textSpeed == PORT_SPEED_FAST && config->battleBarSpeed == PORT_SPEED_FAST);
     assert(config->nicknameMode == NICKNAME_MODE_ASK);
     assert(config->hdBattleArenas && config->arenaHeight == 360);
-    const int heights[] = { 0, 270, 360, 540 };
+    const int heights[] = { 270, 360, 540 };
     for (unsigned i = 0; i < NELEMS(heights); i++) {
         char text[64];
         snprintf(text, sizeof(text), "[Graphics]\nArenaHeight=%d\n", heights[i]);
@@ -34,6 +34,8 @@ int main(void)
         assert(SIM_Config_prj_LoadConfigFile(config));
         assert(config->arenaHeight == heights[i]);
     }
+    Load("[Graphics]\nArenaHeight=0\n");
+    assert(config->arenaHeight == 360);
     Load("[Graphics]\nArenaHeight=270oops\n");
     assert(config->arenaHeight == 360);
     Load("[Graphics]\nHDBattleArenas=false\nArenaHeight=540\n");

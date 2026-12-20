@@ -152,11 +152,11 @@ static int IniHandler(void* user, const char* section, const char* name,
     if (MATCH("Graphics", "HDBattleArenas"))
         SET_BOOL(config->hdBattleArenas);
     if (MATCH("Graphics", "ArenaHeight")) {
-        if (strcmp(value, "0") == 0 || strcmp(value, "270") == 0
+        if (strcmp(value, "270") == 0
             || strcmp(value, "360") == 0 || strcmp(value, "540") == 0)
             config->arenaHeight = atoi(value);
         else
-            SIM_ConfigCheck_BadValue(&sCheck, section, name, value, line, "0, 270, 360 or 540");
+            SIM_ConfigCheck_BadValue(&sCheck, section, name, value, line, "270, 360 or 540");
     }
     if (MATCH("Graphics", "ArenaReflections"))
         SET_BOOL(config->arenaReflections);

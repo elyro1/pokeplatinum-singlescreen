@@ -161,10 +161,9 @@ void GraphicsContents()
             ImGui::SetTooltip("Use upgraded scenery and platforms. Turn off for the original BW2 arenas.");
         ImGui::BeginDisabled(!myConfig->hdBattleArenas);
         SettingsRow("Arena resolution", "Only the environment changes. Sprites and menus keep their usual resolution.");
-        static const int heights[] = { 270, 360, 540, 0 };
-        int preset = 0;
-        while (preset < 3 && heights[preset] != myConfig->arenaHeight) preset++;
-        if (ImGui::Combo("##ArenaResolution", &preset, "Pixel 270p\0Pixel 360p\0Pixel 540p\0Full detail\0")) {
+        static const int heights[] = { 270, 360, 540 };
+        int preset = myConfig->arenaHeight == 270 ? 0 : myConfig->arenaHeight == 540 ? 2 : 1;
+        if (ImGui::Combo("##ArenaResolution", &preset, "Pixel 270p\0Pixel 360p\0Pixel 540p\0")) {
             myConfig->arenaHeight = heights[preset];
             configChanged = true;
         }

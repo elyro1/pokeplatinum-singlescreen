@@ -3,13 +3,12 @@
 // 32x32 ones. Here libntr's arena field effects (SIM_SetArena) shade those same polygons: the textures' colors,
 // smoothed, with painted detail textures on top (res/bwbattle/arena), clouds in the sky and their shadows on the
 // ground. Grass grows on grassy ground, around the platforms and across the field, and sways in the wind. The
-// sea is water that mirrors its sky, with foam around the platforms, and the rooms' slabs are polished. The
+// sea has bands of color and ripples around the battlers, and the rooms' slabs are polished. The
 // models' palettes and lighting carry over BW2's palette fades, day times and weathers.
 // The Pokémon's and trainers' shadows are soft ones that the ground, the platforms and the grass are shaded with, in
 // place of BW2's, which are the sprites drawn again, dark and flat on the ground.
 //
-// The pixel presets draw the scenery at a lower resolution. They simplify the grass and ground detail here and
-// select libntr's stepped clouds, cooler horizon and banded water through the last component of SIMArena.sky.
+// The pixel presets change the scenery resolution independently of sprites and menus.
 // Some pixel fields use a panorama and stationary cutouts (arena_scenery.c) in the same camera and lighting.
 //
 // "Arena reflections" is a setting of its own: the sea and the rooms' floors mirror the sprites that stand on them.
@@ -211,7 +210,6 @@ static struct {
     int tuftCount;
     const ArenaField *tuftsField;
     BOOL tuftsRing;
-    BOOL pixelGrass;
     int scene;
     ArenaTuft props[38 + 18 * 18]; // Perimeter plus at most one per grid cell
     int propCount;
@@ -219,25 +217,23 @@ static struct {
     u32 rowsAge;
 } sArena;
 
-static const ArenaField *Arena_FindField(unsigned int field, BOOL pixelScenery)
+static const ArenaField *Arena_FindField(unsigned int field)
 {
-    if (pixelScenery) {
-        // The alternate meadow and town have matching ground and sky materials.
-        if (field == 1 || field == 3) {
-            field--;
-        } else if (field == 9 || field == 10) {
-            // Desert and beach: the sky textures have vertical streaks.
-            static const ArenaField sand = {
-                9, SIM_ARENA_GROUND_DETAIL, "sand", 15, 0.8f,
-                SIM_ARENA_SKY_BANDED, 0.35f, 1.0f, ARENA_GRASS_NONE
-            };
-            return &sand;
-        } else if (sArena.scene == 18) {
-            static const ArenaField sky = {
-                .field = 18, .ground = SIM_ARENA_GROUND_PLAIN, .sky = SIM_ARENA_SKY_PLAIN
-            };
-            return &sky;
-        }
+    // The alternate meadow and town have matching ground and sky materials.
+    if (field == 1 || field == 3) {
+        field--;
+    } else if (field == 9 || field == 10) {
+        // Desert and beach: the sky textures have vertical streaks.
+        static const ArenaField sand = {
+            9, SIM_ARENA_GROUND_DETAIL, "sand", 15, 0.8f,
+            SIM_ARENA_SKY_BANDED, 0.35f, 1.0f, ARENA_GRASS_NONE
+        };
+        return &sand;
+    } else if (sArena.scene == 18) {
+        static const ArenaField sky = {
+            .field = 18, .ground = SIM_ARENA_GROUND_PLAIN, .sky = SIM_ARENA_SKY_PLAIN
+        };
+        return &sky;
     }
     for (int i = 0; i < (int)NELEMS(sFields); i++) {
         if (sFields[i].field == field) {
@@ -476,8 +472,8 @@ static void Arena_AddTuft(u32 *random, float x, float z, float width, float heig
         tuft->width = width * (pick < 27 ? 1.55f : 1.12f);
         tuft->onGround = TRUE;
     } else {
-        tuft->width = width * (sArena.pixelGrass ? 1.65f : 1);
-        tuft->height = height * (sArena.pixelGrass ? 0.72f : 1);
+        tuft->width = width * 1.65f;
+        tuft->height = height * 0.72f;
         tuft->onGround = FALSE;
     }
 }
@@ -579,7 +575,7 @@ static void Arena_PlaceProps(void)
 
 // Lays the grass out: rings of tall tufts around the platforms, and tufts across the field that thin out away from
 // them. The same field and platforms always give the same grass
-static void Arena_PlantGrass(BOOL ring, BOOL pixelGrass)
+static void Arena_PlantGrass(BOOL ring)
 {
     const ArenaField *field = sArena.field;
     u32 random = 0x9e3779b9u;
@@ -588,7 +584,6 @@ static void Arena_PlantGrass(BOOL ring, BOOL pixelGrass)
     sArena.tuftCount = 0;
     sArena.tuftsField = field;
     sArena.tuftsRing = ring;
-    sArena.pixelGrass = pixelGrass;
     memcpy(sArena.tuftsPlatforms, sArena.platforms, sizeof(sArena.tuftsPlatforms));
     sArena.rowsAge = 0;
     if (field == NULL || field->grass == ARENA_GRASS_NONE || sArena.scene == 7 || sArena.scene == 16) {
@@ -597,13 +592,10 @@ static void Arena_PlantGrass(BOOL ring, BOOL pixelGrass)
     for (int i = 0; ring && i < 2; i++) {
         // Rows from the patch's edge outwards: by its radius, the blades' height, and the room a tuft takes. The
         // outer ones thin out into the field's grass
-        static const float sRows[7][3] = {
+        static const float sRows[][3] = {
             { ARENA_PATCH_EDGE + 0.04f, 0.80f, 0.50f },
-            { ARENA_PATCH_EDGE + 0.15f, 1.20f, 0.55f },
             { ARENA_PATCH_EDGE + 0.28f, 1.10f, 0.58f },
-            { ARENA_PATCH_EDGE + 0.42f, 0.95f, 0.65f },
             { ARENA_PATCH_EDGE + 0.57f, 0.80f, 0.85f },
-            { ARENA_PATCH_EDGE + 0.74f, 0.65f, 1.20f },
             { ARENA_PATCH_EDGE + 0.94f, 0.50f, 1.80f },
         };
         float radius = sArena.platforms[i][2];
@@ -611,13 +603,9 @@ static void Arena_PlantGrass(BOOL ring, BOOL pixelGrass)
         if (sArena.platforms[i][3] <= 0) {
             continue;
         }
-        for (int row = 0; row < (int)NELEMS(sRows); row++) {
-            // Leave gaps between broad clumps so the platform stays legible.
-            if (pixelGrass && (row % 2 != 0 || (forest && row > 2))) {
-                continue;
-            }
+        for (int row = 0; row < (forest ? 2 : (int)NELEMS(sRows)); row++) {
             float around = 2 * 3.14159265f * radius * sRows[row][0];
-            int count = (int)(around / (sRows[row][2] * (forest ? 3.6f : pixelGrass ? 1.8f : 1)));
+            int count = (int)(around / (sRows[row][2] * (forest ? 3.6f : 1.8f)));
 
             for (int n = 0; n < count; n++) {
                 float angle = (n + Arena_Random(&random)) * 2 * 3.14159265f / count;
@@ -642,7 +630,7 @@ static void Arena_PlantGrass(BOOL ring, BOOL pixelGrass)
     float cell = field->grass == ARENA_GRASS_LUSH ? 1.3f : 2.4f;
     float most = field->grass == ARENA_GRASS_LUSH ? 1.00f : forest ? 0.85f : 0.70f;
 
-    if (pixelGrass && !forest) {
+    if (!forest) {
         cell *= 1.5f;
     }
     for (float z = -64; z < 26; z += cell) {
@@ -660,7 +648,7 @@ static void Arena_PlantGrass(BOOL ring, BOOL pixelGrass)
             size = size * 0.6f + thick * 0.4f;
             Arena_AddTuft(&random, px, pz, 0.9f + 0.6f * size, 0.36f + 0.55f * size);
             // A thick patch's tufts grow in clumps
-            for (int n = thick > 0.6f ? (pixelGrass ? 1 : 2) : 0; n > 0; n--) {
+            if (thick > 0.6f) {
                 float angle = Arena_Random(&random) * 2 * 3.14159265f;
                 float reach = (0.3f + 0.4f * Arena_Random(&random)) * cell;
                 float qx = px + cosf(angle) * reach, qz = pz + sinf(angle) * reach;
@@ -868,15 +856,14 @@ bool BwArena_BeginFrame(const BwArenaFrame *frame)
         return FALSE;
     }
     int height = SIM_Config_prj_GetConfig()->arenaHeight;
-    BOOL pixelScenery = height > 0;
     sArena.active = TRUE;
     sArena.fieldModel = NULL;
     int previousScene = sArena.scene;
-    sArena.scene = pixelScenery && frame->fieldModel != NULL ? ArenaScenery_Load(frame->fieldId) : 0;
-    sArena.field = frame->fieldModel != NULL ? Arena_FindField(frame->fieldId, pixelScenery) : NULL;
+    sArena.scene = frame->fieldModel != NULL ? ArenaScenery_Load(frame->fieldId) : 0;
+    sArena.field = frame->fieldModel != NULL ? Arena_FindField(frame->fieldId) : NULL;
     // Stage 6 is the alternate meadow's grass. Give it the same clearing
     // and grass ring as stage 5 without changing the model.
-    BOOL alternateGrass = pixelScenery && frame->fieldId == 1 && frame->stageId == 6;
+    BOOL alternateGrass = frame->fieldId == 1 && frame->stageId == 6;
     sArena.stage = Arena_FindStage(alternateGrass ? 5 : frame->stageId);
     sArena.sand = (frame->fieldId == 9 || frame->fieldId == 10) && frame->stageId == 1;
 
@@ -942,11 +929,11 @@ bool BwArena_BeginFrame(const BwArenaFrame *frame)
         arena.ground[1] = sArena.field->size;
         arena.ground[2] = sArena.field->strength;
         arena.ground[3] = ARENA_GROUND_RADIUS;
-        arena.sky[0] = pixelScenery && sArena.field->grass == ARENA_GRASS_LUSH
+        arena.sky[0] = sArena.field->grass == ARENA_GRASS_LUSH
             ? SIM_ARENA_SKY_MEADOW : sArena.field->sky;
         arena.sky[1] = sArena.field->cover;
         arena.sky[2] = sArena.field->cloudBase;
-        arena.sky[3] = pixelScenery;
+        arena.sky[3] = 1; // Select pixel shading on older libntr builds.
         memcpy(arena.grass, sArena.field->tip, sizeof(arena.grass));
         memcpy(arena.mirror, sArena.field->mirror, sizeof(arena.mirror));
         // A move that fades the arena to a color fades what its ground mirrors
@@ -969,12 +956,10 @@ bool BwArena_BeginFrame(const BwArenaFrame *frame)
         arena.platform[2] = sArena.stage->strength;
         arena.platform[3] = sArena.ring ? ARENA_PATCH_EDGE : 0;
     }
-    if (pixelScenery) {
-        // Keep the palette and cloud shadows, quiet the fine painted highlights.
-        arena.ground[2] *= 0.45f;
-        arena.platform[2] *= 0.45f;
-        arena.grass[3] = 0.55f;
-    }
+    // Keep the palette and cloud shadows, quiet the fine painted highlights.
+    arena.ground[2] *= 0.45f;
+    arena.platform[2] *= 0.45f;
+    arena.grass[3] = 0.55f;
     FieldVisuals_WorldFromClip(NNS_G3dGlbGetCameraMtx(), projection, matrix, offset, camera);
     if (shadows) {
         arena.shadowCount = Arena_LayShadows(frame, camera, arena.shadows);
@@ -985,9 +970,9 @@ bool BwArena_BeginFrame(const BwArenaFrame *frame)
     ArenaTarget_Begin(height);
 
     // The grass belongs to a field and where its platforms stand and show
-    if (previousScene != sArena.scene || sArena.pixelGrass != pixelScenery || sArena.tuftsField != sArena.field || sArena.tuftsRing != sArena.ring
+    if (previousScene != sArena.scene || sArena.tuftsField != sArena.field || sArena.tuftsRing != sArena.ring
         || memcmp(sArena.tuftsPlatforms, sArena.platforms, sizeof(sArena.platforms)) != 0) {
-        Arena_PlantGrass(sArena.ring, pixelScenery);
+        Arena_PlantGrass(sArena.ring);
         Arena_PlaceProps();
     }
     return shadows;

@@ -201,7 +201,7 @@ flickering TV screen.
 
 - **BW2 Arena Upgrade** is on by default. It applies when **General → BW2 battle visuals** is enabled. Turn it off to restore the original BW2 scenery. Your resolution and reflection preferences are saved either way.
 
-  **Arena resolution** defaults to Pixel 360p. Pixel 270p and 540p change the size of the scenery pixels. Full detail uses the internal 3D resolution. Sprites and menus keep their usual resolution.
+  **Arena resolution** defaults to Pixel 360p. Pixel 270p and 540p change the size of the scenery pixels. Sprites and menus keep their usual resolution.
 
   ![HD battle arena on the grass field](../images/hd_battle_arena_grass.png)
 
@@ -209,10 +209,8 @@ flickering TV screen.
     texture on top (grass, dirt, sand, rock, snow, marble or forest floor;
     `res/bwbattle/arena`, built into the game). Rooms and towns cut it into
     slabs, polished in the rooms so that light lies on them as a soft sheen.
-  - Sea: open water. Its swell tilts the surface, which mirrors the horizon's
-    color (more of it the flatter the water is seen), the cloud banks and the
-    sun as glints on the crests. Foam laps around the platforms in a ragged,
-    lacy band, and rings run out from them and fade.
+  - Sea: broad bands of color, moving highlights and ripples around the
+    battlers update eight times a second.
     BW2's water platform (a disc with a 32-pixel wave texture) isn't drawn
     there: the Pokémon is in the open water, which ripples around it and
     mirrors it. On other fields that disc stays a pond.
@@ -242,7 +240,7 @@ flickering TV screen.
   each sprite a second time, turned over about the line where it stands
   (`MCSSSys_DrawMirrored`), and libntr's field effect 35 blends it over the
   ground before the sprite itself is drawn: it fades with the height of what
-  it shows, the sea's swell shifts and breaks it into streaks, and the sea's
+  it shows, the sea's ripples shift and break it into streaks, and the sea's
   platforms hide it. A move that fades the arena to a color fades the images
   with it. Turning reflections off keeps the upgraded water and floors.
 
