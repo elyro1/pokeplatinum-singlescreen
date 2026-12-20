@@ -43,6 +43,9 @@ struct BtlvStage {
     BtlvTexPaletteFade fade; // 0xac
     u32 hidden : 2;          // 0xbc  a bit by ground
     HeapID heapId;           // 0xc0
+#ifdef BWBATTLE
+    u32 stageId; // bwbattle: for the HD arena (BtlvStage_GetArena)
+#endif
 };
 
 static u32 BtlvStage_CountAnimations(const BtlvStageData *data, u32 stageId, u32 variant);
@@ -90,6 +93,10 @@ BtlvStage *BtlvStage_Create(u32 rule, u32 stageId, u8 variant, HeapID heapId, u3
     if (unk == 1 || unk == 2) {
         stageId = 27;
     }
+#ifdef BWBATTLE
+    // A rotation battle's ground is none of the stages'
+    stage->stageId = rule == 3 ? 0xff : stageId;
+#endif
 
     // A rotation battle has its own ground, the same for both sides
     if (rule == 3) {
@@ -263,6 +270,23 @@ void BtlvStage_Draw(BtlvStage *stage) {
         }
     }
 }
+
+#ifdef BWBATTLE
+// bwbattle: what the stage draws this frame, for the HD arena (BwArena_BeginFrame)
+void BtlvStage_GetArena(BtlvStage *stage, BwArenaFrame *frame) {
+    int i;
+
+    frame->stageId = stage->stageId;
+    for (i = 0; i < 2; i++) {
+        frame->stageModels[i] =
+            (stage->hidden & (1 << i)) ? NULL : GFL_G3DMdlGetEngineModel(GFL_G3DActorGetMdl(stage->actors[i]));
+        frame->stagePos[i][0] = stage->srt[i].translation.x;
+        frame->stagePos[i][1] = stage->srt[i].translation.y;
+        frame->stagePos[i][2] = stage->srt[i].translation.z;
+        frame->stageScale[i] = stage->srt[i].scale.x;
+    }
+}
+#endif
 
 void BtlvStage_StartPaletteFade(BtlvStage *stage, u8 startEvy, u8 targetEvy, u8 wait, u16 color) {
     stage->fade.active = TRUE;

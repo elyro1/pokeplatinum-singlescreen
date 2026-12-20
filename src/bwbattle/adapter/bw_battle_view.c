@@ -25,6 +25,7 @@
 #include "port/gameplay/game_speed.h"
 #include "port/gameplay/port_options.h"
 #include "port/visuals/frame_rate.h"
+#include "port/visuals/field_visuals.h"
 #include "port/gameplay/battle_timing.h"
 
 #include "battle/battle_display.h"
@@ -158,6 +159,12 @@ BOOL BwAdapter_IsActive(void)
     return sActive;
 }
 
+int BwAdapter_MapLabel(void)
+{
+    // battle_main.c stores the DTO's mapLabelTextID in mapHeader.
+    return sBattleSys ? BattleSystem_GetMapHeader(sBattleSys) : 0;
+}
+
 BOOL BwAdapter_IsDrawing(void)
 {
     return sActive && !sSuspended;
@@ -283,6 +290,17 @@ static const u8 sBw2WeatherOfOverworldWeather[] = {
     [OVERWORLD_WEATHER_DEEP_FOG] = 12,
 };
 
+// The generic grass, dirt and rock entries clash with the desert and beach.
+// Select their sand stage from the same table, keeping water and special stages.
+static u8 BwAdapter_ArenaTerrain(u8 background, u8 terrain)
+{
+    if ((background == 9 || background == 10) && (terrain == 0 || terrain == 1 || terrain == 4)
+        && SIM_Config_prj_GetConfig()->hdBattleArenas) {
+        return sBw2TerrainOfTerrain[TERRAIN_SAND];
+    }
+    return terrain;
+}
+
 static void BwAdapter_GetArena(BattleSystem *battleSys, BwBattleSetup *setup)
 {
     enum BattleBackground background = BattleSystem_GetBackground(battleSys);
@@ -301,6 +319,16 @@ static void BwAdapter_GetArena(BattleSystem *battleSys, BwBattleSetup *setup)
         : 0;
     setup->bgType = background < BACKGROUND_MAX ? sBw2BgTypeOfBackground[background] : 0;
     setup->terrain = terrain < TERRAIN_MAX ? sBw2TerrainOfTerrain[terrain] : 0;
+    // Debug: PLATINUM_BWBATTLE_BG=<BW2 background type>[:<BW2 terrain>] stands in for the map's
+    if (getenv("PLATINUM_BWBATTLE_BG") != NULL) {
+        unsigned int bgType = 0, bwTerrain = setup->terrain;
+
+        if (sscanf(getenv("PLATINUM_BWBATTLE_BG"), "%u:%u", &bgType, &bwTerrain) >= 1 && bgType < 21 && bwTerrain < 20) {
+            setup->bgType = bgType;
+            setup->terrain = bwTerrain;
+        }
+    }
+    setup->terrain = BwAdapter_ArenaTerrain(setup->bgType, setup->terrain);
 }
 
 // Platinum's battle background (BG 3) is BW2's stage and field here: it would show wherever the 3D scene is clear,
@@ -865,6 +893,11 @@ void BwAdapter_BattleCreate(BattleSystem *battleSys)
     RTC_GetCurrentTime(&time);
     setup.hour = time.hour;
     setup.minute = time.minute;
+    if (SIM_Config_prj_GetConfig()->hdBattleArenas) {
+        int seconds = FieldVisuals_GetTime(time.hour * 3600 + time.minute * 60);
+        setup.hour = seconds / 3600;
+        setup.minute = seconds / 60 % 60;
+    }
 
     sSetup = setup;
     if (!BwBattleView_Create(&setup)) {
@@ -1762,27 +1795,44 @@ void BwAdapter_BattleDelete(BattleSystem *battleSys)
 
 void SIM_Autopilot_RequestShot(const char *path);
 
+// PLATINUM_BWBATTLE_BG_GALLERY=<directory> waits for the opening sequence,
+// then photographs each background with a representative platform.
 static void BwAdapter_DebugCycleArena(void)
 {
+    static const u8 galleryTerrain[BW_BG_TYPES] = {
+        [2] = 4, [3] = 4, // Towns
+        [4] = 4, [5] = 4, // Caves
+        [7] = 4, [8] = 6, // Mountain, open sea
+    };
+    static BOOL gallery;
+    static int delay;
     static int sFrame = -1;
     static const char *sDir;
     static char sPath[256];
     int step;
 
     if (sFrame < 0) {
-        sDir = getenv("PLATINUM_BWBATTLE_BG_CYCLE");
+        sDir = getenv("PLATINUM_BWBATTLE_BG_GALLERY");
+        gallery = sDir != NULL;
+        if (!gallery) {
+            sDir = getenv("PLATINUM_BWBATTLE_BG_CYCLE");
+        }
         sFrame = 0;
     }
     if (sDir == NULL) {
         return;
     }
 
+    if (gallery && (sFrame >= BW_BG_TYPES * BW_BG_CYCLE_FRAMES || delay++ < 420)) {
+        return;
+    }
     step = sFrame / BW_BG_CYCLE_FRAMES;
     if (sFrame % BW_BG_CYCLE_FRAMES == BW_BG_CYCLE_FRAMES - 1) {
         SIM_Autopilot_RequestShot(sPath);
     } else if (sFrame % BW_BG_CYCLE_FRAMES == 0 && step < BW_BG_TYPES + BW_TERRAINS - 1) {
         sSetup.bgType = step < BW_BG_TYPES ? step : 0;
-        sSetup.terrain = step < BW_BG_TYPES ? 0 : step - BW_BG_TYPES + 1;
+        u8 terrain = step < BW_BG_TYPES ? 0 : step - BW_BG_TYPES + 1;
+        sSetup.terrain = BwAdapter_ArenaTerrain(sSetup.bgType, gallery ? galleryTerrain[step] : terrain);
         snprintf(sPath, sizeof(sPath), "%s/bg%02u_t%02u.ppm", sDir, sSetup.bgType, sSetup.terrain);
         BwBattleView_Delete();
         BwBattleView_Create(&sSetup);

@@ -1,11 +1,11 @@
 # PC graphics enhancements
 
 > **TL;DR**
-> - 12 options under **Tab → Graphics**. All **on** by default.
+> - 15 options under **Tab → Graphics**. All **on** by default.
 > - Saved in `sim_config_prj.ini` `[Graphics]`. Changes apply live.
 > - DS build: untouched, original rendering.
 
-## The 12 settings
+## The 15 settings
 
 | Menu name | Key | One line |
 | --- | --- | --- |
@@ -21,6 +21,9 @@
 | Coherent night lighting | `NightLighting` | Real dusk/dawn, shadows fade at night |
 | Night window and lamp glow | `NightGlows` | Windows, signs, lamps light up |
 | Emissive bloom | `EmissiveBloom` | Soft halo around glowing things + reflections on water |
+| BW2 Arena Upgrade | `HDBattleArenas` | Adds detailed scenery to BW2 battles |
+| Arena reflections | `ArenaReflections` | Mirrors battlers on water and polished floors |
+| Battle sprite lighting | `BattleSpriteLighting` | Tints BW2 battlers to match the time of day |
 
 An older ini without these keys still gets them all on.
 
@@ -195,6 +198,75 @@ flickering TV screen.
 - Uses last frame's data in world space; the delay doesn't show.
 
 ---
+
+### BW2 battles
+
+- **BW2 Arena Upgrade** is on by default. It applies when **General → BW2 battle visuals** is enabled. Turn it off to restore the original BW2 scenery. Your resolution and reflection preferences are saved either way.
+
+  Cynthia's first battle and rematch use the Sinnoh Champion room with its glass elevator, illuminated cubes and teal-ringed court. When the room loads in the overworld, the upgrade gives its elevator the same graphite platform and teal lighting. Other League elevators keep their original colors.
+
+  Iris always keeps her original BW2 starry arena. The Distortion World keeps the upgraded star field.
+
+  Cave and Cave 2 use the local stone colors, from blue-grey at Mt. Coronet to brown at Oreburgh Gate and red at Stark Mountain. Daylight spills through the entrance in Cave. In Cave 2, the passage winds between stacked ledges. The ice cave keeps its icy haze and crystals.
+
+  **Arena resolution** defaults to Pixel 360p. Pixel 270p and 540p change the size of the scenery pixels. Each pixel averages four samples to reduce shimmer during camera movement. Sprites and menus keep their usual resolution.
+
+  ![HD battle arena on the grass field](../images/hd_battle_arena_grass.png)
+
+  The pixel presets share three **Graphics → Visual effects** controls with the overworld.
+
+  - **Richer day/night lighting** brings golden skies and longer shadows to outdoor arenas from 16:00 to 20:00, strongest at 18:00. Overcast weather softens the sunset. Moonlight picks out the forest clearing and foliage at night.
+  - **Night window and lamp glow** lights the windows and street lamps in both town variants through dusk and night.
+  - **Environmental details** adds pollen in meadows and forests, falling leaves in forests and fireflies as daylight fades. Dust drifts through all three caves.
+
+  BW2 samples the clock when a battle starts. To preview a different time, use **Developer → Cycle time of day** before starting the battle. The preview leaves the gameplay clock alone.
+
+  **Scenery and surfaces**
+
+  - Ground: the texture's colors as a smooth gradient, with a painted detail
+    texture on top (grass, dirt, sand, rock, snow, marble or forest floor;
+    `res/bwbattle/arena`, built into the game). Rooms and towns cut it into
+    slabs, polished in the rooms so that light lies on them as a soft sheen.
+  - Sea: broad bands of color, moving highlights and ripples around the
+    battlers update eight times a second.
+    BW2's water platform (a disc with a 32-pixel wave texture) isn't drawn
+    there: the Pokémon is in the open water, which ripples around it and
+    mirrors it. On other fields that disc stays a pond.
+  - Sky: smoothed, with cloud banks drifting along the horizon on the grass
+    field, town, mountain and sea, and their shadows crossing the ground.
+  - Platforms: smoothed, with a detail texture where one fits.
+  - Grass: tufts in patches across grass fields, forests and mountains, and a
+    ring of tall grass around a grass or earth platform. Such a platform is
+    drawn as a patch with a ragged edge inside the ring, without its own rim,
+    outline and small tufts. Blades are drawn in the shader as fanned, curved
+    tufts, take the ground's color under them and sway in gusts.
+  - Shadows: Pokémon and trainers cast a soft shadow on the ground, platforms
+    and grass in place of BW2's flat dark copy of the sprite. It starts under
+    the feet and falls towards the camera and the right, like the field's
+    sun shadows: longer when the sun is low, short at night and indoors, and
+    fainter under a sprite that is off the ground. A platform that is not
+    listed still takes them.
+
+  `src/port/battle_arena.c` selects the field and platform effects.
+  `src/port/arena_scenery.c` draws the pixel panoramas and scenery objects.
+  The shading uses libntr field effects 30 to 35 (`SIM_SetArena`) and the overworld's particle and glow effects 4 to 7.
+  The detail paintings were generated for this project and made tileable with
+  `tools/scripts/make_arena_texture.py`.
+
+- **Arena reflections** (with BW2 Arena Upgrade) mirrors Pokémon and trainers
+  in the sea and in the rooms' polished floors and platforms. The view draws
+  each sprite a second time, turned over about the line where it stands
+  (`MCSSSys_DrawMirrored`), and libntr's field effect 35 blends it over the
+  ground before the sprite itself is drawn: it fades with the height of what
+  it shows, the sea's ripples shift and break it into streaks, and the sea's
+  platforms hide it. A move that fades the arena to a color fades the images
+  with it. Turning reflections off keeps the upgraded water and floors.
+
+- **Battle sprite lighting** (with BW2 battle visuals) tints Pokémon and
+  trainers with about half of the light the arena's ground gets, so they dim
+  and cool at night and warm at dawn and dusk instead of keeping full daylight
+  colors. Battles that the time of day doesn't light are unchanged. It works
+  with or without BW2 Arena Upgrade (`BwArena_SpriteColor`).
 
 ## Edge cases
 

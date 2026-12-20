@@ -154,27 +154,59 @@ void GraphicsContents()
     SIM_Config_prj_type *myConfig = SIM_Config_prj_GetConfig();
     bool configChanged = false;
 
+    ImGui::SeparatorText("Battle arenas");
+    if (BeginSettings("BattleArenaSettings")) {
+        ConfigCheckBox("BW2 Arena Upgrade", &myConfig->hdBattleArenas, configChanged);
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("Use upgraded scenery and platforms. Turn off for the original BW2 arenas.");
+        ImGui::BeginDisabled(!myConfig->hdBattleArenas);
+        SettingsRow("Arena resolution", "Only the environment changes. Sprites and menus keep their usual resolution.");
+        static const int heights[] = { 270, 360, 540 };
+        int preset = myConfig->arenaHeight == 270 ? 0 : myConfig->arenaHeight == 540 ? 2 : 1;
+        if (ImGui::Combo("##ArenaResolution", &preset, "Pixel 270p\0Pixel 360p\0Pixel 540p\0")) {
+            myConfig->arenaHeight = heights[preset];
+            configChanged = true;
+        }
+        ConfigCheckBox("Arena reflections", &myConfig->arenaReflections, configChanged);
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("Water and polished floors mirror the Pok\xc3\xa9mon and trainers standing on them.");
+        ImGui::EndDisabled();
+        ConfigCheckBox("Battle sprite lighting", &myConfig->battleSpriteLighting, configChanged);
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("Pok\xc3\xa9mon and trainers take some of the arena's light at night, dawn and dusk (BW2 battle visuals).");
+        ImGui::EndTable();
+    }
+    if (!myConfig->bw2BattleVisuals)
+        ImGui::TextDisabled("Requires BW2 battle visuals in General.");
+
     ImGui::SeparatorText("Visual effects");
-    if (!BeginSettings("GraphicsSettings")) return;
-    ConfigCheckBox("Richer day/night lighting", &myConfig->enhancedDayNight, configChanged);
-    ConfigCheckBox("Regional atmosphere", &myConfig->regionalAtmosphere, configChanged);
-    // Keep the edge-smoothing control hidden for now. Antialias3D remains available in the INI.
-    // ConfigCheckBox("Smooth 3D edges", &myConfig->antialias3D, configChanged);
-    // if (myConfig->antialias3D) {
-    //     int samples = SIM_Get3DAntialiasingSamples();
-    //     if (samples) ImGui::TextDisabled("3D edges: %dx MSAA + downsampling", samples);
-    //     else ImGui::TextDisabled("3D edges: high-resolution downsampling");
-    // }
-    ConfigCheckBox("Correct model lighting", &myConfig->correctLighting, configChanged);
-    ConfigCheckBox("Environmental details", &myConfig->environmentalParticles, configChanged);
-    ConfigCheckBox("Soft character shadows", &myConfig->softContactShadows, configChanged);
-    ConfigCheckBox("Character cast shadows", &myConfig->castShadows, configChanged);
-    ConfigCheckBox("Water shimmer and ripples", &myConfig->waterEffects, configChanged);
-    ConfigCheckBox("Weather effects", &myConfig->weatherEffects, configChanged);
-    ConfigCheckBox("Coherent night lighting", &myConfig->nightLighting, configChanged);
-    ConfigCheckBox("Night window and lamp glow", &myConfig->nightGlows, configChanged);
-    ConfigCheckBox("Emissive bloom", &myConfig->emissiveBloom, configChanged);
-    ImGui::EndTable();
+    if (BeginSettings("GraphicsSettings")) {
+        ConfigCheckBox("Richer day/night lighting", &myConfig->enhancedDayNight, configChanged);
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("Also adds golden sunsets, longer evening shadows and moonlit forests to upgraded BW2 arenas.");
+        ConfigCheckBox("Regional atmosphere", &myConfig->regionalAtmosphere, configChanged);
+        // Keep the edge-smoothing control hidden for now. Antialias3D remains available in the INI.
+        // ConfigCheckBox("Smooth 3D edges", &myConfig->antialias3D, configChanged);
+        // if (myConfig->antialias3D) {
+        //     int samples = SIM_Get3DAntialiasingSamples();
+        //     if (samples) ImGui::TextDisabled("3D edges: %dx MSAA + downsampling", samples);
+        //     else ImGui::TextDisabled("3D edges: high-resolution downsampling");
+        // }
+        ConfigCheckBox("Correct model lighting", &myConfig->correctLighting, configChanged);
+        ConfigCheckBox("Environmental details", &myConfig->environmentalParticles, configChanged);
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("Also adds leaves, pollen, fireflies, dust and embers to upgraded BW2 arenas.");
+        ConfigCheckBox("Soft character shadows", &myConfig->softContactShadows, configChanged);
+        ConfigCheckBox("Character cast shadows", &myConfig->castShadows, configChanged);
+        ConfigCheckBox("Water shimmer and ripples", &myConfig->waterEffects, configChanged);
+        ConfigCheckBox("Weather effects", &myConfig->weatherEffects, configChanged);
+        ConfigCheckBox("Coherent night lighting", &myConfig->nightLighting, configChanged);
+        ConfigCheckBox("Night window and lamp glow", &myConfig->nightGlows, configChanged);
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("Also lights windows and street lamps in upgraded BW2 town arenas.");
+        ConfigCheckBox("Emissive bloom", &myConfig->emissiveBloom, configChanged);
+        ImGui::EndTable();
+    }
     if (configChanged) SIM_Config_prj_SaveConfigFile(myConfig);
 }
 

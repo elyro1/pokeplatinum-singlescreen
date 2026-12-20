@@ -77,6 +77,11 @@ struct MCSSSystem {
     NNSGfdTexKey texKey;
     NNSGfdPlttKey plttKey;
     u32 reservedTexSlots;
+    // bwbattle: the HD arena draws the shadows (MCSSSys_SetArenaShadows), and the sprites' color
+    BOOL arenaShadows;
+    GXRgb spriteColor;
+    // bwbattle: MCSSSys_Draw draws the sprites' images in the arena's ground (MCSSSys_DrawMirrored)
+    BOOL mirrored;
 #endif
     MCSSLoadCallback loadCallback;
     u32 loadCallbackWork;
@@ -86,6 +91,9 @@ struct MCSSSystem {
     // How far apart in depth the cells are drawn, 0 for the default
     fx32 cellDepth;
 };
+
+// bwbattle: the most cells a sprite's quads are measured for (MCSS_MeasureCells); one with more keeps whole quads
+#define MCSS_OPAQUE_CELLS 96
 
 struct MCSS {
     // The tasks that load the sprite's graphics, its fading palette and its blended palette
@@ -152,6 +160,12 @@ struct MCSS {
     u16 shadowRotZ;
     VecFx32 shadowOffset;
 #ifdef BWBATTLE
+    // The slot's standing height. Send-outs animate pos.y itself, moves can also use posOffset.y.
+    fx32 homeY;
+    // bwbattle: for the arena's shadow (MCSSSys_GetArenaShadows): the texels of each cell's quad that aren't clear,
+    // as left, top, right and bottom in the quad (left > right: none). opaqueCount 0: not measured
+    u8 opaque[MCSS_OPAQUE_CELLS][4];
+    u8 opaqueCount;
     // bwbattle: an image that stands in for the sprite's cells (MCSS_SetImage), drawn as one quad of the sprite's
     // texture with its palette: 4 bits a dot, its rows packed, and its 16 colors; uploaded once the sprite is loaded
     u8 *image;
@@ -208,6 +222,50 @@ static void func_0201bb14(TCB *tcb);
 static void MCSS_MakeMosaic(MCSS *mcss, MCSSLoad *load);
 static void MCSS_MulVecMtx44(const VecFx32 *vec, const MtxFx44 *mtx, VecFx32 *dest, fx32 *w);
 
+#ifdef BWBATTLE
+// bwbattle: measures each cell's quad for the arena's shadow, from the characters about to go to VRAM. The quads
+// have clear texels around what they show, a tall cell of a pose most of all
+static void MCSS_MeasureCells(MCSS *mcss, const u8 *chars) {
+    int stride = 4 << mcss->imageProxy.attr.sizeS;
+    int texHeight = 8 << mcss->imageProxy.attr.sizeT;
+    u32 i;
+
+    mcss->opaqueCount = 0;
+    if (mcss->bin == NULL || chars == NULL || mcss->imageProxy.attr.fmt != GX_TEXFMT_PLTT16
+        || mcss->bin->count > MCSS_OPAQUE_CELLS) {
+        return;
+    }
+    for (i = 0; i < mcss->bin->count; i++) {
+        const MCSSQuad *quad = &mcss->bin->cells[i].quad;
+        int s = quad->s >> FX32_SHIFT, t = quad->t >> FX32_SHIFT;
+        int width = quad->width >> FX32_SHIFT, height = quad->height >> FX32_SHIFT;
+        int left = 255, top = 255, right = 0, bottom = 0;
+        int x, y;
+
+        if (s < 0 || t < 0 || width > 255 || height > 255 || s + width > stride * 2 || t + height > texHeight) {
+            return;
+        }
+        for (y = 0; y < height; y++) {
+            for (x = 0; x < width; x++) {
+                u8 pair = chars[(t + y) * stride + (s + x) / 2];
+
+                if ((((s + x) & 1) ? pair >> 4 : pair & 15) != 0) {
+                    left = MATH_MIN(left, x);
+                    right = MATH_MAX(right, x);
+                    top = MATH_MIN(top, y);
+                    bottom = MATH_MAX(bottom, y);
+                }
+            }
+        }
+        mcss->opaque[i][0] = left;
+        mcss->opaque[i][1] = top;
+        mcss->opaque[i][2] = right;
+        mcss->opaque[i][3] = bottom;
+    }
+    mcss->opaqueCount = mcss->bin->count;
+}
+#endif
+
 static u32 MCSS_PaletteAddress(MCSSSystem *system, MCSS *mcss) {
 #ifdef BWBATTLE
     if (mcss->trainerPlttKey != NNS_GFD_ALLOC_ERROR_PLTTKEY) {
@@ -228,6 +286,7 @@ MCSSSystem *MCSSSys_Create(u32 capacity, HeapID heapId) {
     system->texBase = 0x24000;
     system->plttBase = 0x1000;
 #ifdef BWBATTLE
+    system->spriteColor = GX_RGB(31, 31, 31);
     // bwbattle: BW2 puts the sprites at fixed addresses of texture and palette VRAM, which its battle leaves out of
     // the VRAM managers. Inside Platinum's battle the managers hand those out, so the sprites, with the shadows'
     // palette after theirs, are allocated from them. The shadows' palette file is a whole 256 colors, loaded whole
@@ -386,6 +445,141 @@ static int MCSS_TrainerBackNode(BwTrainerBack trainer, int nodeCount, int step, 
 }
 #endif
 
+#ifdef BWBATTLE
+void MCSSSys_SetArenaShadows(MCSSSystem *system, BOOL drawn) {
+    system->arenaShadows = drawn;
+}
+
+void MCSSSys_SetSpriteColor(MCSSSystem *system, GXRgb color) {
+    system->spriteColor = color;
+}
+
+// bwbattle: the sprites MCSSSys_Draw gives a shadow, with the size it draws the shadow in: the box around their
+// cells' quads as they are scaled and turned
+int MCSSSys_GetArenaShadows(MCSSSystem *system, BwArenaShadow *shadows, int max) {
+    int count = 0;
+    int i;
+    int j;
+
+    for (i = 0; i < system->count && count < max; i++) {
+        MCSS *mcss = system->mcss[i];
+        NNSG2dAnimDataSRT mcSrt;
+        fx32 left, right, top, bottom, scaleX, scaleY;
+        BwArenaShadow *shadow;
+
+        if (mcss == NULL || mcss->hidden || mcss->loaded != TRUE || mcss->noShadow || mcss->shadowAlpha == 0
+            || mcss->alpha == 0) {
+            continue;
+        }
+        MCSS_GetAnimSrt(&mcss->mcAnim.animCtrl, &mcSrt);
+        if (mcss->image != NULL) {
+            // MCSSSys_Draw uploads pending trainer frames later in this same pass.
+            // Skip the shadow only if the sprite is still waiting for its texture slot.
+            if (mcss->imagePending && mcss->loadTcb != NULL) {
+                continue;
+            }
+            left = FX_Mul(-mcss->imageAnchorX * 256, mcss->imageScale);
+            right = left + FX_Mul(mcss->imageWidth * 256, mcss->imageScale);
+            top = FX_Mul(mcss->imageAnchorY * 256, mcss->imageScale);
+            bottom = top - FX_Mul(mcss->imageHeight * 256, mcss->imageScale);
+            mcSrt.px = 0;
+            mcSrt.py = 0;
+            mcSrt.sx = FX32_ONE;
+            mcSrt.sy = FX32_ONE;
+        } else {
+            const NNSG2dMultiCellData *multiCell = &mcss->mcAnim.pMultiCellDataBank->pMultiCellDataArray[mcSrt.index];
+            NNSG2dMCCellAnimation *cellAnims =
+                *(NNSG2dMCCellAnimation **)&mcss->mcAnim.multiCellInstance.pCellAnimInstasnces;
+
+            left = bottom = 0x7fffffff;
+            right = top = -0x7fffffff;
+            for (j = 0; j < multiCell->numNodes; j++) {
+                NNSG2dAnimDataSRT cellSrt;
+                const MCSSQuad *quad;
+                fx32 x, y, sinZ, cosZ, box[4];
+                int corner;
+
+                MCSS_GetAnimSrt(&cellAnims[(multiCell->pHierDataArray[j].nodeAttr & 0xff00) >> 8].cellAnim.animCtrl,
+                    &cellSrt);
+                quad = &mcss->bin->cells[cellSrt.index].quad;
+                // A pose's unused cell is an empty quad, parked far off the sprite
+                if (quad->width == 0 || quad->height == 0) {
+                    continue;
+                }
+                // The quad's corners as MCSS_DrawQuad places them: scaled, then turned about the cell's node. A
+                // wing that swings out is a cell turned far from where its quad lies
+                sinZ = FX_SinIdx(cellSrt.rotZ);
+                cosZ = FX_CosIdx(cellSrt.rotZ);
+                // What the quad shows, a texel being 1/16 of a unit; the whole quad if it wasn't measured
+                if (cellSrt.index < mcss->opaqueCount) {
+                    const u8 *opaque = mcss->opaque[cellSrt.index];
+
+                    if (opaque[0] > opaque[2]) {
+                        continue;
+                    }
+                    box[0] = opaque[0] << 8;
+                    box[1] = opaque[1] << 8;
+                    box[2] = (opaque[2] + 1) << 8;
+                    box[3] = (opaque[3] + 1) << 8;
+                } else {
+                    box[0] = 0;
+                    box[1] = 0;
+                    box[2] = quad->width >> 4;
+                    box[3] = quad->height >> 4;
+                }
+                for (corner = 0; corner < 4; corner++) {
+                    fx32 cx = FX_Mul(quad->x + box[(corner & 1) ? 2 : 0], cellSrt.sx);
+                    fx32 cy = FX_Mul(quad->y - box[(corner & 2) ? 3 : 1], cellSrt.sy);
+
+                    x = ((cellSrt.px + multiCell->pHierDataArray[j].posX) << 8) + FX_Mul(cx, cosZ) + FX_Mul(cy, sinZ);
+                    y = (-(cellSrt.py + multiCell->pHierDataArray[j].posY) << 8) - FX_Mul(cx, sinZ) + FX_Mul(cy, cosZ);
+                    left = MATH_MIN(left, x);
+                    right = MATH_MAX(right, x);
+                    top = MATH_MAX(top, y);
+                    bottom = MATH_MIN(bottom, y);
+                }
+            }
+            if (left > right) {
+                continue;
+            }
+        }
+        // The shadow's size in the arena, as MCSSSys_Draw's matrix for it: the sprite's own scale is its size on
+        // the screen, which the battle's sprites are drawn flat on
+        scaleX = FX_Mul(FX_Mul(FX_Mul(mcSrt.sx, mcss->shadowScale.x), mcss->unk110.x), mcss->scaleOffset.x);
+        scaleY = FX_Mul(FX_Mul(FX_Mul(mcSrt.sy, mcss->shadowScale.y), mcss->unk110.y), mcss->scaleOffset.y);
+        if (scaleX < 0) {
+            scaleX = -scaleX;
+        }
+        if (scaleY < 0) {
+            scaleY = -scaleY;
+        }
+        shadow = &shadows[count++];
+        shadow->x = mcss->pos.x + mcss->posOffset.x;
+        shadow->y = mcss->homeY;
+        shadow->z = mcss->pos.z + mcss->posOffset.z;
+        shadow->shift = FX_Mul((left + right) / 2, scaleX)
+            + FX_Mul(FX_Mul(mcSrt.px << 8, system->offsetScale), mcss->shadowScale.x);
+        shadow->width = FX_Mul(right - left, scaleX);
+        shadow->height = FX_Mul(top - bottom, scaleY);
+        // Off the ground by its move, and by its art for one that hovers
+        shadow->lift = mcss->pos.y + mcss->posOffset.y - mcss->homeY
+            + (bottom > 0 ? FX_Mul(bottom, scaleY) : 0);
+        shadow->alpha = mcss->alpha;
+    }
+    return count;
+}
+#endif
+
+#ifdef BWBATTLE
+// bwbattle: the sprites of the arena as their images in its ground (y 0), for the HD arena to draw over the ground
+// before the sprites themselves (BwArena_BeginMirror): each turned over under where it stands, without its shadow
+void MCSSSys_DrawMirrored(MCSSSystem *system) {
+    system->mirrored = TRUE;
+    MCSSSys_Draw(system);
+    system->mirrored = FALSE;
+}
+#endif
+
 void MCSSSys_Draw(MCSSSystem *system) {
     MCSS *mcss;
     NNSG2dImageProxy *imageProxy;
@@ -426,6 +620,12 @@ void MCSSSys_Draw(MCSSSystem *system) {
         ortho = system->ortho ? system->mcss[i]->ortho : FALSE;
         mcss = system->mcss[i];
         imageProxy = &mcss->imageProxy;
+#ifdef BWBATTLE
+        // bwbattle: only what stands in the arena has an image in its ground
+        if (system->mirrored && mcss->alpha == 0) {
+            continue;
+        }
+#endif
         if (ortho == FALSE) {
             G3i_LookAt_(&NNS_G3dGlb.camPos, &NNS_G3dGlb.camUp, &NNS_G3dGlb.camTarget, TRUE, NULL);
         } else {
@@ -454,6 +654,13 @@ void MCSSSys_Draw(MCSSSystem *system) {
         pos.x = mcss->pos.x + mcss->posOffset.x;
         pos.y = mcss->pos.y + mcss->posOffset.y;
         pos.z = mcss->pos.z + mcss->posOffset.z;
+#ifdef BWBATTLE
+        // Reflect the full animated position about the slot's standing height.
+        if (system->mirrored) {
+            pos.y = 2 * mcss->homeY - pos.y;
+            BwArena_MirrorSprite(pos.x, mcss->homeY, pos.z);
+        }
+#endif
         if (ortho == FALSE) {
             x = FX_Mul(mcSrt.px << 8, system->offsetScale);
             y = FX_Mul(-mcSrt.py << 8, system->offsetScale);
@@ -485,6 +692,11 @@ void MCSSSys_Draw(MCSSSystem *system) {
         if (ortho == FALSE) {
             G3_MultMtx44(&billboard);
         }
+#ifdef BWBATTLE
+        if (system->mirrored) {
+            G3_Scale(FX32_ONE, -FX32_ONE, FX32_ONE);
+        }
+#endif
         rot = mcSrt.rotZ + (mcss->rotation.z >> FX32_SHIFT);
         G3_Translate(x, y, 0);
         flip = 0;
@@ -510,6 +722,10 @@ void MCSSSys_Draw(MCSSSystem *system) {
         G3_StoreMtx(30);
 
         MCSS_SetMaterial();
+#ifdef BWBATTLE
+        // bwbattle: the sprites take the battle's light (MCSSSys_SetSpriteColor)
+        G3_MaterialColorDiffAmb(system->spriteColor, GX_RGB(16, 16, 16), TRUE);
+#endif
         G3_TexImageParam(imageProxy->attr.fmt, GX_TEXGEN_TEXCOORD, imageProxy->attr.sizeS, imageProxy->attr.sizeT,
                          GX_TEXREPEAT_ST, GX_TEXFLIP_ST, imageProxy->attr.plttUse,
                          imageProxy->vramLocation.baseAddrOfVram[NNS_G2D_VRAM_TYPE_3DMAIN]);
@@ -540,6 +756,9 @@ void MCSSSys_Draw(MCSSSystem *system) {
             if (mcss->trainerBack != BW_TRAINER_BACK_NONE) {
                 node = MCSS_TrainerBackNode(mcss->trainerBack,
                     mcss->mcAnim.pMultiCellDataBank->pMultiCellDataArray[mcSrt.index].numNodes, j, &z);
+            } else if (system->mirrored) {
+                // The nearest cell first: the image's cells blend once where they overlap
+                node = j;
             } else
 #endif
             if (mcss->alpha != MCSS_ALPHA_MAX || mcss->reverse) {
@@ -630,6 +849,12 @@ static void MCSS_DrawQuad(MCSSSystem *system, MCSS *mcss, fx32 x, fx32 y, fx32 w
     G3_RestoreMtx(29);
     G3_TexPlttBase(mcss->plttProxy.vramLocation.baseAddrOfVram[NNS_G2D_VRAM_TYPE_3DMAIN], mcss->plttProxy.fmt);
     G3_PolygonAttr(GX_LIGHTMASK_NONE, GX_POLYGONMODE_MODULATE, GX_CULL_NONE, polygonId, mcss->alpha, 0);
+#ifdef BWBATTLE
+    // bwbattle: an image in the ground is one polygon ID's, which no cell of a sprite takes
+    if (system->mirrored) {
+        G3_PolygonAttr(GX_LIGHTMASK_NONE, GX_POLYGONMODE_MODULATE, GX_CULL_NONE, 62, mcss->alpha, 0);
+    }
+#endif
     nodeX =
         (cellSrt->px + mcss->mcAnim.pMultiCellDataBank->pMultiCellDataArray[mcSrt->index].pHierDataArray[node].posX)
         << 8;
@@ -683,6 +908,12 @@ static void MCSS_DrawQuad(MCSSSystem *system, MCSS *mcss, fx32 x, fx32 y, fx32 w
     G3_MtxMode(GX_MTXMODE_POSITION_VECTOR);
     G3_RestoreMtx(30);
 
+#ifdef BWBATTLE
+    // bwbattle: the HD arena draws the shadow, and an image in the ground has none
+    if (system->arenaShadows || system->mirrored) {
+        shadowAlpha = 0;
+    }
+#endif
     if (mcss->noShadow == FALSE && shadowAlpha != 0) {
         G3_TexPlttBase(shadowPltt->vramLocation.baseAddrOfVram[NNS_G2D_VRAM_TYPE_3DMAIN], shadowPltt->fmt);
         G3_PolygonAttr(GX_LIGHTMASK_NONE, GX_POLYGONMODE_MODULATE, GX_CULL_NONE, 1, shadowAlpha, 0);
@@ -736,6 +967,9 @@ MCSS *MCSSSys_Add(MCSSSystem *system, fx32 x, fx32 y, fx32 z, const MCSSLoadInfo
             system->mcss[i]->pos.x = x;
             system->mcss[i]->pos.y = y;
             system->mcss[i]->pos.z = z;
+#ifdef BWBATTLE
+            system->mcss[i]->homeY = y;
+#endif
             system->mcss[i]->scale.x = FX32_ONE;
             system->mcss[i]->scale.y = FX32_ONE;
             system->mcss[i]->scale.z = FX32_ONE;
@@ -1427,6 +1661,12 @@ static void MCSS_LoadTask(TCB *tcb, void *data) {
 #endif
     if (load->charFile != NULL) {
         NNS_G2dLoadImage2DMapping(load->chars, load->charAddr, NNS_G2D_VRAM_TYPE_3DMAIN, load->imageProxy);
+#ifdef BWBATTLE
+        // After the load, which sets the texture's size and format in the proxy
+        if (load->mcss != NULL) {
+            MCSS_MeasureCells(load->mcss, load->chars->pRawData);
+        }
+#endif
         GFL_HeapFree(load->charFile);
         if (load->mcss->mosaic == 0) {
             load->charFile = NULL;

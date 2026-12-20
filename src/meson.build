@@ -1052,6 +1052,9 @@ port_c += files(
     'port/gameplay/run_config.c',
     'port/gameplay/run_setup.c',
     'port/gameplay/nuzlocke.c',
+    'port/arena_scenery.c',
+    'port/arena_target.c',
+    'port/battle_arena.c',
     'port/visuals/battle_smoothing.c',
     'port/visuals/bw_mon_anim.c',
     'port/visuals/bw_mon_sprites.c',
@@ -1093,6 +1096,22 @@ field_lights_header = custom_target('field_lights.inc',
         files('../tools/scripts/embed_text.py'), '@INPUT@', '@OUTPUT@', 'sEmbeddedFieldLights'],
 )
 port_generated += field_lights_header
+# The HD battle arenas' detail textures (port/battle_arena.c), built in.
+arena_textures_header = custom_target('arena_textures.inc',
+    output: 'arena_textures.inc',
+    input: files(
+        '../res/bwbattle/arena/dirt.jpg',
+        '../res/bwbattle/arena/forest.jpg',
+        '../res/bwbattle/arena/grass.jpg',
+        '../res/bwbattle/arena/marble.jpg',
+        '../res/bwbattle/arena/rock.jpg',
+        '../res/bwbattle/arena/sand.jpg',
+        '../res/bwbattle/arena/snow.jpg',
+    ),
+    command: [find_program('python3', native: true),
+        files('../tools/scripts/embed_arena_textures.py'), '@OUTPUT@', '@INPUT@'],
+)
+port_generated += arena_textures_header
 public_includes = [public_includes, include_directories('.')]
 
 following_pokemon_data = custom_target('overworld_pokemon_data.inc',

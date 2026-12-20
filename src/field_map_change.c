@@ -91,7 +91,7 @@ typedef struct MapChangeFlyData {
     int state;
     SysTask *task;
     Location location;
-    UnkStruct_ov5_021D432C *unk_1C;
+    BOOL followerSuppressed;
 } MapChangeFlyData;
 
 typedef struct MapChangeFromErrorData {
@@ -778,10 +778,11 @@ void FieldTask_StartMapChangeFly(FieldSystem *fieldSystem, enum MapHeaderID mapH
     mapChangeData->task = NULL;
     mapChangeData->location = location;
 
+    mapChangeData->followerSuppressed = FollowingPokemon_Suppress(fieldSystem, FOLLOWING_POKEMON_SUPPRESS_FIELD_MOVE);
     FieldSystem_CreateTask(fieldSystem, FieldTask_MapChangeFly, mapChangeData);
 }
 
-void FieldTask_ChangeMapChangeFly(FieldTask *task, enum MapHeaderID mapHeaderID, int warpId, int x, int z, int dir)
+void FieldTask_ChangeMapChangeFly(FieldTask *task, enum MapHeaderID mapHeaderID, int warpId, int x, int z, int dir, BOOL followerSuppressed)
 {
     Location location;
 
@@ -793,6 +794,8 @@ void FieldTask_ChangeMapChangeFly(FieldTask *task, enum MapHeaderID mapHeaderID,
     mapChangeData->task = NULL;
     mapChangeData->location = location;
 
+    // Keep the cut-in's suppression across the map object manager rebuild.
+    mapChangeData->followerSuppressed = followerSuppressed;
     FieldTask_InitJump(task, FieldTask_MapChangeFly, mapChangeData);
 }
 
@@ -824,6 +827,10 @@ static BOOL FieldTask_MapChangeFly(FieldTask *task)
         mapChangeData->state++;
         break;
     case 3:
+        if (mapChangeData->followerSuppressed) {
+            FollowingPokemon_WaitForPlayerStep(fieldSystem);
+            FollowingPokemon_Resume(fieldSystem, FOLLOWING_POKEMON_SUPPRESS_FIELD_MOVE);
+        }
         Heap_Free(mapChangeData);
         return 1;
     }

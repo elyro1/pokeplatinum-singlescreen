@@ -63,6 +63,7 @@ typedef struct FlyContext {
     s16 z;
     Pokemon *mon;
     SysTask *cutInTask;
+    BOOL followerSuppressed;
 } FlyContext;
 
 typedef void (*FieldMoveTask)(FieldMovePokemon *, const FieldMoveContext *);

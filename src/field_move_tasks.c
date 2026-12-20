@@ -194,6 +194,10 @@ FlyContext *FlyContext_New(enum HeapID heapID, FieldSystem *fieldSystem, Pokemon
     ctx->x = x;
     ctx->z = z;
 
+    // The town map already removed the follower. Keep it in its ball before
+    // the field restarts, or the fade-in will show a release and recall.
+    ctx->followerSuppressed = FollowingPokemon_Suppress(fieldSystem, FOLLOWING_POKEMON_SUPPRESS_FIELD_MOVE);
+
     return ctx;
 }
 
@@ -219,7 +223,7 @@ BOOL FieldMoves_FlyTask(FieldTask *task)
 
         Location location;
         Location_InitFly(destination, &location);
-        FieldTask_ChangeMapChangeFly(task, location.mapHeaderID, WARP_ID_NONE, location.x, location.z, DIR_SOUTH);
+        FieldTask_ChangeMapChangeFly(task, location.mapHeaderID, WARP_ID_NONE, location.x, location.z, DIR_SOUTH, ctx->followerSuppressed);
 
         Heap_Free(ctx);
     }

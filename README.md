@@ -75,7 +75,7 @@ Out of the box: one screen, 60 FPS, Smooth battle pacing, Fast text, Fast HP/EXP
 | Page | What's there |
 | --- | --- |
 | **General** | Fullscreen, menu scale, master volume, ROM info, BW2 battle visuals |
-| **Graphics** | Internal resolution, VSync, frame cap, lighting, atmosphere, shadows, water, weather, bloom |
+| **Graphics** | Internal resolution, VSync, frame cap, lighting, atmosphere, shadows, water, weather, bloom, BW2 Arena Upgrade |
 | **Speed & text** | Fast-forward speed, fast wild intros (BW2), battle pacing, text speed, HP/EXP bar speed, low-HP beep toggle, Improved Pokétch, party Pokédex shortcut, single-screen bag |
 | **Controls** | Keyboard and controller mappings, directions, deadzone, PC shortcuts |
 | **Gameplay** | The loaded save's gameplay rules |
@@ -83,6 +83,15 @@ Out of the box: one screen, 60 FPS, Smooth battle pacing, Fast text, Fast HP/EXP
 | **Multiplayer** | Host/connect settings, player info |
 | **Developer** | 30/60 FPS, screen layout and swap, frame/GPU timings, lighting previews, assertions, build info, ImGui demo |
 
+**Graphics → BW2 Arena Upgrade** is on by default and applies when **General → BW2 battle visuals** is enabled. Turn the upgrade off for the original BW2 scenery.
+
+**Arena resolution** controls the scenery independently of the sprites and HUD. Pixel 360p is the default (640×360 at 16:9). Choose 270p for coarser pixels or 540p for finer pixels.
+
+In the pixel presets, outdoor clouds have stepped edges and the bright horizon takes on a blue tint. Both meadows use layered hills, wildflowers and sunlit clearings. Beach and desert battles use sand platforms for dry terrain with HD arenas enabled. Open water uses broad bands of color, short moving highlights and concentric ripples. The water updates eight times a second. **Arena reflections** still controls the reflections of Pokémon and trainers.
+
+Outdoor battles use the time when the battle starts. Watch the shadows stretch across the grass at sunset, the town windows light up and moonlight filter through the forest canopy. **Environmental details** adds drifting pollen, falling leaves, fireflies and dust in caves. The [graphics notes](docs/visual_upgrades.md#bw2-battles) cover the lighting and particle controls.
+
+The pixel presets use the current aspect ratio and never exceed the internal 3D resolution. With multisample antialiasing active, the arena keeps the simplified grass and textures at full internal resolution. The setting is stored as `ArenaHeight` under `[Graphics]` in `sim_config_prj.ini`.
 
 <details>
 <summary>Speed & text options</summary>
@@ -201,3 +210,4 @@ which map and position, and your settings. More in [crash reports](docs/crash_re
 | [cybervisi0n/pokeplatinum](https://github.com/cybervisi0n/pokeplatinum) | The native PC port this fork is built on |
 | [cybervisi0n/libntr](https://github.com/cybervisi0n/libntr) | NitroSDK replacement libraries powering the port |
 | [fuddlesworth/pokebw2](https://github.com/fuddlesworth/pokebw2/commits/main/) | BW2 battle engine |
+| [nothings/stb](https://github.com/nothings/stb) | `stb_image.h` (public domain), decodes the HD battle arenas' detail textures |

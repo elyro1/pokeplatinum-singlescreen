@@ -63,6 +63,13 @@ BtlvMcss *BtlvMcss_Create(u32 battleStyle, TCBManager *tcbMgr, HeapID heapId);
 void BtlvMcss_Delete(BtlvMcss *work);
 void BtlvMcss_Main(BtlvMcss *work);
 void BtlvMcss_Draw(BtlvMcss *work);
+#ifdef BWBATTLE
+// bwbattle: for the HD arena (BwArena_BeginFrame): the sprites' shadows, whether the arena draws them, and the
+// sprites' color
+void BtlvMcss_GetArena(BtlvMcss *work, BwArenaFrame *frame);
+void BtlvMcss_SetArenaLook(BtlvMcss *work, BOOL shadows, GXRgb color);
+void BtlvMcss_DrawMirrored(BtlvMcss *work);
+#endif
 void BtlvMcss_AddPokemon(BtlvMcss *work, PartyPkm *pkm, int pos);
 void BtlvMcss_AddTrainer(BtlvMcss *work, u32 trainerType, int pos);
 #ifdef BWBATTLE

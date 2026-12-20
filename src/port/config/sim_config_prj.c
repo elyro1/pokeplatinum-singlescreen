@@ -149,6 +149,20 @@ static int IniHandler(void* user, const char* section, const char* name,
     if (MATCH("Graphics", "EmissiveBloom"))
         SET_BOOL(config->emissiveBloom);
 
+    if (MATCH("Graphics", "HDBattleArenas"))
+        SET_BOOL(config->hdBattleArenas);
+    if (MATCH("Graphics", "ArenaHeight")) {
+        if (strcmp(value, "270") == 0
+            || strcmp(value, "360") == 0 || strcmp(value, "540") == 0)
+            config->arenaHeight = atoi(value);
+        else
+            SIM_ConfigCheck_BadValue(&sCheck, section, name, value, line, "270, 360 or 540");
+    }
+    if (MATCH("Graphics", "ArenaReflections"))
+        SET_BOOL(config->arenaReflections);
+    if (MATCH("Graphics", "BattleSpriteLighting"))
+        SET_BOOL(config->battleSpriteLighting);
+
     if (MATCH("Developer", "Autosave")) {
         SET_BOOL(config->autosave);
     }
@@ -259,6 +273,10 @@ void SIM_Config_prj_LoadDefaults(SIM_Config_prj_type * aConfig)
   aConfig->nightLighting = TRUE;
   aConfig->nightGlows = TRUE;
   aConfig->emissiveBloom = TRUE;
+  aConfig->hdBattleArenas = TRUE;
+  aConfig->arenaHeight = 360;
+  aConfig->arenaReflections = TRUE;
+  aConfig->battleSpriteLighting = TRUE;
 
   // Cheats section
   aConfig->walkThroughWalls = FALSE;
@@ -339,7 +357,11 @@ static void WriteConfig(SIM_ConfigText *configFile, const SIM_Config_prj_type *a
     SIM_ConfigText_Printf(configFile, "WeatherEffects=%s\n", BoolToString(aConfig->weatherEffects));
     SIM_ConfigText_Printf(configFile, "NightLighting=%s\n", BoolToString(aConfig->nightLighting));
     SIM_ConfigText_Printf(configFile, "NightGlows=%s\n", BoolToString(aConfig->nightGlows));
-    SIM_ConfigText_Printf(configFile, "EmissiveBloom=%s\n\n", BoolToString(aConfig->emissiveBloom));
+    SIM_ConfigText_Printf(configFile, "EmissiveBloom=%s\n", BoolToString(aConfig->emissiveBloom));
+    SIM_ConfigText_Printf(configFile, "HDBattleArenas=%s\n", BoolToString(aConfig->hdBattleArenas));
+    SIM_ConfigText_Printf(configFile, "ArenaHeight=%d\n", aConfig->arenaHeight);
+    SIM_ConfigText_Printf(configFile, "ArenaReflections=%s\n", BoolToString(aConfig->arenaReflections));
+    SIM_ConfigText_Printf(configFile, "BattleSpriteLighting=%s\n\n", BoolToString(aConfig->battleSpriteLighting));
 
     SIM_ConfigText_Printf(configFile, "[Developer]\n");
     SIM_ConfigText_Printf(configFile, "Autosave=%s\n", BoolToString(aConfig->autosave));

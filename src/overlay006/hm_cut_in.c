@@ -6,6 +6,7 @@
 
 #ifdef SDK_PORT
 #include <simulator/sim.h>
+#include "port/visuals/field_visual_effects.h"
 #endif
 
 #include "constants/heap.h"
@@ -469,13 +470,21 @@ static void FlyLanding_ReleaseCharResources(FlyResources *flyResources, int reso
     GF_ASSERT(FALSE);
 }
 
-static void FlyLanding_LoadPaletteResources(FlyResources *flyResources, NARC *narc, int memberIdx, int resourceId)
+static void FlyLanding_LoadPaletteResources(FlyLandingEnv *env, NARC *narc, int memberIdx, int resourceId)
 {
+    FlyResources *flyResources = &env->unk_18;
     for (int i = 0; i < flyResources->resource1Count; i++) {
         if (flyResources->paletteSourceWrapper[i].resourceId == flyResources->resource2ID) {
             flyResources->paletteSourceWrapper[i].resourceId = resourceId;
             flyResources->paletteSourceWrapper[i].memberIdx = 0;
             flyResources->paletteSourceWrapper[i].spriteResource = SpriteResourceCollection_AddPaletteFrom(flyResources->paletteLocation, narc, memberIdx, FALSE, resourceId, NNS_G2D_VRAM_TYPE_2DMAIN, 1, 4);
+#ifdef SDK_PORT
+            // The male player shares palette 0 with the bird. The female player uses palette 1.
+            if (resourceId == env->playerGender) {
+                NNSG2dPaletteData *palette = SpriteResource_GetPaletteFade(flyResources->paletteSourceWrapper[i].spriteResource);
+                FieldVisualEffects_LightPlayerPalette(env->fieldSystem, palette->pRawData);
+            }
+#endif
             return;
         }
     }
@@ -2979,7 +2988,7 @@ static BOOL FlyLanding_LoadResources(FlyLandingEnv *taskEnv)
         NARC *narc = FlyLanding_GetCutInNarc();
 
         FlyLanding_LoadCharResources(&taskEnv->unk_18, narc, 7, 0);
-        FlyLanding_LoadPaletteResources(&taskEnv->unk_18, narc, 3, 0);
+        FlyLanding_LoadPaletteResources(taskEnv, narc, 3, 0);
         FlyLanding_LoadCellResources(&taskEnv->unk_18, narc, 8, 0);
 
         FlyLanding_RequestCharResources(&taskEnv->unk_18, 0);
@@ -2996,7 +3005,7 @@ static BOOL FlyLanding_LoadResources(FlyLandingEnv *taskEnv)
             FlyLanding_ReleaseCharResources(&taskEnv->unk_18, 2);
         } else {
             FlyLanding_LoadCharResources(&taskEnv->unk_18, narc, 16, 2);
-            FlyLanding_LoadPaletteResources(&taskEnv->unk_18, narc, 4, 1);
+            FlyLanding_LoadPaletteResources(taskEnv, narc, 4, 1);
             FlyLanding_LoadCellResources(&taskEnv->unk_18, narc, 17, 2);
             FlyLanding_LoadAnimResources(&taskEnv->unk_18, narc, 18, 1);
 

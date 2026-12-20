@@ -11,6 +11,8 @@
 BOOL BwAdapter_IsEnabled(void);
 // Whether this battle runs BW2's view (BwAdapter_BattleCreate succeeded)
 BOOL BwAdapter_IsActive(void);
+// Platinum's location name, shared across floors of the same cave.
+int BwAdapter_MapLabel(void);
 // Whether this battle uses the shortened opening presentation.
 BOOL BwAdapter_FastIntro(void);
 // Remains true after the opening, for first-turn scheduling.

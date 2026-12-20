@@ -20,6 +20,7 @@
 #include "battle/btlv_mcss.h"
 #include "battle/btlv_stage.h"
 #include "battle/btlv_timer.h"
+#include "constants/trainer_classes.h"
 #include "field/field_light_status.h"
 #include "gfl/arc.h"
 #include "gfl/bg_sys.h"
@@ -58,6 +59,13 @@ struct BtlvEffectSetup {
 typedef void (*BtlvEffectTaskCallback)(TCB *task);
 
 #define BTLV_EFFECT_TASK_MAX 32
+
+#ifdef BWBATTLE
+// bwbattle: the light and time of day of a battle that they light, for the HD arena and the sprites' lighting
+// (BwArena_BeginFrame, BwArena_SpriteColor)
+static GXRgb sArenaLight;
+static int sArenaDaySeconds;
+#endif
 
 // The battle effect work, 0x254 bytes, allocated by the init and pointed to by sBtlvEffect
 struct BtlvEffect {
@@ -289,6 +297,10 @@ void BtlvEffect_Init(BtlvEffectSetup *setup, Font *font, HeapID heapId) {
         sBtlvEffect->field = BtlvField_Create(FALSE, bgData[setup->fieldEnv.bgType].fieldIds[setup->fieldEnv.terrain],
                                               season, heapId, setup->unk2C, setup->unk2E, setup->unk30);
     }
+#ifdef BWBATTLE
+    sArenaLight = GX_RGB(31, 31, 31);
+    sArenaDaySeconds = -1;
+#endif
     if (bgData[setup->fieldEnv.bgType].light) {
         Light light;
         BtlvEffectLightColors colors;
@@ -296,6 +308,10 @@ void BtlvEffect_Init(BtlvEffectSetup *setup, Font *font, HeapID heapId) {
         FieldLightStatus_Get(setup->fieldEnv.zoneId, setup->fieldEnv.hour, setup->fieldEnv.minute,
                              setup->fieldEnv.weather, setup->fieldEnv.season, colors.colors, sBtlvEffect->heapId);
         light.color = colors.colors[0];
+#ifdef BWBATTLE
+        sArenaLight = colors.colors[0];
+        sArenaDaySeconds = setup->fieldEnv.hour * 3600 + setup->fieldEnv.minute * 60;
+#endif
         light.direction.x = 0;
         light.direction.y = -FX16_ONE;
         light.direction.z = 0;
@@ -430,8 +446,46 @@ void BtlvEffect_Main(void) {
         GFL_G3DSysReset();
         GFL_G3DSysMtxViewFlush();
         BtlvBg3d_Draw(FALSE);
+#ifdef BWBATTLE
+        // bwbattle: the port's HD arena shades the stage and the field as they draw, and adds its grass before the
+        // Pokémon
+        {
+            BwArenaFrame arena;
+            BOOL shadows;
+
+            BtlvStage_GetArena(sBtlvEffect->stage, &arena);
+            BtlvField_GetArena(sBtlvEffect->field, &arena);
+            BtlvMcss_GetArena(sBtlvEffect->mcss, &arena);
+            // Both Champions and the Distortion World use the starry field.
+            arena.style = BW_ARENA_DEFAULT;
+            if (arena.fieldId == 18) {
+                switch (BtlvEffect_GetTrainerType(1)) {
+                case TRAINER_CLASS_CHAMPION: // Iris
+                    arena.style = BW_ARENA_ORIGINAL;
+                    break;
+                case TRAINER_CLASS_PKMN_TRAINER_CYNTHIA:
+                    arena.style = BW_ARENA_CHAMPION_ROOM;
+                    break;
+                }
+            }
+            arena.daySeconds = sArenaDaySeconds;
+            arena.weather = sBtlvEffect->setup.fieldEnv.weather;
+            arena.fieldFade = BtlvField_GetPaletteFade(sBtlvEffect->field);
+            shadows = BwArena_BeginFrame(&arena);
+            BtlvMcss_SetArenaLook(sBtlvEffect->mcss, shadows,
+                BwArena_SpriteColor(sArenaLight, sArenaDaySeconds >= 0));
+        }
+#endif
         BtlvStage_Draw(sBtlvEffect->stage);
         BtlvField_Draw(sBtlvEffect->field);
+#ifdef BWBATTLE
+        BwArena_EndFrame();
+        // bwbattle: the sprites' images in a ground that mirrors them, under the sprites
+        if (BwArena_BeginMirror()) {
+            BtlvMcss_DrawMirrored(sBtlvEffect->mcss);
+            BwArena_EndMirror();
+        }
+#endif
         BtlvMcss_Draw(sBtlvEffect->mcss);
         // The game reads the polygon list RAM count before each of these and drops it, likely what is left of a debug
         // print of the counts
