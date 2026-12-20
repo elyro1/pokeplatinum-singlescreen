@@ -446,7 +446,7 @@ static void ResetTrail(FieldSystem *fieldSystem)
     manager->recoveryPending = FALSE;
 }
 
-void FollowingPokemon_OnDoorExit(FieldSystem *fieldSystem)
+void FollowingPokemon_WaitForPlayerStep(FieldSystem *fieldSystem)
 {
     FollowingPokemon_CancelInteraction(fieldSystem);
     OverworldPokemonManager *manager = fieldSystem->overworldPokemon;
@@ -595,8 +595,8 @@ void OverworldPokemon_Update(FieldSystem *fieldSystem)
         if (dx == 0 && dz == 0) {
             return;
         }
-        // HG/SS hides the follower until the next player step. Materialize on
-        // the vacated exit tile, never on the closed door or an adjacent tile.
+        // After a door exit or Fly landing, appear on the tile the player
+        // vacates with their first step.
         // A teleport is not a step and must establish a new origin instead.
         if ((dx == 0 && (dz == -1 || dz == 1)) || (dz == 0 && (dx == -1 || dx == 1))) {
             RefreshParty(fieldSystem);

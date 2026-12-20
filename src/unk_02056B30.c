@@ -432,7 +432,7 @@ static BOOL sub_02057050(FieldTask *taskMan)
         u8 v4;
         MapObject *v5 = PlayerAvatar_GetMapObject(fieldSystem->playerAvatar);
 
-        FollowingPokemon_OnDoorExit(fieldSystem);
+        FollowingPokemon_WaitForPlayerStep(fieldSystem);
         v4 = TerrainCollisionManager_GetTileBehavior(fieldSystem, PlayerAvatar_GetXPos(fieldSystem->playerAvatar), PlayerAvatar_GetZPos(fieldSystem->playerAvatar));
 
         if (TileBehavior_IsDoor(v4)) {

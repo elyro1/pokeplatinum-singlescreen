@@ -49,7 +49,7 @@ OverworldPokemonHandle FollowingPokemon_GetHandle(FieldSystem *fieldSystem);
 // Also works while the walking follower is absent (Surf, scripts, map load).
 int FollowingPokemon_SelectAppearance(FieldSystem *fieldSystem, OverworldPokemonAppearance *appearance, u32 *personality);
 void FollowingPokemon_OnSurfBegin(FieldSystem *fieldSystem);
-void FollowingPokemon_OnDoorExit(FieldSystem *fieldSystem);
+void FollowingPokemon_WaitForPlayerStep(FieldSystem *fieldSystem);
 BOOL FollowingPokemon_Suppress(FieldSystem *fieldSystem, enum FollowingPokemonSuppression reason);
 void FollowingPokemon_Resume(FieldSystem *fieldSystem, enum FollowingPokemonSuppression reason);
 // Carries the follower on a platform lift covering the given tiles. Returns
