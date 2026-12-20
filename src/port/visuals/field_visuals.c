@@ -161,6 +161,44 @@ float FieldVisuals_TimeBrightness(int seconds)
     return keys[i].brightness + (keys[i + 1].brightness - keys[i].brightness) * t;
 }
 
+// Approximate the front-facing billboard's key light, then mirror Grade()
+// and the warm character light in g3_fragment.glsl for a 4bpp OBJ.
+void FieldVisuals_LightCharacterPalette(u16 *palette, const ModelAttributes *attrs, const FieldGrade *grade, float light)
+{
+    static const float warm[] = { 1.05f, 0.86f, 0.62f };
+    float tint[3];
+    for (int c = 0; c < 3; c++) {
+        int shift = 5 * c;
+        int material = ((attrs->ambientReflectColor >> shift) & 31)
+            + ((attrs->diffuseReflectColor >> shift) & 31)
+            + ((attrs->specularReflectColor >> shift) & 31);
+        float key = ((attrs->lightColors[0] >> shift) & 31) / 31.0f;
+        int emission = (attrs->emissionColor >> shift) & 31;
+        tint[c] = fminf(1, (emission + material * key) / 31.0f);
+    }
+
+    for (int i = 1; i < 16; i++) {
+        float source[3], rgb[3];
+        for (int c = 0; c < 3; c++) {
+            source[c] = ((palette[i] >> (5 * c)) & 31) * tint[c] / 31.0f;
+            rgb[c] = source[c] * grade->exposure;
+        }
+        float luma = (rgb[0] + 2 * rgb[1] + rgb[2]) * 0.25f;
+        for (int c = 0; c < 3; c++) {
+            float saturated = luma + (rgb[c] - luma) * grade->saturation;
+            rgb[c] = fmaxf(0, 0.35f + (saturated - 0.35f) * grade->contrast);
+        }
+        float tone = SmoothStep(((rgb[0] + 2 * rgb[1] + rgb[2]) * 0.25f - 0.05f) / 0.60f);
+        u16 color = 0;
+        for (int c = 0; c < 3; c++) {
+            float graded = rgb[c] * (grade->shadows[c] + tone * (grade->highlights[c] - grade->shadows[c]));
+            float lit = graded + light * (fminf(1, source[c] * warm[c]) - graded);
+            color |= (int)(fminf(1, lit) * 31 + 0.5f) << (5 * c);
+        }
+        palette[i] = color;
+    }
+}
+
 void FieldVisuals_IdentityGrade(FieldGrade *grade)
 {
     *grade = (FieldGrade) { 1, 1, 1, { 1, 1, 1 }, { 1, 1, 1 } };

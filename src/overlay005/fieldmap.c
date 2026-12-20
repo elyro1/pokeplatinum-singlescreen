@@ -828,7 +828,7 @@ static void FieldMap_ApplyVisualEnhancements(FieldSystem *fieldSystem)
     float distance = FX_FX32_TO_F32(Camera_GetDistance(fieldSystem->camera));
     SIM_SetFieldGrade(grade.shadows, grade.highlights, grade.exposure, grade.saturation, grade.contrast);
     SIM_SetFieldAtmosphere(fog[0], fog[1], fog[2], strength, distance - 80.0f, distance + 120.0f);
-    FieldVisualEffects_SetScene(fieldSystem, ordinaryScene && effectsWeather, details, region, weather);
+    FieldVisualEffects_SetScene(fieldSystem, ordinaryScene && effectsWeather, details, region, weather, &grade);
 }
 #endif
 

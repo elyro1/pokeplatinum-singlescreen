@@ -135,8 +135,33 @@ static void CheckHaloAlignment(void)
 
 #define ROLE(name) (FieldVisuals_NightMaterial(name, 0, -1) ? FieldVisuals_NightMaterial(name, 0, -1)->role : FIELD_NIGHT_MATERIAL_NONE)
 
+static void CheckLandingPalette(void)
+{
+    const u16 white = GX_RGB(31, 31, 31);
+    ModelAttributes attrs = { .lightColors = { white }, .diffuseReflectColor = white };
+    FieldGrade grade;
+    FieldVisuals_IdentityGrade(&grade);
+    u16 palette[16] = { 0x1234, white, GX_RGB(24, 7, 8), [15] = white };
+    FieldVisuals_LightCharacterPalette(palette, &attrs, &grade, 0);
+    assert(palette[1] == white && palette[2] == GX_RGB(24, 7, 8));
+
+    attrs.lightColors[0] = GX_RGB(21, 21, 30);
+    FieldVisuals_LightCharacterPalette(palette, &attrs, &grade, 0);
+    assert(palette[1] == attrs.lightColors[0]);
+    FieldVisuals_Grade(0, FIELD_ATMOSPHERE_PLAIN, 0, &grade);
+    palette[1] = palette[15] = white;
+    FieldVisuals_LightCharacterPalette(palette, &attrs, &grade, 0);
+    u16 night = palette[1];
+    assert(palette[0] == 0x1234 && palette[15] == night);
+    assert((night & 31) < 21 && (night >> 10) > (night & 31));
+    palette[1] = white;
+    FieldVisuals_LightCharacterPalette(palette, &attrs, &grade, 0.6f);
+    assert((palette[1] & 31) > (night & 31));
+}
+
 int main(void)
 {
+    CheckLandingPalette();
     CheckArenaLighting();
     CheckHaloAlignment();
     assert(ROLE("h_kage") == FIELD_NIGHT_MATERIAL_SHADOW);

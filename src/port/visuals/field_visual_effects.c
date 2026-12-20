@@ -50,6 +50,7 @@ static struct {
     u32 cacheViewWidth;
     float waterCpuMs;
     FieldNightLighting night;
+    FieldGrade grade;
     BOOL exterior, cave, details;
     struct {
         VecFx32 pos;
@@ -233,7 +234,7 @@ static void BillboardPatch(FieldSystem *field, const VecFx32 *position, float ha
     EndPatch();
 }
 
-void FieldVisualEffects_SetScene(FieldSystem *field, BOOL allowed, BOOL details, enum FieldAtmosphereRegion region, int weather)
+void FieldVisualEffects_SetScene(FieldSystem *field, BOOL allowed, BOOL details, enum FieldAtmosphereRegion region, int weather, const FieldGrade *grade)
 {
     int map = field->location->mapHeaderID;
     if (sEffects.owner != field || sEffects.map != map || field->npcSceneRenderFrame <= sEffects.lastFrame) {
@@ -246,6 +247,7 @@ void FieldVisualEffects_SetScene(FieldSystem *field, BOOL allowed, BOOL details,
             sEffects.ripples[i].age = 2;
         }
     }
+    sEffects.grade = *grade;
     sEffects.lastFrame = field->npcSceneRenderFrame;
     sEffects.currentProp = -1;
     sEffects.allowed = allowed && (MapHeader_IsOutdoors(map) || MapHeader_IsCave(map));
@@ -512,7 +514,7 @@ static const CastShadow *FindCharacter(Billboard *billboard)
 // How much warm light from lamps, lit windows, Pokémon Center entrances and
 // the Cycling Road lights reaches a character at night: each source's pool
 // on the ground lights a disc around it.
-static float CharacterLight(const CastShadow *cast)
+static float CharacterLight(const VecFx32 *ground)
 {
     float activation = sEffects.night.emissionActivation, light = 0;
     if (!SIM_Config_prj_GetConfig()->nightGlows || activation <= 0)
@@ -524,20 +526,33 @@ static float CharacterLight(const CastShadow *cast)
         static const float poolZ[] = { [FIELD_LIGHT_WINDOW] = 12, [FIELD_LIGHT_CENTER] = 20, [FIELD_LIGHT_DOWNLIGHT] = 0 };
         if (kind > FIELD_LIGHT_DOWNLIGHT || reach[kind] == 0)
             continue;
-        float dx = (cast->ground.x - sEffects.lights[i].x) / (float)FX32_ONE - (kind == FIELD_LIGHT_DOWNLIGHT ? sEffects.lightAim[i] : 0);
-        float dz = (cast->ground.z - sEffects.lights[i].z) / (float)FX32_ONE - poolZ[kind];
+        float dx = (ground->x - sEffects.lights[i].x) / (float)FX32_ONE - (kind == FIELD_LIGHT_DOWNLIGHT ? sEffects.lightAim[i] : 0);
+        float dz = (ground->z - sEffects.lights[i].z) / (float)FX32_ONE - poolZ[kind];
         float near = (dx * dx + dz * dz) / (reach[kind] * reach[kind]);
         if (near < 1)
             light += strength[kind] * (1 - near) * (1 - near);
     }
     return fminf(light, 0.7f) * activation;
 }
+
+// Fly uses an OBJ in place of the player billboard. Bake the destination's
+// lighting into its private palette before the one-time transfer to OBJ VRAM.
+void FieldVisualEffects_LightPlayerPalette(FieldSystem *field, u16 *palette)
+{
+    if (sEffects.owner != field || sEffects.map != field->location->mapHeaderID || !sEffects.allowed || !sEffects.exterior)
+        return;
+
+    VecFx32 ground;
+    MapObject_GetPosPtr(PlayerAvatar_GetMapObject(field->playerAvatar), &ground);
+    FieldVisuals_LightCharacterPalette(palette, field->areaModelAttrs, &sEffects.grade, CharacterLight(&ground));
+}
+
 BOOL FieldVisualEffects_BeginCharacter(Billboard *billboard)
 {
     if (!sEffects.modelScopeActive || !sEffects.allowed || !sEffects.exterior)
         return FALSE;
     const CastShadow *cast = FindCharacter(billboard);
-    float light = cast ? CharacterLight(cast) : 0;
+    float light = cast ? CharacterLight(&cast->ground) : 0;
     if (light < 0.01f)
         return FALSE;
     SetEffect(25, light);
