@@ -160,6 +160,8 @@ struct MCSS {
     u16 shadowRotZ;
     VecFx32 shadowOffset;
 #ifdef BWBATTLE
+    // The slot's standing height. Send-outs animate pos.y itself, moves can also use posOffset.y.
+    fx32 homeY;
     // bwbattle: for the arena's shadow (MCSSSys_GetArenaShadows): the texels of each cell's quad that aren't clear,
     // as left, top, right and bottom in the quad (left > right: none). opaqueCount 0: not measured
     u8 opaque[MCSS_OPAQUE_CELLS][4];
@@ -551,14 +553,15 @@ int MCSSSys_GetArenaShadows(MCSSSystem *system, BwArenaShadow *shadows, int max)
         }
         shadow = &shadows[count++];
         shadow->x = mcss->pos.x + mcss->posOffset.x;
-        shadow->y = mcss->pos.y;
+        shadow->y = mcss->homeY;
         shadow->z = mcss->pos.z + mcss->posOffset.z;
         shadow->shift = FX_Mul((left + right) / 2, scaleX)
             + FX_Mul(FX_Mul(mcSrt.px << 8, system->offsetScale), mcss->shadowScale.x);
         shadow->width = FX_Mul(right - left, scaleX);
         shadow->height = FX_Mul(top - bottom, scaleY);
         // Off the ground by its move, and by its art for one that hovers
-        shadow->lift = mcss->posOffset.y + (bottom > 0 ? FX_Mul(bottom, scaleY) : 0);
+        shadow->lift = mcss->pos.y + mcss->posOffset.y - mcss->homeY
+            + (bottom > 0 ? FX_Mul(bottom, scaleY) : 0);
         shadow->alpha = mcss->alpha;
     }
     return count;
@@ -650,11 +653,10 @@ void MCSSSys_Draw(MCSSSystem *system) {
         pos.y = mcss->pos.y + mcss->posOffset.y;
         pos.z = mcss->pos.z + mcss->posOffset.z;
 #ifdef BWBATTLE
-        // bwbattle: an image in the ground hangs from where the sprite stands, as far below it as a move has
-        // lifted the sprite
+        // Reflect the full animated position about the slot's standing height.
         if (system->mirrored) {
-            pos.y = mcss->pos.y - mcss->posOffset.y;
-            BwArena_MirrorSprite(pos.x, mcss->pos.y, pos.z);
+            pos.y = 2 * mcss->homeY - pos.y;
+            BwArena_MirrorSprite(pos.x, mcss->homeY, pos.z);
         }
 #endif
         if (ortho == FALSE) {
@@ -963,6 +965,9 @@ MCSS *MCSSSys_Add(MCSSSystem *system, fx32 x, fx32 y, fx32 z, const MCSSLoadInfo
             system->mcss[i]->pos.x = x;
             system->mcss[i]->pos.y = y;
             system->mcss[i]->pos.z = z;
+#ifdef BWBATTLE
+            system->mcss[i]->homeY = y;
+#endif
             system->mcss[i]->scale.x = FX32_ONE;
             system->mcss[i]->scale.y = FX32_ONE;
             system->mcss[i]->scale.z = FX32_ONE;
