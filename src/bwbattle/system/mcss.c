@@ -473,7 +473,9 @@ int MCSSSys_GetArenaShadows(MCSSSystem *system, BwArenaShadow *shadows, int max)
         }
         MCSS_GetAnimSrt(&mcss->mcAnim.animCtrl, &mcSrt);
         if (mcss->image != NULL) {
-            if (mcss->imagePending) {
+            // MCSSSys_Draw uploads pending trainer frames later in this same pass.
+            // Skip the shadow only if the sprite is still waiting for its texture slot.
+            if (mcss->imagePending && mcss->loadTcb != NULL) {
                 continue;
             }
             left = FX_Mul(-mcss->imageAnchorX * 256, mcss->imageScale);
