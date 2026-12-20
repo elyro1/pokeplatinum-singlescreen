@@ -166,6 +166,64 @@ void FieldVisuals_IdentityGrade(FieldGrade *grade)
     *grade = (FieldGrade) { 1, 1, 1, { 1, 1, 1 }, { 1, 1, 1 } };
 }
 
+static void BlendGrade(const FieldGrade *a, const FieldGrade *b, float t, FieldGrade *grade)
+{
+#define LERP(field) (a->field + (b->field - a->field) * t)
+    grade->exposure = LERP(exposure);
+    grade->saturation = LERP(saturation);
+    grade->contrast = LERP(contrast);
+    for (int c = 0; c < 3; c++) {
+        grade->shadows[c] = LERP(shadows[c]);
+        grade->highlights[c] = LERP(highlights[c]);
+    }
+#undef LERP
+}
+
+void FieldVisuals_UpdateEnvironment(FieldEnvironmentTransition *state, const FieldEnvironment *target,
+    BOOL continuous, BOOL changed, float delta)
+{
+    if (!continuous) {
+        state->progress = 1;
+    } else if (changed) {
+        // Turning around mid-crossing starts from the last visible frame.
+        state->start = state->current;
+        state->progress = 0;
+    }
+    FieldEnvironment *out = &state->current;
+    *out = *target;
+    if (state->progress >= 1)
+        return;
+
+    const FieldEnvironment *from = &state->start;
+    float t = SmoothStep(state->progress);
+    BlendGrade(&from->grade, &target->grade, t, &out->grade);
+    for (int c = 0; c < 3; c++)
+        out->haze[c] = from->haze[c] + (target->haze[c] - from->haze[c]) * t;
+    out->hazeStrength = from->hazeStrength + (target->hazeStrength - from->hazeStrength) * t;
+
+    // Clouds and ground mist share one shader layer. Switch its height
+    // only while invisible, so it never sweeps through the scenery.
+    const FieldMist *a = &from->mist, *b = &target->mist;
+    if (a->clouds != b->clouds && a->strength > 0 && b->strength > 0) {
+        if (state->progress < 0.5f) {
+            out->mist = *a;
+            out->mist.strength *= 1 - SmoothStep(state->progress * 2);
+        } else {
+            out->mist.strength *= SmoothStep(state->progress * 2 - 1);
+        }
+    } else {
+        if (b->strength == 0) {
+            out->mist = *a;
+        } else if (a->strength > 0) {
+            for (int c = 0; c < 3; c++)
+                out->mist.color[c] = a->color[c] + (b->color[c] - a->color[c]) * t;
+            out->mist.depth = a->depth + (b->depth - a->depth) * t;
+        }
+        out->mist.strength = a->strength + (b->strength - a->strength) * t;
+    }
+    state->progress += delta / FIELD_WEATHER_FADE_SECONDS;
+}
+
 void FieldVisuals_Grade(int seconds, enum FieldAtmosphereRegion region, int weather, FieldGrade *grade)
 {
     // The archived light palettes already darken and tint the scene; the
@@ -191,17 +249,8 @@ void FieldVisuals_Grade(int seconds, enum FieldAtmosphereRegion region, int weat
     while (hour >= keys[i + 1].hour) {
         i++;
     }
-    const FieldGrade *a = &keys[i].grade, *b = &keys[i + 1].grade;
     float t = SmoothStep((hour - keys[i].hour) / (keys[i + 1].hour - keys[i].hour));
-#define LERP(field) (a->field + (b->field - a->field) * t)
-    grade->exposure = LERP(exposure);
-    grade->saturation = LERP(saturation);
-    grade->contrast = LERP(contrast);
-    for (int c = 0; c < 3; c++) {
-        grade->shadows[c] = LERP(shadows[c]);
-        grade->highlights[c] = LERP(highlights[c]);
-    }
-#undef LERP
+    BlendGrade(&keys[i].grade, &keys[i + 1].grade, t, grade);
     if (weather >= OVERWORLD_WEATHER_RAINING && weather <= OVERWORLD_WEATHER_THUNDERSTORM) {
         // Overcast: duller colors, flatter light, slightly cooler shadows.
         static const float rainShadows[3] = { 0.96f, 0.98f, 1.03f };

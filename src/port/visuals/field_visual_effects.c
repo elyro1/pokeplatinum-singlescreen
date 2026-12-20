@@ -82,12 +82,11 @@ static struct {
     CastShadow casts[CAST_LIMIT];
     int castCount;
 } sEffects;
-// How clear the sky is for sun-cast shadows, and how wet the ground is,
-// fading between maps.
+// Outdoor lighting and wetness persist across connected maps.
 static struct {
-    FieldSystem *owner;
     BOOL outdoors;
     float clear, wet;
+    FieldEnvironmentTransition lighting;
 } sSunWeather;
 
 static float Clamp(float x, float low, float high)
@@ -233,11 +232,22 @@ static void BillboardPatch(FieldSystem *field, const VecFx32 *position, float ha
     EndPatch();
 }
 
-void FieldVisualEffects_SetScene(FieldSystem *field, BOOL allowed, BOOL details, enum FieldAtmosphereRegion region, int weather)
+void FieldVisualEffects_ResetScene(void)
+{
+    sEffects.owner = NULL;
+}
+
+void FieldVisualEffects_SetScene(FieldSystem *field, BOOL allowed, BOOL details, enum FieldAtmosphereRegion region, int weather, FieldEnvironment environment)
 {
     int map = field->location->mapHeaderID;
-    if (sEffects.owner != field || sEffects.map != map || field->npcSceneRenderFrame <= sEffects.lastFrame) {
+    BOOL continuous = sEffects.owner == field && field->npcSceneRenderFrame > sEffects.lastFrame;
+    BOOL changed = sEffects.region != region || sEffects.weather != weather;
+    if (!continuous || sEffects.map != map) {
+        // Map caches are local, but the world-space cloud pattern must keep
+        // drifting across connected routes, even in identical weather.
+        float time = continuous ? sEffects.time : 0;
         memset(&sEffects, 0, sizeof(sEffects));
+        sEffects.time = time;
         sEffects.owner = field;
         sEffects.map = map;
         sEffects.cacheAge = 100;
@@ -291,20 +301,20 @@ void FieldVisualEffects_SetScene(FieldSystem *field, BOOL allowed, BOOL details,
             || weather == OVERWORLD_WEATHER_CLEAR_13 ? 1 : 0;
     float wetTarget = weather >= OVERWORLD_WEATHER_RAINING && weather <= OVERWORLD_WEATHER_THUNDERSTORM ? 1 : 0;
     BOOL outdoors = sEffects.allowed && sEffects.exterior;
-    if (sSunWeather.owner != field || !sSunWeather.outdoors || !outdoors) {
-        sSunWeather.owner = field;
+    SIM_Config_prj_type *config = SIM_Config_prj_GetConfig();
+    float delta = config->enable60fps ? 1.0f / 60 : 1.0f / 30;
+    BOOL continuousOutdoors = continuous && sSunWeather.outdoors && outdoors;
+    if (!continuousOutdoors) {
         sSunWeather.clear = sunTarget;
         sSunWeather.wet = wetTarget;
     } else {
-        float step = (SIM_Config_prj_GetConfig()->enable60fps ? 1.0f / 60 : 1.0f / 30) / 1.5f;
+        float step = delta / FIELD_WEATHER_FADE_SECONDS;
         sSunWeather.clear += Clamp(sunTarget - sSunWeather.clear, -step, step);
         // The ground dries and gets wet more slowly than the sky changes.
         sSunWeather.wet += Clamp(wetTarget - sSunWeather.wet, -step / 3, step / 3);
     }
     sSunWeather.outdoors = outdoors;
-    float wetness = outdoors && SIM_Config_prj_GetConfig()->weatherEffects ? sSunWeather.wet : 0;
-    sEffects.wetness = wetness;
-    SIM_Config_prj_type *config = SIM_Config_prj_GetConfig();
+    sEffects.wetness = outdoors && config->weatherEffects ? sSunWeather.wet : 0;
     // Lights mirrored in water need the night glow and the water effect.
     BOOL reflections = config->waterEffects && config->nightGlows && sEffects.night.emissionActivation > 0;
     BOOL perspective = field->camera->projection == CAMERA_PROJECTION_PERSPECTIVE;
@@ -313,27 +323,37 @@ void FieldVisualEffects_SetScene(FieldSystem *field, BOOL allowed, BOOL details,
     BOOL clouds = outdoors && sEffects.details && sunTarget && sEffects.night.sunIntensity > 0
         && (region == FIELD_ATMOSPHERE_PLAIN || region == FIELD_ATMOSPHERE_COAST);
     BOOL caveMist = sEffects.details && sEffects.cave && weather != OVERWORLD_WEATHER_SLOW_ASHFALL;
-    if (perspective && ((outdoors && (config->weatherEffects || reflections || shadows)) || clouds || caveMist)) {
+    if (outdoors && config->weatherEffects && perspective) {
+        FieldVisuals_GroundMist(region, weather, FieldVisuals_GetTime(GetSecondsSinceMidnight()),
+            environment.mist.color, &environment.mist.strength, &environment.mist.depth);
+    }
+    if (perspective && clouds && environment.mist.strength == 0) {
+        environment.mist = (FieldMist) { { 0.09f, 0.13f, 0.23f }, 0.12f * sEffects.night.sunIntensity, 32, TRUE };
+    }
+    BOOL blend = continuousOutdoors && perspective && weather != OVERWORLD_WEATHER_SLOW_ASHFALL;
+    FieldVisuals_UpdateEnvironment(&sSunWeather.lighting, &environment, blend, changed, delta);
+    const FieldEnvironment *visible = &sSunWeather.lighting.current;
+    const FieldGrade *grade = &visible->grade;
+    float distance = FX_FX32_TO_F32(Camera_GetDistance(field->camera));
+    SIM_SetFieldGrade(grade->shadows, grade->highlights, grade->exposure, grade->saturation, grade->contrast);
+    // Respect authored fog and disabled haze even during a route transition.
+    SIM_SetFieldAtmosphere(visible->haze[0], visible->haze[1], visible->haze[2],
+        environment.hazeStrength > 0 ? visible->hazeStrength : 0, distance - 80.0f, distance + 120.0f);
+
+    const FieldMist *mist = &visible->mist;
+    if (perspective && ((outdoors && (config->weatherEffects || reflections || shadows)) || mist->strength > 0 || caveMist)) {
         float matrix[9], offset[3], camera[3];
         FieldVisuals_WorldFromClip(&field->npcSceneViewMatrix, &field->npcSceneProjectionMatrix, matrix, offset, camera);
         SIM_SetFieldWorld(matrix, offset, camera, sEffects.time);
     }
     SIM_SetFieldWaterReflection(outdoors && reflections && perspective);
-    float mistStrength = 0;
-    if (outdoors && config->weatherEffects && perspective) {
-        float mist[3], mistDepth;
-        SIM_SetFieldWetness(wetness);
-        // The mist settles around the player's footing; lower ground holds more.
-        FieldVisuals_GroundMist(region, weather, FieldVisuals_GetTime(GetSecondsSinceMidnight()), mist, &mistStrength, &mistDepth);
-        if (mistStrength > 0)
-            SIM_SetFieldMist(mist[0], mist[1], mist[2], mistStrength, PlayerAvatar_GetPos(field->playerAvatar)->y / (float)FX32_ONE - 4, mistDepth);
-    }
-    // Use the world-space noise layer for passing shade only when weather
-    // has left it free. Keep the whole landscape below the cloud layer.
+    if (outdoors && config->weatherEffects && perspective)
+        SIM_SetFieldWetness(sEffects.wetness);
     if (perspective && caveMist) {
         SIM_SetFieldMist(0.52f, 0.62f, 0.74f, 0.21f, PlayerAvatar_GetPos(field->playerAvatar)->y / (float)FX32_ONE - 3, 21);
-    } else if (perspective && clouds && mistStrength == 0) {
-        SIM_SetFieldMist(0.09f, 0.13f, 0.23f, 0.12f * sEffects.night.sunIntensity * sSunWeather.clear, 4096, 32);
+    } else if (mist->strength > 0) {
+        float base = mist->clouds ? 4096 : PlayerAvatar_GetPos(field->playerAvatar)->y / (float)FX32_ONE - 4;
+        SIM_SetFieldMist(mist->color[0], mist->color[1], mist->color[2], mist->strength, base, mist->depth);
     }
     if (!sEffects.allowed && !sEffects.details) {
         sEffects.wasWet = FALSE;
@@ -342,7 +362,6 @@ void FieldVisualEffects_SetScene(FieldSystem *field, BOOL allowed, BOOL details,
         }
         return;
     }
-    float delta = SIM_Config_prj_GetConfig()->enable60fps ? 1.0f / 60 : 1.0f / 30;
     sEffects.time += delta;
     sEffects.stepAge += delta;
     // The lighthouse turns once every eight seconds; its lantern flares as

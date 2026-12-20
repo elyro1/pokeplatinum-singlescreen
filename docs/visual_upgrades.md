@@ -76,6 +76,8 @@ The existing `EnvironmentalParticles` key controls the whole effect. Older setti
 - Caves and mines use cooler shadows, low mist, occasional drips and light at exits leading outdoors.
   Oreburgh Gate 1F has brief glints on rocks. Terrain sets distinguish caves from buildings and temples.
 - Clear daylight brings moving cloud shadows to plains and coasts when the weather mist layer is free.
+  Shadows keep drifting across route borders. When the region or weather changes, the tint, haze and shade
+  blend over **1.5 s**, even if you turn back midway.
   Walking on sand kicks up dust. Tall grass catches wind and Floaroma Meadow has drifting pollen.
 - Forests have daytime leaves and nighttime fireflies. Snowflakes and rain splashes follow the weather.
 - Effects use world coordinates and a separate visual clock. They consume no gameplay randomness.

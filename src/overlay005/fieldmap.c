@@ -169,6 +169,7 @@ static BOOL FieldMap_Init(ApplicationManager *appMan, int *state)
     case FIELD_MAP_INIT_STATE_RESET:
 #ifdef SDK_PORT
         fieldSystem->npcSceneViewWidth = 0;
+        FieldVisualEffects_ResetScene();
 #endif
         SetVBlankCallback(NULL, NULL);
         DisableHBlank();
@@ -730,8 +731,7 @@ void ov5_021D15E8(void)
 #ifdef SDK_PORT
 static void FieldMap_ApplyVisualEnhancements(FieldSystem *fieldSystem)
 {
-    FieldGrade grade;
-    float fog[3] = { 0, 0, 0 }, strength = 0;
+    FieldEnvironment environment = { 0 };
     enum MapHeaderID map = fieldSystem->location->mapHeaderID;
     int weather = FieldOverworldState_GetWeather(SaveData_GetFieldOverworldState(fieldSystem->saveData));
     int seconds = FieldVisuals_GetTime(GetSecondsSinceMidnight());
@@ -798,14 +798,14 @@ static void FieldMap_ApplyVisualEnhancements(FieldSystem *fieldSystem)
     // One grade shapes the archived light palettes over the day; it replaces
     // separate tint, ambient and key-light multipliers.
     if (ordinaryScene && exterior && FieldVisuals_EnhancedDayNightEnabled() && ordinaryWeather) {
-        FieldVisuals_Grade(seconds, region, weather, &grade);
+        FieldVisuals_Grade(seconds, region, weather, &environment.grade);
     } else {
-        FieldVisuals_IdentityGrade(&grade);
+        FieldVisuals_IdentityGrade(&environment.grade);
     }
     if (ordinaryScene && (outdoors || cave) && FieldVisuals_RegionalAtmosphereEnabled() && ordinaryWeather
         && !FogManager_IsEnabled(fieldSystem->fogMan)
         && fieldSystem->camera->projection == CAMERA_PROJECTION_PERSPECTIVE) {
-        FieldVisuals_Atmosphere(region, weather, seconds, FieldVisuals_EnhancedDayNightEnabled(), fog, &strength);
+        FieldVisuals_Atmosphere(region, weather, seconds, FieldVisuals_EnhancedDayNightEnabled(), environment.haze, &environment.hazeStrength);
     }
     // Falling ash keeps the game's own haze and colors, but the effects (lava
     // glow, shadows) still run in it.
@@ -815,7 +815,7 @@ static void FieldMap_ApplyVisualEnhancements(FieldSystem *fieldSystem)
         && (effectsWeather || (map == MAP_HEADER_OLD_CHATEAU && weather == OVERWORLD_WEATHER_27)
             || (MapHeader_IsBuilding(map) && weather == OVERWORLD_WEATHER_26));
     if (details && !exterior && weather != OVERWORLD_WEATHER_SLOW_ASHFALL)
-        FieldVisuals_DetailGrade(map, FieldVisuals_IsNaturalCave(region, MapHeader_GetAreaDataArchiveID(map)), &grade);
+        FieldVisuals_DetailGrade(map, FieldVisuals_IsNaturalCave(region, MapHeader_GetAreaDataArchiveID(map)), &environment.grade);
     SIM_SetFieldEmissionDebug(ordinaryScene && exterior && effectsWeather && FieldVisuals_IsEmissionDebug());
     if (ordinaryScene && exterior && effectsWeather && FieldVisuals_EmissiveBloomEnabled()) {
         // Emission already fades with the sun; skip the passes in daylight
@@ -825,10 +825,7 @@ static void FieldMap_ApplyVisualEnhancements(FieldSystem *fieldSystem)
         if (night.emissionActivation > 0 || FieldVisuals_HasDayEmission(fieldSystem->location->mapHeaderID))
             SIM_SetFieldBloom(FIELD_BLOOM_PEAK);
     }
-    float distance = FX_FX32_TO_F32(Camera_GetDistance(fieldSystem->camera));
-    SIM_SetFieldGrade(grade.shadows, grade.highlights, grade.exposure, grade.saturation, grade.contrast);
-    SIM_SetFieldAtmosphere(fog[0], fog[1], fog[2], strength, distance - 80.0f, distance + 120.0f);
-    FieldVisualEffects_SetScene(fieldSystem, ordinaryScene && effectsWeather, details, region, weather);
+    FieldVisualEffects_SetScene(fieldSystem, ordinaryScene && effectsWeather, details, region, weather, environment);
 }
 #endif
 

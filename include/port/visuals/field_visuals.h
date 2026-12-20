@@ -109,6 +109,29 @@ typedef struct FieldGrade {
     float exposure, saturation, contrast;
     float shadows[3], highlights[3];
 } FieldGrade;
+
+typedef struct FieldMist {
+    float color[3], strength, depth;
+    BOOL clouds; // The same noise layer casts shade from above or holds mist near the ground.
+} FieldMist;
+
+typedef struct FieldEnvironment {
+    FieldGrade grade;
+    float haze[3], hazeStrength;
+    FieldMist mist;
+} FieldEnvironment;
+
+#define FIELD_WEATHER_FADE_SECONDS 1.5f
+
+typedef struct FieldEnvironmentTransition {
+    FieldEnvironment start, current;
+    float progress;
+} FieldEnvironmentTransition;
+
+// Start settled on scene loads. Restart the fade only when the region or weather changes.
+void FieldVisuals_UpdateEnvironment(FieldEnvironmentTransition *state, const FieldEnvironment *target,
+    BOOL continuous, BOOL changed, float delta);
+
 void FieldVisuals_Grade(int seconds, enum FieldAtmosphereRegion region, int weather, FieldGrade *grade);
 BOOL FieldVisuals_IsNaturalCave(int region, int area);
 void FieldVisuals_DetailGrade(int map, BOOL cave, FieldGrade *grade);

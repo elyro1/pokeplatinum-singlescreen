@@ -59,11 +59,55 @@ static void CheckHaloAlignment(void)
     puts("PASS: halo center and apparent size stay aligned across moving perspective/orthographic views");
 }
 
+static void CheckRouteLighting(int fps)
+{
+    FieldEnvironment clear = { 0 }, rain = { 0 };
+    const int noon = 12 * 3600;
+    FieldVisuals_IdentityGrade(&clear.grade);
+    FieldVisuals_Atmosphere(FIELD_ATMOSPHERE_PLAIN, OVERWORLD_WEATHER_CLEAR, noon, TRUE, clear.haze, &clear.hazeStrength);
+    clear.mist = (FieldMist) { { 0.09f, 0.13f, 0.23f }, 0.12f, 32, TRUE };
+    FieldVisuals_Grade(noon, FIELD_ATMOSPHERE_PLAIN, OVERWORLD_WEATHER_RAINING, &rain.grade);
+    FieldVisuals_Atmosphere(FIELD_ATMOSPHERE_PLAIN, OVERWORLD_WEATHER_RAINING, noon, TRUE, rain.haze, &rain.hazeStrength);
+    FieldVisuals_GroundMist(FIELD_ATMOSPHERE_PLAIN, OVERWORLD_WEATHER_RAINING, noon,
+        rain.mist.color, &rain.mist.strength, &rain.mist.depth);
+
+    FieldEnvironmentTransition state = { 0 };
+    float delta = 1.0f / fps;
+    FieldVisuals_UpdateEnvironment(&state, &clear, FALSE, TRUE, delta);
+    for (int i = 0; i <= 3 * fps / 2; i++) {
+        FieldEnvironment prev = state.current;
+        FieldVisuals_UpdateEnvironment(&state, &rain, TRUE, i == 0, delta);
+        assert(state.current.grade.saturation <= prev.grade.saturation);
+        assert(state.current.hazeStrength >= prev.hazeStrength);
+        assert(prev.grade.saturation - state.current.grade.saturation < 0.006f);
+        assert(fabsf(prev.mist.strength - state.current.mist.strength) < 0.009f);
+        if (prev.mist.clouds != state.current.mist.clouds)
+            assert(prev.mist.strength < 0.001f && state.current.mist.strength < 0.001f);
+    }
+    assert(fabsf(state.current.grade.saturation - rain.grade.saturation) < 1e-6f);
+    assert(fabsf(state.current.mist.strength - rain.mist.strength) < 1e-6f);
+    assert(!state.current.mist.clouds);
+
+    // Double back before the sky clears, then load another scene.
+    for (int i = 0; i < fps / 2; i++)
+        FieldVisuals_UpdateEnvironment(&state, &clear, TRUE, i == 0, delta);
+    FieldEnvironment prev = state.current;
+    assert(prev.grade.saturation > rain.grade.saturation && prev.grade.saturation < 1);
+    FieldVisuals_UpdateEnvironment(&state, &rain, TRUE, TRUE, delta);
+    assert(state.current.grade.saturation == prev.grade.saturation);
+    assert(state.current.hazeStrength == prev.hazeStrength && state.current.mist.strength == prev.mist.strength);
+    FieldVisuals_UpdateEnvironment(&state, &clear, FALSE, FALSE, delta);
+    assert(state.current.grade.saturation == 1 && state.current.mist.strength == clear.mist.strength);
+}
+
 #define ROLE(name) (FieldVisuals_NightMaterial(name, 0, -1) ? FieldVisuals_NightMaterial(name, 0, -1)->role : FIELD_NIGHT_MATERIAL_NONE)
 
 int main(void)
 {
     CheckHaloAlignment();
+    CheckRouteLighting(30);
+    CheckRouteLighting(60);
+    puts("PASS: route lighting blends, reversals and scene resets at 30 and 60 FPS");
     assert(ROLE("h_kage") == FIELD_NIGHT_MATERIAL_SHADOW);
     assert(ROLE("h_kage_lm3") == FIELD_NIGHT_MATERIAL_SHADOW);
     assert(ROLE("h_mado") == FIELD_NIGHT_MATERIAL_WINDOW);
