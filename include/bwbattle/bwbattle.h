@@ -125,9 +125,16 @@ typedef struct BwArenaShadow {
     int alpha;   // 0 to 31
 } BwArenaShadow;
 
+typedef enum {
+    BW_ARENA_DEFAULT,
+    BW_ARENA_ORIGINAL,
+    BW_ARENA_CHAMPION_ROOM,
+} BwArenaStyle;
+
 typedef struct BwArenaFrame {
     unsigned int fieldId;  // BW2's field (archive 151, file 1) and stage (file 2)
     unsigned int stageId;
+    BwArenaStyle style;
     void *fieldModel;      // The models' NNSG3dRenderObj, NULL for one that isn't drawn this frame
     void *stageModels[2];  // 0 the player's ground, 1 the opponent's
     int stagePos[2][3];    // fx32

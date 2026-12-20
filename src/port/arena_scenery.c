@@ -1134,6 +1134,138 @@ static void Room(int field)
     RoomFixture(field);
 }
 
+// Recessed square lamps and unlit blocks share the same stepped frame.
+static void ChampionBlock(int x, int y, int size, BOOL lit)
+{
+    static const u32 frame[] = { 0x17181c, 0x838388, 0x545457, 0x323234, 0x272729 };
+    static const u32 lamp[] = { 0x63635d, 0x959581, 0xc3c3a9, 0xebeaca, 0xfffce0 };
+    for (int i = 0; i < size / 2; i++) {
+        int step = i * 9 / (size / 2);
+        u32 face = step < 4 ? frame[step] : (lit ? lamp[step - 4] : frame[4]);
+        int w = size - 2 * i;
+        Box(x + i, y + i, w, w, face);
+        if (step == 1) {
+            Box(x + i, y + i, w, 1, 0x4a4b50);
+            Box(x + i, y + size - i - 1, w, 1, 0xa2a3a5);
+        }
+    }
+}
+
+static void ChampionElevator(void)
+{
+    // The glass shaft sits between the two rear piers. The silver panels
+    // and the red and gold trim upstairs show through the smoked glass.
+    Box(-43, 0, 87, SKY, 0x202728);
+    Box(-38, 0, 77, SKY, 0x303134);
+    for (int y = 10; y < SKY; y++) {
+        for (int x = -34; x <= 34; x++) {
+            int edge = abs(x);
+            u32 back = Mix(0x64686c, 0xa2a5a6, y % 42, 42);
+            if (edge < 2 || y % 42 < 3) {
+                back = 0x5c6061;
+            }
+            if (y >= 64) {
+                back = Mix(0xad8336, 0x544e42, edge - 17, 15);
+                if (y >= 70 && edge < 23) {
+                    back = Mix(0x882e2d, 0x683733, edge - 11, 12);
+                }
+            }
+            u32 glass = Mix(back, 0x26373e, 2, 10);
+            glass = Mix(glass, 0x232528, edge - 11, 27);
+            // End the glint below the top row, which extends to the ceiling.
+            int streak = x + 26 - y / 2;
+            if ((streak >= 0 && streak < 8) || streak == 11) {
+                glass = Mix(glass, 0xc3eeff, 1, 7);
+            }
+            Dot(x, y, glass);
+        }
+    }
+    for (int y = 45; y < SKY; y += 46) {
+        Box(-36, y, 73, 7, 0x303033);
+        Box(-36, y, 73, 1, 0x222326);
+        Box(-36, y + 6, 73, 1, 0x45464a);
+    }
+    Box(-43, 5, 87, 4, 0x20564e);
+    Box(-43, 6, 87, 1, 0x37c7a6);
+
+    // Cutout one lies flat at the foot of the shaft. Match the court's
+    // graphite tiles and teal inlay, with a satin silver bevel.
+    tile = 1;
+    for (int y = 0; y < TILE; y++) {
+        int edge = y < TILE / 2 ? y : TILE - 1 - y;
+        Box(0, y, TILE, 1, Mix(0xb7b9b8, 0x73767a, y, 63));
+        if (edge >= 4) {
+            int inset = edge < 8 ? 12 - edge : 4;
+            Box(inset, y, TILE - 2 * inset, 1, Mix(0x585a60, 0x34363b, y, 63));
+            Box(27, y, 10, 1, 0x243b3d);
+            Box(29, y, 6, 1, Mix(0x28c5b2, 0x197c74, y, 63));
+        }
+    }
+    for (int side = -1; side <= 1; side += 2) {
+        for (int j = -1; j <= 1; j++) {
+            int p = 32 + side * (j ? 14 : 22);
+            Oval(p, 32 + 14 * j, 4, 4, 0x202126);
+            Oval(p, 31 + 14 * j, 4, 3, Mix(0x414348, 0x2b2c31, j + 1, 2));
+        }
+    }
+}
+
+static void ChampionRoom(void)
+{
+    // Silver wall panels behind the dark piers.
+    Gradient(0x28282d, 0x545459, SKY);
+    for (int x = 0; x < WIDTH; x += 64) {
+        for (int y = 6; y < SKY; y += 42) {
+            Box(x + 1, y, 62, 40, 0x69696d);
+            Box(x + 2, y + 1, 60, 38, 0x49494d);
+            for (int i = 0; i < 36; i++) {
+                Box(x + 3, y + 2 + i, 58, 1, Mix(0x56565b, 0x858588, i, 36));
+            }
+        }
+    }
+    Box(0, 0, WIDTH, 6, 0x191a1e);
+    Box(0, 5, WIDTH, 1, 0x86868a);
+    Box(0, 92, WIDTH, 2, 0xc0bda1);
+    for (int x = 0; x < WIDTH; x += 768) {
+        for (int side = -1; side <= 1; side += 2) {
+            for (int i = 0; i < 3; i++) {
+                int p = x + side * (64 + i * 128);
+                Box(p - 21, 0, 43, SKY, 0x26262a);
+                Box(p - 18, 0, 37, SKY, 0x4b4b50);
+                Box(p - 14, 0, 29, SKY, 0x37373b);
+                Box(p - 12, 0, 25, SKY, 0x303034);
+                Box(p - 21, 0, 43, 4, 0x202126);
+                Box(p - 18, 99, 37, 2, 0x8c8a7a);
+            }
+            int p = x + side * 294;
+            ChampionBlock(p - 19, 3, 38, FALSE);
+            ChampionBlock(p - 19, 41, 38, TRUE);
+            ChampionBlock(p - 19 - side * 38, 3, 38, TRUE);
+            ChampionBlock(p - 19 + side * 38, 3, 38, FALSE);
+        }
+    }
+    ChampionElevator();
+
+    // The pair of towers at the edge of the court face one another.
+    // Show the inset top of the lower block and the inside face of the stack.
+    tile = 0;
+    Oval(32, 3, 31, 3, 0x191a1e);
+    static const u32 lid[] = { 0x828285, 0x39383a, 0x848477, 0xb5b599 };
+    for (int i = 7; i > 0; i--) {
+        int edge = i < 5 ? i - 1 : 7 - i;
+        Box(5 + i, 8 + i / 2, 26, 52, 0x39393e);
+        Box(6 + i, 58 + i / 2, 25, 2, 0x919195);
+        Box(30 + i, 9 + i / 2, 1, 50, i == 7 ? 0x66666a : 0x222326);
+        Box(31 + i, 2 + i, 25, 26, 0x535459);
+        for (int j = 0; j <= edge; j++) {
+            Box(31 + i + 3 * j, 27 + i, 26 - 6 * j, 1, lid[j]);
+        }
+    }
+    ChampionBlock(5, 8, 26, FALSE);
+    ChampionBlock(5, 34, 26, TRUE);
+    ChampionBlock(31, 2, 26, TRUE);
+}
+
 static void StarrySky(void)
 {
     Gradient(0x090d28, 0x23356e, 55);
@@ -1169,7 +1301,8 @@ int ArenaScenery_Load(int field, ArenaLight light)
         return loaded;
     }
     if ((field < 2 || field > 7) && field != 9 && field != 10
-        && (field < 12 || field > 16) && field != 18 && field != 19 && field != 37 && field != 46) {
+        && (field < 12 || field > 16) && field != 18 && field != 19 && field != 37 && field != 46
+        && field != ARENA_SCENE_CHAMPION_ROOM) {
         return 0;
     }
     pixels = calloc(WIDTH * (SKY + TILE), 4);
@@ -1210,6 +1343,9 @@ int ArenaScenery_Load(int field, ArenaLight light)
     case 15:
     case 46:
         Room(field);
+        break;
+    case ARENA_SCENE_CHAMPION_ROOM:
+        ChampionRoom();
         break;
     case 18:
         StarrySky();

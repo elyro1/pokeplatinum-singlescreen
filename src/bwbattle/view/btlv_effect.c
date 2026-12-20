@@ -20,6 +20,7 @@
 #include "battle/btlv_mcss.h"
 #include "battle/btlv_stage.h"
 #include "battle/btlv_timer.h"
+#include "constants/trainer_classes.h"
 #include "field/field_light_status.h"
 #include "gfl/arc.h"
 #include "gfl/bg_sys.h"
@@ -455,6 +456,18 @@ void BtlvEffect_Main(void) {
             BtlvStage_GetArena(sBtlvEffect->stage, &arena);
             BtlvField_GetArena(sBtlvEffect->field, &arena);
             BtlvMcss_GetArena(sBtlvEffect->mcss, &arena);
+            // Both Champions and the Distortion World use the starry field.
+            arena.style = BW_ARENA_DEFAULT;
+            if (arena.fieldId == 18) {
+                switch (BtlvEffect_GetTrainerType(1)) {
+                case TRAINER_CLASS_CHAMPION: // Iris
+                    arena.style = BW_ARENA_ORIGINAL;
+                    break;
+                case TRAINER_CLASS_PKMN_TRAINER_CYNTHIA:
+                    arena.style = BW_ARENA_CHAMPION_ROOM;
+                    break;
+                }
+            }
             arena.daySeconds = sArenaDaySeconds;
             arena.weather = sBtlvEffect->setup.fieldEnv.weather;
             arena.fieldFade = BtlvField_GetPaletteFade(sBtlvEffect->field);

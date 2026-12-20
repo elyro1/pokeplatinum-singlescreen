@@ -1,6 +1,9 @@
 #ifndef PORT_ARENA_SCENERY_H
 #define PORT_ARENA_SCENERY_H
 
+// Keep a separate atlas cache key for the room that uses Starry Sky's model.
+#define ARENA_SCENE_CHAMPION_ROOM 64
+
 typedef struct ArenaLight {
     float sunset;
     float night;

@@ -14,13 +14,22 @@
 
 #include "lighting_fixtures.h"
 
-// Inspect the painted first-floor windows before the renderer uploads them.
+// Inspect the painted first-floor windows and room fixtures before upload.
 static int uploads, warmWindows;
+static BOOL hasFixture, hasPlatform;
 
 void SIM_SetArenaTexture(int slot, const u8 *pixels, int width, int height)
 {
-    assert(slot == 2 && height >= 128 && width >= 32);
+    assert(slot == 2 && height >= 192 && width >= 128);
     uploads++;
+    hasFixture = hasPlatform = FALSE;
+    for (int y = 128; y < height; y++) {
+        for (int x = 0; x < 64; x++) {
+            const u8 *pixel = pixels + (y * width + x) * 4;
+            hasFixture |= pixel[3] != 0;
+            hasPlatform |= pixel[64 * 4 + 3] != 0;
+        }
+    }
     warmWindows = 0;
     // Sample one pane in each 32-pixel storefront.
     for (int x = 4; x < width; x += 32) {
@@ -62,6 +71,14 @@ static void CheckArenaLighting(void)
         assert(ArenaScenery_Load(town, night) == town && uploads == before + 1);
         assert(ArenaScenery_Load(town, noon) == town && warmWindows == dayWindows);
     }
+    // The Distortion World and Cynthia use the same BW2 model. Switching
+    // between them must replace the atlas, but a second frame reuses it.
+    assert(ArenaScenery_Load(18, unlit) == 18 && !hasFixture && !hasPlatform);
+    int before = uploads;
+    assert(ArenaScenery_Load(ARENA_SCENE_CHAMPION_ROOM, unlit) == ARENA_SCENE_CHAMPION_ROOM);
+    assert(hasFixture && hasPlatform);
+    assert(ArenaScenery_Load(ARENA_SCENE_CHAMPION_ROOM, unlit) == ARENA_SCENE_CHAMPION_ROOM && uploads == before + 1);
+    assert(ArenaScenery_Load(18, unlit) == 18 && !hasFixture && !hasPlatform && uploads == before + 2);
     settings->enhancedDayNight = settings->nightGlows = FALSE;
     ArenaLight disabled = ArenaScenery_Light(0, 0);
     assert(disabled.lamps == 0 && disabled.night == 0 && disabled.fireflies == 1);

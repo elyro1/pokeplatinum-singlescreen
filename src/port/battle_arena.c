@@ -58,6 +58,11 @@ typedef struct ArenaImage {
 #define ARENA_EFFECT_PLAIN 34 // As BW2 draws it, with the sprites' shadows
 #define ARENA_EFFECT_MIRROR 35 // A sprite's image in the ground
 
+// Older libntr builds can still project the new walls over the steel room's floor.
+#ifndef SIM_ARENA_SCENE_COURT
+#define SIM_ARENA_SCENE_COURT 15
+#endif
+
 // Untextured field effects also used by the overworld.
 #define ARENA_MOTE 4
 #define ARENA_LEAF 5
@@ -133,7 +138,7 @@ static const ArenaField sFields[] = {
     // The sea
     { 8, SIM_ARENA_GROUND_WATER, NULL, 0, 0, SIM_ARENA_SKY_CLOUDS, 0.50f, 1.0f, ARENA_GRASS_NONE, { 0 },
         .mirror = { 0.70f, 10.0f, 1.0f, 0 } },
-    // Rooms: purple, gold, red, grey, and a hall. Their floors and platforms are polished
+    // Rooms with polished floors and platforms
     { 12, SIM_ARENA_GROUND_TILES, "marble", 13, 0.70f, SIM_ARENA_SKY_PLAIN, 0, 0, ARENA_GRASS_NONE, { 0 },
         .mirror = { 0.38f, 7.0f, 0, 1 } },
     { 13, SIM_ARENA_GROUND_TILES, "marble", 13, 0.70f, SIM_ARENA_SKY_PLAIN, 0, 0, ARENA_GRASS_NONE, { 0 },
@@ -144,6 +149,8 @@ static const ArenaField sFields[] = {
         .mirror = { 0.38f, 7.0f, 0, 1 } },
     { 46, SIM_ARENA_GROUND_TILES, "marble", 13, 0.70f, SIM_ARENA_SKY_PLAIN, 0, 0, ARENA_GRASS_NONE, { 0 },
         .mirror = { 0.38f, 7.0f, 0, 1 } },
+    { ARENA_SCENE_CHAMPION_ROOM, SIM_ARENA_GROUND_TILES, "marble", 13, 0.28f, SIM_ARENA_SKY_PLAIN, 0, 0, ARENA_GRASS_NONE, { 0 },
+        .mirror = { 0.32f, 7.0f, 0, 1 } },
     // Snow: one texture for the sky's wall and the ground, and lines of falling snow between them
     { 19, SIM_ARENA_GROUND_DETAIL, "snow", 15, 0.90f, SIM_ARENA_SKY_HAZE, 0, 0, ARENA_GRASS_NONE, { 0 }, TRUE,
         { ARENA_ROLE_SMOOTH, ARENA_ROLE_NONE, ARENA_ROLE_GROUND } },
@@ -350,8 +357,10 @@ static void Arena_FieldShape(NNSG3dRS *state)
     if (role == ARENA_ROLE_BY_NAME) {
         role = state->currentMat < ARENA_MAX_MATERIALS ? sArena.roles[0][state->currentMat] : ARENA_ROLE_NONE;
     }
-    // The panoramas replace the town skyline, snow streaks and ice cave haze.
+    // The Champion room needs only the base sky and ground of Starry Sky.
+    // Skip its scrolling layers, as with the skyline, snow streaks and cave haze.
     if (((sArena.scene == 2 || sArena.scene == 3) && role == ARENA_ROLE_SMOOTH)
+        || (sArena.scene == ARENA_SCENE_CHAMPION_ROOM && shape >= 2)
         || (sArena.scene == 19 && shape == 1) || (sArena.scene == 37 && shape == 2)) {
         state->flag |= NNS_G3D_RSFLAG_SKIP;
         return;
@@ -383,7 +392,7 @@ static void Arena_FieldShape(NNSG3dRS *state)
 
 static BOOL Arena_IsPixelRoom(void)
 {
-    return (sArena.scene >= 12 && sArena.scene <= 15) || sArena.scene == 46;
+    return (sArena.scene >= 12 && sArena.scene <= 15) || sArena.scene == 46 || sArena.scene == ARENA_SCENE_CHAMPION_ROOM;
 }
 
 static void Arena_StageShape(NNSG3dRS *state)
@@ -1133,7 +1142,8 @@ bool BwArena_BeginFrame(const BwArenaFrame *frame)
     sArena.active = FALSE;
     sArena.mirror = FALSE;
     // The arena's shading follows each pixel's world position, which only a perspective view gives
-    if (!SIM_Config_prj_GetConfig()->hdBattleArenas || projection->_33 != 0 || projection->_23 == 0) {
+    if (!SIM_Config_prj_GetConfig()->hdBattleArenas || frame->style == BW_ARENA_ORIGINAL
+        || projection->_33 != 0 || projection->_23 == 0) {
         return FALSE;
     }
     int height = SIM_Config_prj_GetConfig()->arenaHeight;
@@ -1141,8 +1151,9 @@ bool BwArena_BeginFrame(const BwArenaFrame *frame)
     sArena.fieldModel = NULL;
     int previousScene = sArena.scene;
     sArena.light = ArenaScenery_Light(frame->daySeconds, frame->weather);
-    sArena.scene = frame->fieldModel != NULL ? ArenaScenery_Load(frame->fieldId, sArena.light) : 0;
-    sArena.field = frame->fieldModel != NULL ? Arena_FindField(frame->fieldId) : NULL;
+    int scene = frame->style == BW_ARENA_CHAMPION_ROOM ? ARENA_SCENE_CHAMPION_ROOM : frame->fieldId;
+    sArena.scene = frame->fieldModel != NULL ? ArenaScenery_Load(scene, sArena.light) : 0;
+    sArena.field = frame->fieldModel != NULL ? Arena_FindField(scene) : NULL;
     // Stage 6 is the alternate meadow's grass. Give it the same clearing
     // and grass ring as stage 5 without changing the model.
     BOOL alternateGrass = frame->fieldId == 1 && frame->stageId == 6;
@@ -1197,7 +1208,7 @@ bool BwArena_BeginFrame(const BwArenaFrame *frame)
     arena.wind[0] = sArena.wind[0];
     arena.wind[1] = sArena.wind[1];
     arena.wind[2] = 1;
-    arena.scenery[0] = sArena.scene;
+    arena.scenery[0] = sArena.scene == ARENA_SCENE_CHAMPION_ROOM ? SIM_ARENA_SCENE_COURT : sArena.scene;
     arena.scenery[2] = frame->fieldFadeColor;
     arena.scenery[1] = (frame->fieldFade < 0 ? 0 : frame->fieldFade > 16 ? 16 : frame->fieldFade) / 16.0f;
     sArena.visibility = 1 - arena.scenery[1];

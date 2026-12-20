@@ -275,10 +275,11 @@ Run `python tools/scripts/test_iris_encounter.py` after building. Release startu
 patches the corresponding resources extracted from Platinum; the patcher test
 also checks original-ROM startup, repeated startup, and upgrades.
 
-Iris uses the Champion arena (`BACKGROUND_CYNTHIA`; BW2's starry arena). Her
-battle plays `SEQ_BGM_VS_IRIS` from the runtime BW2 sound extraction. The normal
-Platinum Champion theme is a fallback if that archive is unavailable. Victory
-and field music keep their normal transitions.
+Iris uses the original BW2 starry arena even with **BW2 Arena Upgrade** enabled.
+She shares `BACKGROUND_CYNTHIA` with Cynthia, whose upgraded battles use the
+Sinnoh Champion room. Iris's battle plays `SEQ_BGM_VS_IRIS` from the runtime
+BW2 sound extraction. The normal Platinum Champion theme is a fallback if that
+archive is unavailable. Victory and field music keep their normal transitions.
 
 Iris also has a Champion-style VS cut-in with the league banner and her original
 BW2 mugshot, reframed to Platinum's portrait layout at runtime. The fully revealed
