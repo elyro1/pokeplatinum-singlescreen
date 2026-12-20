@@ -17,17 +17,22 @@
 // Inspect the painted first-floor windows and room fixtures before upload.
 static int uploads, warmWindows;
 static BOOL hasFixture, hasPlatform;
+static int platformTiles, passageLight;
+static BOOL brightShards;
 
 void SIM_SetArenaTexture(int slot, const u8 *pixels, int width, int height)
 {
-    assert(slot == 2 && height >= 192 && width >= 128);
+    assert(slot == 2 && height >= 192 && width >= 16 * 64);
     uploads++;
-    hasFixture = hasPlatform = FALSE;
+    hasFixture = hasPlatform = brightShards = FALSE;
     for (int y = 128; y < height; y++) {
-        for (int x = 0; x < 64; x++) {
+        for (int x = 0; x < ARENA_CAVE_PLATFORM_TILE * 64; x++) {
             const u8 *pixel = pixels + (y * width + x) * 4;
-            hasFixture |= pixel[3] != 0;
-            hasPlatform |= pixel[64 * 4 + 3] != 0;
+            if (pixel[3]) {
+                hasFixture |= x < 64;
+                hasPlatform |= x >= 64 && x < 128;
+                brightShards |= pixel[0] > 235 || pixel[1] > 235;
+            }
         }
     }
     warmWindows = 0;
@@ -36,6 +41,18 @@ void SIM_SetArenaTexture(int slot, const u8 *pixels, int width, int height)
         const u8 *rgb = pixels + (10 * width + x) * 4;
         if (rgb[0] > 245 && rgb[1] > 175 && rgb[2] < 160) {
             warmWindows++;
+        }
+    }
+    // The light on the ground must lead to the opening in the panorama.
+    int entrance = lroundf((ArenaScenery_CaveBearing() / 6.2831853f - 0.25f) * width);
+    passageLight = pixels[(12 * width + entrance) * 4];
+    // The four cutouts meet at the centre, with transparent outer corners.
+    platformTiles = 0;
+    for (int i = 0; i < 4; i++) {
+        int x = (i & 1) ? 0 : 63, y = (i & 2) ? 0 : 63;
+        const u8 *alpha = pixels + (128 * width + (ARENA_CAVE_PLATFORM_TILE + i) * 64) * 4 + 3;
+        if (alpha[(y * width + x) * 4] && !alpha[((63 - y) * width + 63 - x) * 4]) {
+            platformTiles++;
         }
     }
 }
@@ -71,6 +88,13 @@ static void CheckArenaLighting(void)
         assert(ArenaScenery_Load(town, night) == town && uploads == before + 1);
         assert(ArenaScenery_Load(town, noon) == town && warmWindows == dayWindows);
     }
+    assert(ArenaScenery_Load(4, unlit) == 4 && platformTiles == 4 && !brightShards);
+    int daylight = passageLight;
+    assert(ArenaScenery_Load(5, unlit) == 5 && platformTiles == 4 && !brightShards);
+    assert(daylight > passageLight);
+    assert(ArenaScenery_Load(37, unlit) == 37 && brightShards);
+    puts("PASS: cave entrances, stone platforms and separate ice cave");
+
     // The Distortion World and Cynthia use the same BW2 model. Switching
     // between them must replace the atlas, but a second frame reuses it.
     assert(ArenaScenery_Load(18, unlit) == 18 && !hasFixture && !hasPlatform);

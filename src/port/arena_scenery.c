@@ -12,7 +12,9 @@
 enum {
     WIDTH = 3072,
     SKY = 128,
-    TILE = 64
+    TILE = 64,
+    CAVE_BAY = WIDTH / ARENA_CAVE_PASSAGES,
+    CAVE_OPENING = 1356
 };
 static u8 *pixels;
 static int tile;
@@ -381,26 +383,264 @@ static void Forest(void)
     }
 }
 
-static void Shard(int x, int y, int h, int lean, BOOL warm)
+// The flat-topped shelves in Sinnoh's tunnels break into vertical ribs.
+// Stagger the joints, but carry the lip across the whole outcrop.
+static void CaveShelf(int x, int w, int h, int mist)
+{
+    u32 ink = Mix(0x101524, 0x899ac5, mist, 10);
+    u32 face = Mix(0x414967, 0xabb9e5, mist, 10);
+    u32 edge = Mix(0x8489b2, 0xc3d3f7, mist, 10);
+    int pitch = RandomBelow(3) - 1;
+    for (int i = 0; i < w;) {
+        int span = 9 + RandomBelow(14);
+        if (w - i < span + 7) {
+            span = w - i;
+        }
+        int lean = RandomBelow(7) - 3;
+        int split = 2 + RandomBelow(span / 3);
+        int level = RandomBelow(4);
+        int cap = 2 + RandomBelow(4);
+        int fault = 4 + RandomBelow(h / 2);
+        u32 side = Mix(ink, face, 3 + RandomBelow(5), 10);
+        for (int j = 0; j < span; j++) {
+            int dx = i + j;
+            int corner = 6 - (dx < w / 2 ? dx : w - dx - 1);
+            int lip = h + pitch * dx / 19 + level - (corner > 0 ? corner : 0) - abs(j - split) / 6;
+            for (int k = 0; k < lip; k++) {
+                int d = lip - k;
+                int p = j + (d * lean / 12);
+                u32 rock = p < 1 || p >= span - 1 ? ink : p < split ? face : side;
+                int seam = d - fault - j / 4;
+                if (d <= cap - abs(j - split) / 3) {
+                    rock = Mix(rock, edge, j < span - 3 ? 5 : 2, 8);
+                    if (d == 1 && j < split + 2) {
+                        rock = Mix(edge, 0xd8dbfc, 1, 4);
+                    }
+                } else if (seam == 0 && j < span - 3) {
+                    rock = ink;
+                } else if ((seam == 1 && j < split + 3) || (p == 1 && d < cap + 6)) {
+                    rock = Mix(rock, edge, 2, 5);
+                } else if (k < j / 2 || seam > 1 + j) {
+                    rock = Mix(rock, ink, 2, 5);
+                }
+                Dot(x + dx + (pitch * d / 8), k, Mix(rock, ink, d, h + 4));
+            }
+        }
+        i += span;
+    }
+}
+
+static void CaveBoulder(int x, int y, int r, int h, int light)
+{
+    int peak = RandomBelow(r) - r / 2;
+    u32 dark = 0x181b30;
+    u32 top = Mix(0x676c90, 0xaeabc5, light, 10);
+    u32 mid = Mix(0x3c4264, 0x767798, light, 10);
+    for (int j = 0; j < h; j++) {
+        int w = r - (j * 2 > h ? (2 * j - h) * r / (2 * h) : (h - 2 * j) * r / (3 * h));
+        int left = x + j * peak / h - w;
+        for (int i = 0; i <= 2 * w; i++) {
+            int d = h - j + abs(i - w + r / 4) / 2 + (i + j) / 6 % 2;
+            u32 c = i > w + r / 3 + j / 3 ? dark : i < w / 2 + j / 4 ? mid : Mix(dark, mid, 1, 2);
+            if (d < h / 2 + 1) {
+                c = i < w + 1 || j > h * 5 / 6 ? top : Mix(mid, top, 1, 2);
+            } else if (d < h * 2 / 3 + 1) {
+                c = mid;
+            } else if (i < j / 3 + 1 || j < i / 6) {
+                c = Mix(dark, mid, 1, 4);
+            }
+            if (j == h - 1 || (j > h / 2 && i == 1)) {
+                c = Mix(top, 0xbfc4e0, 1, 2);
+            }
+            if (!i || !j || i == w * 2) {
+                c = dark;
+            }
+            Dot(left + i, y + j, c);
+        }
+    }
+}
+
+static void CaveLight(int x, int y, int amount)
+{
+    u8 *p = pixels + (y * WIDTH + (x + WIDTH) % WIDTH) * 4;
+    u32 rock = (p[0] << 16) | (p[1] << 8) | p[2];
+    Dot(x, y, Mix(rock, 0xe7eeff, amount, 100));
+}
+
+// A broad, worn cap over darker vertical fractures. Set the cap back a
+// little so more of the broken front face shows from the battle camera.
+static void CavePlatform(void)
+{
+    for (int j = 0; j < 128; j++) {
+        for (int i = 0; i < 128; i++) {
+            float x = i - 63.5f, z = j - 63.5f;
+            float a = atan2f(z, x);
+            float joint = a * (22 / 6.2831853f) + 0.19f * sinf(11 * a);
+            float face = joint - floorf(joint);
+            float chip = 1.6f * sinf(7 * a) + sinf(13 * a) + 1.4f * fabsf(2 * face - 1);
+            float base = sqrtf(x * x + z * z) + chip;
+            if (base > 60) {
+                continue;
+            }
+            float r = sqrtf(x * x + (z + 6) * (z + 6)) + chip;
+            int light = (int)(5 - 2 * cosf(a) + 2 * sinf(23 * a));
+            u32 c = 0x191e35;
+            if (r < 52) {
+                float streak = sinf(x * 0.32f + z * 0.4f) + cosf(z * 0.58f - x * 0.15f + sinf(x * 0.3f));
+                int shade = (int)(r / 6 + streak + x / 22);
+                c = Mix(0x858eb4, 0x45496d, shade, 14);
+                if (r > 47 + streak) {
+                    c = Mix(0x414668, 0x8c95b9, light, 10);
+                }
+                if (r > 50) {
+                    c = Mix(0x616d94, 0xc6cae2, light, 10);
+                }
+                if (r > 46 + 7 * sinf(a * 9) && face < 0.12f) {
+                    c = Mix(c, 0x20243c, 1, 2);
+                }
+            } else if (base < 58 && face > 0.08f) {
+                c = Mix(0x21253c, 0x757da1, light, face < 0.4f ? 10 : 22);
+                if (base > 55 || r < 54) {
+                    c = Mix(c, 0x121629, 1, 2);
+                }
+            }
+            tile = ARENA_CAVE_PLATFORM_TILE + i / TILE + 2 * (j / TILE);
+            Dot(i % TILE, j % TILE, c);
+        }
+    }
+}
+
+// The ceiling projects over the walls in uneven, undercut layers.
+static void CaveRoof(int x, int w, int low, int rise)
+{
+    for (int i = 0; i < w;) {
+        int span = 8 + RandomBelow(17);
+        int drop = RandomBelow(8);
+        for (int j = 0; j < span && i + j < w; j++) {
+            int dx = i + j - w / 2;
+            int y = low + rise * (w / 2 - abs(dx)) / (w / 2) - drop + abs(j - span / 3) / 3;
+            u32 face = j < span / 3 ? 0x343b5a : 0x212740;
+            Box(x + dx, y, 1, SKY - y, 0x101425);
+            Box(x + dx, y, 1, 4 + drop + j / 2, 0x181d32);
+            Box(x + dx, y, 1, 1 + j / 4, face);
+        }
+        i += span;
+    }
+}
+
+static void CavePassage(int x, BOOL deep)
+{
+    // Receding silhouettes. The light comes from above in the deep
+    // cavern and from the far end of the tunnel near the entrance.
+    for (int i = -112; i < 112; i++) {
+        for (int y = 0; y < 96; y++) {
+            int d = deep ? abs(i + y / 3) + abs(34 - y) : abs(i) + abs(y - 12) * 2;
+            u32 light = deep ? Mix(0xb8ceff, 0x566aab, d, 54) : Mix(0xfffcff, 0xb0c3f4, d - 14, 33);
+            Dot(x + i, y, Mix(light, 0x232844, d - 38, 45));
+        }
+    }
+    CaveShelf(x - 100, 79, 58, 7);
+    CaveShelf(x + 14, 85, 39, 7);
+    CaveShelf(x - 39, 27, 16, 8);
+    CaveShelf(x + 6, 43, 9, 8);
+    if (deep) {
+        CaveShelf(x - 104, 66, 75, 3);
+        CaveShelf(x + 27, 58, 69, 2);
+        CaveShelf(x - 94, 89, 15, 4);
+        CaveShelf(x - 27, 86, 8, 2);
+        CaveRoof(x, 100, 58, 9);
+        CaveRoof(x - 64, 124, 54, -24);
+        CaveRoof(x + 73, 132, 58, -35);
+    } else {
+        CaveRoof(x, 196, 16, 28);
+        CaveShelf(x - 90, 62, 33, 4);
+        CaveShelf(x + 23, 62, 25, 4);
+        CaveShelf(x - 70, 56, 8, 3);
+        CaveShelf(x + 11, 51, 5, 4);
+    }
+}
+
+// The cylindrical sky samples a quarter-turn behind the world's x-z angle.
+float ArenaScenery_CaveBearing(void)
+{
+    return (0.25f + (float)CAVE_OPENING / WIDTH) * 6.2831853f;
+}
+
+static void Cave(BOOL deep)
+{
+    Gradient(0x677ba8, 0x111424, 92);
+    for (int x = 0; x < WIDTH; x += 43) {
+        CaveShelf(x, 58, 45 + RandomBelow(54), 4);
+    }
+
+    // One bay spans roughly the width of the usual battle view. The
+    // opening at 1356 falls between the far HP bar and the opposing sprite.
+    for (int x = CAVE_OPENING % CAVE_BAY; x < WIDTH; x += CAVE_BAY) {
+        CavePassage(x, deep);
+        CaveShelf(x - 262, 144, deep ? 48 : 65, 1);
+        CaveShelf(x + 109, 156, deep ? 70 : 53, 1);
+        CaveShelf(x - 147, 85, deep ? 32 : 46, 2);
+        CaveShelf(x + 49, 98, deep ? 23 : 38, 2);
+        CaveRoof(x - 166, 220, 52, -25);
+        CaveRoof(x + 153, 200, 57, -22);
+        CaveShelf(x - 228, 86, deep ? 14 : 31, 0);
+        CaveShelf(x + 125, 102, deep ? 38 : 17, 0);
+        CaveShelf(x - 126, 84, deep ? 36 : 20, 1);
+        CaveShelf(x + 33, 63, deep ? 45 : 16, 1);
+        CaveShelf(x - 151, 119, 10, 0);
+        CaveShelf(x + (deep ? 8 : 41), 108, 8, 0);
+        for (int i = -CAVE_BAY / 2; i < CAVE_BAY / 2; i += 6 + RandomBelow(19)) {
+            if (abs(i) > 24) {
+                int r = 3 + RandomBelow(9);
+                CaveBoulder(x + i, 0, r, r / 2 + RandomBelow(r), RandomBelow(4));
+                CaveBoulder(x + i + r, 0, 4, 3 + RandomBelow(4), 2);
+            }
+        }
+        // Thin bands of suspended dust catch the light beyond the ledges.
+        for (int y = 0; y < 92; y++) {
+            for (int i = -92; i < 92; i++) {
+                int ray = i + (deep ? 2 : -1) * (y - 19) / 3;
+                int mist = (76 - abs(i) - y) / 3;
+                int beam = abs(ray) < 8 || (ray > 14 && ray < 17) ? (92 - y) / 4 : 0;
+                CaveLight(x + i, y, mist + beam);
+            }
+        }
+    }
+
+    for (tile = 0; tile < ARENA_CAVE_PLATFORM_TILE; tile++) {
+        BOOL large = tile < 8;
+        Oval(32, 4, 29, 3, 0x262b45);
+        int r = 11 + RandomBelow(8);
+        CaveBoulder(25 + RandomBelow(14), 5, r, large ? 12 + RandomBelow(12) : 6 + RandomBelow(10), 1 + RandomBelow(6));
+        for (int side = -1; side <= 1; side += 2) {
+            int size = 6 + RandomBelow(6);
+            CaveBoulder(32 + side * 18, 4, size, large ? size + RandomBelow(8) : size / 2, RandomBelow(6));
+        }
+        CaveBoulder(13 + RandomBelow(38), 3, 5, 5, 3);
+    }
+    CavePlatform();
+}
+
+static void Shard(int x, int y, int h, int lean)
 {
     int r = h / 6 + 1;
     for (int j = 0; j < h; j++) {
         int p = x + j * lean / h;
         int w = j < h - r * 2 ? r : (h - j) / 2;
-        Box(p - w, y + j, w * 2 + 1, 1, warm ? 0xb54c53 : 0x48479c);
-        Box(p - w, y + j, w + 1, 1, Mix(warm ? 0xc36a4a : 0x275da4, warm ? 0xffdf74 : 0x69f3fe, j, h));
+        Box(p - w, y + j, w * 2 + 1, 1, 0x48479c);
+        Box(p - w, y + j, w + 1, 1, Mix(0x275da4, 0x69f3fe, j, h));
         if (j >= h - r * 2) {
-            Box(p, y + j, w + 1, 1, warm ? 0xffac5c : 0x48b4e6);
+            Box(p, y + j, w + 1, 1, 0x48b4e6);
         }
-        Dot(p - w, y + j, warm ? 0xffec9a : 0xa2f9ff);
+        Dot(p - w, y + j, 0xa2f9ff);
     }
 }
 
-static void Cave(BOOL warm)
+static void IceCave(void)
 {
-    Gradient(warm ? 0xc77755 : 0x678bcc, warm ? 0x382037 : 0x171c40, 35);
+    Gradient(0x678bcc, 0x171c40, 35);
     for (int layer = 0; layer < 3; layer++) {
-        u32 rock = Mix(warm ? 0x814256 : 0x4c508c, warm ? 0x412235 : 0x23254b, layer, 2);
+        u32 rock = Mix(0x4c508c, 0x23254b, layer, 2);
         for (int x = 0; x < WIDTH; x += 8 + RandomBelow(17)) {
             int r = 6 + RandomBelow(16);
             int h = 6 + RandomBelow(30) - layer * 3;
@@ -411,27 +651,27 @@ static void Cave(BOOL warm)
                 Box(x, ceiling + j, w, 1, Mix(rock, 0x150f29, 1, 3));
                 if (j < h) {
                     Box(x - w, h - j, w * 2, 1, rock);
-                    Box(x - w, h - j, w / 2 + 1, 1, Mix(rock, warm ? 0xff9856 : 0x71c8ff, 1, 4));
+                    Box(x - w, h - j, w / 2 + 1, 1, Mix(rock, 0x71c8ff, 1, 4));
                 }
             }
         }
         for (int x = 0; x < WIDTH; x += 22 + RandomBelow(64)) {
             Oval(x, 0, 40, 3 + RandomBelow(4), rock);
             for (int i = -1; i <= 1; i++) {
-                Shard(x + 2 * i, 1, 6 + RandomBelow(11), i * 4, warm);
+                Shard(x + 2 * i, 1, 6 + RandomBelow(11), i * 4);
             }
         }
     }
     for (tile = 0; tile < 16; tile++) {
-        Oval(32, 4, 30, 4, warm ? 0x4e2a38 : 0x282447);
+        Oval(32, 4, 30, 4, 0x282447);
         for (int i = -2; i <= 2; i++) {
             if (i != 0 && RandomBelow(4) == 0) {
                 continue;
             }
-            Shard(32 + i * 6, 6, 35 - abs(i) * 8 + RandomBelow(21), i * 6 + RandomBelow(6) - 3, warm);
+            Shard(32 + i * 6, 6, 35 - abs(i) * 8 + RandomBelow(21), i * 6 + RandomBelow(6) - 3);
         }
         for (int j = 0; j < 8; j++) {
-            Oval(11 + RandomBelow(43), 6, 6, 2 + RandomBelow(4), warm ? 0x975151 : 0x41417c);
+            Oval(11 + RandomBelow(43), 6, 6, 2 + RandomBelow(4), 0x41417c);
         }
     }
 }
@@ -1321,8 +1561,10 @@ int ArenaScenery_Load(int field, ArenaLight light)
         break;
     case 4:
     case 5:
-    case 37:
         Cave(field == 5);
+        break;
+    case 37:
+        IceCave();
         break;
     case 6:
         Forest();

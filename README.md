@@ -89,7 +89,7 @@ Out of the box: one screen, 60 FPS, Smooth battle pacing, Fast text, Fast HP/EXP
 
 In the pixel presets, outdoor clouds have stepped edges and the bright horizon takes on a blue tint. Both meadows use layered hills, wildflowers and sunlit clearings. Beach and desert battles use sand platforms for dry terrain with HD arenas enabled. Open water uses broad bands of color, short moving highlights and concentric ripples. The water updates eight times a second. **Arena reflections** still controls the reflections of Pokémon and trainers.
 
-Outdoor battles use the time when the battle starts. Watch the shadows stretch across the grass at sunset, the town windows light up and moonlight filter through the forest canopy. **Environmental details** adds drifting pollen, falling leaves and fireflies, plus dust in cool caves and rising embers in warm ones. The [graphics notes](docs/visual_upgrades.md#bw2-battles) cover the lighting and particle controls.
+Outdoor battles use the time when the battle starts. Watch the shadows stretch across the grass at sunset, the town windows light up and moonlight filter through the forest canopy. **Environmental details** adds drifting pollen, falling leaves, fireflies and dust in caves. The [graphics notes](docs/visual_upgrades.md#bw2-battles) cover the lighting and particle controls.
 
 The pixel presets use the current aspect ratio and never exceed the internal 3D resolution. With multisample antialiasing active, the arena keeps the simplified grass and textures at full internal resolution. The setting is stored as `ArenaHeight` under `[Graphics]` in `sim_config_prj.ini`.
 

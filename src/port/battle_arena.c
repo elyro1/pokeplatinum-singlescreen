@@ -30,6 +30,8 @@
 #include <simulator/sim.h>
 
 #include "bwbattle/bwbattle.h"
+#include "bwbattle/bw_adapter.h"
+#include "res/text/bank/location_names.h"
 #include "port/arena_scenery.h"
 #include "port/arena_target.h"
 #include "port/visuals/field_visuals.h"
@@ -128,8 +130,8 @@ static const ArenaField sFields[] = {
     // A town
     { 2, SIM_ARENA_GROUND_TILES, "marble", 13, 0.80f, SIM_ARENA_SKY_CLOUDS, 0.45f, 1.0f, ARENA_GRASS_NONE, { 0 } },
     // Caves
-    { 4, SIM_ARENA_GROUND_DETAIL, "rock", 17, 1.00f, SIM_ARENA_SKY_PLAIN, 0, 0, ARENA_GRASS_NONE, { 0 } },
-    { 5, SIM_ARENA_GROUND_DETAIL, "rock", 17, 1.00f, SIM_ARENA_SKY_PLAIN, 0, 0, ARENA_GRASS_NONE, { 0 } },
+    { 4, SIM_ARENA_GROUND_DETAIL, "rock", 19, 2.40f, SIM_ARENA_SKY_PLAIN, 0, 0, ARENA_GRASS_NONE, { 0 } },
+    { 5, SIM_ARENA_GROUND_DETAIL, "rock", 19, 2.60f, SIM_ARENA_SKY_PLAIN, 0, 0, ARENA_GRASS_NONE, { 0 } },
     // A forest
     { 6, SIM_ARENA_GROUND_DETAIL, "forest", 15, 0.90f, SIM_ARENA_SKY_PLAIN, 0, 0, ARENA_GRASS_SPARSE, { 0.55f, 0.75f, 0.25f, 0.20f } },
     // A mountain, and the same as a rocky plain
@@ -196,6 +198,39 @@ typedef struct ArenaTuft {
     BOOL onGround;
 } ArenaTuft;
 
+// Sinnoh uses the same battle background for several different rock
+// palettes. Choose by location so a change of floor keeps the same stone.
+typedef struct CavePalette {
+    float shade[3], light[3];
+    GXRgb spill;
+} CavePalette;
+
+static const CavePalette *Arena_CavePalette(int label)
+{
+    static const CavePalette slate = { { 0.95f, 1, 1.55f }, { 0.95f, 0.99f, 1.22f }, GX_RGB(24, 27, 31) };
+    static const CavePalette earth = { { 1.26f, 1.04f, 0.82f }, { 1.17f, 1.06f, 0.86f }, GX_RGB(31, 29, 23) };
+    static const CavePalette volcanic = { { 1.57f, 0.80f, 0.83f }, { 1.40f, 0.96f, 0.92f }, GX_RGB(31, 23, 22) };
+    static const CavePalette indigo = { { 0.78f, 0.87f, 1.52f }, { 0.89f, 0.99f, 1.32f }, GX_RGB(21, 24, 31) };
+
+    switch (label) {
+    case LocationNames_Text_OreburghGate:
+    case LocationNames_Text_OreburghMine:
+    case LocationNames_Text_RavagedPath:
+    case LocationNames_Text_ManiacTunnel:
+    case LocationNames_Text_RuinManiacCave:
+    case LocationNames_Text_VictoryRoad:
+    case LocationNames_Text_RockPeakRuins:
+        return &earth;
+    case LocationNames_Text_StarkMountain:
+        return &volcanic;
+    case LocationNames_Text_SolaceonRuins:
+    case LocationNames_Text_SnowpointTemple:
+        return &indigo;
+    default:
+        return &slate;
+    }
+}
+
 static struct {
     BOOL active; // Between BeginFrame and EndFrame with the setting on
     const ArenaField *field;
@@ -207,6 +242,8 @@ static struct {
     const NNSG3dResMdl *groundOf;
     BOOL ring; // Grass stands around the platforms
     BOOL sand; // Beach and desert platforms have a sand lip instead of turf
+    const CavePalette *cave;
+    BOOL slate; // Draw cave ledges from the scenery atlas
     BOOL mirror; // The ground mirrors the sprites this frame
     BOOL afloat; // The platforms are open water's, and not drawn
     // The ground material as the model last set it, for the grass, which is drawn in its texture and light
@@ -294,9 +331,37 @@ static void Arena_LoadImage(int slot, const char *name)
     SIM_SetArenaTexture(slot, NULL, 0, 0);
 }
 
+// Use the original floor's relief as a value map. The wall and cutouts
+// already contain their own highlights, so only lift the floor's midtones.
+// Ease back to the identity grade during moves that fade to a solid color.
+static void Arena_GradeCave(BOOL ground)
+{
+    float v = sArena.visibility;
+    float shade[3], light[3];
+    for (int i = 0; i < 3; i++) {
+        shade[i] = 1 + (sArena.cave->shade[i] - 1) * v;
+        light[i] = 1 + (sArena.cave->light[i] - 1) * v;
+    }
+    float gain = sArena.scene == 4 ? 0.13f : 0.33f;
+    SIM_SetFieldGrade(shade, light, ground ? 1 + gain * v : 1, ground ? 1 - v : 1 - 0.75f * v,
+        ground ? 1 - 0.30f * v : 1);
+    sArena.graded = TRUE;
+}
+
+static void Arena_EndLighting(void);
+
 static void Arena_SetEffect(int mode, float phase)
 {
     NNS_G3dGeFlushBuffer();
+    if (sArena.cave) {
+        if (mode == ARENA_EFFECT_GROUND || mode == ARENA_EFFECT_PLATFORM) {
+            Arena_GradeCave(TRUE);
+        } else if (mode == ARENA_EFFECT_SKY || mode == ARENA_EFFECT_GRASS) {
+            Arena_GradeCave(FALSE);
+        } else if (mode == ARENA_EFFECT_PLAIN) {
+            Arena_EndLighting();
+        }
+    }
     SIM_SetFieldEffect(mode, phase);
 }
 
@@ -359,7 +424,8 @@ static void Arena_FieldShape(NNSG3dRS *state)
     }
     // The Champion room needs only the base sky and ground of Starry Sky.
     // Skip its scrolling layers, as with the skyline, snow streaks and cave haze.
-    if (((sArena.scene == 2 || sArena.scene == 3) && role == ARENA_ROLE_SMOOTH)
+    if ((sArena.cave && role == ARENA_ROLE_NONE)
+        || ((sArena.scene == 2 || sArena.scene == 3) && role == ARENA_ROLE_SMOOTH)
         || (sArena.scene == ARENA_SCENE_CHAMPION_ROOM && shape >= 2)
         || (sArena.scene == 19 && shape == 1) || (sArena.scene == 37 && shape == 2)) {
         state->flag |= NNS_G3D_RSFLAG_SKIP;
@@ -400,12 +466,16 @@ static void Arena_StageShape(NNSG3dRS *state)
     const u8 *roles = sArena.roles[state->pRenderObj == sArena.stageModels[1] ? 2 : 1];
     u8 role = state->currentMat < ARENA_MAX_MATERIALS ? roles[state->currentMat] : ARENA_ROLE_PLATFORM;
 
-    if (sArena.afloat || (sArena.sand && role == ARENA_ROLE_BORDER)
+    if (sArena.afloat || sArena.slate || (sArena.sand && role == ARENA_ROLE_BORDER)
         || (role == ARENA_ROLE_LEAVES && (sArena.ring || sArena.sand))) {
         state->flag |= NNS_G3D_RSFLAG_SKIP;
         return;
     }
     BOOL platform = sArena.stage != NULL || Arena_IsPixelRoom() || sArena.scene == 18;
+    // Keep the original blue water under the battlers when surfing in a cave.
+    if (sArena.cave && sArena.stage && sArena.stage->water) {
+        platform = FALSE;
+    }
     Arena_SetEffect(platform ? ARENA_EFFECT_PLATFORM : ARENA_EFFECT_PLAIN, sArena.sand ? 1 : 0);
 }
 
@@ -529,13 +599,16 @@ static void Arena_PlaceProps(void)
     BOOL forest = sArena.scene == 6;
     BOOL town = sArena.scene == 2 || sArena.scene == 3;
     BOOL rocks = sArena.scene == 7 || sArena.scene == 16;
-    // Split atlases use 0..7 for the perimeter, 8..15 for small details.
+    // Split atlases use 0..7 for the perimeter and 8..15 for small details.
+    // The caves reserve the last four tiles for the platforms.
     // Keep palms and shells on the dry side of the animated high tide line.
     static const struct {
         int count;
         float minSize, sizeRange;
         float density;
     } split[] = {
+        [4] = { 32, 4, 4, 0.21f }, // Rockfalls and loose stones
+        [5] = { 33, 4, 4, 0.23f },
         [9] = { 19, 3, 3.5f, 0.29f }, // Cacti, sandstone
         [10] = { 11, 6, 1.5f, 0.25f }, // Palms, shells
         [19] = { 34, 3, 5, 0.24f }, // Firs, snowbanks
@@ -556,6 +629,10 @@ static void Arena_PlaceProps(void)
             offset -= 0.50f;
         }
         float angle = (i + offset) * 6.2831853f / count;
+        // Keep the approach to the passage clear.
+        if (sArena.cave && fabsf(angle - ArenaScenery_CaveBearing()) < 0.16f) {
+            continue;
+        }
         float radius = town ? 42 : 46 + Arena_Random(&random) * 9;
         float size = 6;
         if (splitTiles) {
@@ -585,7 +662,7 @@ static void Arena_PlaceProps(void)
                 continue;
             }
             if (splitTiles) {
-                tile = 8 + tile % 8;
+                tile = 8 + tile % (sArena.cave ? ARENA_CAVE_PLATFORM_TILE - 8 : 8);
                 if (beach) {
                     size *= 0.68f;
                 }
@@ -730,6 +807,29 @@ static void Arena_EndScenery(void)
     NNS_G3dGeFlushBuffer();
 }
 
+// Four adjoining cutouts laid flat, just above the ground. Like upright
+// scenery they receive both the combatants' shadows and the field fade.
+static void Arena_DrawSlate(int width, int height)
+{
+    for (int i = 0; i < 2; i++) {
+        const float *stage = sArena.platforms[i];
+        if (stage[3] <= 0) {
+            continue;
+        }
+        for (int part = 0; part < 4; part++) {
+            for (int corner = 0; corner < 4; corner++) {
+                int u = corner == 1 || corner == 2, v = corner >= 2;
+                float x = stage[0] + ((part & 1) + u - 1) * stage[2];
+                float z = stage[1] + ((part >> 1) + v - 1) * stage[2];
+                // Inset by half a texel to stay on the cutout at the seams.
+                NNS_G3dGeTexCoord(((ARENA_CAVE_PLATFORM_TILE + part) * 128 + 1 + 126 * u) * width * (FX32_ONE / 128),
+                    (1 + 126 * v) * height * (FX32_ONE / 128));
+                NNS_G3dGeVtx((fx16)(x * 256), 8, (fx16)(z * 256));
+            }
+        }
+    }
+}
+
 // The grass, as quads in the ground material's texture and light. A card stands on the ground facing the camera,
 // turned a little, with its top edge moved by the wind. The texture coordinates aren't the texture's: the shader
 // reads the card's seed and the place across it from s, and the ground's row and the height up the card from t
@@ -769,6 +869,9 @@ static void Arena_DrawCards(BOOL props)
     NNS_G3dGeBufferOP_N(G3OP_TEXPLTT_BASE, &sArena.groundTexPltt, 1);
     NNS_G3dGeBegin(GX_BEGIN_QUADS);
     NNS_G3dGeBufferOP_N(G3OP_NORMAL, &normal, 1);
+    if (props && sArena.slate) {
+        Arena_DrawSlate(width, height);
+    }
     for (int i = 0; i < count; i++) {
         const ArenaTuft *tuft = props ? &sArena.props[i] : &sArena.tufts[i];
         float cosTurn, sinTurn, halfX, halfZ, sway, topX, topZ, topY;
@@ -845,6 +948,7 @@ static void Arena_EndLighting(void)
         static const float white[] = { 1, 1, 1 };
         NNS_G3dGeFlushBuffer();
         SIM_SetFieldGrade(white, white, 1, 1, 1);
+        sArena.graded = FALSE;
         if (sArena.haze) {
             SIM_SetFieldAtmosphere(0, 0, 0, 0, 0, 1);
         }
@@ -925,7 +1029,6 @@ enum ArenaParticle {
     LEAF,
     FIREFLY,
     DUST,
-    EMBER,
 };
 
 // Sample independent paths from the visual clock, without advancing the
@@ -937,8 +1040,7 @@ static void Arena_DrawMotes(enum ArenaParticle kind, float amount)
         return;
     }
     const MtxFx43 *view = NNS_G3dGlbGetCameraMtx();
-    BOOL luminous = kind == FIREFLY || kind == EMBER;
-    int effect = kind == LEAF ? ARENA_LEAF : luminous ? ARENA_SPARK : ARENA_MOTE;
+    int effect = kind == LEAF ? ARENA_LEAF : kind == FIREFLY ? ARENA_SPARK : ARENA_MOTE;
     float time = sArena.time;
     Arena_BeginOverlay(effect, 1, 50 + kind);
     for (int j = -10; j < 6; j++) {
@@ -952,7 +1054,7 @@ static void Arena_DrawMotes(enum ArenaParticle kind, float amount)
             float spin = Arena_Random(&seed) * 6.2831853f;
             float speed = 0.75f + 0.5f * Arena_Random(&seed);
             float t = time * speed;
-            float phase = fmodf(Arena_Random(&seed) + t / (kind == EMBER ? 4 : 9), 1);
+            float phase = fmodf(Arena_Random(&seed) + t / 9, 1);
             float life = fminf(1, 7 * fminf(phase, 1 - phase));
             float y, angle = 0, aspect = 1;
             float size = 0.060f + 0.05f * Arena_Random(&seed);
@@ -975,13 +1077,6 @@ static void Arena_DrawMotes(enum ArenaParticle kind, float amount)
                 y = 1.2f + 2.4f * Arena_Random(&seed) + 0.65f * sinf(t * 1.55f + spin);
                 size *= 1.4f + 0.8f * sinf(3.2f * t + spin);
                 color = GX_RGB(30, 31, 8);
-                break;
-            case EMBER:
-                x += 1.7f * phase + 0.55f * sinf(t * 3 + spin);
-                y = 0.3f + 7.5f * phase;
-                angle = 0.3f * sinf(t * 3 + spin);
-                aspect = 1.8f;
-                color = phase < 0.45f ? GX_RGB(31, 23, 5) : GX_RGB(31, 10, 3);
                 break;
             case POLLEN:
                 x += 4 * phase + sinf(t + spin);
@@ -1043,6 +1138,29 @@ static void Arena_DrawLamps(void)
     }
 }
 
+// Continue the light from each opening across the ground. Keep the
+// spill on the floor plane so the boulders occlude it as the view turns.
+static void Arena_DrawCaveLight(void)
+{
+    BOOL deep = sArena.scene == 5;
+    Arena_BeginOverlay(ARENA_GLOW, deep ? 0.43f : 0.78f, 55);
+    for (int i = 0; i < ARENA_CAVE_PASSAGES; i++) {
+        float angle = ArenaScenery_CaveBearing() + i * (6.2831853f / ARENA_CAVE_PASSAGES);
+        float x = cosf(angle), z = sinf(angle);
+        // Light suspended just above the threshold softens the horizon.
+        Arena_Billboard(x * 70, 0.25f, z * 70, 11, 2.8f, 0, sArena.cave->spill);
+        for (int j = 0; j < 4; j++) {
+            int u = j == 1 || j == 2, v = j >= 2;
+            float radius = v ? 26 : 84;
+            float side = (u ? 1 : -1) * 14;
+            NNS_G3dGeTexCoord(u * 8 * FX32_ONE, (v ? 8 : 3) * FX32_ONE);
+            NNS_G3dGeVtx((fx16)((x * radius - z * side) * 256), 10,
+                (fx16)((z * radius + x * side) * 256));
+        }
+    }
+    NNS_G3dGeEnd();
+}
+
 static void Arena_DrawAtmosphere(void)
 {
     if (sArena.visibility <= 0) {
@@ -1052,6 +1170,8 @@ static void Arena_DrawAtmosphere(void)
         Arena_DrawSun();
     } else if (sArena.scene == 6) {
         Arena_DrawLightShafts();
+    } else if (sArena.cave) {
+        Arena_DrawCaveLight();
     } else if ((sArena.scene == 2 || sArena.scene == 3) && sArena.light.lamps > 0) {
         Arena_DrawLamps();
     }
@@ -1062,10 +1182,10 @@ static void Arena_DrawAtmosphere(void)
             }
             Arena_DrawMotes(POLLEN, 0.8f * (1 - sArena.light.fireflies));
             Arena_DrawMotes(FIREFLY, 0.86f * sArena.light.fireflies);
-        } else if (sArena.scene == 4 || sArena.scene == 37) {
+        } else if (sArena.cave) {
+            Arena_DrawMotes(DUST, 0.47f);
+        } else if (sArena.scene == 37) {
             Arena_DrawMotes(DUST, 0.87f);
-        } else if (sArena.scene == 5) {
-            Arena_DrawMotes(EMBER, 0.73f);
         }
     }
     Arena_SetEffect(0, 0);
@@ -1159,6 +1279,7 @@ bool BwArena_BeginFrame(const BwArenaFrame *frame)
     BOOL alternateGrass = frame->fieldId == 1 && frame->stageId == 6;
     sArena.stage = Arena_FindStage(alternateGrass ? 5 : frame->stageId);
     sArena.sand = (frame->fieldId == 9 || frame->fieldId == 10) && frame->stageId == 1;
+    sArena.cave = sArena.scene == 4 || sArena.scene == 5 ? Arena_CavePalette(BwAdapter_MapLabel()) : NULL;
 
     if (sArena.startNs == 0) {
         sArena.startNs = SIM_VisualClockNs();
@@ -1189,6 +1310,7 @@ bool BwArena_BeginFrame(const BwArenaFrame *frame)
         Arena_ReadRoles(sArena.roles[0], object->resMdl, FALSE);
         sArena.fieldModel = Arena_Hook(object, Arena_FieldShape);
     }
+    sArena.slate = sArena.cave && sArena.fieldModel && frame->stageId == 4;
     // A platform that isn't listed is still drawn with the sprites' shadows. They stand on the platforms: with one
     // that isn't drawn or can't be shaded, the shadows stay BW2's
     for (int i = 0; i < 2; i++) {
@@ -1200,6 +1322,9 @@ bool BwArena_BeginFrame(const BwArenaFrame *frame)
         sArena.stageModels[i] = Arena_Hook(object, Arena_StageShape);
         if (sArena.stageModels[i] == NULL) {
             shadows = FALSE;
+            if (object != NULL) {
+                sArena.slate = FALSE;
+            }
         }
     }
 
@@ -1243,7 +1368,7 @@ bool BwArena_BeginFrame(const BwArenaFrame *frame)
     if (Arena_IsPixelRoom() && !sArena.mirror) {
         arena.mirror[0] = 0;
     }
-    if (sArena.stage != NULL) {
+    if (sArena.stage != NULL && !sArena.slate) {
         Arena_LoadImage(1, sArena.stage->image);
         arena.platform[0] = sArena.stage->image != NULL ? 1 : 0;
         arena.platform[1] = sArena.stage->size;

@@ -205,6 +205,8 @@ flickering TV screen.
 
   Iris always keeps her original BW2 starry arena. The Distortion World keeps the upgraded star field.
 
+  Cave and Cave 2 use the local stone colors, from blue-grey at Mt. Coronet to brown at Oreburgh Gate and red at Stark Mountain. Daylight spills through the entrance in Cave. In Cave 2, the passage winds between stacked ledges. The ice cave keeps its icy haze and crystals.
+
   **Arena resolution** defaults to Pixel 360p. Pixel 270p and 540p change the size of the scenery pixels. Each pixel averages four samples to reduce shimmer during camera movement. Sprites and menus keep their usual resolution.
 
   ![HD battle arena on the grass field](../images/hd_battle_arena_grass.png)
@@ -213,7 +215,7 @@ flickering TV screen.
 
   - **Richer day/night lighting** brings golden skies and longer shadows to outdoor arenas from 16:00 to 20:00, strongest at 18:00. Overcast weather softens the sunset. Moonlight picks out the forest clearing and foliage at night.
   - **Night window and lamp glow** lights the windows and street lamps in both town variants through dusk and night.
-  - **Environmental details** adds pollen in meadows and forests, falling leaves in forests and fireflies as daylight fades. Dust drifts through crystal and ice caves. Embers rise in the warm cave.
+  - **Environmental details** adds pollen in meadows and forests, falling leaves in forests and fireflies as daylight fades. Dust drifts through all three caves.
 
   BW2 samples the clock when a battle starts. To preview a different time, use **Developer → Cycle time of day** before starting the battle. The preview leaves the gameplay clock alone.
 

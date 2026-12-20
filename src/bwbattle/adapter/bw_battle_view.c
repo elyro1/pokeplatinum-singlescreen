@@ -159,6 +159,12 @@ BOOL BwAdapter_IsActive(void)
     return sActive;
 }
 
+int BwAdapter_MapLabel(void)
+{
+    // battle_main.c stores the DTO's mapLabelTextID in mapHeader.
+    return sBattleSys ? BattleSystem_GetMapHeader(sBattleSys) : 0;
+}
+
 BOOL BwAdapter_IsDrawing(void)
 {
     return sActive && !sSuspended;
