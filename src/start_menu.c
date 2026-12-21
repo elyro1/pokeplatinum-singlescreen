@@ -978,7 +978,8 @@ static BOOL StartMenu_SelectPoketch(FieldTask *fieldTask)
         menu->state = START_MENU_STATE_POKETCH_WAIT;
     }
 
-    return FALSE;
+    // Keep submitting the menu sprites until the Poketch fade finishes.
+    return TRUE;
 }
 
 static void StartMenu_Poketch(FieldTask *fieldTask)
