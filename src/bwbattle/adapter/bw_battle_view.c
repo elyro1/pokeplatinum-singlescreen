@@ -291,11 +291,26 @@ static const u8 sBw2WeatherOfOverworldWeather[] = {
     [OVERWORLD_WEATHER_DEEP_FOG] = 12,
 };
 
+enum {
+    BW_BG_DESERT = 9,
+    BW_BG_BEACH = 10,
+};
+
+static u8 BwAdapter_ArenaBackground(enum BattleBackground background, enum BattleTerrain terrain)
+{
+    // Coastal routes use the sea for the whole map, including grass and sand on shore.
+    if (background == BACKGROUND_WATER
+        && (terrain == TERRAIN_GRASS || terrain == TERRAIN_SAND || terrain == TERRAIN_PLAIN)) {
+        return BW_BG_BEACH;
+    }
+    return background < BACKGROUND_MAX ? sBw2BgTypeOfBackground[background] : 0;
+}
+
 // The generic grass, dirt and rock entries clash with the desert and beach.
 // Select their sand stage from the same table, keeping water and special stages.
 static u8 BwAdapter_ArenaTerrain(u8 background, u8 terrain)
 {
-    if ((background == 9 || background == 10) && (terrain == 0 || terrain == 1 || terrain == 4)
+    if ((background == BW_BG_DESERT || background == BW_BG_BEACH) && (terrain == 0 || terrain == 1 || terrain == 4)
         && SIM_Config_prj_GetConfig()->hdBattleArenas) {
         return sBw2TerrainOfTerrain[TERRAIN_SAND];
     }
@@ -318,7 +333,7 @@ static void BwAdapter_GetArena(BattleSystem *battleSys, BwBattleSetup *setup)
     setup->weather = weather >= 0 && weather < (int)NELEMS(sBw2WeatherOfOverworldWeather)
         ? sBw2WeatherOfOverworldWeather[weather]
         : 0;
-    setup->bgType = background < BACKGROUND_MAX ? sBw2BgTypeOfBackground[background] : 0;
+    setup->bgType = BwAdapter_ArenaBackground(background, terrain);
     setup->terrain = terrain < TERRAIN_MAX ? sBw2TerrainOfTerrain[terrain] : 0;
     // Debug: PLATINUM_BWBATTLE_BG=<BW2 background type>[:<BW2 terrain>] stands in for the map's
     if (getenv("PLATINUM_BWBATTLE_BG") != NULL) {

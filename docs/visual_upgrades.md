@@ -201,6 +201,8 @@ flickering TV screen.
 
 ### BW2 battles
 
+On routes with a water background, including Route 213, battles in grass or on sand use the beach arena. Surf and fishing battles there keep the open sea. This applies with the arena upgrade on or off.
+
 - **BW2 Arena Upgrade** is on by default. It applies when **General → BW2 battle visuals** is enabled. Turn it off to restore the original BW2 scenery. Your resolution and reflection preferences are saved either way.
 
   Cynthia's first battle and rematch use the Sinnoh Champion room with its glass elevator, illuminated cubes and teal-ringed court. When the room loads in the overworld, the upgrade gives its elevator the same graphite platform and teal lighting. Other League elevators keep their original colors.

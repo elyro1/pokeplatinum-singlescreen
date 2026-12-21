@@ -15,6 +15,22 @@ u32 FlagIndex(int index) { return 1u << index; }
 void BwBattleView_SetIdleCamera(bool on) { }
 void BwBattleView_StartSafariThrow(void) { sSafariThrows++; }
 
+static void CheckCoastalArenas(void)
+{
+    u8 grass = BwAdapter_ArenaBackground(BACKGROUND_WATER, TERRAIN_GRASS);
+    assert(grass == BW_BG_BEACH);
+    assert(BwAdapter_ArenaBackground(BACKGROUND_WATER, TERRAIN_SAND) == BW_BG_BEACH);
+    assert(BwAdapter_ArenaBackground(BACKGROUND_WATER, TERRAIN_PLAIN) == BW_BG_BEACH);
+    assert(BwAdapter_ArenaBackground(BACKGROUND_WATER, TERRAIN_WATER) == 8);
+    assert(BwAdapter_ArenaBackground(BACKGROUND_PLAIN, TERRAIN_GRASS) == 0);
+    assert(BwAdapter_ArenaBackground(BACKGROUND_FOREST, TERRAIN_GRASS) == 6);
+
+    sConfig.hdBattleArenas = TRUE;
+    assert(BwAdapter_ArenaTerrain(grass, sBw2TerrainOfTerrain[TERRAIN_GRASS]) == sBw2TerrainOfTerrain[TERRAIN_SAND]);
+    sConfig.hdBattleArenas = FALSE;
+    assert(BwAdapter_ArenaTerrain(grass, sBw2TerrainOfTerrain[TERRAIN_GRASS]) == sBw2TerrainOfTerrain[TERRAIN_GRASS]);
+}
+
 static void CheckSafariTrainer(void)
 {
     sType = BATTLE_TYPE_SAFARI;
@@ -83,6 +99,8 @@ int main(void)
             }
         }
     }
+    CheckCoastalArenas();
+    puts("Coastal arenas: beach on land, open sea on water and inland backgrounds unchanged.");
     CheckSafariTrainer();
     puts("Safari trainer: both player sprites, all throws and command menu reset passed.");
     puts("Intro policy: 120 cases; eligible wild shortening, full trainer openings and special-battle exclusions passed.");
