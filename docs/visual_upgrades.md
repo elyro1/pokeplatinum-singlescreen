@@ -17,7 +17,7 @@
 | Soft character shadows | `SoftContactShadows` | Feathered blob under each character |
 | Character cast shadows | `CastShadows` | Sprite-shaped sun shadow |
 | Water shimmer and ripples | `WaterEffects` | Light bands, sparkles, rings when you move through water |
-| Weather effects | `WeatherEffects` | Wet ground + puddles in rain, low mist |
+| Weather effects | `WeatherEffects` | Wet ground + puddles in rain, low mist, drifting snow and blizzards |
 | Coherent night lighting | `NightLighting` | Real dusk/dawn, shadows fade at night |
 | Night window and lamp glow | `NightGlows` | Windows, signs, lamps light up |
 | Emissive bloom | `EmissiveBloom` | Soft halo around glowing things + reflections on water |
@@ -111,6 +111,10 @@ The existing `EnvironmentalParticles` key controls the whole effect. Older setti
 - Carries the scene's fog, so no unfogged holes.
 
 ### Weather effects
+- **Snowpoint City, Acuity Lakefront and Route 216** have slow, swaying flakes. On the way into **Route 217**,
+  the same flakes accelerate sideways as blowing powder and distant haze close in. The change
+  takes 1.5 seconds and reverses if you turn back. Visibility varies with each gust.
+  Turn off Weather effects for Platinum's original snow.
 - The shader rebuilds each pixel's world position and normal, so effects stay put as the camera moves.
 - **Rain:**
   - Ground gets darker and richer.
@@ -309,7 +313,7 @@ The pixel presets use the current aspect ratio and never exceed the internal 3D 
 | Contact shadows | Town pavement with NPCs. Walk, jump, toggle. |
 | Cast shadows | Jubilife central crossing, day and sunset. |
 | Water | Canalave canal, Lake Verity shore. Surf or wade for rings. |
-| Weather | Route 215 in rain. Lake Verity / Eterna outskirts at Dawn for mist. |
+| Weather | Route 215 in rain. Lake Verity / Eterna outskirts at dawn for mist. Walk north from Route 216 (`383:304:386`) into Route 217 and turn back mid-gust. |
 
 **Full in-game pass:** town at dawn and sunset · Eterna Forest · snow route · coast · cave · Flash area · authored fog ·
 Distortion World · native **and** wide view · battle/menu transitions · toggle each option while playing.

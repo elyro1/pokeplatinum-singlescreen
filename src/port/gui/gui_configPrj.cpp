@@ -200,6 +200,8 @@ void GraphicsContents()
         ConfigCheckBox("Character cast shadows", &myConfig->castShadows, configChanged);
         ConfigCheckBox("Water shimmer and ripples", &myConfig->waterEffects, configChanged);
         ConfigCheckBox("Weather effects", &myConfig->weatherEffects, configChanged);
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("Adds wet ground, low mist and drifting snow that builds into a blizzard on Route 217.");
         ConfigCheckBox("Coherent night lighting", &myConfig->nightLighting, configChanged);
         ConfigCheckBox("Night window and lamp glow", &myConfig->nightGlows, configChanged);
         if (ImGui::IsItemHovered())

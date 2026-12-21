@@ -5,6 +5,8 @@
 
 #ifdef SDK_PORT
 #include <simulator/sim.h>
+
+#include "port/visuals/field_snow.h"
 #endif
 
 #include "constants/heap.h"
@@ -91,6 +93,9 @@ typedef struct {
     u16 unk_BA2;
     u16 unk_BA4;
     u16 unk_BA6;
+#ifdef SDK_PORT
+    BOOL snowHidden;
+#endif
 } UnkStruct_ov5_021DB4B8;
 
 typedef void (*UnkFuncPtr_ov5_021D69B8)(SysTask *, void *);
@@ -2325,6 +2330,28 @@ static void ov5_021D7960(UnkStruct_ov5_021D6FA8 *param0)
     }
 }
 
+#ifdef SDK_PORT
+// Let the original tasks handle RNG and weather transitions, but hide
+// their sprites and the blizzard tilemap while the field draws the snow.
+static void UpdateSnowVisibility(UnkStruct_ov5_021DB4B8 *weather, BOOL blizzard)
+{
+    BOOL hide = FieldSnow_Enabled(weather->unk_00->fieldSystem);
+    if (weather->unk_BA2 == 4 && weather->snowHidden) {
+        hide = TRUE;
+    }
+    if (!hide && !weather->snowHidden) {
+        return;
+    }
+    if (blizzard && weather->unk_BA2 == 3) {
+        GXLayers_EngineAToggleLayers(GX_PLANEMASK_BG2, !hide);
+    }
+    for (UnkStruct_ov5_021D6FA8 *flake = weather->unk_0C.unk_34; flake != &weather->unk_0C; flake = flake->unk_34) {
+        Sprite_SetDrawFlag(flake->unk_04, !hide);
+    }
+    weather->snowHidden = hide;
+}
+#endif
+
 static void ov5_021D79F0(SysTask *param0, void *param1)
 {
     UnkStruct_ov5_021DB4B8 *v0 = (UnkStruct_ov5_021DB4B8 *)param1;
@@ -2427,6 +2454,9 @@ static void ov5_021D79F0(SysTask *param0, void *param1)
 
     if ((v0->unk_BA2 != 5) && (v0->unk_BA2 != 0)) {
         ov5_021D6FF0(&v0->unk_0C, ov5_021D7E20);
+#ifdef SDK_PORT
+        UpdateSnowVisibility(v0, FALSE);
+#endif
         ov5_021D717C(v0, NULL, NULL);
         ov5_021D700C(v0);
     }
@@ -2686,6 +2716,9 @@ static void ov5_021D7E54(SysTask *param0, void *param1)
 
     if ((v0->unk_BA2 != 5) && (v0->unk_BA2 != 0)) {
         ov5_021D6FF0(&v0->unk_0C, ov5_021D81BC);
+#ifdef SDK_PORT
+        UpdateSnowVisibility(v0, FALSE);
+#endif
         ov5_021D717C(v0, NULL, NULL);
         ov5_021D700C(v0);
     }
@@ -3578,6 +3611,9 @@ static void ov5_021D8FF8(SysTask *param0, void *param1)
         ov5_021D700C(v0);
         v5->unk_B4[2] = (v5->unk_B4[2] + 12) % 256;
         G2_SetBG2Offset(v5->unk_B4[2] * 2, -v5->unk_B4[2]);
+#ifdef SDK_PORT
+        UpdateSnowVisibility(v0, TRUE);
+#endif
     }
 }
 

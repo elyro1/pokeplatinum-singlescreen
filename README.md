@@ -1,4 +1,4 @@
-# Pokémon Platinum PC Port — Single-Screen Mod
+# Pokémon Platinum Single-Screen
 
 Pokémon Platinum on PC, widescreen, on one screen.
 This is a mod for the native PC port of Pokémon Platinum. The focus here is a widescreen, single-screen experience, with adapted interfaces, expanded overworld rendering, and quality-of-life improvements.

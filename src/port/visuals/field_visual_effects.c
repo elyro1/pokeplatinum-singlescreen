@@ -10,6 +10,7 @@
 #include "map_header_data.h"
 
 #include "field/field_system.h"
+#include "port/visuals/field_snow.h"
 #include "port/visuals/field_lights.h"
 #include "port/config/sim_config_prj.h"
 
@@ -87,6 +88,7 @@ static struct {
     BOOL outdoors;
     float clear, wet;
     FieldEnvironmentTransition lighting;
+    FieldSnow snow;
 } sSunWeather;
 
 static float Clamp(float x, float low, float high)
@@ -323,7 +325,8 @@ void FieldVisualEffects_SetScene(FieldSystem *field, BOOL allowed, BOOL details,
     BOOL clouds = outdoors && sEffects.details && sunTarget && sEffects.night.sunIntensity > 0
         && (region == FIELD_ATMOSPHERE_PLAIN || region == FIELD_ATMOSPHERE_COAST);
     BOOL caveMist = sEffects.details && sEffects.cave && weather != OVERWORLD_WEATHER_SLOW_ASHFALL;
-    if (outdoors && config->weatherEffects && perspective) {
+    BOOL snow = outdoors && weather >= OVERWORLD_WEATHER_SNOWING && weather <= OVERWORLD_WEATHER_BLIZZARD && FieldSnow_Enabled(field);
+    if (!snow && outdoors && config->weatherEffects && perspective) {
         FieldVisuals_GroundMist(region, weather, FieldVisuals_GetTime(GetSecondsSinceMidnight()),
             environment.mist.color, &environment.mist.strength, &environment.mist.depth);
     }
@@ -333,12 +336,19 @@ void FieldVisualEffects_SetScene(FieldSystem *field, BOOL allowed, BOOL details,
     BOOL blend = continuousOutdoors && perspective && weather != OVERWORLD_WEATHER_SLOW_ASHFALL;
     FieldVisuals_UpdateEnvironment(&sSunWeather.lighting, &environment, blend, changed, delta);
     const FieldEnvironment *visible = &sSunWeather.lighting.current;
-    const FieldGrade *grade = &visible->grade;
-    float distance = FX_FX32_TO_F32(Camera_GetDistance(field->camera));
-    SIM_SetFieldGrade(grade->shadows, grade->highlights, grade->exposure, grade->saturation, grade->contrast);
-    // Respect authored fog and disabled haze even during a route transition.
-    SIM_SetFieldAtmosphere(visible->haze[0], visible->haze[1], visible->haze[2],
-        environment.hazeStrength > 0 ? visible->hazeStrength : 0, distance - 80.0f, distance + 120.0f);
+    if (snow) {
+        FieldSnow_Update(&sSunWeather.snow, continuous && sSunWeather.snow.active, weather == OVERWORLD_WEATHER_BLIZZARD,
+            sEffects.time + delta, delta);
+        FieldSnow_Begin(&sSunWeather.snow, field, sEffects.time + delta, sEffects.night.emissionActivation);
+    } else {
+        const FieldGrade *grade = &visible->grade;
+        float distance = FX_FX32_TO_F32(Camera_GetDistance(field->camera));
+        SIM_SetFieldGrade(grade->shadows, grade->highlights, grade->exposure, grade->saturation, grade->contrast);
+        // Respect authored fog and disabled haze even during a route transition.
+        SIM_SetFieldAtmosphere(visible->haze[0], visible->haze[1], visible->haze[2],
+            environment.hazeStrength > 0 ? visible->hazeStrength : 0, distance - 80.0f, distance + 120.0f);
+    }
+    sSunWeather.snow.active = snow;
 
     const FieldMist *mist = &visible->mist;
     if (perspective && ((outdoors && (config->weatherEffects || reflections || shadows)) || mist->strength > 0 || caveMist)) {
@@ -1034,7 +1044,9 @@ void FieldVisualEffects_Render(FieldSystem *field)
         }
     }
     DrawNightSources(field);
-    if (sEffects.details && sEffects.cave) {
+    if (sSunWeather.snow.active) {
+        sEffects.particlesDrawn = FieldSnow_Draw(&sSunWeather.snow, field, sEffects.time, sEffects.night.emissionActivation);
+    } else if (sEffects.details && sEffects.cave) {
         DrawCave(field);
     } else if (sEffects.details && (sEffects.exterior || sEffects.map == MAP_HEADER_FLOAROMA_MEADOW)) {
         DrawParticles(field);

@@ -9,6 +9,7 @@
 #include <simulator/sim.h>
 #include "bwbattle/bw_adapter.h"
 #include "port/visuals/field_visuals.h"
+#include "port/visuals/field_snow.h"
 #include "overlay005/model_attributes.h"
 #include "port/visuals/field_visual_effects.h"
 #include "constants/overworld_weather.h"
@@ -742,7 +743,8 @@ static void FieldMap_ApplyVisualEnhancements(FieldSystem *fieldSystem)
         && fieldSystem->areaLightMan->applyToAreaModelAttrs;
     // Authored fog, Flash, sandstorms and supernatural effects retain their
     // exact visibility. UI composition happens after this world-only pass.
-    BOOL ordinaryWeather = FieldVisuals_IsOrdinaryWeather(weather);
+    BOOL ordinaryWeather = FieldVisuals_IsOrdinaryWeather(weather)
+        || (weather == OVERWORLD_WEATHER_BLIZZARD && FieldSnow_Enabled(fieldSystem));
     enum FieldAtmosphereRegion region = cave ? FIELD_ATMOSPHERE_CAVE : FIELD_ATMOSPHERE_PLAIN;
     switch (map) {
     case MAP_HEADER_ETERNA_FOREST:

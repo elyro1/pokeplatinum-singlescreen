@@ -8,6 +8,7 @@
 #include "constants/overworld_weather.h"
 #include "generated/map_headers.h"
 #include "port/visuals/field_lights.h"
+#include "port/visuals/field_snow.h"
 
 #define DAY_SECONDS 86400
 
@@ -339,6 +340,31 @@ BOOL FieldVisuals_IsOrdinaryWeather(int weather)
     return (weather >= OVERWORLD_WEATHER_CLEAR && weather <= OVERWORLD_WEATHER_HEAVY_SNOW)
         || weather == OVERWORLD_WEATHER_CLEAR_8 || weather == OVERWORLD_WEATHER_HAILING
         || weather == OVERWORLD_WEATHER_CLEAR_13;
+}
+
+float FieldSnow_Gust(float time)
+{
+    float wave = 0.38f * sinf(1.17f * time) + 0.21f * sinf(2.71f * time + 1);
+    return 0.5f + wave / (2 * 0.59f);
+}
+
+void FieldSnow_Update(FieldSnow *snow, BOOL continuous, BOOL blizzard, float time, float delta)
+{
+    if (!continuous) {
+        snow->progress = blizzard ? 1 : 0;
+        snow->drift = snow->fall = 0;
+    } else {
+        float step = delta / FIELD_WEATHER_FADE_SECONDS;
+        snow->progress = blizzard ? fminf(1, snow->progress + step) : fmaxf(0, snow->progress - step);
+    }
+    snow->storm = SmoothStep(snow->progress);
+
+    // Integrate speed so a change of wind never moves flakes already in flight.
+    const float minimum = 0.615f, maximum = 1.908f;
+    float speed = minimum + (maximum - minimum) * FieldSnow_Gust(time);
+    float breeze = 0.038f + 0.025f * sinf(0.74f * time);
+    snow->drift += delta * (breeze + (speed - breeze) * snow->storm);
+    snow->fall += delta * (1 - snow->storm);
 }
 
 void FieldVisuals_GroundMist(enum FieldAtmosphereRegion region, int weather, int seconds, float color[3], float *strength, float *depth)

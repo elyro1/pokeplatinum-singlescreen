@@ -8,6 +8,7 @@
 #include "generated/map_headers.h"
 #include "port/arena_scenery.h"
 #include "port/visuals/field_lights.h"
+#include "port/visuals/field_snow.h"
 #include "port/visuals/field_visuals.h"
 #include "overlay005/area_light.h"
 #include "port/config/sim_config_prj.h"
@@ -159,6 +160,47 @@ static void CheckHaloAlignment(void)
     puts("PASS: halo center and apparent size stay aligned across moving perspective/orthographic views");
 }
 
+static void CheckRouteSnow(int fps)
+{
+    FieldSnow snow = { 0 };
+    float delta = 1.0f / fps;
+    FieldSnow_Update(&snow, FALSE, FALSE, 0, delta);
+    assert(snow.storm == 0);
+
+    // Cross both ways without resetting the flakes' travel.
+    int frames = 3 * fps / 2;
+    for (int i = 1; i <= 2 * frames; i++) {
+        FieldSnow prev = snow;
+        BOOL entering = i <= frames;
+        FieldSnow_Update(&snow, TRUE, entering, i * delta, delta);
+        float change = entering ? snow.storm - prev.storm : prev.storm - snow.storm;
+        assert(change >= 0 && change <= delta + 1e-5f);
+        assert(snow.drift > prev.drift && snow.drift - prev.drift < 2 * delta);
+        assert(snow.fall >= prev.fall && snow.fall - prev.fall <= delta + 1e-5f);
+        if (i == frames)
+            assert(fabsf(snow.storm - 1) < 1e-5f);
+    }
+    assert(snow.storm < 1e-5f);
+
+    // Double back during a gust, then load directly into a blizzard.
+    for (int i = 0; i < fps / 2; i++)
+        FieldSnow_Update(&snow, TRUE, TRUE, i * delta, delta);
+    float before = snow.storm;
+    FieldSnow_Update(&snow, TRUE, FALSE, 0.5f, delta);
+    assert(snow.storm < before && snow.storm > before - delta && snow.storm > 0);
+    float low = 2, high = 0;
+    for (int i = 0; i < 120 * fps; i++) {
+        float drift = i ? snow.drift : 0;
+        FieldSnow_Update(&snow, i != 0, TRUE, i * delta, delta);
+        assert(snow.storm == 1 && snow.fall == 0);
+        float speed = (snow.drift - drift) * fps;
+        low = fminf(low, speed);
+        high = fmaxf(high, speed);
+    }
+    assert(fabsf(low - 0.41f * 1.50f) < 0.002f);
+    assert(fabsf(high - 1.59f * 1.20f) < 0.002f);
+}
+
 static void CheckRouteLighting(int fps)
 {
     FieldEnvironment clear = { 0 }, rain = { 0 };
@@ -231,6 +273,9 @@ int main(void)
     CheckLandingPalette();
     CheckArenaLighting();
     CheckHaloAlignment();
+    CheckRouteSnow(30);
+    CheckRouteSnow(60);
+    puts("PASS: snow transitions, reversals and wind speed limits at 30 and 60 FPS");
     CheckRouteLighting(30);
     CheckRouteLighting(60);
     puts("PASS: route lighting blends, reversals and scene resets at 30 and 60 FPS");
