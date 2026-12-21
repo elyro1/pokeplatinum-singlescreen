@@ -552,6 +552,10 @@ int MCSSSys_GetArenaShadows(MCSSSystem *system, BwArenaShadow *shadows, int max)
         if (scaleY < 0) {
             scaleY = -scaleY;
         }
+        // The send-out places the foreground trainer below the arena. Its home height would leave a stray oval.
+        if (mcss->pos.y + mcss->posOffset.y + FX_Mul(top, scaleY) < mcss->homeY) {
+            continue;
+        }
         shadow = &shadows[count++];
         shadow->x = mcss->pos.x + mcss->posOffset.x;
         shadow->y = mcss->homeY;
