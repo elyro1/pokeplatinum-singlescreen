@@ -4,6 +4,7 @@
 
 #include "constants/sound.h"
 #include "gfl/arc_util.h"
+#include "gfl/bmp.h"
 #include "gfl/g3d.h"
 #include "gfl/heap.h"
 #include "gfl/sound.h"
@@ -13,7 +14,13 @@
 // BW2's ability panels (btlv_scu.c) as screen-space quads. Its BG2/BG3 windows cannot share Platinum's battle BGs.
 #define POPUP_WIDTH 144
 #define POPUP_HEIGHT 32
-#define POPUP_TILES (18 * 4)
+#define POPUP_COLUMNS (POPUP_WIDTH / 8)
+#define POPUP_ROWS (POPUP_HEIGHT / 8)
+#define POPUP_TILES (POPUP_COLUMNS * POPUP_ROWS)
+// The last two columns on the inward edge contain the chevron and transparent tip.
+#define POPUP_TIP_COLUMNS 2
+#define POPUP_PADDING 8
+#define POPUP_BAR_Y 16
 #define POPUP_BYTES (POPUP_TILES * 32)
 #define POPUP_TEXTURE_BYTES (256 * POPUP_HEIGHT / 2)
 #define POPUP_QUEUE 8
@@ -35,6 +42,7 @@ static struct {
     AbilityPopupText queue[POPUP_QUEUE];
     u8 count;
     u8 frame;
+    u8 bodyColumns;
     u8 uploadedColumns;
     BOOL held;
     u32 texture;
@@ -69,7 +77,10 @@ static BOOL BwAbilityPopup_Load(void) {
 
     if (loaded) {
         for (int side = 0; side < 2; side++) {
-            MI_CpuCopy8((u8 *)chars->pRawData + side * POPUP_BYTES, sPopups[side].art, POPUP_BYTES);
+            // Move BW2's 14-pixel bar down to leave a full glyph row for accented nicknames.
+            GFLBitmap src = { (u8 *)chars->pRawData + side * POPUP_BYTES, POPUP_WIDTH, POPUP_HEIGHT, 32, GFL_BITMAP_WRAPPED };
+            GFLBitmap dst = { sPopups[side].art, POPUP_WIDTH, POPUP_HEIGHT, 32, GFL_BITMAP_WRAPPED };
+            GFL_BitmapCopyArea(&src, &dst, 0, 13, 0, POPUP_BAR_Y, POPUP_WIDTH, 14, GFL_BITMAP_NO_COLOR_KEY);
             MI_CpuCopy16((u16 *)palette->pRawData + (side + 1) * 16, sPopups[side].colors, sizeof(sPopups[side].colors));
             sPopups[side].texture = NNS_GfdAllocTexVram(POPUP_TEXTURE_BYTES, FALSE, 0);
             sPopups[side].palette = NNS_GfdAllocPlttVram(sizeof(sPopups[side].colors), FALSE, 0);
@@ -100,12 +111,30 @@ static void BwAbilityPopup_CopyText(u16 dest[32], const u16 *source) {
     dest[i] = 0xffff;
 }
 
-static void BwAbilityPopup_Start(int side) {
-    MI_CpuCopy8(sPopups[side].art, sPopups[side].text, POPUP_BYTES);
-    BwPlat_DrawText(sPopups[side].queue[0].nickname, sPopups[side].text, 18, 4, 8, -1, 1, 2, 0);
-    int x = POPUP_WIDTH - 8 - (int)BwPlat_TextWidth(sPopups[side].queue[0].ability);
+static int BwAbilityPopup_FirstColumn(int side) {
+    return side ? POPUP_TIP_COLUMNS : POPUP_COLUMNS - POPUP_TIP_COLUMNS - sPopups[side].bodyColumns;
+}
 
-    BwPlat_DrawText(sPopups[side].queue[0].ability, sPopups[side].text, 18, 4, x < 4 ? 4 : x, 14, 1, 2, 0);
+static void BwAbilityPopup_Start(int side) {
+    const AbilityPopupText *text = &sPopups[side].queue[0];
+    int nameWidth = BwPlat_TextWidth(text->nickname);
+    int abilityWidth = BwPlat_TextWidth(text->ability);
+    int longest = nameWidth > abilityWidth ? nameWidth : abilityWidth;
+    int columns = (longest + 2 * POPUP_PADDING + 7) / 8;
+
+    // Keep the tip intact and slide the unused flat end off screen.
+    if (columns > POPUP_COLUMNS - POPUP_TIP_COLUMNS) {
+        columns = POPUP_COLUMNS - POPUP_TIP_COLUMNS;
+    }
+    sPopups[side].bodyColumns = columns;
+    int left = BwAbilityPopup_FirstColumn(side) * 8;
+    int nameX = left + (columns * 8 - nameWidth) / 2;
+    int abilityX = left + (columns * 8 - abilityWidth) / 2;
+
+    MI_CpuCopy8(sPopups[side].art, sPopups[side].text, POPUP_BYTES);
+    BwPlat_DrawText(text->nickname, sPopups[side].text, POPUP_COLUMNS, POPUP_ROWS, nameX, 0, 1, 2, 0);
+    // The font's three blank top rows leave two pixels above the letters.
+    BwPlat_DrawText(text->ability, sPopups[side].text, POPUP_COLUMNS, POPUP_ROWS, abilityX, POPUP_BAR_Y - 1, 1, 2, 0);
     sPopups[side].frame = 0;
     sPopups[side].uploadedColumns = 0xff;
     sPopups[side].held = FALSE;
@@ -154,17 +183,19 @@ void BwAbilityPopup_Step(void) {
 }
 
 static void BwAbilityPopup_Upload(int side) {
-    int columns = sPopups[side].frame - POPUP_SLIDE_FRAMES;
+    int reveal = sPopups[side].frame - POPUP_SLIDE_FRAMES;
+    int body = sPopups[side].bodyColumns;
     u8 texels[POPUP_TEXTURE_BYTES];
 
-    columns = columns < 0 ? 0 : columns > 18 ? 18 : columns;
+    reveal = reveal < 0 ? 0 : reveal > POPUP_REVEAL_FRAMES ? POPUP_REVEAL_FRAMES : reveal;
+    int columns = BwAbilityPopup_FirstColumn(side) + reveal * body / POPUP_REVEAL_FRAMES;
     if (columns == sPopups[side].uploadedColumns) {
         return;
     }
     MI_CpuClear8(texels, sizeof(texels));
     for (int y = 0; y < POPUP_HEIGHT; y++) {
         for (int x = 0; x < POPUP_WIDTH; x += 2) {
-            int tile = (y / 8) * 18 + x / 8;
+            int tile = (y / 8) * POPUP_COLUMNS + x / 8;
             const u8 *bitmap = x / 8 < columns ? sPopups[side].text : sPopups[side].art;
 
             texels[y * 128 + x / 2] = bitmap[tile * 32 + (y % 8) * 4 + (x % 8) / 2];
@@ -189,8 +220,8 @@ void BwAbilityPopup_Draw(void) {
     MtxFx44 projection;
 
     MI_CpuClear8(&projection, sizeof(projection));
-    projection._00 = 2 * FX32_ONE / width;
-    projection._11 = FX32_ONE / 96;
+    projection._00 = FX32_ONE;
+    projection._11 = FX32_ONE;
     projection._32 = -FX32_ONE + 1;
     projection._33 = FX32_ONE;
     NNS_G3dGeFlushBuffer();
@@ -207,12 +238,15 @@ void BwAbilityPopup_Draw(void) {
         int frame = sPopups[side].frame;
         int slide = frame < POPUP_SLIDE_FRAMES ? POPUP_SLIDE_FRAMES - frame
             : frame > POPUP_HIDE_FRAME ? frame - POPUP_HIDE_FRAME : 0;
-        int x = side ? width - POPUP_WIDTH + slide * 18 : -slide * 18;
-        int y = side ? 44 : 84;
+        int visible = (sPopups[side].bodyColumns + POPUP_TIP_COLUMNS) * 8
+            * (POPUP_SLIDE_FRAMES - slide) / POPUP_SLIDE_FRAMES;
+        int x = side ? width - visible : visible - POPUP_WIDTH;
+        int y = side ? 8 : 76;
 
         G3_Identity();
-        G3_Translate((x - width / 2) * FX32_ONE, (96 - y) * FX32_ONE, 0);
-        G3_Scale(POPUP_WIDTH * FX32_ONE, POPUP_HEIGHT * FX32_ONE, FX32_ONE);
+        // Divide after positioning to keep the bar flush with the edge at widescreen widths.
+        G3_Translate((2 * x - width) * FX32_ONE / width, (96 - y) * FX32_ONE / 96, 0);
+        G3_Scale(2 * POPUP_WIDTH * FX32_ONE / width, POPUP_HEIGHT * FX32_ONE / 96, FX32_ONE);
         // Particle effects leave their own texture matrix behind; this overlay uses untransformed pixel coordinates.
         G3_TexImageParam(GX_TEXFMT_PLTT16, GX_TEXGEN_NONE, GX_TEXSIZE_S256, GX_TEXSIZE_T32,
             GX_TEXREPEAT_NONE, GX_TEXFLIP_NONE, GX_TEXPLTTCOLOR0_TRNS, NNS_GfdGetTexKeyAddr(sPopups[side].texture));

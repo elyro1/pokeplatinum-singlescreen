@@ -445,9 +445,6 @@ BOOL FieldVisualEffects_DrawContactShadow(FieldSystem *field, MapObject *object,
     }
     strength /= 1 + elevation * 0.08f;
     float size = 1 + elevation * 0.015f;
-    // Overlapping shadows that share a polygon ID cut each other off where
-    // the first one's faint edge was drawn, leaving a hard arc. Neighboring
-    // tiles alternate IDs so shadows of objects side by side blend instead.
     if (sloped) {
         center.y = slopeGround.y + FX32_ONE / 2;
     }
@@ -460,8 +457,25 @@ BOOL FieldVisualEffects_DrawContactShadow(FieldSystem *field, MapObject *object,
         // The patch's polygon alpha is 30 of 31.
         cast->contactStrength = strength * 30 / 31;
     }
+    // The full field-effect depth bias pulls the uphill shadow through bobbing
+    // sprites. At the landing its front edge can also cover the next actor down.
+    VecFx32 front = { center.x, standing.y, center.z + Fixed(radiusZ * size) };
+    BOOL onSteps = sloped || (Ground(field, &front) && front.y < standing.y - FX32_ONE / 2);
+    if (onSteps) {
+        MtxFx44 projection = field->npcSceneProjectionMatrix;
+        projection._32 += projection._22;
+        G3_MtxMode(GX_MTXMODE_PROJECTION);
+        G3_PushMtx();
+        G3_LoadMtx44(&projection);
+    }
+    // Alternate polygon IDs so adjacent shadows blend at their edges.
     TiltedGroundPatch(&center, radiusX * size, radiusZ * size, slopeX, slopeZ, 1, strength, GX_RGB(3, 4, 5), (x + z) & 1 ? 33 : 48);
     SetEffect(0, 0);
+    if (onSteps) {
+        G3_MtxMode(GX_MTXMODE_PROJECTION);
+        G3_PopMtx(1);
+        G3_MtxMode(GX_MTXMODE_POSITION_VECTOR);
+    }
     return TRUE;
 }
 
