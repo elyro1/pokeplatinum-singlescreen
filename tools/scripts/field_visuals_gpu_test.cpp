@@ -205,6 +205,27 @@ int main(int argc, char **argv)
     };
     auto approx = [](int value, float expected) { assert(std::abs(value - expected * 255) <= 2); };
 
+    // Clip against both left and top. Unequal W makes perspective-correct
+    // color visibly different from the screen-linear gradient we expect.
+    const float cornerTriangle[][13] = {
+        { -1.5f,  .5f, 0, 2, 0, 0, 1, 0, 0, 1, 0, 0, 0 },
+        { -.75f,  .5f, 0, 2, 0, 0, 1, 0, 0, 1, 0, 0, 0 },
+        { -.75f, 1.5f, 0, 4, 0, 0, 0, 0, 1, 1, 0, 0, 0 },
+    };
+    glBindFramebuffer(GL_FRAMEBUFFER, resolve);
+    glViewport(0, 0, 64, 64);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(cornerTriangle), cornerTriangle, GL_STATIC_DRAW);
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+    glReadBuffer(GL_COLOR_ATTACHMENT0);
+    unsigned char corner[4];
+    glReadPixels(1, 62, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, corner);
+    assert(corner[3] == 255);
+    // The sample center is 14.5 pixels above the base of a 32-pixel triangle.
+    approx(corner[0], 1 - 14.5f / 32);
+    approx(corner[2], 14.5f / 32);
+    std::cout << "PASS: clipped corner coverage and screen-linear vertex color\n";
+
     draw(500, false);
     auto near = pixel(0);
     approx(near[0], .6f);
