@@ -41,6 +41,26 @@ check conditions.
 
 scene.py prints which mode it uses.
 
+## Render performance
+
+`python3 tools/scripts/benchmark_render.py` compares 2× and 10× at 2160×1000 in Jubilife with a 5× fast-forward
+target. It uses scene.py's temporary directory and default settings. It runs in frame mode to avoid a bridge round
+trip on each input read. The simulated Left Shift press uses the same speed, audio and VSync controls as a held key.
+
+```sh
+python3 tools/scripts/benchmark_render.py --scales 2 5 10 --speed 5 --frames 300
+python3 tools/scripts/benchmark_render.py --map 33:40:736 --clock 22:00 --width 1920 --height 1080
+```
+
+The script skips startup and the first 90 frames of fast-forward, then checks the map, tile, speed and swap interval.
+The speed comes from mean frame duration. Compare median and p95 frame time with the 3.32 ms budget at 5×.
+Work includes game logic, rendering and driver stalls. Swap measures presentation. GPU queries cover elapsed time
+between rendering commands and can include idle time. These intervals overlap. Check the renderer name before
+comparing machines. A run labeled `llvmpipe` uses software rendering.
+
+Each scale gets its own `frames.csv`, log and effective settings under the printed output directory. Use
+`--set prj.Graphics.EmissiveBloom=false` for an effect comparison, or `--speed 1` for normal pacing.
+
 ## Steps
 
 Steps are `--shot`, `--key`, `--dump`, `--wait` and `--expect`. In bridge mode **they run in the order given**. Each
