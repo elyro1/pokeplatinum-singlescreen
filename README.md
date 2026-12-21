@@ -1,9 +1,9 @@
 # Pokémon Platinum Single-Screen
 
+![Walking the rainy boardwalks on Route 212, Luxio using Thunderbolt against Gyarados at sunset, surfing on Route 222, and walking through snow on Route 216 at night](docs/gameplay-preview.webp)
+
 Pokémon Platinum on PC, widescreen, on one screen.
 This is a mod for the native PC port of Pokémon Platinum. The focus here is a widescreen, single-screen experience, with adapted interfaces, expanded overworld rendering, and quality-of-life improvements.
-
-![Four gameplay scenes showing rain on Route 212, a BW2-style battle at sunset, surfing on Route 222, and snowfall on Route 216](docs/gameplay-preview.webp)
 
 You must provide your own dumped US Pokémon Platinum ROM (CPUE01). Game assets are extracted from that ROM on first launch. For the full experience, you also need a BW2 ROM.
 
