@@ -37,6 +37,7 @@ static const char *const sEnvironmentVariables[] = {
     "PLATINUM_FRAME_TRACE",
     "PLATINUM_GPU_CACHE_MB",
     "PLATINUM_GPU_TRACE",
+    "PLATINUM_INTERACTION_TRIAL",
     "PLATINUM_LEGACY_LOADING",
     "PLATINUM_PREPARE_US",
     "PLATINUM_STORY_TEST_FD",

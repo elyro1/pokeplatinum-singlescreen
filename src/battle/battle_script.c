@@ -56,6 +56,7 @@
 #include "pokemon.h"
 #include "pokemon_icon.h"
 #include "pokemon_sprite.h"
+#include "port/debug/autoplay_test.h"
 #include "port/gameplay/battle_timing.h"
 #include "render_window.h"
 #include "screen_fade.h"
@@ -10527,6 +10528,7 @@ static BOOL BattleScript_BeginDirectPokedex(BattleScriptTaskData *data, int batt
     PaletteData_StartFade(paletteData, PLTTBUF_MAIN_BG_F | PLTTBUF_MAIN_OBJ_F, 0xFFFF, 1, 0, 16, 0);
     PokemonSpriteManager_StartFadeAll(monSpriteMan, 0, 16, 0, 0);
     data->seqNum = SEQ_CATCH_MON_BW_FADE_FOR_POKEDEX;
+    AutoplayTest_UI("dex_fade", 1, data->battleCtx->battleMons[battler].species, data->ball);
     return TRUE;
 }
 
@@ -10610,6 +10612,7 @@ static void BattleScript_CatchMonTask(SysTask *task, void *inData)
 
         Sound_PlayEffect(SEQ_SE_DP_NAGERU_sseq);
         data->battleSys->ballsThrown++;
+        AutoplayTest_UI("ball_throw", useBwCatch, data->battleCtx->battleMons[battler].species, data->ball);
         ov12_022368C8(data->ballRotation, 0);
 #ifdef SDK_PORT
         // BW2 plays the full capture. Keep Platinum's hidden ball for the later cleanup states.
@@ -10706,6 +10709,7 @@ static void BattleScript_CatchMonTask(SysTask *task, void *inData)
         if (ov12_022368D0(data->ballRotation, 6) == FALSE) {
             BattleMessage msg;
 
+            AutoplayTest_UI("caught", 0, data->battleCtx->battleMons[battler].species, data->ball);
             msg.id = BattleStrings_Text_GotchaPokemonWasCaught;
             msg.tags = TAG_NICKNAME | 0x80;
             msg.params[0] = battler;
@@ -10766,6 +10770,7 @@ static void BattleScript_CatchMonTask(SysTask *task, void *inData)
                     data->tmpData[CATCH_MON_MSG_INDEX] = BattleMessage_Print(data->battleSys, msgLoader, &msg, BattleSystem_GetTextSpeed(data->battleSys));
                     data->tmpData[CATCH_MON_DELAY] = 30;
                     data->seqNum = SEQ_CATCH_MON_FADE_FOR_POKEDEX;
+                    AutoplayTest_UI("dex_fade", 0, data->battleCtx->battleMons[battler].species, data->ball);
 
                     BattleSystem_TryIncrementTrainerScoreCaughtSpecies(data->battleSys);
                 }
@@ -10805,6 +10810,7 @@ static void BattleScript_CatchMonTask(SysTask *task, void *inData)
             dexEntryScreenParams.hasNationalDex = IsNationalDexObtained(BattleSystem_GetPokedex(data->battleSys));
             data->tmpPtr[1] = CharTransfer_PopTaskManager();
             data->tmpPtr[0] = ov21_021E8D48(&dexEntryScreenParams);
+            AutoplayTest_UI("dex_open", BwAdapter_IsDrawing(), data->battleCtx->battleMons[battler].species, data->ball);
 #ifdef SDK_PORT
             // The dex has installed its own black-to-visible blend before we
             // release the hardware mask used during BW2's offscreen cleanup.
@@ -10815,6 +10821,7 @@ static void BattleScript_CatchMonTask(SysTask *task, void *inData)
         break;
     case SEQ_CATCH_MON_START_FADE_TO_BLACK_FOR_ASK_NICKNAME:
         if (ov21_021E8DEC(data->tmpPtr[0])) {
+            AutoplayTest_UI("dex_ready", BwAdapter_IsDrawing(), data->battleCtx->battleMons[battler].species, data->ball);
             if (gSystem.pressedKeys & PAD_BUTTON_A) {
                 data->seqNum = SEQ_CATCH_MON_MOVE_FOR_ASK_NICKNAME;
             } else if (TouchScreen_Tapped()) {
@@ -10855,6 +10862,7 @@ static void BattleScript_CatchMonTask(SysTask *task, void *inData)
             break;
         }
         ov21_021E8DD0(data->tmpPtr[0]);
+        AutoplayTest_UI("dex_close", 0, data->battleCtx->battleMons[battler].species, data->ball);
         CharTransfer_PushTaskManager(data->tmpPtr[1]);
 #ifdef SDK_PORT
         if (BattleScript_SkipNicknameScreen(data, monSpriteMan, TRUE)) {
@@ -11112,6 +11120,7 @@ static void BattleScript_CatchMonTask(SysTask *task, void *inData)
         }
         break;
     case SEQ_CATCH_MON_POKEMON_BREAK_FREE:
+        AutoplayTest_UI("break_free", 0, data->battleCtx->battleMons[battler].species, data->ball);
         BattleController_EmitShowPokemon(data->battleSys, battler, data->ball, 1);
         data->seqNum = SEQ_CATCH_MON_WAIT_SHOW_POKEMON;
         data->tmpData[CATCH_MON_DELAY] = 2;
@@ -11168,6 +11177,7 @@ static void BattleScript_CatchMonTask(SysTask *task, void *inData)
             }
 
             data->battleSys->resultMask = BATTLE_RESULT_CAPTURED_MON;
+            AutoplayTest_UI("capture_end", 0, data->battleCtx->battleMons[battler].species, data->ball);
             data->battleCtx->taskData = NULL;
 
             Heap_Free(inData);

@@ -16,6 +16,7 @@
 
 #include "applications/pokemon_summary_screen/main.h"
 
+#include "port/debug/autoplay_test.h"
 #include "bag.h"
 #include "bg_window.h"
 #include "g3d_pipeline.h"
@@ -284,6 +285,7 @@ static void Evolution_Main(EvolutionData *evolutionData)
         }
     }
 
+    AutoplayTest_UI("evolution", evolutionData->state, evolutionData->state == EVOLUTION_STATE_ANIMATION_ALTERNATE_POKEMON, evolutionData->flags);
     if ((evolutionData->flags & 0x1) && evolutionData->state == EVOLUTION_STATE_ANIMATION_ALTERNATE_POKEMON && JOY_NEW(PAD_BUTTON_B)) {
         PaletteData_StartFade(evolutionData->paletteData, PLTTBUF_MAIN_BG_F | PLTTBUF_SUB_BG_F | PLTTBUF_MAIN_OBJ_F | PLTTBUF_SUB_OBJ_F, 0xC00 ^ 0xFFFF, 0, 0, 16, 0x7FFF);
         evolutionData->state = EVOLUTION_STATE_CANCEL_EVOLUTION;

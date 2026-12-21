@@ -450,6 +450,20 @@ class ControllerTests(unittest.TestCase):
             (runtime / 'header.bin').write_text('changed')
             self.assertEqual((source / 'header.bin').read_text(), 'original')
 
+    def test_without_bw2_only_excludes_optional_runtime_directory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            build = Path(directory)
+            source = build / 'pokeplatinum'
+            (source / 'bw2').mkdir(parents=True)
+            (source / 'bw2/a').write_text('optional')
+            (source / 'data/bw2').mkdir(parents=True)
+            (build / 'main').write_text('test binary')
+            runtime = prepare_runtime(build, build / 'fallback', without_bw2=True)
+            self.assertFalse((runtime / 'bw2').exists())
+            self.assertTrue((runtime / 'data/bw2').is_dir())
+            runtime = prepare_runtime(build, build / 'normal')
+            self.assertEqual((runtime / 'bw2/a').read_text(), 'optional')
+
     def test_custom_configs_are_copied_without_changing_sources(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

@@ -1,5 +1,5 @@
 // Opt-in Linux test bridge. The controller owns progression; this file only
-// observes state, supplies normal input, and installs the one allowed fixture.
+// observes state, supplies normal input, and installs isolated test fixtures.
 #define _POSIX_C_SOURCE 200809L
 #include <nitro.h>
 #include <poll.h>
@@ -16,12 +16,18 @@ extern int fileno(FILE *stream);
 #include "constants/charcode.h"
 #include "constants/field/dynamic_map_features.h"
 #include "generated/badges.h"
+#include "generated/items.h"
+#include "generated/trainers.h"
 
 #include "battle/battle_context.h"
 #include "battle/battle_lib.h"
 #include "battle/battle_system.h"
+#include "bwbattle/bw_adapter.h"
+#include "bwbattle/bwbattle.h"
 #include "field/field_system.h"
+#include "overlay006/wild_encounters.h"
 #include "overlay008/gym_features.h"
+#include "port/config/sim_config_prj.h"
 #include "port/debug/autoplay_test.h"
 #include "port/debug/debug_field.h"
 #include "port/gameplay/gameplay_config.h"
@@ -31,6 +37,12 @@ extern int fileno(FILE *stream);
 
 #include "bag.h"
 #include "dynamic_map_features.h"
+#include "encounter.h"
+#include "field_battle_data_transfer.h"
+#include "field_map_change.h"
+#include "field_overworld_state.h"
+#include "field_task.h"
+#include "game_options.h"
 #include "heap.h"
 #include "map_header.h"
 #include "map_matrix.h"
@@ -40,11 +52,14 @@ extern int fileno(FILE *stream);
 #include "persisted_map_features.h"
 #include "overlay005/dynamic_terrain_height.h"
 #include "player_avatar.h"
+#include "pokedex.h"
 #include "pokemon.h"
 #include "save_player.h"
 #include "savedata_misc.h"
+#include "system_flags.h"
 #include "terrain_collision_manager.h"
 #include "trainer_info.h"
+#include "tv_segment.h"
 #include "vars_flags.h"
 
 extern void SIM_Autopilot_RequestShot(const char *path);
@@ -57,8 +72,11 @@ static unsigned sTextSerial;
 static long long sApp;
 static int sAppState;
 static int sBattles, sLosses;
+static int sLastResult, sMarshSpecies;
+static BOOL sBwAssets;
 static unsigned sUIFrame;
-static char sUI[256];
+static char sUI[256], sWatch[256];
+static unsigned sWatchFrame;
 static char sPartyOrder[64];
 static unsigned sPartyOrderFrame;
 
@@ -69,6 +87,16 @@ void AutoplayTest_PartyOrder(const u8 *slots)
     }
     sPartyOrderFrame = sFrame;
     snprintf(sPartyOrder, sizeof(sPartyOrder), "[%u,%u,%u,%u,%u,%u]", slots[0], slots[1], slots[2], slots[3], slots[4], slots[5]);
+}
+
+// The app and the enclosing Pokétch menu update on the same frame.
+void AutoplayTest_Watch(const char *name, int state, int cursor, int detail)
+{
+    if (sEnabled != 1) {
+        return;
+    }
+    sWatchFrame = sFrame;
+    snprintf(sWatch, sizeof(sWatch), "{\"name\":\"%s\",\"state\":%d,\"cursor\":%d,\"detail\":%d}", name, state, cursor, detail);
 }
 
 void AutoplayTest_UI(const char *name, int state, int cursor, int detail)
@@ -86,6 +114,7 @@ void AutoplayTest_Result(int result, int battleType)
         return;
     }
     sBattles++;
+    sLastResult = result;
     if (result == BATTLE_RESULT_LOSE || result == BATTLE_RESULT_DRAW) {
         sLosses++;
     }
@@ -223,7 +252,10 @@ void AutoplayTest_Battle(BattleSubscreen *subscreen)
             targetSlot = i;
         }
     }
-    snprintf(sBattle + n, sizeof(sBattle) - n, "],\"target_slot\":%d,\"active_species\":%u}", targetSlot, a->species);
+    snprintf(sBattle + n, sizeof(sBattle) - n, "],\"target_slot\":%d,\"active_species\":%u,"
+        "\"battler\":%d,\"battlers\":%d,\"bw2\":%d,\"caught\":%d}",
+        targetSlot, a->species, attacker, BattleSystem_GetMaxBattlers(sys), BwAdapter_IsDrawing(),
+        d->species && BattleSystem_HasCaughtSpecies(sys, d->species));
 }
 
 static void InstallFixture(FieldSystem *field)
@@ -258,6 +290,101 @@ static void InstallFixture(FieldSystem *field)
     }
     sFixture = 1;
     fprintf(stderr, "[story-test] installed Mew/Bibarel/Tropius fixture\n");
+}
+
+// Disposable interaction run only. The runner restores the menus checkpoint afterwards.
+static void InstallInteractionFixture(FieldSystem *field)
+{
+    if (sFixture || field == NULL || !field->runningFieldMap || FieldSystem_IsRunningTask(field)
+        || field->location->mapHeaderID != MAP_HEADER_HEARTHOME_CITY || !getenv("PLATINUM_INTERACTION_TRIAL")) {
+        Fail("interaction fixture requires an isolated Hearthome trial");
+    }
+
+    Party *party = SaveData_GetParty(field->saveData);
+    TrainerInfo *trainer = SaveData_GetTrainerInfo(field->saveData);
+    Bag *bag = SaveData_GetBag(field->saveData);
+    if (Party_GetCurrentCount(party) < 2) {
+        Fail("interaction fixture needs two party members");
+    }
+    // Two level-ups give one cancellation and one completed evolution.
+    Pokemon *lead = Party_GetPokemonBySlotIndex(party, 0);
+    Pokemon_InitWith(lead, SPECIES_ABRA, 15, 31, TRUE, 12345, OTID_SET, TrainerInfo_ID(trainer));
+    const u16 moves[] = { MOVE_TELEPORT, MOVE_SHADOW_BALL, MOVE_REST, MOVE_REFLECT };
+    for (int i = 0; i < 4; i++) {
+        Pokemon_ResetMoveSlot(lead, moves[i], i);
+    }
+
+    TrainerInfo_SetMoney(trainer, 0);
+    Bag_Init(bag);
+    const BagItem supplies[] = {
+        { ITEM_TOWN_MAP, 1 }, { ITEM_POTION, 1 }, { ITEM_ANTIDOTE, 1 },
+        { ITEM_TM17, 1 }, { ITEM_RARE_CANDY, 2 }
+    };
+    for (int i = 0; i < NELEMS(supplies); i++) {
+        if (!Bag_TryAddItem(bag, supplies[i].item, supplies[i].quantity, HEAP_ID_FIELD2)) {
+            Fail("could not prepare interaction supplies");
+        }
+    }
+    sFixture = 2;
+}
+
+static BOOL FieldTask_InteractionDouble(FieldTask *task)
+{
+    int *state = FieldTask_GetState(task);
+    if (*state != 0) {
+        return TRUE;
+    }
+    (*state)++;
+    Encounter_NewVsTrainer(task, TRAINER_TWINS_LIV_AND_LIZ, TRAINER_TWINS_LIV_AND_LIZ, 0, HEAP_ID_FIELD2, NULL);
+    return FALSE;
+}
+
+static void StartInteractionEncounter(FieldSystem *field, int fixture)
+{
+    if (sFixture != 2 || !DEBUG_CanUseFieldTools()
+        || field->location->mapHeaderID != (fixture == 5 ? MAP_HEADER_GREAT_MARSH_5 : MAP_HEADER_HEARTHOME_CITY)) {
+        Fail("battle fixture outside disposable interaction trial");
+    }
+    if (fixture == 3) {
+        // Only this disposable process requests BW2. Missing assets must still fall back.
+        SIM_Config_prj_GetConfig()->bw2BattleVisuals = TRUE;
+        sBwAssets = BwBattle_AssetsReady();
+        FieldSystem_CreateTask(field, FieldTask_InteractionDouble, NULL);
+        return;
+    }
+
+    FieldOverworldState *overworld = SaveData_GetFieldOverworldState(field->saveData);
+    u16 *balls = FieldOverworldState_GetSafariBallCount(overworld);
+    if (fixture == 4) {
+        TVBroadcast_ResetSafariGameData(SaveData_GetTVBroadcast(field->saveData));
+        *balls = 30;
+        *FieldOverworldState_GetSafariStepCount(overworld) = 0;
+        FieldTask_StartMapChangeFly(field, MAP_HEADER_GREAT_MARSH_5, -1, 62, 107, DIR_SOUTH);
+        return;
+    }
+
+    if (!sMarshSpecies) {
+        // A fly transition clears the Safari flag. Start the session after arrival.
+        SystemFlag_SetSafariGameActive(SaveData_GetVarsFlags(field->saveData));
+        // Keep the same target across escapes and the repeat registration check.
+        const u16 candidates[] = { SPECIES_WOOPER, SPECIES_BIDOOF, SPECIES_MAGIKARP, SPECIES_HOOTHOOT, SPECIES_BUDEW };
+        for (int i = 0; i < NELEMS(candidates); i++) {
+            if (!Pokedex_HasCaughtSpecies(SaveData_GetPokedex(field->saveData), candidates[i])) {
+                sMarshSpecies = candidates[i];
+                break;
+            }
+        }
+        if (!sMarshSpecies) {
+            Fail("no unregistered Marsh species available");
+        }
+    }
+    if (!*balls || !SystemFlag_CheckSafariGameActive(SaveData_GetVarsFlags(field->saveData))) {
+        Fail("Safari game is not active");
+    }
+    FieldBattleDTO *dto = FieldBattleDTO_NewSafari(HEAP_ID_FIELD2, *balls);
+    FieldBattleDTO_Init(dto, field);
+    CreateWildMon_Scripted(field, sMarshSpecies, 20, dto);
+    Encounter_NewVsWild(field, dto);
 }
 
 // Pastoria gym: the pressed button sets the water plate's height, which
@@ -344,6 +471,7 @@ static void Snapshot(void)
         }
     }
     fprintf(sWrite, "]");
+    fprintf(sWrite, ",\"watch\":%s", sWatchFrame + 1 >= sFrame && sWatch[0] ? sWatch : "null");
     // Also before the field exists, for the new-game setup screen
     fprintf(sWrite, ",\"ui\":%s", sUIFrame + 1 >= sFrame && sUI[0] ? sUI : "null");
     if (f != NULL && f->saveData != NULL) {
@@ -362,6 +490,18 @@ static void Snapshot(void)
             fprintf(sWrite, ",\"run\":null");
         }
         Bag *bag = SaveData_GetBag(f->saveData);
+        fprintf(sWrite, ",\"registered\":%u,\"option_frame\":%d", Bag_GetRegisteredItem(bag), Options_Frame(SaveData_GetOptions(f->saveData)));
+        if (sFixture == 2) {
+            Pokemon *lead = Party_GetPokemonBySlotIndex(SaveData_GetParty(f->saveData), 0);
+            fprintf(sWrite, ",\"last_result\":%d,\"safari_balls\":%d,\"bw2_assets\":%d,\"marsh_species\":%d,\"marsh_caught\":%d",
+                sLastResult, *FieldOverworldState_GetSafariBallCount(SaveData_GetFieldOverworldState(f->saveData)), sBwAssets, sMarshSpecies,
+                sMarshSpecies && Pokedex_HasCaughtSpecies(SaveData_GetPokedex(f->saveData), sMarshSpecies));
+            fprintf(sWrite, ",\"lead_moves\":[");
+            for (int i = 0; i < 4; i++) {
+                fprintf(sWrite, "%s%u", i ? "," : "", Pokemon_GetValue(lead, MON_DATA_MOVE1 + i, NULL));
+            }
+            fprintf(sWrite, "]");
+        }
         const BagItem *pockets[] = { bag->items, bag->keyItems, bag->tmHms, bag->mail, bag->medicine, bag->berries, bag->pokeballs, bag->battleItems };
         const int sizes[] = { ITEM_POCKET_SIZE, KEY_ITEM_POCKET_SIZE, TMHM_POCKET_SIZE, MAIL_POCKET_SIZE, MEDICINE_POCKET_SIZE, BERRY_POCKET_SIZE, POKEBALL_POCKET_SIZE, BATTLE_ITEM_POCKET_SIZE };
         fprintf(sWrite, ",\"money\":%u,\"inventory\":[", TrainerInfo_Money(SaveData_GetTrainerInfo(f->saveData)));
@@ -547,10 +687,14 @@ u32 AutoplayTest_ReadPad(u32 physicalPad)
     if (!fgets(line, sizeof(line), sRead)
         || sscanf(line, "%u %d %d %d %d %c", &pad, &sTouchX, &sTouchY, &fixture, &shot, &extra) != 5
         || pad > 0xfff || sTouchX < -1 || sTouchX > 255 || sTouchY < -1 || sTouchY > 191
-        || (fixture != 0 && fixture != 1) || (shot != 0 && shot != 1)) {
+        || (fixture < 0 || fixture > 5) || (shot != 0 && shot != 1)) {
         Fail("invalid controller command");
     }
-    if (fixture) {
+    if (fixture >= 3) {
+        StartInteractionEncounter(DEBUG_GetFieldSystem(), fixture);
+    } else if (fixture == 2) {
+        InstallInteractionFixture(DEBUG_GetFieldSystem());
+    } else if (fixture == 1) {
         InstallFixture(DEBUG_GetFieldSystem());
     }
     if (shot) {

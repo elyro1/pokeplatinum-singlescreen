@@ -6,6 +6,7 @@
 #include "applications/poketch/poketch_button.h"
 #include "applications/poketch/poketch_graphics.h"
 #include "applications/poketch/poketch_system.h"
+#include "port/debug/autoplay_test.h"
 
 #include "bg_window.h"
 #include "heap.h"
@@ -262,6 +263,8 @@ static void UpdateMenuControls(PoketchCalculator *calculator)
         }
     }
 
+    AutoplayTest_Watch("calculator", calculator->subState ? -1 : calculator->state, calculator->menuRow * 5 + calculator->menuColumn,
+        CalculatorValue_GetSignedInt(calculator->state == STATE_SHOW_RESULT ? calculator->calcData.result : calculator->calcData.operand1));
     const TouchScreenHitTable *hitbox = &calculator->buttonManager->hitTable[button];
     PoketchGraphics_SetMenuFocus(PoketchSystem_GetTaskData(), hitbox->rect.left, hitbox->rect.top + 8, TRUE);
 }

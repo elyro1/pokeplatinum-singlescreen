@@ -4,6 +4,7 @@
 #include "applications/poketch/dowsing_machine/graphics.h"
 #include "applications/poketch/poketch_graphics.h"
 #include "applications/poketch/poketch_system.h"
+#include "port/debug/autoplay_test.h"
 
 #include "bg_window.h"
 #include "heap.h"
@@ -209,6 +210,7 @@ static BOOL State_UpdateApp(PoketchDowsingMachine *appData)
         if (direction == 0) {
             appData->menuMoveTimer = 0;
         }
+        AutoplayTest_Watch("dowsing", 0, appData->menuX, appData->menuY);
         PoketchGraphics_SetMenuFocus(PoketchSystem_GetTaskData(), appData->menuX, appData->menuY, TRUE);
     }
 #endif

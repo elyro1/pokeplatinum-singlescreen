@@ -4,6 +4,7 @@
 #include "applications/poketch/poketch_button.h"
 #include "applications/poketch/poketch_graphics.h"
 #include "applications/poketch/poketch_system.h"
+#include "port/debug/autoplay_test.h"
 #include "applications/poketch/route_encounters/data.h"
 #include "applications/poketch/route_encounters/graphics.h"
 #include "field/field_system.h"
@@ -274,6 +275,7 @@ static BOOL State_UpdateApp(PoketchRouteEncounters *appData)
         return FALSE;
     }
 
+    AutoplayTest_Watch("encounters", 0, appData->view.method, appData->view.methods);
     int step = GetMethodStep(appData);
     u32 methods = appData->view.methods;
 

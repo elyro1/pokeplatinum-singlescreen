@@ -4,6 +4,7 @@
 #include "applications/poketch/digital_watch/graphics.h"
 #include "applications/poketch/poketch_button.h"
 #include "applications/poketch/poketch_system.h"
+#include "port/debug/autoplay_test.h"
 
 #include "bg_window.h"
 #include "heap.h"
@@ -205,6 +206,7 @@ static BOOL State_UpdateApp(PoketchDigitalWatch *appData)
         return FALSE;
     }
 
+    AutoplayTest_Watch("clock", appData->watchData.backlightActive, appData->watchData.time.hour, appData->watchData.time.minute);
     if (appData->backlightChange) {
         appData->backlightChange = FALSE;
         PoketchDigitalWatchGraphics_StartTask(appData->graphics, DIGITAL_WATCH_GRAPHICS_TOGGLE_BACKLIGHT);

@@ -17,6 +17,7 @@ void AutoplayTest_Menu(int kind, int cursor, int count, const StringList *choice
 void AutoplayTest_Battle(BattleSubscreen *subscreen);
 void AutoplayTest_App(const ApplicationManager *app);
 void AutoplayTest_Result(int result, int battleType);
+void AutoplayTest_Watch(const char *name, int state, int cursor, int detail);
 void AutoplayTest_UI(const char *name, int state, int cursor, int detail);
 void AutoplayTest_PartyOrder(const u8 *slots);
 #else
@@ -27,6 +28,7 @@ void AutoplayTest_PartyOrder(const u8 *slots);
 #define AutoplayTest_Battle(subscreen)                  ((void)0)
 #define AutoplayTest_App(app)                           ((void)0)
 #define AutoplayTest_Result(result, battleType)         ((void)0)
+#define AutoplayTest_Watch(name, state, cursor, detail) ((void)0)
 #define AutoplayTest_UI(name, state, cursor, detail)    ((void)0)
 #define AutoplayTest_PartyOrder(slots)                  ((void)0)
 #endif

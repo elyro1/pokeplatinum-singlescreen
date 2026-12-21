@@ -522,6 +522,15 @@ int BagApplication_Main(ApplicationManager *appMan, int *state)
 {
     BagController *controller = ApplicationManager_Data(appMan);
 
+#ifdef PLATINUM_AUTOPLAY_TEST
+    if (!BagGrid_IsActive() && (*state == BAG_APP_STATE_WAIT_SELECT_ITEM_GENERAL
+        || *state == BAG_APP_STATE_SELECT_ITEM_TO_GIVE || *state == BAG_APP_STATE_SELECT_ITEM_TO_SELL)) {
+        BagApplicationPocket *current = &controller->bagCtx->accessiblePockets[controller->bagCtx->currPocketIdx];
+        int pos = current->cursorScroll + current->cursorPos;
+        list_index_t index = ListMenu_GetIndexOfChoice(controller->itemList, pos);
+        AutoplayTest_UI("bag_list", controller->bagCtx->currPocketIdx, pos, index == MENU_CANCEL || index == ITEM_LIST_EMPTY_ENTRY ? ITEM_NONE : current->items[index].item);
+    }
+#endif
     switch (*state) {
     case BAG_APP_STATE_WAIT_INITIAL_SCREEN_FADE:
         if (IsScreenFadeDone() == TRUE) {
@@ -1308,14 +1317,6 @@ static void FreeItemListMenu(BagController *controller)
 
 static int ProcessItemListInput_Normal(BagController *controller)
 {
-#ifdef PLATINUM_AUTOPLAY_TEST
-    if (!BagGrid_IsActive()) {
-        BagApplicationPocket *current = &controller->bagCtx->accessiblePockets[controller->bagCtx->currPocketIdx];
-        int pos = current->cursorScroll + current->cursorPos;
-        list_index_t index = ListMenu_GetIndexOfChoice(controller->itemList, pos);
-        AutoplayTest_UI("bag_list", controller->bagCtx->currPocketIdx, pos, index == MENU_CANCEL || index == ITEM_LIST_EMPTY_ENTRY ? ITEM_NONE : current->items[index].item);
-    }
-#endif
     StepPocketSelectorArrowsAnim(controller);
 
     if (CheckItemListDialScroll_Normal(controller) == TRUE) {

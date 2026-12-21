@@ -1,7 +1,9 @@
 """Checks for interaction decisions that previously selected the wrong action."""
+import tempfile
 import unittest
+from pathlib import Path
 
-from first_gym import A, B, DOWN, LEFT, RIGHT, START, UP, StoryFailure
+from first_gym import A, B, DOWN, LEFT, RIGHT, START, UP, StoryFailure, restore_menus
 from interactions import Controller, R_BUTTON
 
 
@@ -82,13 +84,74 @@ class InteractionTests(unittest.TestCase):
                 task.send(dict(frame=10, menu=dict(kind=1, cursor=cursor, choices=choices)))
 
     def test_menu_snapshot_detects_held_item_and_badge_changes(self):
-        self.bot.s.update(mons=[[151, 100, 200, 200, 42, 0, 0]], badges=19, inventory=[], boxed=[], money=120)
+        self.bot.s.update(mons=[[151, 100, 200, 200, 42, 0, 0]], badges=19, inventory=[], boxed=[], money=120, registered=0, option_frame=0)
         original = self.bot.saved_state()
         self.bot.s['mons'][0][6] = 100
         self.assertNotEqual(original, self.bot.saved_state())
         self.bot.s['mons'][0][6] = 0
         self.bot.s['badges'] = 3
         self.assertNotEqual(original, self.bot.saved_state())
+
+    def test_trial_restores_both_files_and_removes_stale_rules(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory)
+            runtime = output / 'game'
+            runtime.mkdir()
+            save = runtime / 'save1.bin'
+            rules = runtime / 'save1.bin.run.ini'
+            (output / 'checkpoint-menus.bin').write_bytes(b'original')
+            save.write_bytes(b'trial')
+            rules.write_bytes(b'trial rules')
+            restore_menus(output, runtime)
+            self.assertEqual(save.read_bytes(), b'original')
+            self.assertFalse(rules.exists())
+            (output / 'checkpoint-menus.bin.run.ini').write_bytes(b'original rules')
+            restore_menus(output, runtime)
+            self.assertEqual(rules.read_bytes(), b'original rules')
+
+    def test_heap_check_distinguishes_growth_from_one_off_and_fluctuating_usage(self):
+        samples = [{1: 10, 2: 100, 3: 50}, {1: 11, 2: 150, 3: 49},
+                   {1: 12, 2: 150, 3: 51}, {1: 13, 2: 150, 3: 50}]
+        self.assertEqual(self.bot.heap_growth(samples), {1: [10, 11, 12, 13]})
+        with self.assertRaises(StoryFailure):
+            self.bot.heap_growth([{}, {}, {}])
+
+    def test_move_and_place_refuse_shift_and_release(self):
+        for action, expected in [('move', 34), ('place', 35), ('withdraw', 38)]:
+            controls = self.bot.storage_select(1, action)
+            for entry in (34, 35, 36, 38, 39, 42):
+                self.bot.s['ui'] = dict(name='storage_menu', detail=entry)
+                self.assertEqual(controls(), (A if expected == entry else UP, None))
+
+    def test_move_in_box_rejects_full_box(self):
+        self.bot.s['boxed'] = [[0, i, 1, i] for i in range(30)]
+        with self.assertRaisesRegex(StoryFailure, 'no empty slot'):
+            next(self.bot.move_in_box(self.bot.s['boxed'][0], self.bot.s['boxed'][1:]))
+
+    def test_dowsing_cursor_moves_one_cell_and_returns(self):
+        self.bot.start_at = 'relic-badge'
+        self.bot.checks = {}
+        def state(frame, x):
+            return dict(frame=frame, watch=dict(name='dowsing', cursor=x, detail=100))
+        self.bot.s = state(1, 112)
+        task = self.bot.watch_controls(6)
+        self.assertEqual(next(task)[0], 0)
+        self.assertEqual(task.send(state(2, 112))[0], RIGHT)
+        self.assertEqual(task.send(state(3, 120))[0], 0)
+        self.assertEqual(task.send(state(4, 120))[0], LEFT)
+        with self.assertRaises(StopIteration):
+            task.send(state(5, 112))
+        self.assertIn('poketch:dowsing', self.bot.checks)
+
+    def test_poketch_rejects_stale_party_count(self):
+        self.bot.s.update(party=4, watch=dict(name='party', cursor=0, detail=3))
+        with self.assertRaisesRegex(StoryFailure, 'party count'):
+            next(self.bot.watch_controls(4))
+
+    def test_item_scan_reaches_medicine_and_tm_pockets(self):
+        for pocket in (1, 3):
+            self.bot.s['ui'] = dict(name='bag_grid', state=0, cursor=0, detail=0)
+            self.assertEqual(self.bot.key_item_controls(pocket), (RIGHT, None))
 
     def test_switch_back_uses_displayed_party_order(self):
         self.bot.s.update(ui=dict(name='battle_party', state=1, cursor=0, detail=0),
@@ -100,6 +163,96 @@ class InteractionTests(unittest.TestCase):
     def test_party_selection_waits_for_order_observation(self):
         self.bot.s['ui'] = dict(name='battle_party', state=1, cursor=0, detail=0)
         self.assertEqual(self.bot.auto(), (0, None))
+
+    def test_double_requires_bw2_when_assets_are_ready(self):
+        self.bot.s['battles'] = 0
+        self.bot.start_at = 'relic-badge'
+        run = self.bot.battle_checks()
+        self.assertEqual(next(run)[3], 3)
+        battle = dict(menu=11, type=3, battlers=4, battler=0, bw2=0)
+        with self.assertRaisesRegex(StoryFailure, 'renderer'):
+            run.send(dict(frame=9, battles=0, bw2_assets=1, battle=battle))
+
+    def test_double_requires_both_move_menus(self):
+        self.bot.s['battles'] = 0
+        self.bot.start_at = 'relic-badge'
+        self.bot.auto = lambda: (0, None)
+        run = self.bot.battle_checks()
+        next(run)
+        battle = dict(menu=11, type=3, battlers=4, battler=0, bw2=0)
+        run.send(dict(frame=9, battles=0, bw2_assets=0, battle=battle))
+        with self.assertRaisesRegex(StoryFailure, 'double battle incomplete'):
+            run.send(dict(frame=10, battles=1, last_result=1, app_name='FieldMap_Main', field=dict(busy=False)))
+
+    def test_only_first_capture_opens_dex(self):
+        first = ['ball_throw', 'caught', 'dex_fade', 'dex_open', 'dex_ready', 'dex_close', 'capture_end']
+        repeat = ['ball_throw', 'caught', 'capture_end']
+        self.bot.check_capture_stages(['ball_throw', 'break_free'] + first, registered=False, fled=False)
+        self.bot.check_capture_stages(repeat, registered=True, fled=False)
+        for stages, registered in [(first, True), (repeat, False), (first[:-2] + ['capture_end'], False),
+                                   (first[:3] + ['dex_ready', 'dex_open'] + first[5:], False)]:
+            with self.assertRaisesRegex(StoryFailure, 'capture sequence'):
+                self.bot.check_capture_stages(stages, registered, fled=False)
+
+    def test_safari_escape_requires_failed_throws(self):
+        self.bot.check_capture_stages(['ball_throw', 'break_free'], registered=False, fled=True)
+        for stages in ([], ['ball_throw'], ['ball_throw', 'caught', 'capture_end']):
+            with self.assertRaisesRegex(StoryFailure, 'capture sequence'):
+                self.bot.check_capture_stages(stages, registered=True, fled=True)
+
+    def test_capture_rejects_bw2_drawing_over_dex(self):
+        self.bot.items = {'ITEM_SAFARI_BALL': 5}
+        self.bot.s.update(battles=1, battle=dict(defender=[194], bw2=1, caught=0),
+                          ui=dict(name='dex_open', state=1, cursor=194, detail=5))
+        with self.assertRaisesRegex(StoryFailure, 'wrong renderer'):
+            next(self.bot.capture_transitions('ITEM_SAFARI_BALL'))
+
+    def test_safari_does_not_spend_balls_when_catching_is_blocked(self):
+        self.bot.s.update(safari_balls=29)
+        self.bot.start_at = 'relic-badge'
+        run = self.bot.safari_capture(True, False)
+        next(run)
+        with self.assertRaisesRegex(StoryFailure, 'Nuzlocke'):
+            run.send(dict(frame=9, marsh_species=194, mons=[], boxed=[], battle=dict(menu=7),
+                          run=dict(balls_blocked=1)))
+
+    def test_safari_cannot_start_another_encounter_with_zero_balls(self):
+        self.bot.s.update(safari_balls=0)
+        with self.assertRaisesRegex(StoryFailure, 'ran out of Safari Balls'):
+            next(self.bot.safari_capture(True, False))
+
+    def test_safari_counts_party_and_pc_and_retries_with_remaining_balls(self):
+        self.bot.start_at = 'relic-badge'
+        self.bot.checks = {}
+        self.bot.battle_action = None
+        self.bot.items = {'ITEM_SAFARI_BALL': 5}
+        self.bot.maps = {'MAP_HEADER_GREAT_MARSH_5': 508}
+        self.bot.s.update(safari_balls=29, battles=2)
+        run = self.bot.safari_capture(True, False)
+        self.assertEqual(next(run)[3], 5)
+        state = dict(marsh_species=194, marsh_caught=1, mons=[[194]], boxed=[], battles=2,
+                     safari_balls=29, last_result=4)
+        battle = dict(menu=7, type=32, defender=[194], bw2=0, caught=1)
+
+        def step(frame, event=None, **extra):
+            ui = dict(name=event, state=0, cursor=194, detail=5) if event else None
+            return run.send(dict(state, frame=frame, ui=ui, **extra))
+
+        step(9, battle=battle)
+        step(10, 'ball_throw')
+        step(11, 'break_free')
+        state.update(battles=3, last_result=5, safari_balls=28)
+        field = dict(app_name='FieldMap_Main', field=dict(busy=False, map=508))
+        self.assertEqual(step(12, **field)[3], 5)
+        step(13, battle=battle)
+        step(14, 'ball_throw')
+        step(15, 'caught')
+        step(16, 'capture_end')
+        state.update(battles=4, last_result=4, safari_balls=27, boxed=[[0, 0, 194, 123]])
+        with self.assertRaises(StopIteration):
+            step(17, **field)
+        self.assertEqual(self.bot.checks['safari:repeat']['attempts'], 2)
+        self.assertEqual(self.bot.checks['safari:repeat']['balls_used'], 2)
 
     def test_capture_selects_balls_and_use_confirmation(self):
         self.bot.battle_action = ('catch', 0)

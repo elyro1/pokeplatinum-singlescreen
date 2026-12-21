@@ -637,12 +637,14 @@ class Controller:
                              self.objective, progress=True, controls=open_menu)
 
     def save(self, name):
-        yield from self.open_pause_menu('SAVE', f'save checkpoint: {name}')
+        label = f'checkpoint: {name}' if name is not None else 'working copy'
+        yield from self.open_pause_menu('SAVE', f'save {label}')
         text_id = self.s['text_id']
         yield from self.wait(lambda: self.s['text_id'] != text_id and 'saved the game' in self.s['text'].lower(), self.objective, limit=2000)
         self.menu_target = None
-        yield from self.wait(lambda: self.s.get('field') and not self.s['field']['busy'], f'finish save: {name}', limit=1000)
-        self.checkpoint = name
+        yield from self.wait(lambda: self.s.get('field') and not self.s['field']['busy'], f'finish save: {label}', limit=1000)
+        if name is not None:
+            self.checkpoint = name
         yield from self.tick()
 
     def chapters(self):
@@ -728,7 +730,7 @@ def parse_setup(text):
     return choices
 
 
-def prepare_runtime(build, output, configs=None):
+def prepare_runtime(build, output, configs=None, *, without_bw2=False):
     runtime = output / 'game'
     source = build / 'pokeplatinum'
     def ignore(directory, names):
@@ -736,7 +738,8 @@ def prepare_runtime(build, output, configs=None):
             return []  # Nested assets may legitimately be named save.bin.
         # Saves, their backups (*.bak, autosave/), run files, settings and logs stay behind.
         return [n for n in names if n.lower().endswith(('.ini', '.bak')) or n.lower().startswith('log')
-                or (n.lower().endswith('.bin') and 'save' in n.lower()) or n in ('main', 'autosave')]
+                or (n.lower().endswith('.bin') and 'save' in n.lower()) or n in ('main', 'autosave')
+                or (without_bw2 and n == 'bw2')]
     shutil.copytree(source, runtime, ignore=ignore)
     shutil.copy2(build / 'main', runtime / 'main')
     (runtime / 'sim_config.ini').write_text(
@@ -750,6 +753,17 @@ def prepare_runtime(build, output, configs=None):
     return runtime
 
 
+def restore_menus(output, runtime):
+    # Both files belong to this isolated run. Never write to the source checkpoint.
+    shutil.copy2(output / 'checkpoint-menus.bin', runtime / 'save1.bin')
+    rules = output / 'checkpoint-menus.bin.run.ini'
+    target = runtime / 'save1.bin.run.ini'
+    if rules.exists():
+        shutil.copy2(rules, target)
+    else:
+        target.unlink(missing_ok=True)
+
+
 def main(controller_class=Controller):
     parser = argparse.ArgumentParser(description=f'Play a fresh game through the {controller_class.target} using the isolated Linux test bridge.')
     parser.add_argument('--build', type=Path, default=ROOT / 'build_linux')
@@ -757,6 +771,8 @@ def main(controller_class=Controller):
     parser.add_argument('--max-frames', type=int, default=controller_class.max_frames)
     parser.add_argument('--timeout', type=int, default=controller_class.timeout, help='whole-run wall-clock watchdog in seconds')
     parser.add_argument('--visible', action='store_true')
+    parser.add_argument('--without-bw2', action='store_true',
+                        help='omit the optional bw2 directory from the isolated runtime')
     parser.add_argument('--keep-runtime', action='store_true',
                         help='keep the copied game directory (OUTPUT/game) after the run')
     parser.add_argument('--sim-config', type=Path, help='TAB display settings INI to copy into the isolated runtime')
@@ -797,7 +813,7 @@ def main(controller_class=Controller):
     output.mkdir(parents=True, exist_ok=False)
     build = args.build.resolve()
     names = symbols(build / 'main')
-    runtime = prepare_runtime(build, output, configs)
+    runtime = prepare_runtime(build, output, configs, without_bw2=args.without_bw2)
     binary_hash = file_hash(runtime / 'main')
     if args.checkpoint:
         shutil.copy2(args.checkpoint.resolve(), runtime / 'save1.bin')
@@ -812,10 +828,12 @@ def main(controller_class=Controller):
     start = time.monotonic()
     status, reason, state = 'failed', 'game did not produce telemetry', {}
     with (output / 'game.log').open('w') as log, gzip.open(output / 'trace.jsonl.gz', 'wt', compresslevel=6) as trace:
-        def launch():
+        def launch(trial=False):
             parent, child = socket.socketpair()
             parent.settimeout(30)
             child_env = dict(env, PLATINUM_STORY_TEST_FD=str(child.fileno()))
+            if trial:
+                child_env['PLATINUM_INTERACTION_TRIAL'] = '1'
             proc = subprocess.Popen(['./main'], cwd=runtime, env=child_env,
                                     pass_fds=(child.fileno(),), stdout=log, stderr=log)
             child.close()
@@ -884,9 +902,11 @@ def main(controller_class=Controller):
                     raise StoryFailure('run cancelled through its output directory')
                 if total_frames > args.max_frames or time.monotonic() - start > args.timeout:
                     raise StoryFailure('whole-run watchdog expired')
-                if command == ('reload',):
+                if command[0] == 'reload':
                     stop(proc, parent, stream)
-                    proc, parent, stream = launch()
+                    if command == ('reload', 'restore-menus'):
+                        restore_menus(output, runtime)
+                    proc, parent, stream = launch(trial=command == ('reload', 'trial'))
                     continue
                 os.write(parent.fileno(), (' '.join(map(str, command)) + '\n').encode())
         except Exception as error:
@@ -912,7 +932,7 @@ def main(controller_class=Controller):
     report = dict(status=status, reason=reason, fresh_start=args.checkpoint is None,
                   build=str(build), binary_sha256=binary_hash,
                   checkpoint_source=str(args.checkpoint) if args.checkpoint else None,
-                  custom_configs=config_sources,
+                  custom_configs=config_sources, without_bw2=args.without_bw2,
                   setup={row: SETUP_ROWS[row][value] for row, value in args.setup.items()},
                   objective=controller.objective, last_state=state, frames=total_frames,
                   battles=route_battles, fixture_installed=fixture_seen,

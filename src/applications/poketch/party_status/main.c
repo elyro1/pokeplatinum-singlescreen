@@ -4,6 +4,7 @@
 #include "applications/poketch/party_status/graphics.h"
 #include "applications/poketch/poketch_graphics.h"
 #include "applications/poketch/poketch_system.h"
+#include "port/debug/autoplay_test.h"
 
 #include "bg_window.h"
 #include "heap.h"
@@ -207,6 +208,7 @@ static BOOL State_UpdateApp(PoketchPartyStatus *appData)
                 if (next >= 0 && next < count) {
                     appData->menuSelection = next;
                 }
+                AutoplayTest_Watch("party", 0, appData->menuSelection, count);
                 appData->partyData.touchX = 64 + (appData->menuSelection % 2) * 96;
                 appData->partyData.touchY = 44 + (appData->menuSelection / 2) * 48;
                 appData->partyData.screenTouched = appData->poketchSys->menuAHeld;

@@ -4,6 +4,7 @@
 #include "applications/poketch/pedometer/graphics.h"
 #include "applications/poketch/poketch_button.h"
 #include "applications/poketch/poketch_system.h"
+#include "port/debug/autoplay_test.h"
 
 #include "bg_window.h"
 #include "heap.h"
@@ -173,6 +174,7 @@ static BOOL State_LoadApp(PoketchPedometer *appData)
 
 static BOOL State_UpdateApp(PoketchPedometer *appData)
 {
+    AutoplayTest_Watch("pedometer", appData->subState, appData->pedometerData.buttonPosition, appData->pedometerData.steps);
     PedometerData *pedometerData = &appData->pedometerData;
 
     if (appData->shouldExit) {

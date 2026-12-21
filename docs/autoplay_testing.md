@@ -35,7 +35,9 @@ The default run uses SDL's offscreen OpenGL driver, dummy audio, 1x internal
 resolution, 60 FPS game logic, Smooth battle pacing, the standard battle view,
 and uncapped presentation. Use `--visible` to watch the game on the desktop.
 The game still renders; this is not a renderer-free simulation. A functioning
-OpenGL driver and the local extracted assets are required.
+OpenGL driver and the local extracted Platinum assets are required.
+Pass `--without-bw2` to omit the optional `bw2/` directory from the runtime copy.
+This leaves the installed files intact and records the choice in `report.json`.
 
 Options include `--timeout` (whole-run seconds) and `--max-frames` (logical input
 frames). The first scenario defaults to 1800 seconds and 180000 frames; the
@@ -106,8 +108,10 @@ the starter gift exists, the bridge replaces that party once with:
 
 The fixture has fixed IVs and personalities and uses the player's original
 trainer details for obedience. Its installation is the only direct gameplay
-state mutation. Badges, story flags, key items, collision, encounters, HP, PP,
-opponents, and battle results follow the game's ordinary rules. Existing
+state mutation in the gym runners. The interaction runner also uses a disposable
+Hearthome fixture and dedicated battle setups described below. Outside those
+fixtures, badges, story flags, key items, collision, encounters, HP, PP and
+opponents follow the game's ordinary rules. The game resolves every battle. Existing
 default gameplay rules remain in effect unless a checkpoint's run file changes them.
 Normal story gifts may add party members later; checkpoint validation checks
 that the three original test Pokémon remain at the front of the party.
@@ -261,23 +265,76 @@ and records the pages, slots and apps it reaches in `report.json`.
 The chapter also uses the Town Map, Journal and Bicycle from the Bag. It moves the
 map cursor out and back, closes the Journal, and verifies both cycling and walking.
 Before saving it checks that party order, identities, held items, badges, PC contents,
-inventory and money are unchanged. The checks cover navigation and state changes.
-They do not judge rendering, use every field move or exercise each app's internal
-controls. A run resumed after `menus` skips these checks.
+inventory, registered item, message frame and money are unchanged.
+
+### Disposable interaction checks
+
+After writing `checkpoint-menus.bin`, the runner changes the message frame in
+Options, confirms it, saves in the working copy and restarts the game. It checks
+the changed frame in the reloaded save. Only this process accepts the second
+fixture, once, in Hearthome with field control. The fixture replaces the lead
+with a level 15 Abra that knows four moves, sets money to zero and supplies a
+Bag containing a Town Map, Potion, Antidote, TM17 and two Rare Candies.
+
+| Check | Expected result |
+| --- | --- |
+| Options heap use | Open and close Options five times. Ignore the first sample, then fail if any continuously observed heap grows on every return to the field. This catches steady growth, not every possible leak. |
+| Pokétch controls | On available apps, toggle the clock backlight, calculate 7 + 4, reset the pedometer, check the party count and cursor, move the Dowsing Machine cursor out and back, and check that Hearthome has no wild encounter methods. Other apps get navigation coverage. |
+| Registered item | Register the Town Map, open it with Y, close it and deselect it. |
+| Party order | Swap slots one and two, then swap back. Check the full party after each switch. |
+| Held items | Give Abra the Potion, swap it for the Antidote, then take it back. Check held items and Bag counts. |
+| TM | Teach Protect over Teleport and verify the other three moves are unchanged. Record the remaining TM count. |
+| Evolution | Follow the fade and sprite alternation. Cancel at level 16 and verify the original sprite animation. At level 17 observe Kadabra’s animation, cry, evolution log and final fade. Check identity, species, level and candy counts. |
+| Mart | Verify the insufficient-funds message and unchanged balance and stock, then sell the Potion for 150. |
+
+### Battle checks in the disposable trial
+
+After leaving the Mart, the bridge requests BW2 visuals in memory for this
+process. Run once with extracted BW2 battle assets and once with `--without-bw2`.
+Check `battle:double.renderer` in the report for `BW2` and `Platinum fallback`
+respectively. Both modes require the expected renderer during move selection
+for both allies, four battlers and a victory against Twins Liv and Liz.
+
+The bridge then moves the player to Great Marsh Area 5 and starts a Safari
+session with 30 balls. It selects a level 20 species missing from the caught
+Pokédex and sends it through the field's Safari encounter handler. Admission
+dialogue and random encounter tables are outside this check. Use a standard
+run for this test because Nuzlocke rules block a second catch in one area.
+
+| Report entry | Required transitions |
+| --- | --- |
+| `safari:registration` | Throw Safari Balls, catch the target, fade to the new entry, wait for the Pokédex to accept input, close it and return to the field. BW2 must stop drawing before the entry opens. |
+| `safari:repeat` | Catch the same species again without entering any Pokédex registration stage. |
+
+Each encounter checks the remaining Safari Balls, the caught flag and the
+number of matching Pokémon across the party and PC. A wild Pokémon can flee
+after breaking free. The runner retries each escape with the remaining balls
+from the same session. Running out of balls before both catches fails the check.
+
+The runner stops the trial, restores the original `menus` checkpoint and run file
+in its isolated runtime, and reloads them before continuing. The `trial:restored`
+check compares the same values as the pre-save check. A run resumed after
+`menus` skips the menu and disposable checks. Use `--start-after relic-badge`
+to include them. These checks cover input and game state, not pixel output.
+
+### Story interactions
 
 The scenario buys Poké Balls and Potions in Hearthome, finds ordinary wild
 encounters, switches to Bibarel and back to Mew, wins a wild battle, and catches
 another Pokémon. Medicine-use testing is explicitly skipped because the game
 configuration prohibits it. Poké Balls remain usable and their consumption is
-checked during capture. The scenario does not change gameplay configuration.
+checked against the number of throws. The ordinary catch uses the same transition
+checks, including whether the target already has a Pokédex entry. The scenario
+does not change gameplay configuration.
 
-It deposits the caught Pokémon in a PC Box and withdraws it, checking species
-and personality in both locations. It then travels through Solaceon and Route
+It deposits the caught Pokémon in a PC Box, uses Move Pokémon to place it in
+a different empty slot, then withdraws it. It checks the species, personality,
+held item and original contents of the other slots. It then travels through Solaceon and Route
 215 to buy items in Veilstone's department store. Purchases must add the requested
 quantity and deduct money. The final ordinary save is reloaded to verify party
-identities, Box contents, inventory, money, and the three badges. All actions use
-normal buttons and touch input; the bridge adds read-only inventory, PC, and
-UI observations. The battle party observation includes the displayed slot
+identities, held items, Box contents, inventory, money, registered item, message
+frame and badges. After fixture setup, all actions use normal buttons and touch
+input. The bridge reports inventory, PC and UI state. The battle party observation includes the displayed slot
 order, which changes after switching.
 
 ```sh
