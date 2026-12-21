@@ -571,8 +571,8 @@ int MCSSSys_GetArenaShadows(MCSSSystem *system, BwArenaShadow *shadows, int max)
         shadow->width = FX_Mul(right - left, scaleX);
         shadow->height = FX_Mul(top - bottom, scaleY);
         // Off the ground by its move, and by its art for one that hovers
-        shadow->lift = mcss->pos.y + mcss->posOffset.y - mcss->homeY
-            + (bottom > 0 ? FX_Mul(bottom, scaleY) : 0);
+        shadow->bottom = bottom > 0 ? FX_Mul(bottom, scaleY) : 0;
+        shadow->lift = mcss->pos.y + mcss->posOffset.y - mcss->homeY + shadow->bottom;
         shadow->alpha = mcss->alpha;
     }
     return count;
@@ -729,7 +729,7 @@ void MCSSSys_Draw(MCSSSystem *system) {
             // The slot's standing height clears the platform even when a send-out changes pos.y.
             G3_Translate(mcss->pos.x + mcss->posOffset.x, mcss->homeY, mcss->pos.z + mcss->posOffset.z);
             G3_MultMtx33(&axes);
-            G3_Translate(shadowX, shadowY, 0);
+            G3_Translate(shadowX, shadowY - cast->baseY, 0);
         } else
 #endif
         {

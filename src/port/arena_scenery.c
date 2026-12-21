@@ -11,6 +11,8 @@
 
 enum {
     WIDTH = 3072,
+    SUN_COLUMN = 1316,
+    DESERT_SUN_COLUMN = 1200,
     SKY = 128,
     TILE = 64,
     CAVE_BAY = WIDTH / ARENA_CAVE_PASSAGES,
@@ -57,6 +59,39 @@ ArenaLight ArenaScenery_Light(int seconds, int weather)
 
 // Only the painted atlas uses discrete palette steps.
 static int sunset, night, lamps;
+
+ArenaSun ArenaScenery_Sun(int field, float gold)
+{
+    int column = SUN_COLUMN;
+    float radius = ARENA_GROUND_RADIUS;
+    float opacity;
+    switch (field) {
+    case 0:
+    case 1:
+    case 8:
+        // The meadow and sea draw a billboard inside the sky cylinder.
+        radius = 57;
+        opacity = (gold - 0.25f) / 0.75f;
+        break;
+    case 2:
+    case 3:
+    case 6:
+    case 7:
+    case 10:
+    case 16:
+        // Match OutdoorSky's palette steps.
+        opacity = ((int)(gold * 32 + 0.5f) - 8) / 24.0f;
+        break;
+    case 9:
+        column = DESERT_SUN_COLUMN;
+        opacity = 1;
+        break;
+    default:
+        return (ArenaSun){ 0 };
+    }
+    float angle = (0.25f + (float)column / WIDTH) * 6.2831853f;
+    return (ArenaSun){ radius * cosf(angle), radius * sinf(angle), fmaxf(0, opacity) };
+}
 
 static int RandomBelow(int n)
 {
@@ -141,7 +176,7 @@ static void OutdoorSky(u32 low, u32 high, int height, int sunY)
                 if (d < 1600) {
                     u32 glow = d <= 100 ? Mix(0xffda73, 0xfffadc, dy + 10, 20)
                                         : Mix(0xffe270, sky, (int)sqrtf(d), 40);
-                    Dot(1316 + dx, y, Mix(sky, glow, sunset - 8, 24));
+                    Dot(SUN_COLUMN + dx, y, Mix(sky, glow, sunset - 8, 24));
                 }
             }
         }
@@ -748,8 +783,8 @@ static void Desert(void)
     for (int y = 25; y < SKY; y++) {
         Box(0, y, WIDTH, 1, Mix(0xffd48d, 0x518fd0, y - 25, 26));
     }
-    Oval(1200, 29, 14, 14, 0xffdd8d);
-    Oval(1200, 29, 11, 11, 0xfff6bf);
+    Oval(DESERT_SUN_COLUMN, 29, 14, 14, 0xffdd8d);
+    Oval(DESERT_SUN_COLUMN, 29, 11, 11, 0xfff6bf);
     for (int i = 0; i < 76; i++) {
         int x = RandomBelow(WIDTH), y = 16 + RandomBelow(56);
         Box(x, y, 20 + RandomBelow(45), 1, 0xffdfae);

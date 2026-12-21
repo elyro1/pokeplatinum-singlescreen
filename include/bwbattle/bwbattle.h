@@ -119,6 +119,7 @@ void BwBattle_StopMusic(void);
 typedef struct BwArenaCast {
     int rightX, rightZ;
     int upX, upZ;
+    int baseY; // Sprite height that projects onto the foot position
     int alpha;
 } BwArenaCast;
 
@@ -128,6 +129,7 @@ typedef struct BwArenaShadow {
     int shift;   // fx32: how far its middle is from there, to the camera's right
     int width;   // fx32: its size as drawn
     int height;
+    int bottom;  // fx32: space below the visible pixels of a hovering pose
     int lift;    // fx32: how far it is off the ground
     int alpha;   // 0 to 31
     BwArenaCast *cast; // Output owned by the sprite. Zero alpha skips its silhouette.

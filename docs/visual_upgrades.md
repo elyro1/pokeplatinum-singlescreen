@@ -255,11 +255,10 @@ On routes with a water background, including Route 213, battles in grass or on s
     drawn as a patch with a ragged edge inside the ring, without its own rim,
     outline and small tufts. Blades are drawn in the shader as fanned, curved
     tufts, take the ground's color under them and sway in gusts.
-  - Pokémon and trainers cast their animated
-    silhouettes behind their feet, with a small soft shadow directly underneath.
-    Outdoor shadows point left in the morning and right in the afternoon.
-    They stretch at sunset, shorten at night and indoors, and fade when a sprite
-    rises.
+  - Pokémon and trainers cast their animated silhouettes away from the sun
+    in the backdrop. Without a visible sun, outdoor shadows swing left in the
+    morning and right in the afternoon. A small soft shadow stays underfoot.
+    Shadows shorten at night and indoors and fade when a sprite rises.
 
   `src/port/battle_arena.c` selects the field and platform effects.
   `src/port/arena_scenery.c` draws the pixel panoramas and scenery objects.

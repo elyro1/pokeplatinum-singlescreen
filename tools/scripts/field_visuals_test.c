@@ -72,7 +72,23 @@ static void CheckArenaLighting(void)
     assert(ArenaScenery_Light(8 * 3600, 0).shadowSide < 0 && noon.shadowSide == 0 && gold.shadowSide > 0);
     assert(night.shadowSide == 0 && unlit.shadowSide == 0 && night.shadowStrength < noon.shadowStrength);
     assert(gold.sunset == 1 && gold.shadowReach > 2 * noon.shadowReach);
-    assert(ArenaScenery_Light(18 * 3600, 6).sunset < gold.sunset);
+    ArenaLight overcast = ArenaScenery_Light(18 * 3600, 6);
+    assert(overcast.sunset < gold.sunset);
+
+    // Both kinds of sky put the sun at the same bearing. The desert paints its own.
+    ArenaSun meadow = ArenaScenery_Sun(0, gold.sunset);
+    assert(meadow.opacity == 1 && meadow.x < 0 && meadow.z < 0);
+    const int outdoor[] = { 0, 1, 2, 3, 6, 7, 8, 10, 16 };
+    for (int i = 0; i < NELEMS(outdoor); i++) {
+        ArenaSun sun = ArenaScenery_Sun(outdoor[i], gold.sunset);
+        assert(sun.opacity == 1 && fabsf(sun.x / sun.z - meadow.x / meadow.z) < 0.001f);
+        assert(ArenaScenery_Sun(outdoor[i], noon.sunset).opacity == 0);
+        assert(ArenaScenery_Sun(outdoor[i], overcast.sunset).opacity == 0);
+    }
+    assert(ArenaScenery_Sun(4, gold.sunset).opacity == 0);
+    ArenaSun desert = ArenaScenery_Sun(9, gold.sunset);
+    assert(desert.opacity == 1 && desert.x < ArenaScenery_Sun(10, gold.sunset).x);
+
     assert(night.night == 1 && night.fireflies == 1 && night.lamps == 1);
     assert(night.shadowReach < noon.shadowReach && unlit.shadowReach == night.shadowReach);
     assert(unlit.night == 0 && unlit.lamps == 0 && unlit.fireflies == 0);

@@ -8,6 +8,14 @@
 #define ARENA_CAVE_PASSAGES 6
 #define ARENA_CAVE_PLATFORM_TILE 12
 
+// Radius of the batt_bg ground disc at scale 1.
+#define ARENA_GROUND_RADIUS 85.67f
+
+typedef struct ArenaSun {
+    float x, z;
+    float opacity;
+} ArenaSun;
+
 typedef struct ArenaLight {
     float sunset;
     float night;
@@ -19,6 +27,7 @@ typedef struct ArenaLight {
 } ArenaLight;
 
 ArenaLight ArenaScenery_Light(int seconds, int weather);
+ArenaSun ArenaScenery_Sun(int field, float sunset);
 float ArenaScenery_CaveBearing(void);
 int ArenaScenery_Load(int field, ArenaLight light);
 

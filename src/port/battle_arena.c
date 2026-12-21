@@ -70,10 +70,8 @@ typedef struct ArenaImage {
 #define ARENA_SPARK 6
 #define ARENA_GLOW 7
 
-// The grounds' models are discs of this radius at scale 1 (archive 11's batt_stage*), and the backdrops' ground one of
-// this radius (batt_bg*)
+// Radius of the batt_stage platform disc at scale 1.
 #define ARENA_PLATFORM_RADIUS 5.48f
-#define ARENA_GROUND_RADIUS 85.67f
 // With grass around it a platform is drawn up to this share of its radius, where the earth in its middle ends: the
 // rest is its rim and outline, which the grass replaces
 #define ARENA_PATCH_EDGE 0.80f
@@ -254,6 +252,7 @@ static struct {
     float wind[2];
     float time;
     ArenaLight light;
+    ArenaSun sun;
     float visibility;
     BOOL graded;
     BOOL haze;
@@ -986,11 +985,11 @@ static void Arena_Billboard(float x, float y, float z, float w, float h, float a
 // inside their sky cylinder, with the same bearing as the painted sun.
 static void Arena_DrawSun(void)
 {
-    float light = (sArena.light.sunset - 0.25f) / 0.75f;
+    float light = sArena.sun.opacity;
     if (light <= 0) {
         return;
     }
-    float x = -24.8f, z = -51.3f;
+    float x = sArena.sun.x, z = sArena.sun.z;
     float y = sArena.field->ground == SIM_ARENA_GROUND_WATER ? 3.1f : 5.1f;
     Arena_BeginOverlay(ARENA_GLOW, 0.74f * light, 56);
     Arena_Billboard(x, y, z, 10, 7, 0, GX_RGB(31, 23, 7));
@@ -1203,7 +1202,7 @@ static int Arena_LayShadows(const BwArenaFrame *frame, const float eye[3], float
     }
     rightX /= right;
     rightZ /= right;
-    // Cast behind the feet like BW2, swinging across the platform with the sun.
+    // Keep BW2's camera-relative cast when the sky has no sun.
     float side = sArena.light.shadowSide;
     float back = sqrtf(1 - side * side);
     // Keep silhouettes legible at the low battle camera angle, even at noon.
@@ -1227,6 +1226,22 @@ static int Arena_LayShadows(const BwArenaFrame *frame, const float eye[3], float
         if (width <= 0 || height <= 0 || sprite->alpha <= 0) {
             continue;
         }
+        // The silhouette starts at the sprite's world position, before the contact correction.
+        BwArenaCast *cast = sprite->cast;
+        cast->baseY = 0;
+        float castX = upX, castZ = upZ;
+        if (sArena.sun.opacity > 0) {
+            float dx = x - sArena.sun.x, dz = z - sArena.sun.z;
+            float distance = sqrtf(dx * dx + dz * dz);
+            if (distance > 0.001f) {
+                // Perspective stretches forward casts. Keep hovering silhouettes on the platform
+                // by shifting the anchor from the feet toward the middle of the pose.
+                float scale = 0.5f * reach / distance;
+                cast->baseY = sprite->bottom + MATH_MIN(sprite->bottom, sprite->height / 2);
+                castX = dx * scale;
+                castZ = dz * scale;
+            }
+        }
         // The sprites stand a little above the ground, and are seen from above: the shadow goes where the
         // sprite's foot shows on the ground, which is behind the place under it
         if (eye[1] > y + 0.5f && y > ground) {
@@ -1237,11 +1252,10 @@ static int Arena_LayShadows(const BwArenaFrame *frame, const float eye[3], float
         }
         half = (half < 0.5f ? 0.5f : half > 3.4f ? 3.4f : half) * (1 + 0.08f * lift);
         float strength = sArena.light.shadowStrength * sprite->alpha / 31.0f / (1 + 0.35f * lift);
-        BwArenaCast *cast = sprite->cast;
         cast->rightX = rightX * FX32_ONE;
         cast->rightZ = rightZ * FX32_ONE;
-        cast->upX = upX * FX32_ONE;
-        cast->upZ = upZ * FX32_ONE;
+        cast->upX = castX * FX32_ONE;
+        cast->upZ = castZ * FX32_ONE;
         cast->alpha = (int)(31 * strength * 0.85f * sArena.visibility + 0.5f);
 
         // A faint, circular contact shadow stays under the feet.
@@ -1278,6 +1292,7 @@ bool BwArena_BeginFrame(const BwArenaFrame *frame)
     int scene = frame->style == BW_ARENA_CHAMPION_ROOM ? ARENA_SCENE_CHAMPION_ROOM : frame->fieldId;
     sArena.scene = frame->fieldModel != NULL ? ArenaScenery_Load(scene, sArena.light) : 0;
     sArena.field = frame->fieldModel != NULL ? Arena_FindField(scene) : NULL;
+    sArena.sun = sArena.field ? ArenaScenery_Sun(scene, sArena.light.sunset) : (ArenaSun){ 0 };
     // Stage 6 is the alternate meadow's grass. Give it the same clearing
     // and grass ring as stage 5 without changing the model.
     BOOL alternateGrass = frame->fieldId == 1 && frame->stageId == 6;
