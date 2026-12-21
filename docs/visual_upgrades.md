@@ -17,7 +17,7 @@
 | Soft character shadows | `SoftContactShadows` | Feathered blob under each character |
 | Character cast shadows | `CastShadows` | Sprite-shaped sun shadow |
 | Water shimmer and ripples | `WaterEffects` | Light bands, sparkles, rings when you move through water |
-| Weather effects | `WeatherEffects` | Wet ground + puddles in rain, low mist, drifting snow and blizzards |
+| Weather effects | `WeatherEffects` | Wind-driven rain, wet ground, puddles, low mist, drifting snow and blizzards |
 | Coherent night lighting | `NightLighting` | Real dusk/dawn, shadows fade at night |
 | Night window and lamp glow | `NightGlows` | Windows, signs, lamps light up |
 | Emissive bloom | `EmissiveBloom` | Soft halo around glowing things + reflections on water |
@@ -117,6 +117,11 @@ The existing `EnvironmentalParticles` key controls the whole effect. Older setti
   Turn off Weather effects for Platinum's original snow.
 - The shader rebuilds each pixel's world position and normal, so effects stay put as the camera moves.
 - **Rain:**
+  - On **Routes 212 South, 213 and 215**, drops fall at different speeds and splash on the terrain.
+    Heavy rain brings stronger gusts and drifting spray. Thunderstorms add denser sheets of rain
+    and darker skies, with Platinum's original lightning and thunder.
+  - Rain fades in and out over **1.5 s** at route borders. Turning back reverses the fade.
+    Turn off Weather effects for Platinum's original rain.
   - Ground gets darker and richer.
   - Puddles on up-facing paths and sand (`lgreen`, `nsand`, `l02_road`), one per 16-unit tile, styled like the game's
     own puddles, with drops landing in them.
@@ -313,7 +318,7 @@ The pixel presets use the current aspect ratio and never exceed the internal 3D 
 | Contact shadows | Town pavement with NPCs. Walk, jump, toggle. |
 | Cast shadows | Jubilife central crossing, day and sunset. |
 | Water | Canalave canal, Lake Verity shore. Surf or wade for rings. |
-| Weather | Route 215 in rain. Lake Verity / Eterna outskirts at dawn for mist. Walk north from Route 216 (`383:304:386`) into Route 217 and turn back mid-gust. |
+| Weather | Walk west from Route 215 (`382:578:597`) into Route 210 and turn back. Check `field.weather` on Route 212 South (2 for rain, 3 for heavy rain, 4 for thunderstorms). Lake Verity / Eterna outskirts at dawn for mist. Walk north from Route 216 (`383:304:386`) into Route 217 and turn back mid-gust. |
 
 **Full in-game pass:** town at dawn and sunset · Eterna Forest · snow route · coast · cave · Flash area · authored fog ·
 Distortion World · native **and** wide view · battle/menu transitions · toggle each option while playing.

@@ -107,7 +107,7 @@ fails, scene.py takes `failed.png`, writes `wait_failed.json` or `expect_failed.
 bridge snapshot of that frame:
 
 - `app_name`: the running application's main function (`FieldMap_Main`, `ApplicationMain_Battle`, `TitleScreen_Main`).
-- `field` (when the field runs): `map`, `map_name`, tile `x`/`z`, `height`, facing `dir`, `busy`, `moving` and
+- `field` (when the field runs): `map`, `map_name`, tile `x`/`z`, `height`, `weather` (overworld weather ID), facing `dir`, `busy`, `moving` and
   `objects` (`[local id, x, z, script]` per NPC).
 - `menu`: `kind`, `cursor`, `choices`; `text`: the last dialog line of 20 or more characters (it stays until the next
   one, so it can be stale); `ui`: the current widget of screens that report one.

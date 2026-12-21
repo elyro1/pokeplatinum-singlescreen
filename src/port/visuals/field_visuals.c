@@ -8,6 +8,7 @@
 #include "constants/overworld_weather.h"
 #include "generated/map_headers.h"
 #include "port/visuals/field_lights.h"
+#include "port/visuals/field_rain.h"
 #include "port/visuals/field_snow.h"
 
 #define DAY_SECONDS 86400
@@ -342,6 +343,36 @@ BOOL FieldVisuals_IsOrdinaryWeather(int weather)
         || weather == OVERWORLD_WEATHER_CLEAR_13;
 }
 
+static float ApproachWeather(float value, BOOL target, float step)
+{
+    return target ? fminf(1, value + step) : fmaxf(0, value - step);
+}
+
+void FieldRain_Update(FieldRain *rain, BOOL continuous, int weather, float time, float delta)
+{
+    BOOL wet = weather >= OVERWORLD_WEATHER_RAINING && weather <= OVERWORLD_WEATHER_THUNDERSTORM;
+    if (!continuous) {
+        *rain = (FieldRain) { 0 };
+    }
+    float step = continuous ? delta / FIELD_WEATHER_FADE_SECONDS : 1;
+    rain->progress = ApproachWeather(rain->progress, wet, step);
+    rain->heavy = ApproachWeather(rain->heavy, wet && weather >= OVERWORLD_WEATHER_HEAVY_RAIN, step);
+    rain->thunder = ApproachWeather(rain->thunder, weather == OVERWORLD_WEATHER_THUNDERSTORM, step);
+    rain->intensity = SmoothStep(rain->progress);
+    rain->storm = 0.65f * rain->heavy + 0.35f * rain->thunder;
+    if (rain->progress == 0) {
+        rain->wind = rain->drift = rain->fall = 0;
+        return;
+    }
+
+    // Integrate the same wind that tilts the streaks, even mid-crossing.
+    float gust = 0.5f + 0.32f * sinf(time * 1.27f) + 0.18f * sinf(time * 2.43f + 1);
+    rain->wind = 0.10f + 0.12f * gust + rain->storm * (0.12f + 0.26f * gust);
+    float travel = delta * (1 + 0.22f * rain->storm);
+    rain->fall += travel;
+    rain->drift += rain->wind * travel;
+}
+
 float FieldSnow_Gust(float time)
 {
     float wave = 0.38f * sinf(1.17f * time) + 0.21f * sinf(2.71f * time + 1);
@@ -355,7 +386,7 @@ void FieldSnow_Update(FieldSnow *snow, BOOL continuous, BOOL blizzard, float tim
         snow->drift = snow->fall = 0;
     } else {
         float step = delta / FIELD_WEATHER_FADE_SECONDS;
-        snow->progress = blizzard ? fminf(1, snow->progress + step) : fmaxf(0, snow->progress - step);
+        snow->progress = ApproachWeather(snow->progress, blizzard, step);
     }
     snow->storm = SmoothStep(snow->progress);
 

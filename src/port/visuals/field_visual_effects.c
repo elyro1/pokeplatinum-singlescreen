@@ -10,6 +10,7 @@
 #include "map_header_data.h"
 
 #include "field/field_system.h"
+#include "port/visuals/field_rain.h"
 #include "port/visuals/field_snow.h"
 #include "port/visuals/field_lights.h"
 #include "port/config/sim_config_prj.h"
@@ -88,6 +89,7 @@ static struct {
     BOOL outdoors;
     float clear, wet;
     FieldEnvironmentTransition lighting;
+    FieldRain rain;
     FieldSnow snow;
 } sSunWeather;
 
@@ -326,6 +328,9 @@ void FieldVisualEffects_SetScene(FieldSystem *field, BOOL allowed, BOOL details,
         && (region == FIELD_ATMOSPHERE_PLAIN || region == FIELD_ATMOSPHERE_COAST);
     BOOL caveMist = sEffects.details && sEffects.cave && weather != OVERWORLD_WEATHER_SLOW_ASHFALL;
     BOOL snow = outdoors && weather >= OVERWORLD_WEATHER_SNOWING && weather <= OVERWORLD_WEATHER_BLIZZARD && FieldSnow_Enabled(field);
+    BOOL rainScene = outdoors && FieldRain_Enabled(field) && (wetTarget || sunTarget || weather == OVERWORLD_WEATHER_CLOUDY);
+    FieldRain_Update(&sSunWeather.rain, continuousOutdoors && rainScene, rainScene ? weather : OVERWORLD_WEATHER_CLEAR,
+        sEffects.time + delta, delta);
     if (!snow && outdoors && config->weatherEffects && perspective) {
         FieldVisuals_GroundMist(region, weather, FieldVisuals_GetTime(GetSecondsSinceMidnight()),
             environment.mist.color, &environment.mist.strength, &environment.mist.depth);
@@ -340,6 +345,8 @@ void FieldVisualEffects_SetScene(FieldSystem *field, BOOL allowed, BOOL details,
         FieldSnow_Update(&sSunWeather.snow, continuous && sSunWeather.snow.active, weather == OVERWORLD_WEATHER_BLIZZARD,
             sEffects.time + delta, delta);
         FieldSnow_Begin(&sSunWeather.snow, field, sEffects.time + delta, sEffects.night.emissionActivation);
+    } else if (sSunWeather.rain.intensity > 0) {
+        FieldRain_Begin(&sSunWeather.rain, field, visible, sEffects.night.emissionActivation);
     } else {
         const FieldGrade *grade = &visible->grade;
         float distance = FX_FX32_TO_F32(Camera_GetDistance(field->camera));
@@ -1046,6 +1053,8 @@ void FieldVisualEffects_Render(FieldSystem *field)
     DrawNightSources(field);
     if (sSunWeather.snow.active) {
         sEffects.particlesDrawn = FieldSnow_Draw(&sSunWeather.snow, field, sEffects.time, sEffects.night.emissionActivation);
+    } else if (sSunWeather.rain.intensity > 0) {
+        sEffects.particlesDrawn = FieldRain_Draw(&sSunWeather.rain, field, sEffects.time, sEffects.night.emissionActivation);
     } else if (sEffects.details && sEffects.cave) {
         DrawCave(field);
     } else if (sEffects.details && (sEffects.exterior || sEffects.map == MAP_HEADER_FLOAROMA_MEADOW)) {

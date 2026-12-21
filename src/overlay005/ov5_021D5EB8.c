@@ -6,6 +6,7 @@
 #ifdef SDK_PORT
 #include <simulator/sim.h>
 
+#include "port/visuals/field_rain.h"
 #include "port/visuals/field_snow.h"
 #endif
 
@@ -94,7 +95,7 @@ typedef struct {
     u16 unk_BA4;
     u16 unk_BA6;
 #ifdef SDK_PORT
-    BOOL snowHidden;
+    BOOL spritesHidden;
 #endif
 } UnkStruct_ov5_021DB4B8;
 
@@ -2135,6 +2136,27 @@ static void ov5_021D7604(SysTask *param0, void *param1)
     }
 }
 
+#ifdef SDK_PORT
+// Let the original tasks handle RNG and weather transitions, but hide
+// their sprites while the field draws the precipitation.
+static void UpdateWeatherVisibility(UnkStruct_ov5_021DB4B8 *weather, BOOL hide, BOOL blizzard)
+{
+    if (weather->unk_BA2 == 4 && weather->spritesHidden) {
+        hide = TRUE;
+    }
+    if (!hide && !weather->spritesHidden) {
+        return;
+    }
+    if (blizzard && weather->unk_BA2 == 3) {
+        GXLayers_EngineAToggleLayers(GX_PLANEMASK_BG2, !hide);
+    }
+    for (UnkStruct_ov5_021D6FA8 *particle = weather->unk_0C.unk_34; particle != &weather->unk_0C; particle = particle->unk_34) {
+        Sprite_SetDrawFlag(particle->unk_04, !hide);
+    }
+    weather->spritesHidden = hide;
+}
+#endif
+
 static void ov5_021D7658(SysTask *param0, void *param1)
 {
     UnkStruct_ov5_021DB4B8 *v0 = (UnkStruct_ov5_021DB4B8 *)param1;
@@ -2236,6 +2258,9 @@ static void ov5_021D7658(SysTask *param0, void *param1)
 
     if ((v0->unk_BA2 != 5) && (v0->unk_BA2 != 0)) {
         ov5_021D6FF0(&v0->unk_0C, ov5_021D7960);
+#ifdef SDK_PORT
+        UpdateWeatherVisibility(v0, FieldRain_Enabled(v0->unk_00->fieldSystem), FALSE);
+#endif
         ov5_021D717C(v0, NULL, NULL);
         ov5_021D700C(v0);
     }
@@ -2329,28 +2354,6 @@ static void ov5_021D7960(UnkStruct_ov5_021D6FA8 *param0)
         break;
     }
 }
-
-#ifdef SDK_PORT
-// Let the original tasks handle RNG and weather transitions, but hide
-// their sprites and the blizzard tilemap while the field draws the snow.
-static void UpdateSnowVisibility(UnkStruct_ov5_021DB4B8 *weather, BOOL blizzard)
-{
-    BOOL hide = FieldSnow_Enabled(weather->unk_00->fieldSystem);
-    if (weather->unk_BA2 == 4 && weather->snowHidden) {
-        hide = TRUE;
-    }
-    if (!hide && !weather->snowHidden) {
-        return;
-    }
-    if (blizzard && weather->unk_BA2 == 3) {
-        GXLayers_EngineAToggleLayers(GX_PLANEMASK_BG2, !hide);
-    }
-    for (UnkStruct_ov5_021D6FA8 *flake = weather->unk_0C.unk_34; flake != &weather->unk_0C; flake = flake->unk_34) {
-        Sprite_SetDrawFlag(flake->unk_04, !hide);
-    }
-    weather->snowHidden = hide;
-}
-#endif
 
 static void ov5_021D79F0(SysTask *param0, void *param1)
 {
@@ -2455,7 +2458,7 @@ static void ov5_021D79F0(SysTask *param0, void *param1)
     if ((v0->unk_BA2 != 5) && (v0->unk_BA2 != 0)) {
         ov5_021D6FF0(&v0->unk_0C, ov5_021D7E20);
 #ifdef SDK_PORT
-        UpdateSnowVisibility(v0, FALSE);
+        UpdateWeatherVisibility(v0, FieldSnow_Enabled(v0->unk_00->fieldSystem), FALSE);
 #endif
         ov5_021D717C(v0, NULL, NULL);
         ov5_021D700C(v0);
@@ -2717,7 +2720,7 @@ static void ov5_021D7E54(SysTask *param0, void *param1)
     if ((v0->unk_BA2 != 5) && (v0->unk_BA2 != 0)) {
         ov5_021D6FF0(&v0->unk_0C, ov5_021D81BC);
 #ifdef SDK_PORT
-        UpdateSnowVisibility(v0, FALSE);
+        UpdateWeatherVisibility(v0, FieldSnow_Enabled(v0->unk_00->fieldSystem), FALSE);
 #endif
         ov5_021D717C(v0, NULL, NULL);
         ov5_021D700C(v0);
@@ -3612,7 +3615,7 @@ static void ov5_021D8FF8(SysTask *param0, void *param1)
         v5->unk_B4[2] = (v5->unk_B4[2] + 12) % 256;
         G2_SetBG2Offset(v5->unk_B4[2] * 2, -v5->unk_B4[2]);
 #ifdef SDK_PORT
-        UpdateSnowVisibility(v0, TRUE);
+        UpdateWeatherVisibility(v0, FieldSnow_Enabled(v0->unk_00->fieldSystem), TRUE);
 #endif
     }
 }
@@ -4109,6 +4112,9 @@ static void ov5_021D9BEC(UnkStruct_ov5_021DB4B8 *param0, UnkStruct_ov5_021D9984 
 {
     if ((param0->unk_BA2 != 5) && (param0->unk_BA2 != 0)) {
         ov5_021D6FF0(&param0->unk_0C, ov5_021DA1A8);
+#ifdef SDK_PORT
+        UpdateWeatherVisibility(param0, FieldRain_Enabled(param0->unk_00->fieldSystem), FALSE);
+#endif
         ov5_021D717C(param0, NULL, NULL);
         ov5_021D700C(param0);
     }

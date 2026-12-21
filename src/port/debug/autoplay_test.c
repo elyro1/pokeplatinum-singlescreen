@@ -583,6 +583,7 @@ static void Snapshot(void)
                 first = 0;
             }
             fprintf(sWrite, "]");
+            fprintf(sWrite, ",\"weather\":%u", FieldOverworldState_GetWeather(SaveData_GetFieldOverworldState(f->saveData)));
             fprintf(sWrite, ",\"height\":%d", PlayerAvatar_GetPos(f->playerAvatar)->y);
             if (f->location->mapHeaderID == MAP_HEADER_VEILSTONE_CITY_GYM) {
                 // Its other objects with this local ID are tire stacks (overlay008/gym_features.c).

@@ -1,26 +1,15 @@
 #include "port/visuals/field_snow.h"
 
-#include <math.h>
-#include <nitro.h>
-#include <nnsys.h>
-#include <simulator/sim.h>
-
 #include "generated/map_headers.h"
 
-#include "field/field_system.h"
-#include "port/visuals/field_visuals.h"
-
-#include "camera.h"
+#include "field_precipitation.h"
 
 BOOL FieldSnow_Enabled(const FieldSystem *field)
 {
     int map = field->location->mapHeaderID;
     return (map == MAP_HEADER_ROUTE_216 || map == MAP_HEADER_ROUTE_217
                || map == MAP_HEADER_ACUITY_LAKEFRONT || map == MAP_HEADER_SNOWPOINT_CITY)
-        && SIM_Config_prj_GetConfig()->weatherEffects
-        && !field->encounterEffectBorders && !field->npcSceneNativeViewLocks
-        && field->areaLightMan && field->areaLightMan->applyToAreaModelAttrs
-        && field->camera && field->camera->projection == CAMERA_PROJECTION_PERSPECTIVE;
+        && PrecipitationEnabled(field);
 }
 
 static float Mix(float a, float b, float t)
@@ -40,32 +29,6 @@ void FieldSnow_Begin(const FieldSnow *snow, FieldSystem *field, float time, floa
     SIM_SetFieldGrade(shadows, highlights, Mix(0.91f, 0.85f - 0.06f * gust, storm), Mix(1, 0.85f, storm), 1);
     SIM_SetFieldAtmosphere(0.96f - 0.52f * night, 1.0f - 0.51f * night, 1.08f - 0.46f * night,
         Mix(0.50f, 0.85f + 0.12f * gust, storm), distance - 8 - 13 * gust * storm, distance + Mix(84, 55 - 15 * gust, storm));
-}
-
-static float Random(u32 seed, u32 property)
-{
-    u32 value = seed * 0x9e3779b9u ^ property * 0x85ebca6bu;
-    value ^= value >> 16;
-    value *= 0x7feb352du;
-    value ^= value >> 15;
-    value *= 0x846ca68bu;
-    value ^= value >> 16;
-    return (value >> 8) / 16777216.0f;
-}
-
-static float Wrap(float x, float span)
-{
-    return x - span * floorf(x / span + 0.5f);
-}
-
-// One draw per layer. Radial falloff gives the flakes a solid core
-// and allows overlapping gusts to blend. Coordinates are logical pixels.
-static void BeginLayer(float opacity, GXRgb color)
-{
-    SIM_SetFieldEffect(1, opacity);
-    G3_PolygonAttr(GX_LIGHTMASK_NONE, GX_POLYGONMODE_MODULATE, GX_CULL_NONE, 50, 30, GX_POLYGON_ATTR_MISC_NONE);
-    G3_Color(color);
-    G3_Begin(GX_BEGIN_QUADS);
 }
 
 static void DrawWindQuad(float x, float y, float length, float radius, float slope)
@@ -212,24 +175,9 @@ int FieldSnow_Draw(const FieldSnow *snow, FieldSystem *field, float time, float 
         .cameraY = -FX_FX32_TO_F32(target.z) * 0.86f,
     };
 
-    // Draw in front of the tallest trees, below the field UI. Scale local
-    // vertices by 64 so a whole wide view fits in G3's signed fx16 range.
-    NNS_G3dGeFlushBuffer();
-    const float white[] = { 1, 1, 1 };
-    SIM_SetFieldGrade(white, white, 1, 1, 1);
-    fx32 depth = Camera_GetDistance(field->camera) / 2;
-    fx32 scale = FX_Div(depth, field->npcSceneProjectionMatrix._11) * 64 / 96;
-    G3_MtxMode(GX_MTXMODE_POSITION_VECTOR);
-    G3_PushMtx();
-    G3_Identity();
-    G3_TexImageParam(GX_TEXFMT_NONE, GX_TEXGEN_NONE, GX_TEXSIZE_S8, GX_TEXSIZE_T8, GX_TEXREPEAT_NONE, GX_TEXFLIP_NONE, GX_TEXPLTTCOLOR0_USE, 0);
-    G3_Translate(0, 0, -depth);
-    G3_Scale(scale, scale, FX32_ONE);
+    BeginPrecipitation(field);
     DrawPowder(&wind, night);
     int count = DrawFlakes(&wind, night);
-    G3_PopMtx(1);
-    SIM_SetFieldEffect(0, 0);
-    FogManager *fog = field->fogMan;
-    G3X_SetFog(fog->enabled, fog->mode, fog->slope, fog->offset);
+    EndPrecipitation(field);
     return count;
 }

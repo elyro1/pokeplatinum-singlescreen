@@ -8,6 +8,7 @@
 #include "generated/map_headers.h"
 #include "port/arena_scenery.h"
 #include "port/visuals/field_lights.h"
+#include "port/visuals/field_rain.h"
 #include "port/visuals/field_snow.h"
 #include "port/visuals/field_visuals.h"
 #include "overlay005/area_light.h"
@@ -160,6 +161,56 @@ static void CheckHaloAlignment(void)
     puts("PASS: halo center and apparent size stay aligned across moving perspective/orthographic views");
 }
 
+static void CheckRouteRain(int fps)
+{
+    FieldRain rain = { 0 };
+    float delta = 1.0f / fps;
+    int frames = 3 * fps / 2;
+    FieldRain_Update(&rain, FALSE, OVERWORLD_WEATHER_CLEAR, 0, delta);
+    assert(rain.intensity == 0 && rain.storm == 0);
+
+    for (int i = 1; i <= frames; i++) {
+        FieldRain prev = rain;
+        FieldRain_Update(&rain, TRUE, OVERWORLD_WEATHER_RAINING, i * delta, delta);
+        assert(rain.intensity >= prev.intensity && rain.intensity - prev.intensity <= delta + 1e-5f);
+        assert(rain.storm == 0 && rain.fall > prev.fall && rain.drift > prev.drift);
+        assert(fabsf(rain.drift - prev.drift - rain.wind * delta) < 1e-5f);
+    }
+    assert(fabsf(rain.intensity - 1) < 1e-5f);
+
+    for (int weather = OVERWORLD_WEATHER_HEAVY_RAIN; weather <= OVERWORLD_WEATHER_THUNDERSTORM; weather++) {
+        float before = rain.storm;
+        for (int i = 1; i <= frames; i++) {
+            FieldRain prev = rain;
+            FieldRain_Update(&rain, TRUE, weather, i * delta, delta);
+            assert(rain.intensity == 1 && rain.storm >= prev.storm && rain.storm - prev.storm <= delta);
+            assert(rain.fall > prev.fall && rain.fall - prev.fall <= 1.23f * delta);
+            assert(fabsf(rain.drift - prev.drift - rain.wind * (rain.fall - prev.fall)) < 1e-5f);
+        }
+        assert(rain.storm > before);
+    }
+    assert(fabsf(rain.storm - 1) < 1e-5f);
+
+    // Turn back before the rain clears, then leave the field entirely.
+    for (int i = 0; i < fps / 2; i++) {
+        FieldRain_Update(&rain, TRUE, OVERWORLD_WEATHER_CLOUDY, i * delta, delta);
+    }
+    FieldRain prev = rain;
+    FieldRain_Update(&rain, TRUE, OVERWORLD_WEATHER_RAINING, 0.5f, delta);
+    assert(rain.intensity > prev.intensity && rain.intensity - prev.intensity <= delta);
+    assert(rain.storm < prev.storm && rain.drift > prev.drift);
+    FieldRain_Update(&rain, FALSE, OVERWORLD_WEATHER_CLEAR, 0, delta);
+    assert(rain.intensity == 0 && rain.storm == 0 && rain.drift == 0 && rain.fall == 0);
+    FieldRain_Update(&rain, FALSE, OVERWORLD_WEATHER_THUNDERSTORM, 0, delta);
+    assert(rain.intensity == 1 && rain.storm == 1);
+    for (int i = 1; i <= frames; i++) {
+        float previous = rain.intensity;
+        FieldRain_Update(&rain, TRUE, OVERWORLD_WEATHER_CLEAR, i * delta, delta);
+        assert(rain.intensity <= previous && previous - rain.intensity <= delta + 1e-5f);
+    }
+    assert(rain.intensity < 1e-5f && rain.storm < 1e-5f);
+}
+
 static void CheckRouteSnow(int fps)
 {
     FieldSnow snow = { 0 };
@@ -273,6 +324,9 @@ int main(void)
     CheckLandingPalette();
     CheckArenaLighting();
     CheckHaloAlignment();
+    CheckRouteRain(30);
+    CheckRouteRain(60);
+    puts("PASS: rain, heavy rain, thunderstorm, reversals and scene resets at 30 and 60 FPS");
     CheckRouteSnow(30);
     CheckRouteSnow(60);
     puts("PASS: snow transitions, reversals and wind speed limits at 30 and 60 FPS");
