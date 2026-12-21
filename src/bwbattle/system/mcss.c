@@ -77,7 +77,7 @@ struct MCSSSystem {
     NNSGfdTexKey texKey;
     NNSGfdPlttKey plttKey;
     u32 reservedTexSlots;
-    // bwbattle: the HD arena draws the shadows (MCSSSys_SetArenaShadows), and the sprites' color
+    // bwbattle: the upgraded arena controls the shadows (MCSSSys_SetArenaShadows), and the sprites' color
     BOOL arenaShadows;
     GXRgb spriteColor;
     // bwbattle: MCSSSys_Draw draws the sprites' images in the arena's ground (MCSSSys_DrawMirrored)
@@ -162,6 +162,7 @@ struct MCSS {
 #ifdef BWBATTLE
     // The slot's standing height. Send-outs animate pos.y itself, moves can also use posOffset.y.
     fx32 homeY;
+    BwArenaCast cast;
     // bwbattle: for the arena's shadow (MCSSSys_GetArenaShadows): the texels of each cell's quad that aren't clear,
     // as left, top, right and bottom in the quad (left > right: none). opaqueCount 0: not measured
     u8 opaque[MCSS_OPAQUE_CELLS][4];
@@ -460,13 +461,17 @@ int MCSSSys_GetArenaShadows(MCSSSystem *system, BwArenaShadow *shadows, int max)
     int i;
     int j;
 
-    for (i = 0; i < system->count && count < max; i++) {
+    for (i = 0; i < system->count; i++) {
         MCSS *mcss = system->mcss[i];
         NNSG2dAnimDataSRT mcSrt;
         fx32 left, right, top, bottom, scaleX, scaleY;
         BwArenaShadow *shadow;
 
-        if (mcss == NULL || mcss->hidden || mcss->loaded != TRUE || mcss->noShadow || mcss->shadowAlpha == 0
+        if (mcss == NULL) {
+            continue;
+        }
+        mcss->cast.alpha = 0;
+        if (count >= max || mcss->hidden || mcss->loaded != TRUE || mcss->noShadow || mcss->shadowAlpha == 0
             || mcss->alpha == 0) {
             continue;
         }
@@ -552,11 +557,12 @@ int MCSSSys_GetArenaShadows(MCSSSystem *system, BwArenaShadow *shadows, int max)
         if (scaleY < 0) {
             scaleY = -scaleY;
         }
-        // The send-out places the foreground trainer below the arena. Its home height would leave a stray oval.
+        // The send-out places the foreground trainer below the arena. Skip both shadows.
         if (mcss->pos.y + mcss->posOffset.y + FX_Mul(top, scaleY) < mcss->homeY) {
             continue;
         }
         shadow = &shadows[count++];
+        shadow->cast = &mcss->cast;
         shadow->x = mcss->pos.x + mcss->posOffset.x;
         shadow->y = mcss->homeY;
         shadow->z = mcss->pos.z + mcss->posOffset.z;
@@ -712,13 +718,27 @@ void MCSSSys_Draw(MCSSSystem *system) {
         G3_StoreMtx(29);
 
         // The shadow's matrix
+        fx32 shadowX = FX_Mul(FX_Mul(mcSrt.px << 8, system->offsetScale), mcss->shadowScale.x);
+        fx32 shadowY = FX_Mul(FX_Mul(-mcSrt.py << 8, system->offsetScale), mcss->shadowScale.y);
         G3i_LookAt_(&NNS_G3dGlb.camPos, &NNS_G3dGlb.camUp, &NNS_G3dGlb.camTarget, TRUE, NULL);
-        G3_Translate(mcss->pos.x + mcss->posOffset.x + mcss->shadowOffset.x, mcss->pos.y + mcss->shadowOffset.y,
-                     mcss->pos.z + mcss->posOffset.z + mcss->shadowOffset.z);
-        G3_RotX(FX_SinIdx(mcss->shadowRotX), FX_CosIdx(mcss->shadowRotX));
-        G3_Translate(FX_Mul(FX_Mul(mcSrt.px << 8, system->offsetScale), mcss->shadowScale.x),
-                     FX_Mul(FX_Mul(-mcSrt.py << 8, system->offsetScale), mcss->shadowScale.y), 0);
-        G3_RotZ(-FX_SinIdx(mcss->shadowRotZ), FX_CosIdx(mcss->shadowRotZ));
+#ifdef BWBATTLE
+        if (system->arenaShadows && mcss->cast.alpha) {
+            const BwArenaCast *cast = &mcss->cast;
+            MtxFx33 axes = { { cast->rightX, 0, cast->rightZ, cast->upX, 0, cast->upZ, 0, FX32_ONE, 0 } };
+
+            // The slot's standing height clears the platform even when a send-out changes pos.y.
+            G3_Translate(mcss->pos.x + mcss->posOffset.x, mcss->homeY, mcss->pos.z + mcss->posOffset.z);
+            G3_MultMtx33(&axes);
+            G3_Translate(shadowX, shadowY, 0);
+        } else
+#endif
+        {
+            G3_Translate(mcss->pos.x + mcss->posOffset.x + mcss->shadowOffset.x, mcss->pos.y + mcss->shadowOffset.y,
+                         mcss->pos.z + mcss->posOffset.z + mcss->shadowOffset.z);
+            G3_RotX(FX_SinIdx(mcss->shadowRotX), FX_CosIdx(mcss->shadowRotX));
+            G3_Translate(shadowX, shadowY, 0);
+            G3_RotZ(-FX_SinIdx(mcss->shadowRotZ), FX_CosIdx(mcss->shadowRotZ));
+        }
         G3_RotZ(-FX_SinIdx(rot), FX_CosIdx(rot));
         G3_Scale(FX_Mul(FX_Mul(FX_Mul(mcSrt.sx, mcss->shadowScale.x), mcss->unk110.x), mcss->scaleOffset.x),
                  FX_Mul(FX_Mul(FX_Mul(mcSrt.sy, mcss->shadowScale.y), mcss->unk110.y), mcss->scaleOffset.y), FX32_ONE);
@@ -912,8 +932,10 @@ static void MCSS_DrawQuad(MCSSSystem *system, MCSS *mcss, fx32 x, fx32 y, fx32 w
     G3_RestoreMtx(30);
 
 #ifdef BWBATTLE
-    // bwbattle: the HD arena draws the shadow, and an image in the ground has none
-    if (system->arenaShadows || system->mirrored) {
+    if (system->arenaShadows) {
+        shadowAlpha = mcss->cast.alpha;
+    }
+    if (system->mirrored) {
         shadowAlpha = 0;
     }
 #endif

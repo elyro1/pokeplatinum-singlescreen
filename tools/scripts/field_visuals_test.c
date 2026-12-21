@@ -66,6 +66,8 @@ static void CheckArenaLighting(void)
     ArenaLight night = ArenaScenery_Light(0, 0);
     ArenaLight unlit = ArenaScenery_Light(-1, 0);
     assert(noon.sunset == 0 && noon.night == 0 && noon.lamps == 0 && noon.fireflies == 0);
+    assert(ArenaScenery_Light(8 * 3600, 0).shadowSide < 0 && noon.shadowSide == 0 && gold.shadowSide > 0);
+    assert(night.shadowSide == 0 && unlit.shadowSide == 0 && night.shadowStrength < noon.shadowStrength);
     assert(gold.sunset == 1 && gold.shadowReach > 2 * noon.shadowReach);
     assert(ArenaScenery_Light(18 * 3600, 6).sunset < gold.sunset);
     assert(night.night == 1 && night.fireflies == 1 && night.lamps == 1);

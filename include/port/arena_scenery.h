@@ -15,6 +15,7 @@ typedef struct ArenaLight {
     float fireflies;
     float shadowReach;
     float shadowStrength;
+    float shadowSide; // Horizontal component of the cast direction in camera space
 } ArenaLight;
 
 ArenaLight ArenaScenery_Light(int seconds, int weather);

@@ -5,8 +5,7 @@
 // ground. Grass grows on grassy ground, around the platforms and across the field, and sways in the wind. The
 // sea has bands of color and ripples around the battlers, and the rooms' slabs are polished. The
 // models' palettes and lighting carry over BW2's palette fades, day times and weathers.
-// The Pokémon's and trainers' shadows are soft ones that the ground, the platforms and the grass are shaded with, in
-// place of BW2's, which are the sprites drawn again, dark and flat on the ground.
+// The ground shader draws a contact shadow beneath each sprite's projected silhouette.
 //
 // The pixel presets change the scenery resolution independently of sprites and menus.
 // Some pixel fields use a panorama and stationary cutouts (arena_scenery.c) in the same camera and lighting.
@@ -1191,17 +1190,12 @@ static void Arena_DrawAtmosphere(void)
     Arena_SetEffect(0, 0);
 }
 
-// The sprites' shadows as ellipses on the ground, as wide as the sprite: one end lies under it, and the other reaches
-// away from the light by a share of its height. The camera looks at the sprites from the side the shadows would hide
-// on, so the light comes from behind the arena and the left, as the field's sun does (its shadows fall southeast):
-// they fall towards the camera and the right. Under the sun they are longer the lower it stands; at night and in a
-// battle that the time of day doesn't light they are short ones under the sprite
+// The silhouette and the ground shader share the same camera-corrected foot position.
 static int Arena_LayShadows(const BwArenaFrame *frame, const float eye[3], float shadows[][7])
 {
     const MtxFx43 *camera = NNS_G3dGlbGetCameraMtx();
     float rightX = camera->_00 / (float)FX32_ONE, rightZ = camera->_20 / (float)FX32_ONE;
     float right = sqrtf(rightX * rightX + rightZ * rightZ);
-    float awayX, awayZ;
     int count = 0;
 
     if (right < 0.001f) {
@@ -1209,9 +1203,13 @@ static int Arena_LayShadows(const BwArenaFrame *frame, const float eye[3], float
     }
     rightX /= right;
     rightZ /= right;
-    // Towards the camera along the ground: the camera's right turned a quarter
-    awayX = rightX * 0.72f - rightZ * 0.69f;
-    awayZ = rightZ * 0.72f + rightX * 0.69f;
+    // Cast behind the feet like BW2, swinging across the platform with the sun.
+    float side = sArena.light.shadowSide;
+    float back = sqrtf(1 - side * side);
+    // Keep silhouettes legible at the low battle camera angle, even at noon.
+    float reach = sArena.light.shadowReach + 0.30f;
+    float upX = (rightX * side + rightZ * back) * reach;
+    float upZ = (rightZ * side - rightX * back) * reach;
 
     for (int i = 0; i < frame->shadowCount && count < SIM_ARENA_SHADOWS; i++) {
         const BwArenaShadow *sprite = &frame->shadows[i];
@@ -1219,7 +1217,7 @@ static int Arena_LayShadows(const BwArenaFrame *frame, const float eye[3], float
         float width = sprite->width / (float)FX32_ONE, height = sprite->height / (float)FX32_ONE;
         float lift = sprite->lift > 0 ? sprite->lift / (float)FX32_ONE : 0;
         float shift = sprite->shift / (float)FX32_ONE;
-        float half = width * 0.46f, length = height * sArena.light.shadowReach * 0.8f;
+        float half = width * 0.46f;
         float *shadow = shadows[count];
         // The nearer platform's height is the ground's
         int stage = frame->stageModels[1] != NULL && (frame->stageModels[0] == NULL
@@ -1238,15 +1236,21 @@ static int Arena_LayShadows(const BwArenaFrame *frame, const float eye[3], float
             z = eye[2] + (z - eye[2]) * far;
         }
         half = (half < 0.5f ? 0.5f : half > 3.4f ? 3.4f : half) * (1 + 0.08f * lift);
-        // One end stays under the sprite
-        shadow[0] = x + rightX * shift + awayX * length * 0.5f;
-        shadow[1] = z + rightZ * shift + awayZ * length * 0.5f;
-        shadow[2] = awayX;
-        shadow[3] = awayZ;
-        shadow[4] = half + length * 0.5f;
-        shadow[5] = half;
-        // A sprite off the ground casts a fainter, wider one
-        shadow[6] = sArena.light.shadowStrength * sprite->alpha / 31.0f / (1 + 0.35f * lift);
+        float strength = sArena.light.shadowStrength * sprite->alpha / 31.0f / (1 + 0.35f * lift);
+        BwArenaCast *cast = sprite->cast;
+        cast->rightX = rightX * FX32_ONE;
+        cast->rightZ = rightZ * FX32_ONE;
+        cast->upX = upX * FX32_ONE;
+        cast->upZ = upZ * FX32_ONE;
+        cast->alpha = (int)(31 * strength * 0.85f * sArena.visibility + 0.5f);
+
+        // A faint, circular contact shadow stays under the feet.
+        shadow[0] = x + rightX * shift;
+        shadow[1] = z + rightZ * shift;
+        shadow[2] = 1;
+        shadow[3] = 0;
+        shadow[4] = shadow[5] = half * 0.78f;
+        shadow[6] = strength * 0.45f;
         count++;
     }
     return count;

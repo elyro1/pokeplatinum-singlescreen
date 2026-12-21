@@ -652,14 +652,15 @@ int main(int argc, char **argv)
             glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, size, size, 0, GL_RGBA, GL_UNSIGNED_BYTE, texels.data());
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-            bloom.Resize(native, native, scale);
+            // The blur target holds both screens. Feed the lower half for the row-64 readback.
+            bloom.Resize(native, 2 * native, scale);
             assert(bloom.Ready());
             glBindFramebuffer(GL_FRAMEBUFFER, resolve);
             glViewport(3, 4, 5, 6);
             glUseProgram(program);
             glEnablei(GL_BLEND, 0);
             glBlendFuncSeparatei(0, GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
-            bloom.Run(source, size, size);
+            bloom.Run(source, size, size, false);
             GLint viewport[4], framebuffer, current, dst;
             glGetIntegerv(GL_VIEWPORT, viewport);
             glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &framebuffer);

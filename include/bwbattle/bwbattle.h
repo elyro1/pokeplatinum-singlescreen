@@ -115,6 +115,13 @@ void BwBattle_StopMusic(void);
 // tells it each frame what its stage and field are about to draw, and that they have drawn, before the Pokémon do
 #define BW_ARENA_SHADOWS 8
 
+// Projected sprite axes (fx32) for the current pose.
+typedef struct BwArenaCast {
+    int rightX, rightZ;
+    int upX, upZ;
+    int alpha;
+} BwArenaCast;
+
 // A sprite that casts a shadow in the arena: a Pokémon or a trainer
 typedef struct BwArenaShadow {
     int x, y, z; // fx32: where it stands
@@ -123,6 +130,7 @@ typedef struct BwArenaShadow {
     int height;
     int lift;    // fx32: how far it is off the ground
     int alpha;   // 0 to 31
+    BwArenaCast *cast; // Output owned by the sprite. Zero alpha skips its silhouette.
 } BwArenaShadow;
 
 typedef enum {
@@ -147,7 +155,7 @@ typedef struct BwArenaFrame {
     BwArenaShadow shadows[BW_ARENA_SHADOWS];
 } BwArenaFrame;
 
-// TRUE when the arena draws the sprites' shadows itself this frame, in place of BW2's
+// TRUE when the arena supplies the shadows for this frame in place of BW2's.
 bool BwArena_BeginFrame(const BwArenaFrame *frame);
 void BwArena_EndFrame(void);
 // After EndFrame: TRUE when the arena's ground mirrors what stands on it ("Arena reflections"). The sprites are then

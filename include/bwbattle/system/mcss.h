@@ -59,8 +59,7 @@ void MCSS_SetSkipAnimationTick(MCSS *mcss, BOOL skip);
 void MCSSSys_Draw(MCSSSystem *system);
 #ifdef BWBATTLE
 #include "bwbattle.h"
-// bwbattle: for the HD arena (BwArena_BeginFrame). The sprites that cast a shadow this frame; whether the arena draws
-// their shadows, so that the sprites don't; and the color the sprites are drawn in, white for their own
+// The arena measures the current pose before it supplies the cast and sprite lighting.
 int MCSSSys_GetArenaShadows(MCSSSystem *system, BwArenaShadow *shadows, int max);
 void MCSSSys_SetArenaShadows(MCSSSystem *system, BOOL drawn);
 void MCSSSys_SetSpriteColor(MCSSSystem *system, GXRgb color);

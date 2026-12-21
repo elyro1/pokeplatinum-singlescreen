@@ -45,12 +45,13 @@ ArenaLight ArenaScenery_Light(int seconds, int weather)
     light.fireflies = sky.emissionActivation + 0.35f * dusk;
 
     // Keep the low sun's cast through sunset. By night only the
-    // short contact shadow remains, as it does in unlit battles.
+    // short shadows remain, as in unlit battles.
     float altitude = sinf(3.14159265f * (hour - 6) / 12);
     float day = fminf(1, fmaxf(0, (altitude + 0.15f) * 4));
     light.shadowReach += (FieldVisuals_SunShadowLength(seconds) - light.shadowReach) * day;
     light.shadowReach += (1.55f - light.shadowReach) * light.sunset;
     light.shadowStrength = 0.32f + 0.16f * fmaxf(day, light.sunset);
+    light.shadowSide = 0.78f * sinf((hour - 12) * 3.14159265f / 12) * fmaxf(day, light.sunset);
     return light;
 }
 
