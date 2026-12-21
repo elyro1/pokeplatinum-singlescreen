@@ -3347,25 +3347,15 @@ static void EmitterAnimationContext_Init(BattleAnimSystem *system, EmitterAnimat
     }
 }
 
-static BOOL IsEmitterActive(SPLEmitter *emitter)
+static BOOL IsEmitterActive(const SPLEmitter *emitter)
 {
-    BOOL active = FALSE;
-    SPLParticle *particle = emitter->particles.first;
-
-    int age;
-    int lifeTime;
-    while (particle != NULL) {
-        age = particle->age;
-        lifeTime = particle->lifeTime;
-        particle = particle->next;
+    // Turbo can advance past the last particle's final frame between task polls.
+    if (emitter->particles.first == NULL) {
+        return FALSE;
     }
 
-    // If the youngest particle is still alive, the emitter is active
-    if (age != lifeTime) {
-        active = TRUE;
-    }
-
-    return active;
+    const SPLParticle *particle = emitter->particles.last;
+    return particle->age < particle->lifeTime;
 }
 
 static void BattleAnimTask_MoveEmitterA2BLinear(SysTask *task, void *param)

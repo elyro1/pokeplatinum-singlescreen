@@ -7,6 +7,7 @@
 #include "../../src/pokemon_sprite.c"
 #include "../../src/particle_system.c"
 #include "../../src/battle_anim/battle_anim_system.c"
+#include "../../src/battle_anim/script_funcs_3.c"
 #include "../../src/battle/battle_display.c"
 
 static SIM_Config_prj_type sConfig;
@@ -259,6 +260,23 @@ static void CheckParticleResourceOrdering(int pacing, BOOL enable60fps, BattleTi
     free(memory);
 }
 
+static void CheckEmitterLifetime(void)
+{
+    SPLParticle tail = { .age = 7, .lifeTime = 8 };
+    SPLParticle head = { .next = &tail, .age = 2, .lifeTime = 8 };
+    SPLEmitter emitter = { .particles = { .first = &head, .count = 2, .last = &tail } };
+    assert(IsEmitterActive(&emitter));
+    tail.age++;
+    assert(!IsEmitterActive(&emitter));
+
+    // Shadow Ball can advance twice between polls and lose its last particle.
+    emitter.particles = (SPLParticleList){ .first = &tail, .count = 1, .last = &tail };
+    tail.age = 7;
+    assert(IsEmitterActive(&emitter));
+    emitter.particles = (SPLParticleList){ 0 };
+    assert(!IsEmitterActive(&emitter));
+}
+
 int main(void)
 {
     for (int pacing = 0; pacing < BATTLE_PACING_COUNT; pacing++) {
@@ -270,6 +288,7 @@ int main(void)
         CheckParticleResourceOrdering(pacing, FALSE, BATTLE_TIMING_ANIMATION);
         CheckParticleResourceOrdering(pacing, TRUE, BATTLE_TIMING_UI);
     }
+    CheckEmitterLifetime();
     CheckDeletionAndReuse();
     CheckLatchedInputAndLiveChanges();
     CheckEncounterClock(BATTLE_PACING_SMOOTH, TRUE, TRUE);

@@ -19,7 +19,14 @@ def main():
     def flags_for(suffix):
         entry = next(x for x in commands if x['file'].endswith(suffix))
         flags = shlex.split(entry['command'])
-        return flags[:flags.index('-MD')]
+        flags = flags[:flags.index('-MD')]
+        # Standalone tests do not link the autoplay bridge. Changing the define
+        # also invalidates the game's precompiled header.
+        if '-DPLATINUM_AUTOPLAY_TEST' in flags:
+            flags.remove('-DPLATINUM_AUTOPLAY_TEST')
+            if 'global_pch.h' in flags:
+                flags[flags.index('global_pch.h')] = str(ROOT / 'include/pch/global_pch.h')
+        return flags
 
     with tempfile.TemporaryDirectory(prefix='battle-speed-') as directory:
         temp = Path(directory)
