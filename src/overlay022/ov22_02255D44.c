@@ -52,10 +52,13 @@
 #include "game_records.h"
 #include "gx_layers.h"
 #include "heap.h"
+#include "main.h"
 #include "message.h"
 #include "network_icon.h"
 #include "overlay_manager.h"
 #include "pokemon.h"
+#include "port/visuals/contest_ui.h"
+#include "port/visuals/widescreen.h"
 #include "render_text.h"
 #include "render_window.h"
 #include "screen_fade.h"
@@ -104,6 +107,7 @@ typedef struct {
     u32 unk_73C;
     String *unk_740;
     StringTemplate *unk_744;
+    ContestDressUI ui;
 } UnkStruct_ov22_02255D44;
 
 typedef struct {
@@ -408,7 +412,8 @@ int VisualCompetition_Init(ApplicationManager *appMan, int *param1)
     VisualCompetitionAppArgs *appArgs;
 
     Heap_Create(HEAP_ID_APPLICATION, HEAP_ID_13, 0x20000);
-    Heap_Create(HEAP_ID_APPLICATION, HEAP_ID_14, 0x40000);
+    // The native sprite structures leave too little contiguous space for the contestant graphics.
+    Heap_Create(HEAP_ID_APPLICATION, HEAP_ID_14, 0x80000);
 
     v0 = ApplicationManager_NewData(appMan, sizeof(UnkStruct_ov22_02255D44), HEAP_ID_13);
     memset(v0, 0, sizeof(UnkStruct_ov22_02255D44));
@@ -433,6 +438,11 @@ int VisualCompetition_Init(ApplicationManager *appMan, int *param1)
 
     ov22_0225894C(appArgs->fashionCase, &v0->unk_1E8);
     ov22_022566C0(v0);
+    v0->ui.enabled = Widescreen_IsSingleScreen();
+    if (v0->ui.enabled) {
+        GX_SetDispSelect(GX_DISP_SELECT_MAIN_SUB);
+        SetForce30Hz(TRUE);
+    }
 
     SpriteList_SetActive(v0->unk_00.unk_44, 0);
     NetworkIcon_Init();
@@ -484,6 +494,9 @@ int VisualCompetition_Main(ApplicationManager *appMan, int *param1)
         break;
     case 2:
         ov22_02257104(v0);
+        if (v0->ui.enabled) {
+            ContestDress_ShowControls(&v0->ui, v0->unk_00.unk_40);
+        }
         ov22_02257524(v0, 0, v0->unk_720);
 
         if (v0->unk_728 != 3) {
@@ -543,6 +556,9 @@ int VisualCompetition_Main(ApplicationManager *appMan, int *param1)
         break;
     case 10:
         ov22_0225718C(v0);
+        if (v0->ui.enabled) {
+            ContestDress_Init(&v0->ui, v0->unk_00.unk_40, v0->unk_730);
+        }
         Sound_PlayEffect(SEQ_SE_DP_CON_016_sseq);
         (*param1)++;
         break;
@@ -575,10 +591,16 @@ int VisualCompetition_Main(ApplicationManager *appMan, int *param1)
             Sound_PlayEffect(SEQ_SE_DP_MAZYO_sseq);
         }
 
-        ov22_0225890C(&v0->unk_4FC);
+        if (v0->ui.enabled) {
+            ContestDress_Update(&v0->ui, &v0->unk_3CC, &v0->unk_458, &v0->unk_4FC, &v0->unk_544, v2);
+        } else {
+            ov22_0225890C(&v0->unk_4FC);
+        }
         ov22_02257564(v0);
         ov22_0225A610(&v0->unk_5C4);
-        ov22_02256AC4(v0);
+        if (!v0->ui.enabled) {
+            ov22_02256AC4(v0);
+        }
         break;
     case 14:
         v2 = ov22_0225A6C4(&v0->unk_5C4);
@@ -631,6 +653,10 @@ int VisualCompetition_Exit(ApplicationManager *appMan, int *param1)
     u32 v1;
     VisualCompetitionAppArgs *appArgs = ApplicationManager_Args(appMan);
 
+    if (v0->ui.enabled) {
+        ContestDress_Free(&v0->ui);
+        SetForce30Hz(FALSE);
+    }
     ov22_02256FD8(appArgs->unk_04, &v0->unk_458, v0->contestRank, appArgs->trainerInfo);
 
     YesNoTouchMenu_Free(v0->unk_714);
@@ -803,6 +829,9 @@ static void ov22_02256940(void *param0)
 {
     UnkStruct_ov22_02255D44 *v0 = param0;
     ov22_022553F8(&v0->unk_00);
+    if (v0->ui.enabled) {
+        ContestDress_VBlank(&v0->ui);
+    }
 }
 
 static void ov22_02256948(UnkStruct_ov22_02255D44 *param0, int param1)

@@ -17,6 +17,8 @@
 #include "heap.h"
 #include "message.h"
 #include "palette.h"
+#include "port/visuals/contest_stage.h"
+#include "port/visuals/widescreen.h"
 #include "sprite_system.h"
 #include "string_gf.h"
 #include "sys_task.h"
@@ -97,6 +99,7 @@ typedef struct UnkStruct_ov17_022492DC_t {
     u8 *unk_C4[3];
     u16 *unk_D0[4];
     u16 *unk_E0[2];
+    ContestDanceUI ui;
 } UnkStruct_ov17_022492DC;
 
 typedef struct {
@@ -304,6 +307,7 @@ void *ov17_02249380(Contest *param0, UnkStruct_ov17_0224A1EC *param1)
 
     v0->unk_00 = param0;
     v0->unk_04 = param1;
+    v0->ui.enabled = Widescreen_IsSingleScreen();
     v0->unk_18 = sub_02012744(6, HEAP_ID_23);
 
     ov17_022493DC(v0);
@@ -313,6 +317,10 @@ void *ov17_02249380(Contest *param0, UnkStruct_ov17_0224A1EC *param1)
 
 void ov17_022493A4(UnkStruct_ov17_022492DC *param0)
 {
+    if (param0->ui.visible) {
+        ContestUI_HidePointer();
+        Window_Remove(&param0->ui.pads);
+    }
     ov17_022495F8(param0);
     ov17_02249D3C(param0, 1);
 
@@ -451,6 +459,13 @@ void ov17_02249640(UnkStruct_ov17_022492DC *param0, int param1, int param2, void
     SysTask_ExecuteAfterVBlank(ov17_0224A038, param0, 10);
 }
 
+void ContestDance_Update(UnkStruct_ov17_022492DC *menu, BOOL accepting, BOOL finished)
+{
+    if (menu->ui.enabled) {
+        ContestDance_Draw(&menu->ui, menu->unk_04->unk_60, accepting, finished);
+    }
+}
+
 int ov17_02249760(UnkStruct_ov17_022492DC *param0)
 {
     int v0, v1, v2;
@@ -464,7 +479,7 @@ int ov17_02249760(UnkStruct_ov17_022492DC *param0)
     }
 
     GF_ASSERT(v3->unk_18 != NULL);
-    v1 = TouchScreen_CheckRectanglePressed(v3->unk_14);
+    v1 = param0->ui.enabled ? ContestDance_Hit(&param0->ui) : TouchScreen_CheckRectanglePressed(v3->unk_14);
 
     if (v1 == 0xffffffff) {
         if (v3->unk_18 == Unk_ov17_02254554) {
@@ -484,6 +499,10 @@ int ov17_02249760(UnkStruct_ov17_022492DC *param0)
         v0 = 0xffffffff;
     } else {
         v0 = v3->unk_18[v1];
+        if (param0->ui.enabled) {
+            param0->ui.step = v1;
+            param0->ui.flash = 6;
+        }
     }
 
     if (v3->unk_20 != NULL) {

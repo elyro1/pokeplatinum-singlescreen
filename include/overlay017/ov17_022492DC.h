@@ -13,6 +13,7 @@ void *ov17_02249380(Contest *param0, UnkStruct_ov17_0224A1EC *param1);
 void ov17_022493A4(UnkStruct_ov17_022492DC *param0);
 void ov17_022493C4(UnkStruct_ov17_022492DC *param0);
 void ov17_02249640(UnkStruct_ov17_022492DC *param0, int param1, int param2, void *param3);
+void ContestDance_Update(UnkStruct_ov17_022492DC *menu, BOOL accepting, BOOL finished);
 int ov17_02249760(UnkStruct_ov17_022492DC *param0);
 BOOL ov17_02249804(UnkStruct_ov17_022492DC *param0);
 int ov17_02249814(UnkStruct_ov17_022492DC *param0);

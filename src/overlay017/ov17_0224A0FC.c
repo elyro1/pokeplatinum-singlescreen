@@ -45,6 +45,7 @@
 #include "particle_system.h"
 #include "pokemon.h"
 #include "pokemon_sprite.h"
+#include "port/visuals/widescreen.h"
 #include "render_window.h"
 #include "sound_playback.h"
 #include "spl.h"
@@ -686,6 +687,9 @@ void ov17_0224A7E0(UnkStruct_ov17_0224A1EC *param0, SpriteSystem *param1, Sprite
 
     v2 = Unk_ov17_022546CC[param5][0];
     v3 = Unk_ov17_022546CC[param5][1];
+    if (param5 != 0 && Widescreen_IsSingleScreen()) {
+        v3 += 16; // Keep the rising feedback bubbles below the dance buttons.
+    }
 
     v5->unk_00 = param0->unk_960[v4];
 

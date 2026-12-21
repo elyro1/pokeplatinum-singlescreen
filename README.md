@@ -70,6 +70,13 @@ Visual upgrades are **on by default**. Toggle them under **Tab → Graphics** ([
 
 </details>
 
+### Single-screen Super Contests
+
+- **Dress-up** — Drag an accessory onto your Pokémon or drag it back into the case to remove it. With the D-pad, select an item, press **A** to pick it up, move it, then press **A** to place it. **B** cancels a drag. **Y** cycles through worn items, including covered ones. Press **B** on a selected worn item to remove it.
+- **L / R** change pages, **X** switches between accessories and backdrops, and **Start** opens the finish prompt. The item name, theme and timer sit above the stage. The accessory count is below the case.
+- **Dance** — Follow the beat track. Click the top buttons, use the D-pad, or press **Y** for left, **X** for jump, **B** for front and **A** for right.
+- **Acting** — Choose a move, then a judge. Click a choice or use the D-pad and **A**. **B** returns to the moves.
+
 ## Settings (press Tab)
 
 Out of the box: one screen, 60 FPS, Smooth battle pacing, Fast text, Fast HP/EXP bars. Speed correction is automatic at 60 FPS. Existing config files may override these.

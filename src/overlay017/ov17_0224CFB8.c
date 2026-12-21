@@ -757,6 +757,7 @@ static int ov17_0224DC1C(UnkStruct_ov17_0224DC1C *param0, int *param1, int param
 {
     int v0 = 0;
     *param1 = 0xffffffff;
+    ContestDance_Update(param0->unk_00->unk_1074, param2 == 0, param2 == 1 && param3 == 0);
 
     if ((param2 == 0) && (param0->unk_05 > 0)) {
         param0->unk_05--;

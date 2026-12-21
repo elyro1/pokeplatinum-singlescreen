@@ -29,6 +29,8 @@
 #include "narc.h"
 #include "palette.h"
 #include "pokemon.h"
+#include "port/visuals/contest_stage.h"
+#include "port/visuals/widescreen.h"
 #include "sound_playback.h"
 #include "sprite_system.h"
 #include "string_gf.h"
@@ -139,6 +141,7 @@ typedef struct UnkStruct_ov17_0223F7E4_t {
     UnkStruct_ov17_02252B48 *unk_2FC;
     UnkStruct_ov17_02241004 unk_300;
     u8 unk_304;
+    ContestActingUI ui;
 } UnkStruct_ov17_0223F7E4;
 
 typedef struct {
@@ -581,6 +584,7 @@ static void *ov17_0223F7E4(void)
     UnkStruct_ov17_0223F7E4 *v0 = Heap_Alloc(HEAP_ID_21, sizeof(UnkStruct_ov17_0223F7E4));
     MI_CpuClear8(v0, sizeof(UnkStruct_ov17_0223F7E4));
     v0->unk_2C8 = -1;
+    v0->ui.enabled = Widescreen_IsSingleScreen();
 
     return v0;
 }
@@ -747,7 +751,16 @@ int ov17_0223FAF8(UnkStruct_ov17_0223F7E4 *param0)
 
     GF_ASSERT(v4->unk_18 != NULL);
 
-    v1 = TouchScreen_CheckRectanglePressed(v4->touchScreenRect);
+    BOOL judges = v4->touchScreenRect == Unk_ov17_022532A8;
+    if (param0->ui.enabled) {
+        if (!param0->unk_300.unk_00) {
+            param0->unk_304 = 1;
+            ov17_02240C90(param0);
+        }
+        v1 = ContestActing_Hit(&param0->ui, judges, &param0->unk_300.unk_01, &param0->unk_300.unk_02);
+    } else {
+        v1 = TouchScreen_CheckRectanglePressed(v4->touchScreenRect);
+    }
 
     if (v1 == TOUCHSCREEN_INPUT_NONE) {
         v1 = ov17_02240C90(param0);
@@ -781,6 +794,16 @@ int ov17_0223FAF8(UnkStruct_ov17_0223F7E4 *param0)
         }
     }
 
+    if (param0->ui.enabled) {
+        if (v0 == TOUCHSCREEN_INPUT_NONE) {
+            int row = param0->unk_300.unk_01;
+            int col = param0->unk_300.unk_02;
+            int slot = judges ? Unk_ov17_02253240[row][col] : Unk_ov17_0225323C[row][col];
+            ContestActing_Draw(&param0->ui, param0->unk_04, param0->unk_08, judges, slot, param0->unk_2C9);
+        } else {
+            ContestActing_Close(&param0->ui, param0->unk_04);
+        }
+    }
     return v0;
 }
 

@@ -57,6 +57,7 @@ typedef struct {
     u32 *unk_28;
 } UnkStruct_ov22_02258FC0;
 
+static void BeginDrag(UnkStruct_ov22_02258A48 *param0);
 static void ov22_02258A48(UnkStruct_ov22_02258A48 *param0);
 static void ov22_02258BB8(UnkStruct_ov22_02258A48 *param0);
 static void ov22_02258D4C(UnkStruct_ov22_02258A48 *param0);
@@ -153,6 +154,35 @@ static void ov22_02258A48(UnkStruct_ov22_02258A48 *param0)
         }
     }
 
+    BeginDrag(param0);
+}
+
+UnkStruct_ov22_02259560 *ContestDress_HeldItem(const UnkStruct_ov22_02258A48 *drag)
+{
+    const UnkStruct_ov22_02258EE4 *state = drag->unk_00;
+    return state->unk_10;
+}
+
+void ContestDress_PickUp(UnkStruct_ov22_02258A48 *drag, UnkStruct_ov22_02259560 *item, BOOL placed)
+{
+    UnkStruct_ov22_02258EE4 *state = drag->unk_00;
+    int w, h;
+    ov22_02259698(item, &w, &h);
+    if (placed) {
+        ov22_02257A80(state->unk_04, item);
+        ov22_02257B10(state->unk_04);
+    } else {
+        ov22_022581B8(item);
+        ov22_022581EC(state->unk_08);
+    }
+    ov22_02258E88(state, item, placed, w / 2, h / 2, 0);
+    ov22_02255390();
+    BeginDrag(drag);
+}
+
+static void BeginDrag(UnkStruct_ov22_02258A48 *param0)
+{
+    UnkStruct_ov22_02258EE4 *v0 = param0->unk_00;
     if (v0->unk_10) {
         int v7 = 1515;
 

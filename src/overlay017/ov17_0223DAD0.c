@@ -36,6 +36,8 @@
 #include "particle_system.h"
 #include "pokemon.h"
 #include "pokemon_sprite.h"
+#include "port/visuals/contest_ui.h"
+#include "port/visuals/widescreen.h"
 #include "render_window.h"
 #include "screen_fade.h"
 #include "sound.h"
@@ -799,6 +801,11 @@ static void ov17_0223E67C(UnkStruct_ov17_0224DF54 *param0, NARC *param1)
     LoadMessageBoxGraphics(param0->unk_14.unk_60, 1, 1, 15, v0, HEAP_ID_23);
     PaletteData_LoadBufferFromFileStart(param0->unk_14.unk_90, NARC_INDEX_GRAPHIC__PL_WINFRAME, GetMessageBoxPaletteNARCMember(v0), HEAP_ID_23, PLTTBUF_MAIN_BG, PALETTE_SIZE_BYTES, PLTT_DEST(14));
     ov17_0224C848(param0);
+
+    // Stage lighting rebuilds the palette from the snapshot below each frame.
+    if (Widescreen_IsSingleScreen()) {
+        ContestUI_LoadPalette(param0->unk_14.unk_90);
+    }
 
     {
         u16 *v4;
