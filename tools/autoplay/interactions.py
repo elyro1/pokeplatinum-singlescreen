@@ -381,9 +381,13 @@ class Controller(ThirdGymController):
         for side in (1, 0):
             yield from self.press(A)
             yield from self.expect_ui('trainer_card', 'flip trainer card', cursor=side)
-        for opened in (1, 0):
-            yield from self.press(touch=(135, 167))
-            yield from self.expect_ui('trainer_card', 'toggle badge case', detail=opened)
+        yield from self.press(X)
+        yield from self.expect_ui('trainer_card', 'open badge case', detail=1)
+        yield from self.press(RIGHT)
+        yield from self.expect_watch('badge', cursor=1)
+        yield from self.press(A)
+        yield from self.press(B)
+        yield from self.expect_ui('trainer_card', 'close badge case', detail=0)
         self.checked('trainer:card', sides=2, badge_case=True)
 
     def options_checks(self):
@@ -901,6 +905,13 @@ class Controller(ThirdGymController):
         self.menu_target = None
         yield from self.wait(lambda: self.s.get('menu') and any('WITHDRAW' in v for v in self.s['menu']['choices']),
                              'return to Pokémon storage choices', controls=self.menu_only_controls)
+        if 'COMPARE POK MON' in self.s['menu']['choices']:
+            self.menu_target = 'COMPARE POK MON'
+            yield from self.expect_storage_menu()
+            yield from self.check_comparison()
+            yield from self.leave_storage()
+            yield from self.wait(lambda: self.s.get('menu') and 'WITHDRAW POK MON' in self.s['menu']['choices'],
+                                 'return to PC after comparison', controls=self.menu_only_controls)
         self.menu_target = 'WITHDRAW POK MON'
         yield from self.wait(lambda: bool(self.ui('storage')), 'open Withdraw Pokémon', controls=self.menu_only_controls)
         self.menu_target = None
@@ -915,6 +926,42 @@ class Controller(ThirdGymController):
         yield from self.warp('HEARTHOME_CITY')
         yield from self.save('pc')
 
+    def expect_storage_menu(self):
+        yield from self.wait(lambda: bool(self.ui('storage')), f'open {self.menu_target}', controls=self.menu_only_controls)
+        self.menu_target = None
+        yield from self.expect_ui('storage', 'wait for box controls', state=0)
+
+    def check_comparison(self):
+        yield from self.press(X)
+        yield from self.expect_ui('compare', 'display stats', state=0)
+        for page in (1, 2, 0):
+            yield from self.press(R_BUTTON)
+            yield from self.expect_ui('compare', f'display comparison page {page}', state=page)
+        yield from self.press(B)
+        yield from self.expect_ui('storage', 'return from comparison', state=0)
+        self.checked('pc:compare', pages=3)
+
+    def check_markings(self):
+        yield from self.press(X)
+        yield from self.expect_ui('markings', 'open filter bar', state=0, cursor=0, detail=0)
+        for cursor, mask in ((1, 1), (2, 3)):
+            yield from self.press(RIGHT)
+            yield from self.expect_ui('markings', 'select filter', state=0, cursor=cursor)
+            yield from self.press(A)
+            yield from self.expect_ui('markings', 'combine filters', state=0, detail=mask)
+        yield from self.press(B)
+        yield from self.expect_ui('storage', 'close filter bar', state=0)
+        yield from self.press(X)
+        yield from self.expect_ui('markings', 'retain combined filters', cursor=2, detail=3)
+        for cursor in (1, 0):
+            yield from self.press(LEFT)
+            yield from self.expect_ui('markings', 'select Clear', cursor=cursor)
+        yield from self.press(A)
+        yield from self.expect_ui('markings', 'clear filters', state=0, detail=0)
+        yield from self.press(B)
+        yield from self.expect_ui('storage', 'return to Move Pokémon', state=0)
+        self.checked('pc:markings', cleared=True)
+
     def move_in_box(self, deposited, baseline):
         box, source, species, personality = deposited
         occupied = {mon[1] for mon in self.s['boxed'] if mon[0] == box}
@@ -926,8 +973,8 @@ class Controller(ThirdGymController):
         yield from self.wait(lambda: self.s.get('menu') and 'MOVE POK MON' in self.s['menu']['choices'],
                              'return to PC for Move Pokémon', controls=self.menu_only_controls)
         self.menu_target = 'MOVE POK MON'
-        yield from self.wait(lambda: bool(self.ui('storage')), 'open Move Pokémon', controls=self.menu_only_controls)
-        self.menu_target = None
+        yield from self.expect_storage_menu()
+        yield from self.check_markings()
         yield from self.wait(lambda: self.s['boxed'] == baseline, 'pick up deposited Pokémon',
                              controls=self.storage_select(source, 'move'), limit=900)
         yield from self.wait(lambda: self.s['boxed'] == sorted([*baseline, moved]), 'place in empty slot',

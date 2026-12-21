@@ -23,6 +23,7 @@
 #include "narc.h"
 #include "pokemon.h"
 #include "pokemon_icon.h"
+#include "port/visuals/widescreen.h"
 #include "sprite.h"
 #include "string_gf.h"
 #include "sys_task.h"
@@ -140,6 +141,12 @@ void ov19_021DECE8(UnkStruct_ov19_021DEC04 *param0, NARC *param1)
         Bg_ClearTilesRange(4, 0x20, 0, HEAP_ID_BOX_GRAPHICS);
         Bg_FillTilemapRect(param0->unk_0C, 4, 0x0, 0, 0, 32, 32, 17);
 
+        if (Widescreen_IsSingleScreen()) {
+            u16 green = GX_RGB(9, 31, 16);
+            for (int i = 0; i < 2; i++) {
+                Bg_LoadPalette(BG_LAYER_SUB_0, &green, sizeof(green), (i * 16 + 13) * sizeof(green));
+            }
+        }
         ov19_021DEF64(param0);
         ov19_021DEFC8(param0);
 
@@ -179,6 +186,9 @@ void ov19_021DEE34(UnkStruct_ov19_021DEC04 *param0)
         switch (BoxApp_GetCompareMode(param0->unk_08)) {
         case COMPARE_BATTLE_STATS:
             ov19_021DF3AC(param0, compareMonSlot);
+            if (Widescreen_IsSingleScreen()) {
+                ov19_021DF3AC(param0, compareMonSlot ^ 1);
+            }
             break;
         case COMPARE_CONTEST_STATS:
             ov19_021DF178(param0, compareMonSlot);
@@ -518,13 +528,16 @@ static void ov19_021DF3AC(UnkStruct_ov19_021DEC04 *param0, int compareMonSlot)
         int v5;
 
         if (compareMon->isEgg == FALSE) {
-            const u16 *v6 = &compareMon->level;
-
             Text_AddPrinterWithParamsAndColor(window, FONT_SYSTEM, compareMon->nature, inline_ov19_021DF3AC(window, 0, compareMon->nature), 0, TEXT_SPEED_NO_TRANSFER, TEXT_COLOR(15, 14, 0), NULL);
 
+            const PCCompareMon *other = BoxApp_GetCompareMonFrom(param0->unk_08, compareMonSlot ^ 1);
+            BOOL highlight = Widescreen_IsSingleScreen() && isMonUnderCursor
+                && BoxApp_CompareSlotHasMon(param0->unk_08, compareMonSlot ^ 1) && !other->isEgg;
             for (v5 = 0; v5 < 7; v5++) {
-                String_FormatInt(param0->boxDisplayText, v6[v5], 3, 0, 1);
-                Text_AddPrinterWithParamsAndColor(window, FONT_SYSTEM, param0->boxDisplayText, inline_ov19_021DF3AC(window, 0, param0->boxDisplayText), (1 + v5) * 16, TEXT_SPEED_NO_TRANSFER, TEXT_COLOR(15, 14, 0), NULL);
+                u16 value = PCCompareMon_GetStat(compareMon, v5);
+                int color = highlight && v5 > 0 && value > PCCompareMon_GetStat(other, v5) ? 13 : 15;
+                String_FormatInt(param0->boxDisplayText, value, 3, 0, 1);
+                Text_AddPrinterWithParamsAndColor(window, FONT_SYSTEM, param0->boxDisplayText, inline_ov19_021DF3AC(window, 0, param0->boxDisplayText), (1 + v5) * 16, TEXT_SPEED_NO_TRANSFER, TEXT_COLOR(color, 14, 0), NULL);
             }
         } else {
             MessageLoader_GetString(param0->unk_6C, 44, param0->boxDisplayText);

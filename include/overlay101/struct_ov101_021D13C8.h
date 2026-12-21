@@ -15,6 +15,7 @@
 #include "enums.h"
 #include "narc.h"
 #include "overworld_anim_manager.h"
+#include "sys_task_manager.h"
 
 typedef struct UnkStruct_ov101_021D13C8_t {
     u32 unk_00;
@@ -94,6 +95,7 @@ typedef struct UnkStruct_ov101_021D13C8_t {
     u32 unk_4BC;
     u32 unk_4C0;
     int msgBoxFrame;
+    SysTask *singleScreenTask;
 } UnkStruct_ov101_021D13C8;
 
 #endif // POKEPLATINUM_STRUCT_OV101_021D13C8_H

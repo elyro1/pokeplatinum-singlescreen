@@ -24,4 +24,11 @@ typedef struct {
     String *monName;
     String *nature;
 } PCCompareMon;
+
+static inline u16 PCCompareMon_GetStat(const PCCompareMon *mon, int index)
+{
+    const u16 values[] = { mon->level, mon->maxHP, mon->attack, mon->defense, mon->spAttack, mon->spDefense, mon->speed };
+    return values[index];
+}
+
 #endif // POKEPLATINUM_STRUCT_PC_COMPARE_MON_H

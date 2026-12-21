@@ -44,6 +44,25 @@ void ScreenPointer_Read(ScreenPointer *pointer)
     }
 }
 
+// Only expose mouse input to the active screen's touch handlers.
+StylusTouch ScreenPointer_BeginTouch(const ScreenPointer *pointer)
+{
+    StylusTouch previous = { gSystem.touchX, gSystem.touchY, gSystem.touchHeld, gSystem.touchPressed };
+    gSystem.touchX = pointer->x;
+    gSystem.touchY = pointer->y;
+    gSystem.touchHeld = pointer->held;
+    gSystem.touchPressed = pointer->pressed;
+    return previous;
+}
+
+void ScreenPointer_EndTouch(StylusTouch previous)
+{
+    gSystem.touchX = previous.x;
+    gSystem.touchY = previous.y;
+    gSystem.touchHeld = previous.held;
+    gSystem.touchPressed = previous.pressed;
+}
+
 void ScreenPointer_Hide(void)
 {
     ImGui::GetIO().MouseDrawCursor = false;

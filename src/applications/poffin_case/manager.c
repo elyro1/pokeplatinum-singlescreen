@@ -18,6 +18,10 @@
 #include "overlay_manager.h"
 #include "poffin_sprite.h"
 #include "poffin_types.h"
+#include "port/debug/autoplay_test.h"
+#include "port/visuals/screen_pointer.h"
+#include "port/visuals/screen_ui.h"
+#include "port/visuals/widescreen.h"
 #include "render_window.h"
 #include "screen_fade.h"
 #include "sound_playback.h"
@@ -88,6 +92,7 @@ BOOL PoffinManager_Init(ApplicationManager *appMan, int *unused)
 
     app->heapID = HEAP_ID_POFFIN_MANAGER;
     app->data = caseData;
+    app->singleScreen = Widescreen_IsSingleScreen();
     app->flavorFilter = caseData->flavorFilter;
     app->buttonHeld = 0xffff;
 
@@ -115,8 +120,11 @@ BOOL PoffinManager_Exit(ApplicationManager *appMan, int *unused)
     app->data->listPos = app->listPos;
     app->data->cursorPos = app->cursorPos;
 
+    if (app->singleScreen) {
+        ScreenPointer_Hide();
+    }
     ApplicationManager_FreeData(appMan);
-    Heap_Destroy(app->heapID);
+    Heap_Destroy(HEAP_ID_POFFIN_MANAGER);
 
     return TRUE;
 }
@@ -209,6 +217,16 @@ static void VBlankCallback(void *ptr)
     OS_SetIrqCheckFlag(OS_IE_V_BLANK);
 }
 
+static void DrawFlavorSelector(PoffinManager *app)
+{
+    Window *header = &app->windows[5];
+    Window_FillRectWithColor(header, 0, 128, 0, 128, 16);
+    ScreenUI_Label(header, "L", 128, 0, 24, 1);
+    ScreenUI_Print(header, app->messages.flavorStrs[app->flavorFilter], 152, 0, 80, 1);
+    ScreenUI_Label(header, "R", 232, 0, 24, 1);
+    Window_CopyToVRAM(header);
+}
+
 static int ProcessTouchScreenAction(PoffinManager *app)
 {
     int hitbox;
@@ -251,7 +269,24 @@ static BOOL State_SelectPoffin(PoffinManager *app)
         return FALSE;
     }
 
-    int touchScreenAction = ProcessTouchScreenAction(app);
+    AutoplayTest_UI("poffins", app->state, app->flavorFilter, app->poffinCount);
+    int touchScreenAction = -1;
+    if (app->singleScreen) {
+        ScreenPointer_Read(&app->pointer);
+        int delta = !!JOY_NEW(PAD_BUTTON_R) - !!JOY_NEW(PAD_BUTTON_L);
+        if (app->pointer.pressed && app->pointer.y < 16 && app->pointer.x >= 128) {
+            delta = app->pointer.x < 192 ? -1 : 1;
+        }
+        if (delta) {
+            int flavor = (app->flavorFilter + delta + FLAVOR_MAX + 1) % (FLAVOR_MAX + 1);
+            PoffinManager_UpdatePoffinFilter(app, flavor);
+            PoffinManager_UpdateFilterButton(app, flavor, BUTTON_ACTION_RELEASE_SELECTED);
+            DrawFlavorSelector(app);
+            return FALSE;
+        }
+    } else {
+        touchScreenAction = ProcessTouchScreenAction(app);
+    }
 
     if (gSystem.heldKeys != 0) {
         if (!app->buttonHeld) {
@@ -642,11 +677,15 @@ static void InitWindows(PoffinManager *app)
     Font_LoadTextPalette(PAL_LOAD_SUB_BG, PLTT_OFFSET(13), app->heapID);
 
     for (int i = 0; i < NUM_WINDOWS; i++) {
-        Window_Add(app->bgConfig, &app->windows[i], windowParams[i].bgLayer, windowParams[i].left, windowParams[i].top, windowParams[i].width, windowParams[i].height, windowParams[i].palette, windowParams[i].baseTile);
+        int width = app->singleScreen && i == 5 ? 32 : windowParams[i].width;
+        Window_Add(app->bgConfig, &app->windows[i], windowParams[i].bgLayer, windowParams[i].left, windowParams[i].top, width, windowParams[i].height, windowParams[i].palette, windowParams[i].baseTile);
         Window_FillTilemap(&app->windows[i], 0);
     }
 
     PoffinManager_PrintHeaderandButtons(app);
+    if (app->singleScreen) {
+        DrawFlavorSelector(app);
+    }
 }
 
 static void FreeWindows(PoffinManager *app)

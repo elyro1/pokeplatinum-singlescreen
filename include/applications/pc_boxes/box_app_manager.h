@@ -15,6 +15,7 @@
 #include "overlay_manager.h"
 #include "pc_boxes.h"
 #include "pokemon.h"
+#include "port/visuals/screen_controls.h"
 #include "string_template.h"
 #include "touch_screen_actions.h"
 
@@ -130,6 +131,8 @@ typedef struct BoxApplicationManager {
     ApplicationManager *ApplicationManager;
     void *bagAppArgs;
     u32 unused2; // never referenced
+    ScreenControls controls;
+    BOOL panelOpen;
 } BoxApplicationManager;
 
 BOOL BoxAppMan_Init(ApplicationManager *appMan, int *state);

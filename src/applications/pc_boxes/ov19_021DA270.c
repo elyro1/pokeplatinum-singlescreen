@@ -15,7 +15,11 @@
 #include "narc.h"
 #include "pokemon.h"
 #include "pokemon_icon.h"
+#include "port/visuals/widescreen.h"
 #include "sprite.h"
+
+// Icon palettes occupy 2-4 and their multi-select tints occupy 6-8.
+#define FILTERED_ICON_PALETTE 9
 
 BOOL ov19_021DA270(UnkStruct_ov19_021DA384 *param0, UnkStruct_ov19_021D61B0 *param1, const BoxApplication *param2, SpriteList *param3, NARC *param4)
 {
@@ -45,6 +49,15 @@ BOOL ov19_021DA270(UnkStruct_ov19_021DA384 *param0, UnkStruct_ov19_021D61B0 *par
         }
 
         Heap_Free(v2);
+    }
+
+    if (Widescreen_IsSingleScreen()) {
+        // The port draws translucent OAM as opaque. Keep nonmatches visible as silhouettes.
+        u16 muted[16];
+        for (int i = 0; i < NELEMS(muted); i++) {
+            muted[i] = GX_RGB(16, 17, 19);
+        }
+        GX_LoadOBJPltt(muted, FILTERED_ICON_PALETTE * PALETTE_SIZE_BYTES, sizeof(muted));
     }
 
     param0->unk_08 = Graphics_GetCellBankFromOpenNARC(param4, 21, 1, &(param0->unk_10), HEAP_ID_BOX_GRAPHICS);
@@ -189,25 +202,14 @@ void ov19_021DA548(UnkStruct_ov19_021DA384 *param0, BoxPokemon *boxMon, u32 para
 
 void ov19_021DA63C(UnkStruct_ov19_021DA384 *param0, UnkStruct_ov19_021DCD18 *param1, u32 param2)
 {
-    if (param2 != 0) {
-        int v0;
+    u32 markings = param2 >> 1;
+    BOOL filtered = ((param2 & 1) && param1->unk_30 == 0) || (param1->unk_2E & markings) != markings;
 
-        if (param2 & 1) {
-            if (param1->unk_30 == 0) {
-                Sprite_SetExplicitOAMMode(param1->unk_00, GX_OAM_MODE_XLU);
-                return;
-            }
-        }
-
-        for (v0 = 0; v0 < 6; v0++) {
-            if ((param2 & (2 << v0)) && ((param1->unk_2E & (1 << v0)) == 0)) {
-                Sprite_SetExplicitOAMMode(param1->unk_00, GX_OAM_MODE_XLU);
-                return;
-            }
-        }
+    if (Widescreen_IsSingleScreen()) {
+        Sprite_SetExplicitPalette(param1->unk_00, filtered ? FILTERED_ICON_PALETTE : 2 + param1->unk_2C);
+    } else {
+        Sprite_SetExplicitOAMMode(param1->unk_00, filtered ? GX_OAM_MODE_XLU : GX_OAM_MODE_NORMAL);
     }
-
-    Sprite_SetExplicitOAMMode(param1->unk_00, GX_OAM_MODE_NORMAL);
 }
 
 void ov19_021DA68C(UnkStruct_ov19_021DA384 *param0, UnkStruct_ov19_021DCD18 *param1, u32 param2)
@@ -284,6 +286,10 @@ BOOL ov19_021DA7E0(UnkStruct_ov19_021DA384 *param0, UnkStruct_ov19_021DCD18 *par
 
 void BoxGraphics_ApplyMonInMultiSelectShading(UnkStruct_ov19_021DA384 *param0, UnkStruct_ov19_021DCD18 *param1, BOOL isSelected)
 {
+    if (!isSelected && Widescreen_IsSingleScreen()) {
+        ov19_021DA63C(param0, param1, BoxApp_GetMonSpriteTransparencyMask(param0->unk_40));
+        return;
+    }
     u32 v0 = ((isSelected) ? 6 : 2) + param1->unk_2C;
 
     Sprite_SetExplicitPalette(param1->unk_00, v0);

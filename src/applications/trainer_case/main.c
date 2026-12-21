@@ -18,6 +18,7 @@
 #include "appearance.h"
 #include "badges.h"
 #include "port/debug/autoplay_test.h"
+#include "port/visuals/widescreen.h"
 #include "bg_window.h"
 #include "graphics.h"
 #include "gx_layers.h"
@@ -206,6 +207,14 @@ static const int sTrainerAppearanceNarcIndices[16] = {
     [TRAINER_APPEARANCE_LADY] = lady_NCGR
 };
 
+static void TrainerCase_DrawControls(SysTask *task, void *data)
+{
+    TrainerCaseApp *app = data;
+    if (app->controls.visible && (!app->viewingBack || app->badgeCaseOpenState == BADGE_CASE_OPEN)) {
+        ScreenControls_DrawBadges(&app->controls, app->badgeCaseOpenState, app->trainerCase->badgesInteractable);
+    }
+}
+
 BOOL TrainerCaseApp_Init(ApplicationManager *appMan, int *state)
 {
     SetVBlankCallback(NULL, NULL);
@@ -302,6 +311,9 @@ BOOL TrainerCaseApp_Init(ApplicationManager *appMan, int *state)
 
     TrainerCase_ResetAffineTransforms();
 
+    if (Widescreen_IsSingleScreen()) {
+        trainerCaseApp->controls.task = SysTask_ExecuteOnVBlank(TrainerCase_DrawControls, trainerCaseApp, 0);
+    }
     SetVBlankCallback(TrainerCase_TransferGraphicsOnVBlank, NULL);
     NetworkIcon_InitIfConnected();
     Sound_SetPlayerVolume(PLAYER_FIELD, SOUND_VOLUME_MAX / 3);
@@ -311,9 +323,80 @@ BOOL TrainerCaseApp_Init(ApplicationManager *appMan, int *state)
     return TRUE;
 }
 
+static int TrainerCase_SingleScreenInput(TrainerCaseApp *app)
+{
+    ScreenControls *controls = &app->controls;
+    ScreenPointer *pointer = &controls->pointer;
+    BOOL open = app->badgeCaseOpenState == BADGE_CASE_OPEN;
+    BOOL toggle;
+    if (open) {
+        toggle = pointer->x >= 176 && pointer->x < 248 && pointer->y >= 160 && pointer->y < 176;
+    } else if (app->viewingBack) {
+        // Use the badges beside the signature and leave the Hall of Fame date visible.
+        toggle = (pointer->x < 32 || pointer->x >= 224) && pointer->y >= 112 && pointer->y < 176;
+    } else {
+        toggle = pointer->x >= 164 && pointer->x < 236 && pointer->y >= 17 && pointer->y < 33;
+    }
+    if (JOY_NEW(PAD_BUTTON_X) || (open && JOY_NEW(PAD_BUTTON_B)) || (pointer->pressed && toggle)) {
+        app->touchedRectangleIndex = TOUCH_RECTANGLE_OPEN_CLOSE_BADGE_CASE;
+        return INPUT_TOUCH_SCREEN_TAP;
+    }
+
+    if (!open) {
+        if (JOY_NEW(PAD_BUTTON_B)) {
+            return INPUT_B_BUTTON;
+        }
+        return JOY_NEW(PAD_BUTTON_A) || pointer->pressed ? INPUT_A_BUTTON : INPUT_NONE;
+    }
+    if (app->trainerCase->badgesInteractable) {
+        if (JOY_NEW(PAD_KEY_LEFT | PAD_KEY_RIGHT)) {
+            int dx = JOY_NEW(PAD_KEY_LEFT) ? -1 : 1;
+            controls->selection = (controls->selection & 4) | ((controls->selection + dx) & 3);
+        }
+        if (JOY_NEW(PAD_KEY_UP | PAD_KEY_DOWN)) {
+            controls->selection ^= 4;
+        }
+        BOOL buttonHeld = pointer->held && pointer->x >= 4 && pointer->x < 108 && pointer->y >= 160 && pointer->y < 176;
+        if (JOY_HELD(PAD_BUTTON_A) || buttonHeld) {
+            int badge = controls->selection;
+            app->touchedRectangleIndex = TOUCH_RECTANGLE_COAL_BADGE + badge;
+            if (JOY_NEW(PAD_BUTTON_A) || pointer->pressed) {
+                app->strokeFrame = 0;
+                app->lastTouchedX = 44 + 56 * (badge % 4);
+                app->lastTouchedY = 60 + 56 * (badge / 4);
+                return INPUT_TOUCH_SCREEN_TAP;
+            }
+            // Alternate short strokes through the original polishing and sound logic.
+            static const s8 stroke[] = { 4, 8, 4, 0, -4, -8, -4, 0 };
+            gSystem.touchX = 44 + 56 * (badge % 4) + stroke[app->strokeFrame];
+            gSystem.touchY = 60 + 56 * (badge / 4);
+            app->strokeFrame = (app->strokeFrame + 1) % NELEMS(stroke);
+            return INPUT_TOUCH_SCREEN_HOLD;
+        }
+    }
+
+    int input = TrainerCase_GetPlayerInput(app);
+    if (input == INPUT_TOUCH_SCREEN_TAP || input == INPUT_TOUCH_SCREEN_HOLD) {
+        if (app->touchedRectangleIndex >= TOUCH_RECTANGLE_COAL_BADGE && app->touchedRectangleIndex <= TOUCH_RECTANGLE_BEACON_BADGE) {
+            controls->selection = app->touchedRectangleIndex - TOUCH_RECTANGLE_COAL_BADGE;
+            if (input == INPUT_TOUCH_SCREEN_TAP) {
+                app->lastTouchedX = pointer->x;
+                app->lastTouchedY = pointer->y;
+            }
+        }
+        return input;
+    }
+    return INPUT_NONE;
+}
+
 BOOL TrainerCaseApp_Main(ApplicationManager *appMan, int *state)
 {
     TrainerCaseApp *trainerCaseApp = ApplicationManager_Data(appMan);
+
+    ScreenControls *controls = &trainerCaseApp->controls;
+    if (controls->task) {
+        ScreenPointer_Read(&controls->pointer);
+    }
 
     switch (*state) {
     case TRAINER_CASE_STATE_INITIAL:
@@ -325,10 +408,19 @@ BOOL TrainerCaseApp_Main(ApplicationManager *appMan, int *state)
 
     case TRAINER_CASE_STATE_MAIN: {
         AutoplayTest_UI("trainer_card", *state, trainerCaseApp->viewingBack, trainerCaseApp->badgeCaseOpenState);
-        int input = TrainerCase_GetPlayerInput(trainerCaseApp);
+        StylusTouch previous;
+        if (controls->task) {
+            previous = ScreenPointer_BeginTouch(&controls->pointer);
+            AutoplayTest_Watch("badge", trainerCaseApp->badgeCaseOpenState, controls->selection, trainerCaseApp->trainerCase->badges[controls->selection].polish);
+        }
+        int input = controls->task ? TrainerCase_SingleScreenInput(trainerCaseApp) : TrainerCase_GetPlayerInput(trainerCaseApp);
 
         if (input == INPUT_TOUCH_SCREEN_TAP) {
             if (trainerCaseApp->touchedRectangleIndex == TOUCH_RECTANGLE_OPEN_CLOSE_BADGE_CASE) {
+                if (controls->task) {
+                    controls->visible = FALSE;
+                    GX_SetDispSelect(GX_DISP_SELECT_MAIN_SUB);
+                }
                 trainerCaseApp->badgeCaseButtonPushed = TRUE;
                 trainerCaseApp->badgeCaseButtonState = BUTTON_STATE_PUSHED;
 
@@ -377,6 +469,9 @@ BOOL TrainerCaseApp_Main(ApplicationManager *appMan, int *state)
             }
         }
 
+        if (controls->task) {
+            ScreenPointer_EndTouch(previous);
+        }
         TrainerCase_UpdatePlayTime(trainerCaseApp, trainerCaseApp->trainerCase->liveTimeDisplay);
         break;
     }
@@ -421,10 +516,14 @@ BOOL TrainerCaseApp_Main(ApplicationManager *appMan, int *state)
         if (trainerCaseApp->badgeCaseCoverMoving) {
             trainerCaseApp->badgeCaseCoverMoving = FALSE;
             *state = TRAINER_CASE_STATE_MAIN;
+            if (controls->task && trainerCaseApp->badgeCaseOpenState == BADGE_CASE_CLOSED) {
+                GX_SetDispSelect(GX_DISP_SELECT_SUB_MAIN);
+            }
         }
         break;
     }
 
+    controls->visible = *state == TRAINER_CASE_STATE_MAIN;
     TrainerCase_HandleBadgeCaseButtonAnimation(trainerCaseApp);
     SpriteList_Update(trainerCaseApp->spriteData.spriteList);
 
@@ -436,6 +535,10 @@ BOOL TrainerCaseApp_Exit(ApplicationManager *appMan, int *state)
     TrainerCaseApp *trainerCaseApp = ApplicationManager_Data(appMan);
 
 #ifdef SDK_PORT
+    if (trainerCaseApp->controls.task) {
+        SysTask_Done(trainerCaseApp->controls.task);
+        ScreenPointer_Hide();
+    }
     SIM_SetMenuBackground(TRUE, 0, SIM_MENU_BACKGROUND_EXTEND_EDGES);
 #endif
 

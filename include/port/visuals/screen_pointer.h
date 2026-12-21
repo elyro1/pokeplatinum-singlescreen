@@ -8,11 +8,17 @@ typedef struct {
     BOOL held, pressed, initialized, mouse;
 } ScreenPointer;
 
+typedef struct {
+    u16 x, y, held, pressed;
+} StylusTouch;
+
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 void ScreenPointer_Read(ScreenPointer *pointer);
+StylusTouch ScreenPointer_BeginTouch(const ScreenPointer *pointer);
+void ScreenPointer_EndTouch(StylusTouch previous);
 void ScreenPointer_Hide(void);
 
 #ifdef __cplusplus

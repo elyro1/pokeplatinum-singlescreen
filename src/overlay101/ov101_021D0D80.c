@@ -26,6 +26,9 @@
 #include "overlay_manager.h"
 #include "overworld_anim_manager.h"
 #include "pltt_transfer.h"
+#include "port/debug/autoplay_test.h"
+#include "port/visuals/game_corner.h"
+#include "port/visuals/widescreen.h"
 #include "render_oam.h"
 #include "render_window.h"
 #include "screen_fade.h"
@@ -72,6 +75,12 @@ static void ov101_021D19D4(UnkStruct_ov101_021D13C8 *param0);
 static const WindowTemplate Unk_ov101_021D8588[1];
 static void ov101_021D1458(UnkStruct_ov101_021D13C8 *param0);
 
+static void GameCorner_DrawSingleScreen(SysTask *task, void *data)
+{
+    UnkStruct_ov101_021D13C8 *slots = data;
+    GameCorner_Draw(GameCorner_GetPointedReel(slots));
+}
+
 int ov101_021D0D80(ApplicationManager *appMan, int *param1)
 {
     UnkStruct_ov101_021D0F3C *v0;
@@ -90,6 +99,10 @@ int ov101_021D0D80(ApplicationManager *appMan, int *param1)
     v0->unk_00 = v2;
     v1 = ov101_021D0F6C(v0->unk_00);
     v0->unk_04 = v1;
+
+    if (Widescreen_IsSingleScreen()) {
+        v1->singleScreenTask = SysTask_ExecuteOnVBlank(GameCorner_DrawSingleScreen, v1, 0);
+    }
 
     ov101_021D19BC(v1);
     ov101_021D186C(v1);
@@ -138,6 +151,7 @@ int ov101_021D0E40(ApplicationManager *appMan, int *param1)
         }
     }
 
+    AutoplayTest_UI("slots", v1->unk_00, GameCorner_GetPointedReel(v1), v1->unk_60);
     OverworldAnimManagerList_Render(v1->unk_44C);
     ov101_021D80D4(v1->unk_450);
 
@@ -151,6 +165,10 @@ int ov101_021D0EE4(ApplicationManager *appMan, int *param1)
 
     SetVBlankCallback(NULL, NULL);
 
+    if (v1->singleScreenTask) {
+        SysTask_Done(v1->singleScreenTask);
+        GameCorner_Free();
+    }
     ov101_021D0F3C(v0, v1);
 
     ov101_021D1884(v1);

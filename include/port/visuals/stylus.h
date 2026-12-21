@@ -4,10 +4,6 @@
 #include "port/visuals/screen_pointer.h"
 
 typedef struct {
-    u16 x, y, held, pressed;
-} StylusTouch;
-
-typedef struct {
     ScreenPointer pointer;
     StylusTouch previous;
     int x, y, moveFrames, tile;

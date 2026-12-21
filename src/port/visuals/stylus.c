@@ -73,10 +73,7 @@ void ScreenStylus_BeginInput(ScreenStylus *stylus)
 
 void ScreenStylus_EndInput(ScreenStylus *stylus)
 {
-    gSystem.touchX = stylus->previous.x;
-    gSystem.touchY = stylus->previous.y;
-    gSystem.touchHeld = stylus->previous.held;
-    gSystem.touchPressed = stylus->previous.pressed;
+    ScreenPointer_EndTouch(stylus->previous);
 }
 
 void ScreenStylus_VBlank(const ScreenStylus *stylus, BOOL visible)

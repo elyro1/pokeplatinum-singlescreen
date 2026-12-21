@@ -32,6 +32,10 @@
 #include "palette.h"
 #include "party.h"
 #include "pokemon.h"
+#include "port/debug/autoplay_test.h"
+#include "port/visuals/screen_pointer.h"
+#include "port/visuals/screen_ui.h"
+#include "port/visuals/widescreen.h"
 #include "render_oam.h"
 #include "save_player.h"
 #include "savedata.h"
@@ -216,6 +220,9 @@ typedef struct BattleArcadeApp {
     u16 unused4[8];
     BgConfig *bgConfig;
     Window windows[2];
+    Window stopButton;
+    ScreenPointer pointer;
+    BOOL singleScreen;
     u32 unused5[8];
     PaletteData *plttData;
     Options *options;
@@ -299,6 +306,7 @@ BOOL BattleArcadeApp_Init(ApplicationManager *appMan, int *state)
 
     app->bgConfig = BgConfig_New(HEAP_ID_BATTLE_ARCADE_APP);
     app->appMan = appMan;
+    app->singleScreen = Widescreen_IsSingleScreen();
 
     BattleArcadeAppArgs *args = ApplicationManager_Args(appMan);
 
@@ -354,6 +362,10 @@ BOOL BattleArcadeApp_Main(ApplicationManager *appMan, int *state)
 {
     BattleArcadeApp *app = ApplicationManager_Data(appMan);
 
+    if (app->singleScreen) {
+        ScreenPointer_Read(&app->pointer);
+    }
+
     if (app->cursorPosID != 0xff) {
         switch (*state) {
         case STATE_OPERATE_ROULETTE:
@@ -398,6 +410,12 @@ BOOL BattleArcadeApp_Main(ApplicationManager *appMan, int *state)
             return TRUE;
         }
         break;
+    }
+
+    if (app->singleScreen) {
+        BOOL active = *state == STATE_OPERATE_ROULETTE && app->subState == 6;
+        GXLayers_EngineAToggleLayers(GX_PLANEMASK_BG1, active);
+        AutoplayTest_UI("roulette", active, app->cursorPos, app->rouletteTimer);
     }
 
     app->pointlessTimer++;
@@ -771,6 +789,10 @@ static void FreeAssets(BattleArcadeApp *app)
         String_Free(app->unusedStrs[i]);
     }
 
+    if (app->singleScreen) {
+        Window_Remove(&app->stopButton);
+        ScreenPointer_Hide();
+    }
     BattleArcadeApp_FreeWindows(app->windows);
     FreeBackgrounds(app->bgConfig);
 
@@ -811,6 +833,20 @@ static void LoadAssets(BattleArcadeApp *app)
     Font_LoadScreenIndicatorsPalette(PAL_LOAD_MAIN_BG, PLTT_OFFSET(12), HEAP_ID_BATTLE_ARCADE_APP);
 
     BattleArcadeApp_InitWindows(app->bgConfig, app->windows);
+    if (app->singleScreen) {
+        // Start after the two original windows on BG1.
+        Window *stop = &app->stopButton;
+        Window_Add(app->bgConfig, stop, BG_LAYER_MAIN_1, 11, 22, 10, 2, 15, 137);
+        ScreenUI_LoadPalette(NULL);
+        const u16 red = GX_RGB(27, 4, 5);
+        Bg_LoadPalette(BG_LAYER_MAIN_1, &red, sizeof(red), (15 * 16 + 5) * sizeof(red));
+        Window_FillTilemap(stop, 0);
+        Window_FillRectWithColor(stop, 8, 1, 0, 78, 16);
+        Window_FillRectWithColor(stop, 5, 3, 1, 74, 14);
+        ScreenUI_Label(stop, "A  STOP", 0, 0, 80, 1);
+        Window_CopyToVRAM(stop);
+        GXLayers_EngineAToggleLayers(GX_PLANEMASK_BG1, FALSE);
+    }
     app->cursorSprite = BattleArcadeAppSprite_New(&app->spriteMan, RESOURCE_ID_MAIN_SPRITES, RESOURCE_ID_MAIN_SPRITES, RESOURCE_ID_MAIN_SPRITES, ANIM_ID_CURSOR, 68, 36, 0, 2, FALSE);
     BattleArcadeAppSprite_SetDrawFlag(app->cursorSprite, FALSE);
 
@@ -1462,7 +1498,14 @@ static void UpdateItemSprites(BattleArcadeApp *app)
 
 static BOOL CheckStopButtonPressed(BattleArcadeApp *app)
 {
-    if (TouchScreen_CheckPressedHitTableID(sStopButtonHitBox) == TOUCH_BUTTON_PRESSED) {
+    BOOL pressed;
+    if (app->singleScreen) {
+        pressed = (gSystem.pressedKeys & PAD_BUTTON_A)
+            || (app->pointer.pressed && app->pointer.x >= 88 && app->pointer.x < 168 && app->pointer.y >= 176);
+    } else {
+        pressed = TouchScreen_CheckPressedHitTableID(sStopButtonHitBox) == TOUCH_BUTTON_PRESSED;
+    }
+    if (pressed) {
         PressStopButton(app);
         return TRUE;
     }

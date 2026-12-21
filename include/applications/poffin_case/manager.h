@@ -1,6 +1,8 @@
 #ifndef POKEPLATINUM_APPLICATIONS_POFFIN_CASE_MANAGER_H
 #define POKEPLATINUM_APPLICATIONS_POFFIN_CASE_MANAGER_H
 
+#include "port/visuals/screen_pointer.h"
+
 #include "constants/flavor.h"
 
 #include "applications/poffin_case/main.h"
@@ -78,6 +80,8 @@ typedef struct PoffinManager {
     Sprite *buttonSprites[FLAVOR_MAX + 1];
     PoffinSpriteManager *poffinSpriteMan;
     PoffinSprite *poffinSprite;
+    ScreenPointer pointer;
+    BOOL singleScreen;
 } PoffinManager;
 
 BOOL PoffinManager_Init(ApplicationManager *appMan, int *unused);

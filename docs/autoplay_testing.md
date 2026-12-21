@@ -258,7 +258,7 @@ and records the pages, slots and apps it reaches in `report.json`.
 | Pokémon | Cycle the lead's summary pages, inspect move details and switch between stats, EVs and IVs. Visit every party slot on Trainer Memo, including Eggs, then return to the lead. Open and cancel Switch, Item, HMs and the Pokédex shortcut when offered. |
 | Bag | Visit all eight pockets and return to the starting pocket. Both grid and list layouts report the selected item ID. |
 | Pokétch | Cancel the app picker and cycle through every visible app back to the original when multiple apps are available. |
-| Trainer card | Flip the card twice and open and close the badge case. |
+| Trainer card | Flip the card twice, open the badge case with X, select the second badge, press A and close with B. |
 | Options | Change and restore each of the six settings, then reach Close. |
 | Save and Quit | Cancel both confirmations. Save normally at the end of the chapter. |
 
@@ -327,8 +327,10 @@ checked against the number of throws. The ordinary catch uses the same transitio
 checks, including whether the target already has a Pokédex entry. The scenario
 does not change gameplay configuration.
 
-It deposits the caught Pokémon in a PC Box, uses Move Pokémon to place it in
-a different empty slot, then withdraws it. It checks the species, personality,
+It deposits the caught Pokémon in a PC Box. In Move Pokémon it combines the
+held-item and circle filters, reopens the bar to verify both are active, clears
+them and moves the Pokémon to an empty slot. It cycles through all three
+comparison pages if Compare Pokémon is available, then withdraws the Pokémon. It checks the species, personality,
 held item and original contents of the other slots. It then travels through Solaceon and Route
 215 to buy items in Veilstone's department store. Purchases must add the requested
 quantity and deduct money. The final ordinary save is reloaded to verify party

@@ -92,6 +92,22 @@ Use the mouse or the mapped buttons. In Yes/No prompts, **A** chooses Yes and **
 - **Trainer Card signature** — Move with the D-pad and hold **A** to draw. Press **Start** to finish or **B** while drawing to leave the previous signature unchanged.
 - **Poffins** — Stir in circles with the mouse or hold **Left / L** for counterclockwise and **Right / R** for clockwise. Follow the direction above the bowl. Hold **A** with a direction to accelerate, then release the direction to slow down. Keep the speed bar green.
 </details>
+
+<details>
+<summary>Single-screen PC, badges, Poffin Case, Battle Arcade, Geonet and Game Corner</summary>
+
+| Screen | Controls |
+| --- | --- |
+| PC → Compare Pokémon | Use **A** to set a Pokémon on one side, then highlight another. **X** opens the comparison. **L / R** switch between stats, contest conditions and moves. **B** returns to the box. Higher stats appear in green. Wide windows also show stats beside the box. |
+| PC → Markings | **X** opens Find. Use **Left / Right** to select Item or a marking and **A** to toggle it. Filters stay active when you close the bar with **B**. Choose **Clear** to reset them. |
+| Trainer Card | **X** opens the badge case. Select a badge with the D-pad. Tap **A** to hear it or hold **A** to polish it. You can also click a badge or rub it with the mouse. **B** returns to the card. |
+| Poffin Case | **L / R** cycle through flavors and All. You can also click either side of the flavor name. |
+| Battle Arcade | Press **A** or click **STOP** while the roulette is moving. |
+| Global Terminal → Geonet | Rotate with the D-pad or drag the globe. **A** or a click changes zoom when available. **X** inspects a marker. **B** leaves the globe. |
+| Veilstone Game Corner | **X** inserts coins. **Down** or **X** spins. Stop the left, middle and right reels with **Y**, **B** and **A**. During a bonus, the ring shows which reel Clefairy points to. Watch the moon beside the reels. **Start** exits between spins. |
+
+</details>
+
 ## Settings (press Tab)
 
 Out of the box: one screen, 60 FPS, Smooth battle pacing, Fast text, Fast HP/EXP bars. Speed correction is automatic at 60 FPS. Existing config files may override these.

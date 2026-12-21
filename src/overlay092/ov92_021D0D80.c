@@ -24,6 +24,10 @@
 #include "message.h"
 #include "narc.h"
 #include "overlay_manager.h"
+#include "port/debug/autoplay_test.h"
+#include "port/visuals/screen_pointer.h"
+#include "port/visuals/screen_ui.h"
+#include "port/visuals/widescreen.h"
 #include "render_text.h"
 #include "render_window.h"
 #include "save_player.h"
@@ -116,6 +120,10 @@ typedef struct {
     int region2;
     BOOL hasInteractedOutsideJapan;
     int unk_BB28;
+    BOOL singleScreen;
+    ScreenPointer pointer;
+    Window controls;
+    Window location;
 } UnkStruct_ov92_021D1B24;
 
 typedef struct {
@@ -314,6 +322,7 @@ int ov92_021D0D80(ApplicationManager *appMan, int *unused)
     UnkStruct_ov92_021D1B24 *v0 = ApplicationManager_NewData(appMan, sizeof(UnkStruct_ov92_021D1B24), heapID);
     memset(v0, 0, sizeof(UnkStruct_ov92_021D1B24));
     v0->heapID = heapID;
+    v0->singleScreen = Widescreen_IsSingleScreen();
 
     v0->unk_BAF0 = gGameLanguage == LANGUAGE_JAPANESE;
 
@@ -349,6 +358,53 @@ int ov92_021D0D80(ApplicationManager *appMan, int *unused)
     ov92_021D1530(v0);
 
     return 1;
+}
+
+static void Geonet_ShowLocation(UnkStruct_ov92_021D1B24 *app, int country, int region)
+{
+    Window *location = &app->location;
+    Window_FillTilemap(location, 0);
+    if (country != Country_Text_None) {
+        String *name = String_Init(64, app->heapID);
+        String *city = String_Init(64, app->heapID);
+        ov92_021D27E8(country, region, name, city, app->heapID);
+        ScreenUI_Print(location, name, 0, 0, 224, 1);
+        if (region) {
+            ScreenUI_Print(location, city, 0, 16, 224, 1);
+        }
+        String_Free(city);
+        String_Free(name);
+    }
+    Window_CopyToVRAM(location);
+}
+
+static void Geonet_ShowGlobe(UnkStruct_ov92_021D1B24 *app)
+{
+    GX_SetDispSelect(GX_DISP_SELECT_MAIN_SUB);
+    ScreenUI_LoadPalette(NULL);
+    Window_Add(app->bgConfig, &app->controls, BG_LAYER_MAIN_2, 1, 21, 22, 2, 15, 1);
+    Window_Add(app->bgConfig, &app->location, BG_LAYER_MAIN_2, 2, 0, 28, 4, 15, 45);
+    Window_FillTilemap(&app->controls, 0);
+    ScreenUI_Label(&app->controls, app->unk_BAF4 ? "A Zoom" : "Rotate", 0, 0, 80, 1);
+    ScreenUI_Label(&app->controls, "X Inspect", 80, 0, 96, 1);
+    Window_CopyToVRAM(&app->controls);
+}
+
+static void Geonet_ReadInput(UnkStruct_ov92_021D1B24 *app)
+{
+    if (!app->singleScreen) {
+        ov92_021D1700(app);
+        return;
+    }
+    ScreenPointer_Read(&app->pointer);
+    if (app->pointer.held && app->pointer.y >= 168 && app->pointer.x >= 88 && app->pointer.x < 184) {
+        app->unk_BAF8 = app->pointer.pressed ? PAD_BUTTON_X : 0;
+        app->unk_BB10 = 0;
+        return;
+    }
+    StylusTouch previous = ScreenPointer_BeginTouch(&app->pointer);
+    ov92_021D1700(app);
+    ScreenPointer_EndTouch(previous);
 }
 
 int ov92_021D0EB8(ApplicationManager *appMan, int *param1)
@@ -575,6 +631,9 @@ int ov92_021D0EB8(ApplicationManager *appMan, int *param1)
             v0->unk_BAF4 = TRUE;
         }
 
+        if (v0->singleScreen) {
+            Geonet_ShowGlobe(v0);
+        }
         ov92_021D2254(v0);
         ov92_021D16A8(v0);
         ov92_021D22B0(v0);
@@ -583,21 +642,31 @@ int ov92_021D0EB8(ApplicationManager *appMan, int *param1)
         Window_FillRectWithColor(&v0->unk_B814, 15, 0, 0, 27 * 8, 4 * 8);
         Window_DrawStandardFrame(&v0->unk_B834, 0, (512 - (18 + 12)) - 9, 7);
 
-        if (v0->country1 != Country_Text_None) {
+        if (!v0->singleScreen && v0->country1 != Country_Text_None) {
             ov92_021D1DEC(v0);
         }
 
+        v0->unk_BB28 = 0;
         ov92_021D1F90(v0);
 
-        v0->unk_BB28 = 0;
         v0->unk_BAE8 = 1;
         *param1 = 15;
         break;
     case 15: {
         u16 v10 = v0->unk_BAD8;
-        ov92_021D1700(v0);
+        Geonet_ReadInput(v0);
+        u32 pressed = gSystem.pressedKeys | (v0->singleScreen ? v0->unk_BAF8 : 0);
+        AutoplayTest_UI("geonet", v0->unk_BB28, v0->unk_BAD8, v0->unk_BAB4.y);
 
         if ((gSystem.pressedKeys & PAD_BUTTON_B) || (v0->unk_BAF8 & PAD_BUTTON_B)) {
+            if (v0->singleScreen && v0->country1 == Country_Text_None) {
+                Window_ClearAndCopyToVRAM(&v0->controls);
+                Window_ClearAndCopyToVRAM(&v0->location);
+                Window_Remove(&v0->controls);
+                Window_Remove(&v0->location);
+                GX_SetDispSelect(GX_DISP_SELECT_SUB_MAIN);
+                ScreenPointer_Hide();
+            }
             Window_EraseStandardFrame(&v0->unk_B834, 0);
             Sound_PlayEffect(SEQ_SE_DP_DECIDE_sseq);
             Window_FillRectWithColor(&v0->unk_B814, 15, 0, 0, 27 * 8, 4 * 8);
@@ -606,11 +675,13 @@ int ov92_021D0EB8(ApplicationManager *appMan, int *param1)
                 v0->unk_BAE8 = 2;
                 *param1 = 3;
             } else {
-                ov92_021D1F74(v0);
+                if (!v0->singleScreen) {
+                    ov92_021D1F74(v0);
+                }
                 *param1 = 17;
             }
         } else {
-            if ((gSystem.pressedKeys & PAD_BUTTON_X) && (v0->unk_BB28 == 0)) {
+            if ((pressed & PAD_BUTTON_X) && (v0->unk_BB28 == 0)) {
                 v0->unk_BB28 = 1;
                 ov92_021D1F90(v0);
 
@@ -620,7 +691,7 @@ int ov92_021D0EB8(ApplicationManager *appMan, int *param1)
                 break;
             }
 
-            if ((gSystem.pressedKeys & (PAD_BUTTON_X | PAD_BUTTON_A | PAD_BUTTON_B)) && (v0->unk_BB28 == 1)) {
+            if ((pressed & (PAD_BUTTON_X | PAD_BUTTON_A | PAD_BUTTON_B)) && (v0->unk_BB28 == 1)) {
                 v0->unk_BB28 = 0;
                 ov92_021D1F90(v0);
                 break;
@@ -664,6 +735,14 @@ int ov92_021D0EB8(ApplicationManager *appMan, int *param1)
         if (IsScreenFadeDone() == TRUE) {
             v0->unk_BAE8 = 1;
 
+            if (v0->singleScreen) {
+                if (v0->location.pixels) {
+                    Window_Remove(&v0->controls);
+                    Window_Remove(&v0->location);
+                }
+                GX_SetDispSelect(GX_DISP_SELECT_MAIN_SUB);
+                ScreenPointer_Hide();
+            }
             ov92_021D1B24(v0);
             ov92_021D2210(v0);
             MessageLoader_Free(v0->unk_B860);
@@ -1139,6 +1218,10 @@ static void ov92_021D1F74(UnkStruct_ov92_021D1B24 *param0)
 static void ov92_021D1F90(UnkStruct_ov92_021D1B24 *param0)
 {
     if (param0->unk_BB28 == 0) {
+        if (param0->singleScreen) {
+            Geonet_ShowLocation(param0, param0->country1, param0->region1);
+            return;
+        }
         {
             String *v0 = String_Init(0x400, param0->heapID);
 
@@ -1182,19 +1265,23 @@ static void ov92_021D1F90(UnkStruct_ov92_021D1B24 *param0)
             }
 
             if (v8 != param0->unk_0C.unk_00) {
-                String *v12 = String_Init(64, param0->heapID);
-                String *v13 = String_Init(64, param0->heapID);
+                if (param0->singleScreen) {
+                    Geonet_ShowLocation(param0, param0->unk_0C.unk_04[v8].unk_2A, param0->unk_0C.unk_04[v8].unk_2C);
+                } else {
+                    String *v12 = String_Init(64, param0->heapID);
+                    String *v13 = String_Init(64, param0->heapID);
 
-                Window_FillRectWithColor(&param0->unk_B814, 15, 0, 0, 27 * 8, 6 * 8);
-                ov92_021D27E8(param0->unk_0C.unk_04[v8].unk_2A, param0->unk_0C.unk_04[v8].unk_2C, v12, v13, param0->heapID);
+                    Window_FillRectWithColor(&param0->unk_B814, 15, 0, 0, 27 * 8, 6 * 8);
+                    ov92_021D27E8(param0->unk_0C.unk_04[v8].unk_2A, param0->unk_0C.unk_04[v8].unk_2C, v12, v13, param0->heapID);
 
-                if (param0->unk_0C.unk_04[v8].unk_2C != 0) {
-                    Text_AddPrinterWithParams(&param0->unk_B814, FONT_MESSAGE, v13, 0, 16, TEXT_SPEED_NO_TRANSFER, NULL);
+                    if (param0->unk_0C.unk_04[v8].unk_2C != 0) {
+                        Text_AddPrinterWithParams(&param0->unk_B814, FONT_MESSAGE, v13, 0, 16, TEXT_SPEED_NO_TRANSFER, NULL);
+                    }
+
+                    Text_AddPrinterWithParams(&param0->unk_B814, FONT_MESSAGE, v12, 0, 0, TEXT_SPEED_INSTANT, NULL);
+                    String_Free(v13);
+                    String_Free(v12);
                 }
-
-                Text_AddPrinterWithParams(&param0->unk_B814, FONT_MESSAGE, v12, 0, 0, TEXT_SPEED_INSTANT, NULL);
-                String_Free(v13);
-                String_Free(v12);
 
                 param0->unk_BAB4.x = param0->unk_0C.unk_04[v8].unk_00;
                 param0->unk_BAB4.y = param0->unk_0C.unk_04[v8].unk_02;

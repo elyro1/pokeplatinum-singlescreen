@@ -5,6 +5,7 @@
 
 #include "enums.h"
 
+int GameCorner_GetPointedReel(const UnkStruct_ov101_021D13C8 *slots);
 void ov101_021D1A28(UnkStruct_ov101_021D13C8 *param0);
 void ov101_021D1A4C(UnkStruct_ov101_021D13C8 *param0);
 int ov101_021D1AAC(UnkStruct_ov101_021D13C8 *param0);

@@ -1670,10 +1670,25 @@ static const OverworldAnimManagerFuncs Unk_ov101_021D9178 = {
 
 static const OverworldAnimManagerFuncs Unk_ov101_021D918C;
 
+// Keep each label and its digits together in the visible strip beneath the moon.
+static VecFx32 GameCorner_CounterPosition(const UnkStruct_ov101_021D13C8 *slots, int x, int y)
+{
+    if (slots->singleScreenTask) {
+        if (y == 8) {
+            x += 96;
+            y = 76;
+        } else {
+            x -= 92;
+        }
+    }
+
+    return (VecFx32){ FX32_ONE * x, FX32_ONE * (192 + y), 0 };
+}
+
 OverworldAnimManager *ov101_021D7228(UnkStruct_ov101_021D13C8 *param0)
 {
     OverworldAnimManager *v0;
-    VecFx32 v1 = { (FX32_ONE * 24), ((FX32_ONE * 192) + (FX32_ONE * 8)), 0 };
+    VecFx32 v1 = GameCorner_CounterPosition(param0, 24, 8);
 
     v0 = OverworldAnimManagerList_InitManager(param0->unk_44C, &Unk_ov101_021D918C, &v1, 0, param0, 142);
     return v0;
@@ -1744,6 +1759,10 @@ static int ov101_021D7304(OverworldAnimManager *param0, void *param1)
     v3->unk_04 = (UnkStruct_ov101_021D13C8 *)OverworldAnimManager_GetUserData(param0);
 
     OverworldAnimManager_GetPosition(param0, &v0);
+    if (v3->unk_04->singleScreenTask) {
+        v0.x = FX32_ONE * 116;
+        v2.x = v2.y = FX32_ONE;
+    }
     ov101_021D84A4(v3->unk_04->unk_450, &v3->unk_08, &v0, (NNS_G2D_VRAM_TYPE_2DSUB), 0, 6, 6, 6, 6, 2, 3);
 
     Sprite_SetAffineOverwriteMode(v3->unk_08.unk_04, 2);
@@ -1786,7 +1805,7 @@ static const OverworldAnimManagerFuncs Unk_ov101_021D922C;
 OverworldAnimManager *ov101_021D73B4(UnkStruct_ov101_021D13C8 *param0)
 {
     OverworldAnimManager *v0;
-    VecFx32 v1 = { (FX32_ONE * 200), ((FX32_ONE * 192) + (FX32_ONE * 184)), 0 };
+    VecFx32 v1 = GameCorner_CounterPosition(param0, 200, 184);
 
     v0 = OverworldAnimManagerList_InitManager(param0->unk_44C, &Unk_ov101_021D922C, &v1, 0, param0, 142);
     return v0;
@@ -1857,6 +1876,10 @@ static int ov101_021D74A0(OverworldAnimManager *param0, void *param1)
     v3->unk_04 = (UnkStruct_ov101_021D13C8 *)OverworldAnimManager_GetUserData(param0);
 
     OverworldAnimManager_GetPosition(param0, &v0);
+    if (v3->unk_04->singleScreenTask) {
+        v0.x = FX32_ONE * 108;
+        v2.x = v2.y = FX32_ONE;
+    }
     ov101_021D84A4(v3->unk_04->unk_450, &v3->unk_08, &v0, (NNS_G2D_VRAM_TYPE_2DSUB), 0, 7, 6, 7, 7, 2, 3);
 
     Sprite_SetAffineOverwriteMode(v3->unk_08.unk_04, 2);
@@ -1944,7 +1967,7 @@ static void ov101_021D7604(OverworldAnimManager *param0, void *param1)
     }
 
     {
-        VecFx32 v2 = { (FX32_ONE * 52), ((FX32_ONE * 192) + (FX32_ONE * 8)), 0 };
+        VecFx32 v2 = GameCorner_CounterPosition(v0->unk_00, 52, 8);
         u32 v3 = 0, v4, v5;
 
         v5 = v0->unk_00->unk_10;
@@ -1995,11 +2018,11 @@ OverworldAnimManager *ov101_021D76B4(UnkStruct_ov101_021D13C8 *param0)
 static int ov101_021D76EC(OverworldAnimManager *param0, void *param1)
 {
     int v0;
-    VecFx32 v1 = { (FX32_ONE * 220), ((FX32_ONE * 192) + (FX32_ONE * 184)), 0 };
     UnkStruct_ov101_021D7754 *v2 = param1;
 
     v2->unk_00 = (UnkStruct_ov101_021D13C8 *)OverworldAnimManager_GetUserData(param0);
 
+    VecFx32 v1 = GameCorner_CounterPosition(v2->unk_00, 220, 184);
     for (v0 = 0; v0 < 5; v0++, v1.x += (FX32_ONE * 8)) {
         ov101_021D84A4(v2->unk_00->unk_450, &v2->unk_04[v0], &v1, (NNS_G2D_VRAM_TYPE_2DSUB), 0, 8, 6, 8, 8, 2, 3);
     }
@@ -2130,7 +2153,13 @@ static int ov101_021D7810(OverworldAnimManager *param0, void *param1)
         v3.y = ((FX32_ONE * 192) + (FX32_ONE * (96 - 16)));
     }
 
-    for (v0 = 0, v1 = 1; v0 < v6->unk_08; v0++, v1 *= 10, v3.x -= (FX32_ONE * 16)) {
+    // Use the same native size as the counters for both rows of the final tally.
+    if (v7->singleScreenTask) {
+        v3.x = FX32_ONE * 160;
+        v5.x = v5.y = FX32_ONE;
+    }
+
+    for (v0 = 0, v1 = 1; v0 < v6->unk_08; v0++, v1 *= 10, v3.x -= 8 * v5.x) {
         ov101_021D84A4(v6->unk_14->unk_450, &v6->unk_18[v0], &v3, (NNS_G2D_VRAM_TYPE_2DSUB), 0, 8, 6, 8, 8, 2, 3);
 
         Sprite_SetAffineOverwriteMode(v6->unk_18[v0].unk_04, 2);

@@ -1061,6 +1061,8 @@ port_c += files(
     'port/visuals/contest_stage.c',
     'port/visuals/contest_ui.c',
     'port/visuals/screen_pointer.cpp',
+    'port/visuals/screen_controls.cpp',
+    'port/visuals/game_corner.cpp',
     'port/visuals/screen_ui.c',
     'port/visuals/stylus.c',
     'port/visuals/evolution_wide.c',

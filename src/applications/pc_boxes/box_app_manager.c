@@ -45,6 +45,7 @@
 #include "pc_boxes.h"
 #include "port/debug/autoplay_test.h"
 #include "port/gameplay/nuzlocke.h"
+#include "port/visuals/widescreen.h"
 #include "pokemon.h"
 #include "ribbon_save_data.h"
 #include "save_player.h"
@@ -220,6 +221,94 @@ static void BoxApp_ToggleCursorFastMode(BoxApplication *boxApp);
 static u32 BoxApp_GetPreviewedMonValue(BoxApplication *boxApp, enum PokemonDataParam value, void *dest);
 static u32 BoxApp_GetPreviewedOrSelectedMonValue(BoxApplication *boxApp, enum PokemonDataParam value, void *dest);
 
+static void BoxAppMan_DrawControls(SysTask *task, void *data)
+{
+    BoxApplicationManager *manager = data;
+    const BoxApplication *app = &manager->boxApp;
+    if (!manager->controls.visible || manager->boxApplicationAction != NULL) {
+        return;
+    }
+    if (BoxApp_GetBoxMode(app) == PC_MODE_COMPARE) {
+        // The two native 9x2 name windows are consecutive on sub BG0.
+        const u8 *tiles = Bg_GetCharPtr(BG_LAYER_SUB_0);
+        ScreenControls_DrawCompare(&app->compareModeHelper, manager->panelOpen, BoxApp_IsMonUnderCursor(app), tiles + TILE_SIZE_4BPP);
+    } else {
+        ScreenControls_DrawFilter(&manager->controls, manager->panelOpen, BoxApp_GetMonSpriteTransparencyMask(app));
+    }
+}
+
+static BOOL BoxAppMan_HandlePanel(BoxApplicationManager *manager)
+{
+    ScreenControls *controls = &manager->controls;
+    ScreenPointer *pointer = &controls->pointer;
+    BoxApplication *app = &manager->boxApp;
+    BOOL compare = BoxApp_GetBoxMode(app) == PC_MODE_COMPARE;
+    ScreenPointer_Read(pointer);
+
+    if (!manager->panelOpen) {
+        BOOL clicked = compare ? pointer->x >= 213 && pointer->y >= 6 && pointer->y < 22
+                               : pointer->x < 39 && pointer->y >= 23 && pointer->y < 39;
+        if (!JOY_NEW(PAD_BUTTON_X) && !(clicked && pointer->pressed)) {
+            return FALSE;
+        }
+        if (manager->cursorLocationHandlerState || !BoxGraphics_CheckAllTasksDone(manager->unk_114)) {
+            return FALSE;
+        }
+        manager->panelOpen = TRUE;
+        if (compare) {
+            GX_SetDispSelect(GX_DISP_SELECT_SUB_MAIN);
+        }
+        Sound_PlayEffect(SEQ_SE_DP_BUTTON9_sseq);
+        return TRUE;
+    }
+
+    BOOL ready = BoxGraphics_CheckAllTasksDone(manager->unk_114);
+    if (compare) {
+        AutoplayTest_UI("compare", ready ? (int)BoxApp_GetCompareMode(app) : -1, BoxApp_GetCompareMonSlot(app), BoxApp_IsMonUnderCursor(app));
+    } else {
+        AutoplayTest_UI("markings", ready ? 0 : -1, controls->selection, BoxApp_GetMonSpriteTransparencyMask(app));
+    }
+    BOOL close = pointer->pressed && (compare ? pointer->y >= 164 && pointer->x >= 192 : pointer->y >= 32);
+    if (JOY_NEW(PAD_BUTTON_B | PAD_BUTTON_X) || close) {
+        manager->panelOpen = FALSE;
+        if (compare) {
+            GX_SetDispSelect(GX_DISP_SELECT_MAIN_SUB);
+        }
+        Sound_PlayEffect(SEQ_SE_DP_DECIDE_sseq);
+        return TRUE;
+    }
+
+    if (!ready) {
+        return TRUE;
+    }
+    if (compare) {
+        int delta = !!JOY_NEW(PAD_BUTTON_R) - !!JOY_NEW(PAD_BUTTON_L);
+        if (pointer->pressed && pointer->y >= 164) {
+            delta = pointer->x < 64 ? -1 : pointer->x >= 128;
+        }
+        if (delta) {
+            app->compareModeHelper.compareMode = (BoxApp_GetCompareMode(app) + NUM_COMPARE_MODES + delta) % NUM_COMPARE_MODES;
+            Sound_PlayEffect(SEQ_SE_DP_DECIDE_sseq);
+            BoxGraphics_TaskHandler(manager->unk_114, FUNC_ov19_021D7424);
+        }
+    } else {
+        int delta = !!JOY_NEW(PAD_KEY_RIGHT) - !!JOY_NEW(PAD_KEY_LEFT);
+        if (delta) {
+            controls->selection = (controls->selection + PC_MARKINGS_BUTTON_TYPES + delta) % PC_MARKINGS_BUTTON_TYPES;
+            Sound_PlayEffect(SE_CONFIRM_sseq_3);
+        }
+        if (pointer->pressed) {
+            controls->selection = pointer->x / 32;
+        }
+        if (JOY_NEW(PAD_BUTTON_A) || pointer->pressed) {
+            BoxApp_SetMonSpriteTransparencyMask(app, controls->selection);
+            BoxGraphics_TaskHandler(manager->unk_114, FUNC_BoxGraphics_SetMonMarkingsTransparency);
+            Sound_PlayEffect(SEQ_SE_DP_DECIDE_sseq);
+        }
+    }
+    return TRUE;
+}
+
 BOOL BoxAppMan_Init(ApplicationManager *appMan, int *state)
 {
     BoxApplicationManager *boxAppMan;
@@ -231,6 +320,11 @@ BOOL BoxAppMan_Init(ApplicationManager *appMan, int *state)
 
     if (boxAppMan != NULL) {
         BoxAppMan_Load(boxAppMan, ApplicationManager_Args(appMan));
+        boxAppMan->controls = (ScreenControls){ 0 };
+        boxAppMan->panelOpen = FALSE;
+        if (Widescreen_IsSingleScreen() && BoxApp_GetBoxMode(&boxAppMan->boxApp) != PC_MODE_MOVE_ITEMS) {
+            boxAppMan->controls.task = SysTask_ExecuteOnVBlank(BoxAppMan_DrawControls, boxAppMan, 0);
+        }
         BoxGraphics_Load(&boxAppMan->unk_114, &boxAppMan->boxApp, boxAppMan);
 
         boxAppMan->cursorLocationHandlerState = 0;
@@ -253,6 +347,13 @@ BOOL BoxAppMan_Main(ApplicationManager *appMan, int *state)
         boxAppMan->boxApplicationAction(boxAppMan, &boxAppMan->boxApplicationActionState);
         return FALSE;
     } else if (boxAppMan->cursorLocationInputHandler != NULL) {
+        if (boxAppMan->controls.task) {
+            boxAppMan->controls.visible = TRUE;
+            if (BoxAppMan_HandlePanel(boxAppMan)) {
+                return FALSE;
+            }
+        }
+
         if (JOY_NEW(PAD_BUTTON_Y)) {
             if (BoxGraphics_CheckAllTasksDone(boxAppMan->unk_114) == TRUE) {
                 BoxApp_ToggleCursorFastMode(&boxAppMan->boxApp);
@@ -278,6 +379,11 @@ BOOL BoxAppMan_Exit(ApplicationManager *appMan, int *state)
         ChatotCry_ResetStatus(chatotCry);
     }
 
+    if (boxAppMan->controls.task) {
+        SysTask_Done(boxAppMan->controls.task);
+        ScreenPointer_Hide();
+        GX_SetDispSelect(GX_DISP_SELECT_MAIN_SUB);
+    }
     BoxGraphics_Free(boxAppMan->unk_114);
     BoxAppMan_Free(boxAppMan);
 

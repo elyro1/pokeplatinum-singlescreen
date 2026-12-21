@@ -3464,6 +3464,22 @@ static int (*const Unk_ov101_021D86A0[])(UnkStruct_ov101_021D4764 *) = {
     ov101_021D48A8,
 };
 
+int GameCorner_GetPointedReel(const UnkStruct_ov101_021D13C8 *slots)
+{
+    // Use the step already displayed by the pointing animation.
+    const UnkStruct_ov101_021D4764 *animation = &slots->unk_13C;
+    if (slots->unk_00 != 48 || animation->unk_00 != 6 || animation->unk_04 == 0) {
+        return -1;
+    }
+    const UnkStruct_ov101_021D87A8 *order = &Unk_ov101_021D87A8[slots->unk_34];
+    if ((u32)animation->unk_14 >= NELEMS(order->unk_00)) {
+        return -1;
+    }
+
+    u32 button = order->unk_00[animation->unk_14];
+    return button == PAD_BUTTON_Y ? 0 : button == PAD_BUTTON_B ? 1 : 2;
+}
+
 static int ov101_021D4A8C(UnkStruct_ov101_021D4764 *param0)
 {
     const UnkStruct_ov101_021D87A8 *v0 = &Unk_ov101_021D87A8[param0->unk_20->unk_34];

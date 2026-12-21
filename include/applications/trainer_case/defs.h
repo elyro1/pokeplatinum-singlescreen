@@ -5,6 +5,7 @@
 
 #include "badges.h"
 #include "bg_window.h"
+#include "port/visuals/screen_controls.h"
 #include "sound.h"
 #include "sprite.h"
 #include "sprite_resource.h"
@@ -109,6 +110,8 @@ typedef struct TrainerCaseApp {
     u8 badgeCaseButtonAnimIndex;
     u8 badgeCaseButtonState;
     u8 timer;
+    ScreenControls controls;
+    int strokeFrame;
 } TrainerCaseApp;
 
 #endif // POKEPLATINUM_APPLICATIONS_TRAINER_CASE_DEFS_H
