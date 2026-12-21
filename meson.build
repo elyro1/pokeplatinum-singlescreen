@@ -297,8 +297,14 @@ ws2_32_lib = meson.get_compiler('c').find_library('ws2_32')
 
 ws2_32_dep = declare_dependency(dependencies: [ws2_32_lib])
 
+app_icon = import('windows').compile_resources('res/pc_port/icon/platinum.rc',
+    include_directories: include_directories('res/pc_port/icon'),
+    depend_files: files('res/pc_port/icon/platinum.ico'),
+)
+
 main = executable('main',
     sources: [
+        app_icon,
         pokeplatinum_c,
         c_consts_generators,
         naix_headers,

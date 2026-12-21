@@ -1071,6 +1071,7 @@ port_c += files(
     'port/debug/crash_context.c',
     'port/debug/debug_field.c',
     'port/gui/sim_gui_prj.cpp',
+    'port/gui/sim_icon.cpp',
     'port/gui/gui_cheats.cpp',
     'port/gui/gui_configPrj.cpp',
     'port/gui/gui_gameplay.cpp',
@@ -1084,12 +1085,6 @@ port_c += files(
     'port/gui/gui_progression_utils.c',
     'port/gui/charcode_convert.c'
 )
-
-if(build_target == 'linux')
-port_c += files(
-    'port/gui/sim_icon.cpp'
-)
-endif
 
 # The field light table, built in as the fallback for field_lights.txt.
 field_lights_header = custom_target('field_lights.inc',

@@ -49,9 +49,7 @@
 #include "port/assets/map_patches.h"
 #include "port/assets/rom_setup.h"
 #endif
-#ifdef SDK_BUILD_LINUX
 #include "port/gui/sim_icon.h"
-#endif
 #endif
 
 #define RESET_COMBO (PAD_BUTTON_START | PAD_BUTTON_SELECT | PAD_BUTTON_L | PAD_BUTTON_R)
@@ -107,9 +105,8 @@ void NitroMain(void)
         exit(0);
     }
     CrashContext_Init();
-    #ifdef SDK_BUILD_LINUX
+    SDL_SetWindowTitle(SIM_GetSDLWindow(), "Pokemon Platinum");
     SetPokeplatinumAppIcon();
-    #endif
 #endif
     InitSystem();
 #if defined(SDK_BUILD_LINUX) || defined(SDK_BUILD_WIN64)

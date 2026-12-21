@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     viewBox="0 0 256 256" width="512" height="512" role="img" aria-labelledby="title">
+  <title id="title">Platinum</title>
+  <defs>
+    <linearGradient id="platinum" x2="0.8" y2="1">
+      <stop stop-color="#fff"/>
+      <stop offset=".52" stop-color="#ccd5e5"/>
+      <stop offset="1" stop-color="#8896b1"/>
+    </linearGradient>
+    <linearGradient id="steel" x2=".8" y2="1">
+      <stop stop-color="#f8fcff"/>
+      <stop offset=".32" stop-color="#96a1ba"/>
+      <stop offset=".52" stop-color="#fff"/>
+      <stop offset=".8" stop-color="#a8b4cb"/>
+      <stop offset="1" stop-color="#f4faff"/>
+    </linearGradient>
+    <linearGradient id="graphite" x2="0" y2="1">
+      <stop stop-color="#393e53"/>
+      <stop offset="1" stop-color="#11121e"/>
+    </linearGradient>
+    <linearGradient id="gold" x2=".7" y2="1">
+      <stop stop-color="#ffce27"/>
+      <stop offset=".65" stop-color="#c78004"/>
+      <stop offset="1" stop-color="#ffcd27"/>
+    </linearGradient>
+    <clipPath id="shell">
+      <circle cx="128" cy="128" r="118"/>
+    </clipPath>
+    <g id="crest">
+      <path d="M13 140H35L53 165 95 187 116 242 80 207 37 187Z"
+            stroke="#090914" stroke-width="5" stroke-linejoin="round" fill="url(#gold)"/>
+      <path d="M13 140H35L53 165 95 187 116 242 88 193 39 180Z" fill="#ffdc40"/>
+      <path d="M13 140H35L39 180Z" fill="#e89c05"/>
+      <path d="M39 180L53 165 76 190Z" fill="#fff9bc"/>
+      <path d="M88 193L95 187 116 242Z" fill="#ffef82"/>
+    </g>
+  </defs>
+
+  <circle cx="128" cy="128" r="125" fill="#090914"/>
+  <g clip-path="url(#shell)">
+    <!-- The facets meet at the pole and along the equator. -->
+    <path d="M0 0H256V105H0Z" fill="url(#platinum)"/>
+    <path d="M0 0H256V68L218 45 128 10 38 45 0 68Z" fill="#f3f8ff"/>
+    <path d="M128 10L45 42 92 44Z" fill="#b5c0d5"/>
+    <path d="M128 10L92 44 106 88 128 87Z" fill="white"/>
+    <path d="M128 10L163 44 148 88 128 87Z" fill="#e7edfa"/>
+    <path d="M128 10L211 42 163 44Z" fill="#a2aec6"/>
+    <path d="M45 42L92 44 61 80 36 105H9Z" fill="#fff"/>
+    <path d="M9 105L45 42 57 53 37 87Z" fill="#a1aec4"/>
+    <path d="M45 42L92 44 57 53Z" fill="#dbe4f3"/>
+    <path d="M36 105L61 80 84 105Z" fill="#b3bfd4"/>
+    <path d="M163 44L211 42 247 105 196 80Z" fill="#c6d0e3"/>
+    <path d="M163 44L199 53 219 88 196 80Z" fill="#fff"/>
+    <path d="M199 53L211 42 247 105 219 88Z" fill="#8794ad"/>
+    <path d="M167 105L196 80 219 88 228 105Z" fill="#a4b0c6"/>
+    <path d="M219 88L247 105H228Z" fill="#edf6ff"/>
+    <path d="M0 113H256V135H0Z" fill="#1e2030"/>
+    <path d="M0 113H35L47 135H0ZM256 113H221L209 135H256Z" fill="#111320"/>
+    <path d="M0 112H256V117H0Z" fill="url(#steel)" opacity=".55"/>
+
+    <path d="M0 142H256V256H0Z" fill="url(#graphite)"/>
+    <path d="M0 142H75L49 163 66 232 0 205ZM256 142H181L207 163 190 232 256 205Z" fill="#464b61"/>
+    <path d="M50 142H75L49 163ZM206 142H181L207 163Z" fill="#5a6179"/>
+    <path d="M70 142L128 230 186 142Z" fill="#191b2a"/>
+    <path d="M96 142H160L128 230Z" fill="#363b50"/>
+    <path d="M128 183L143 191 128 230Z" fill="#484c61"/>
+    <path d="M37 187L66 232 24 211ZM219 187L190 232 232 211Z" fill="#2c3044"/>
+    <use xlink:href="#crest"/>
+    <use xlink:href="#crest" transform="translate(256 0) scale(-1 1)"/>
+  </g>
+
+  <!-- Bezel -->
+  <circle cx="128" cy="124" r="57" fill="#090914"/>
+  <circle cx="128" cy="124" r="50" fill="url(#steel)"/>
+  <path d="M128 74V93L107 105 91 90A50 50 0 0 1 128 74ZM166 92L149 106 142 96 155 82A50 50 0 0 1 166 92Z" fill="white"/>
+  <path d="M78 124H178M128 155V174" stroke="#f8fbff" stroke-width="4"/>
+  <circle cx="128" cy="124" r="40" fill="url(#platinum)"/>
+  <circle cx="128" cy="124" r="35" fill="#100e1a"/>
+
+  <!-- Ruby -->
+  <path d="M128 89L163 124 128 159 93 124Z" fill="#fc122e"/>
+  <path d="M128 89L163 124 136 114 128 124Z" fill="#b8001d"/>
+  <path d="M128 89L128 124 119 114 93 124Z" fill="#ff4559"/>
+  <path d="M128 124H163L128 159Z" fill="#940017"/>
+  <path d="M128 159L93 124H128L119 135Z" fill="#b10019"/>
+  <path d="M128 159L136 135 163 124Z" fill="#e00023"/>
+  <path d="M103 120L127 95 119 114Z" fill="white"/>
+</svg>
