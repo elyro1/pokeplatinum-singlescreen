@@ -3,8 +3,6 @@
 #include <simulator/sim.h>
 #include <stdio.h>
 
-#include "constants/charcode.h"
-
 #include "overlay022/ov22_022578F4.h"
 #include "overlay022/ov22_02257F50.h"
 #include "overlay022/ov22_022588F0.h"
@@ -19,64 +17,7 @@
 #include "message.h"
 #include "string_gf.h"
 #include "system.h"
-#include "text.h"
 #include "touch_screen.h"
-
-void ContestUI_LoadPalette(PaletteData *palette)
-{
-    static const u16 colors[16] = {
-        0, GX_RGB(31, 31, 31), GX_RGB(4, 3, 8), GX_RGB(9, 6, 14), GX_RGB(31, 26, 12), GX_RGB(30, 8, 14), GX_RGB(16, 13, 23), GX_RGB(13, 8, 20), GX_RGB(31, 14, 17), GX_RGB(14, 26, 31), GX_RGB(31, 17, 26), GX_RGB(13, 29, 19), GX_RGB(31, 27, 10), GX_RGB(23, 21, 26), GX_RGB(7, 5, 11), GX_RGB(31, 29, 22)
-    };
-    if (palette) {
-        PaletteData_LoadBuffer(palette, colors, PLTTBUF_MAIN_BG, PLTT_DEST(15), sizeof(colors));
-    } else {
-        GX_LoadBGPltt(colors, 15 * PALETTE_SIZE_BYTES, sizeof(colors));
-    }
-}
-
-void ContestUI_Print(Window *window, const String *text, int x, int y, int width, int color)
-{
-    int size = Font_CalcStringWidth(FONT_SYSTEM, text, 0);
-    int font = FONT_SYSTEM;
-    if (size > width) {
-        font = FONT_SUBSCREEN;
-        size = Font_CalcStringWidth(font, text, 0);
-    }
-    Text_AddPrinterWithParamsAndColor(window, font, text, x + SDL_max(0, (width - size) / 2), y, TEXT_SPEED_NO_TRANSFER, TEXT_COLOR(color, 2, 0), NULL);
-}
-
-void ContestUI_Label(Window *window, const char *text, int x, int y, int width, int color)
-{
-    String *str = String_Init(40, HEAP_ID_APPLICATION);
-    for (; *text; text++) {
-        char c = *text;
-        if (c >= 'A' && c <= 'Z') {
-            String_AppendChar(str, CHAR_A + c - 'A');
-        } else if (c >= 'a' && c <= 'z') {
-            String_AppendChar(str, CHAR_a + c - 'a');
-        } else if (c >= '0' && c <= '9') {
-            String_AppendChar(str, CHAR_0 + c - '0');
-        } else if (c == '/') {
-            String_AppendChar(str, CHAR_SLASH);
-        } else if (c == ':') {
-            String_AppendChar(str, CHAR_COLON);
-        } else if (c == '?') {
-            String_AppendChar(str, CHAR_QUESTION);
-        } else if (c == '-') {
-            String_AppendChar(str, CHAR_MINUS);
-        } else {
-            String_AppendChar(str, CHAR_SPACE);
-        }
-    }
-    ContestUI_Print(window, str, x, y, width, color);
-    String_Free(str);
-}
-
-void ContestUI_Button(Window *window, int x, int y, int width, int height, BOOL selected)
-{
-    Window_FillRectWithColor(window, selected ? 4 : 6, x + 1, y + 1, width - 2, height - 2);
-    Window_FillRectWithColor(window, selected ? 7 : 3, x + 3, y + 3, width - 6, height - 6);
-}
 
 enum {
     CURSOR_TILE = 960,
@@ -90,17 +31,17 @@ void ContestDress_ShowControls(ContestDressUI *ui, BgConfig *bg)
     static const char *const actions[] = { "Pick / Place", "Cancel/Remove", "Backdrops", "Worn items", "Pages", "Finish" };
 
     Font_InitManager(FONT_SUBSCREEN, HEAP_ID_14);
-    ContestUI_LoadPalette(NULL);
+    ScreenUI_LoadPalette(NULL);
     Window_Add(bg, &ui->hud, BG_LAYER_MAIN_3, 2, 4, 28, 9, 15, 512);
     Window_FillTilemap(&ui->hud, 3);
     Window_FillRectWithColor(&ui->hud, 7, 0, 0, 224, 18);
-    ContestUI_Label(&ui->hud, "Drag with the mouse or use the D-pad", 0, 1, 224, 1);
+    ScreenUI_Label(&ui->hud, "Drag with the mouse or use the D-pad", 0, 1, 224, 1);
     for (int i = 0; i < NELEMS(keys); i++) {
         int x = (i % 2) * 102;
         int keyWidth = i == 1 ? 20 : 32;
         int y = 19 + (i / 2) * 17;
-        ContestUI_Label(&ui->hud, keys[i], x, y, keyWidth, 4);
-        ContestUI_Label(&ui->hud, actions[i], x + keyWidth, y, (i % 2 ? 122 : 102) - keyWidth, 1);
+        ScreenUI_Label(&ui->hud, keys[i], x, y, keyWidth, 4);
+        ScreenUI_Label(&ui->hud, actions[i], x + keyWidth, y, (i % 2 ? 122 : 102) - keyWidth, 1);
     }
     Window_CopyToVRAM(&ui->hud);
 }
@@ -114,14 +55,20 @@ void ContestDress_Init(ContestDressUI *ui, BgConfig *bg, int theme)
     CharTransfer_ReserveVramRange(CURSOR_TILE * 32, sizeof(tiles), NNS_G2D_VRAM_TYPE_2DMAIN);
     GX_LoadOBJ(tiles, CURSOR_TILE * 32, sizeof(tiles));
     GX_LoadOBJPltt(colors, CURSOR_PALETTE * PALETTE_SIZE_BYTES, sizeof(colors));
-    MessageLoader *loader = MessageLoader_Init(MSG_LOADER_LOAD_ON_DEMAND, NARC_INDEX_MSGDATA__PL_MSG, TEXT_BANK_UNK_0385, HEAP_ID_13);
-    ui->theme = MessageLoader_GetNewString(loader, 7 + theme);
-    MessageLoader_Free(loader);
-    Window_Remove(&ui->hud);
+    if (theme < 0) {
+        // The gallery has no contest theme or timed introduction.
+        Font_InitManager(FONT_SUBSCREEN, HEAP_ID_14);
+    } else {
+        MessageLoader *loader = MessageLoader_Init(MSG_LOADER_LOAD_ON_DEMAND, NARC_INDEX_MSGDATA__PL_MSG, TEXT_BANK_UNK_0385, HEAP_ID_13);
+        ui->theme = MessageLoader_GetNewString(loader, 7 + theme);
+        MessageLoader_Free(loader);
+        Window_Remove(&ui->hud);
+    }
     Window_Add(bg, &ui->counter, BG_LAYER_MAIN_1, 0, 22, 12, 2, 15, 424);
     Window_Add(bg, &ui->hud, BG_LAYER_MAIN_1, 0, 0, 32, 2, 15, 448);
-    ContestUI_LoadPalette(NULL);
-    ui->lastCount = ui->lastSeconds = -1;
+    ScreenUI_LoadPalette(NULL);
+    ui->lastCount = -1;
+    ui->lastSeconds = 0;
 }
 
 void ContestDress_VBlank(const ContestDressUI *ui)
@@ -133,12 +80,14 @@ void ContestDress_VBlank(const ContestDressUI *ui)
 
 void ContestDress_Free(ContestDressUI *ui)
 {
-    ContestUI_HidePointer();
+    ScreenPointer_Hide();
     ui->showCursor = FALSE;
     ContestDress_VBlank(ui);
     if (ui->theme) {
-        Font_Free(FONT_SUBSCREEN);
         String_Free(ui->theme);
+    }
+    if (ui->counter.pixels) {
+        Font_Free(FONT_SUBSCREEN);
         Window_Remove(&ui->counter);
         Window_Remove(&ui->hud);
     }
@@ -189,7 +138,7 @@ static void DrawHud(ContestDressUI *ui, DressItem *item, BOOL backdrop, int coun
         ui->lastCount = count;
         Window_FillTilemap(&ui->counter, 3);
         snprintf(text, sizeof(text), "%d / %d", count, limit);
-        ContestUI_Label(&ui->counter, text, 0, 0, 96, count == limit ? 4 : 1);
+        ScreenUI_Label(&ui->counter, text, 0, 0, 96, count == limit ? 4 : 1);
         Window_ScheduleCopyToVRAM(&ui->counter);
     }
     if (seconds == ui->lastSeconds && item == ui->lastItem && backdrop == ui->lastBackdrop && ui->confirm == ui->lastConfirm) {
@@ -205,9 +154,9 @@ static void DrawHud(ContestDressUI *ui, DressItem *item, BOOL backdrop, int coun
         Window_FillRectWithColor(hud, 4, 0, 15, SDL_min(seconds, 60) * 256 / 60, 1);
     }
     if (ui->confirm) {
-        ContestUI_Label(hud, "Finish?", 0, 0, 72, 4);
-        ContestUI_Label(hud, "A Yes", 72, 0, 64, 1);
-        ContestUI_Label(hud, "B No", 136, 0, 64, 1);
+        ScreenUI_Label(hud, "Finish?", 0, 0, 72, 4);
+        ScreenUI_Label(hud, "A Yes", 72, 0, 64, 1);
+        ScreenUI_Label(hud, "B No", 136, 0, 64, 1);
     } else {
         Window_FillRectWithColor(hud, 7, 0, 0, 124, 15);
         if (item) {
@@ -215,16 +164,22 @@ static void DrawHud(ContestDressUI *ui, DressItem *item, BOOL backdrop, int coun
             int bank = item->unk_04 == 1 ? TEXT_BANK_CONTEST_BACKDROP_NAMES : TEXT_BANK_CONTEST_ACCESSORY_NAMES;
             MessageLoader *loader = MessageLoader_Init(MSG_LOADER_LOAD_ON_DEMAND, NARC_INDEX_MSGDATA__PL_MSG, bank, HEAP_ID_13);
             String *name = MessageLoader_GetNewString(loader, sprite->unk_00);
-            ContestUI_Print(hud, name, 0, 0, 124, 1);
+            ScreenUI_Print(hud, name, 0, 0, 124, 1);
             String_Free(name);
             MessageLoader_Free(loader);
         } else {
-            ContestUI_Label(hud, backdrop ? "Backdrops" : "Accessories", 0, 0, 124, 1);
+            ScreenUI_Label(hud, backdrop ? "Backdrops" : "Accessories", 0, 0, 124, 1);
         }
-        ContestUI_Print(hud, ui->theme, 124, 0, 90, 1);
+        if (ui->theme) {
+            ScreenUI_Print(hud, ui->theme, 124, 0, 90, 1);
+        }
     }
-    snprintf(text, sizeof(text), "%d:%02d", seconds / 60, seconds % 60);
-    ContestUI_Label(hud, text, 214, 0, 42, seconds <= 10 ? 8 : 4);
+    if (seconds < 0) {
+        ScreenUI_Label(hud, "Start  Finish", 124, 0, 132, 4);
+    } else {
+        snprintf(text, sizeof(text), "%d:%02d", seconds / 60, seconds % 60);
+        ScreenUI_Label(hud, text, 214, 0, 42, seconds <= 10 ? 8 : 4);
+    }
     Window_ScheduleCopyToVRAM(hud);
 }
 
@@ -307,8 +262,8 @@ static void SelectAccessory(ContestDressUI *ui, UnkStruct_ov22_02257F50 *tray, U
 
 void ContestDress_Update(ContestDressUI *ui, UnkStruct_ov22_02257F50 *tray, UnkStruct_ov22_02257964 *stage, UnkStruct_ov22_02258A48 *drag, UnkStruct_ov22_02259D2C *buttons, int seconds)
 {
-    ContestPointer *p = &ui->pointer;
-    ContestUI_ReadPointer(p);
+    ScreenPointer *p = &ui->pointer;
+    ScreenPointer_Read(p);
     int keys = gSystem.pressedKeys;
     BOOL ready = ov22_02258460(tray);
     BOOL finish = FALSE;
@@ -320,7 +275,8 @@ void ContestDress_Update(ContestDressUI *ui, UnkStruct_ov22_02257F50 *tray, UnkS
             ui->confirm = FALSE;
         }
     } else if (ready && !drag->unk_18 && ((keys & PAD_BUTTON_START) || (p->pressed && p->x >= 184 && p->y >= 156))) {
-        ui->confirm = TRUE;
+        finish = seconds < 0; // The gallery has its own preview and confirmation.
+        ui->confirm = !finish;
     } else if (p->held || drag->unk_18) {
         // Only the original touch handlers need these coordinates.
         u16 x = gSystem.touchX, y = gSystem.touchY;

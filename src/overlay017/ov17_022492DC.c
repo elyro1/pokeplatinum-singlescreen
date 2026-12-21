@@ -318,7 +318,7 @@ void *ov17_02249380(Contest *param0, UnkStruct_ov17_0224A1EC *param1)
 void ov17_022493A4(UnkStruct_ov17_022492DC *param0)
 {
     if (param0->ui.visible) {
-        ContestUI_HidePointer();
+        ScreenPointer_Hide();
         Window_Remove(&param0->ui.pads);
     }
     ov17_022495F8(param0);

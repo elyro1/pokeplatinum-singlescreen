@@ -1,6 +1,8 @@
 #ifndef POKEPLATINUM_APPLICATIONS_SIGNATURE_H
 #define POKEPLATINUM_APPLICATIONS_SIGNATURE_H
 
+#include "port/visuals/stylus.h"
+
 #include "bg_window.h"
 #include "game_options.h"
 #include "game_records.h"
@@ -80,6 +82,8 @@ typedef struct SignatureApp {
     DrawingState drawingState;
     int lastTouchedX;
     int lastTouchedY;
+    ScreenStylus stylus;
+    BOOL cancelled;
 } SignatureApp;
 
 BOOL SignatureApp_Init(ApplicationManager *appMan, int *state);

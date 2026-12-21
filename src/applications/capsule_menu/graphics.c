@@ -12,6 +12,7 @@
 #include "applications/capsule_menu/main.h"
 #include "applications/capsule_menu/manager.h"
 #include "battle_anim/battle_anim_helpers.h"
+#include "port/visuals/widescreen.h"
 
 #include "ball_seal_info.h"
 #include "bg_window.h"
@@ -590,15 +591,16 @@ void CapsuleGraphics_AssignCapsules(CapsuleAppManager *appMan)
 void CapsuleGraphics_InitSpriteManager(CapsuleGraphicsManager *graphicsMan)
 {
     graphicsMan->spriteSystem = SpriteSystem_Alloc(HEAP_ID_53);
+    BOOL reserveCursor = Widescreen_IsSingleScreen();
     const RenderOamTemplate renderOAMTemplate = {
         0,
         128,
         0,
         32,
-        0,
-        128,
-        0,
-        32,
+        reserveCursor ? 4 : 0,
+        reserveCursor ? 124 : 128,
+        reserveCursor ? 1 : 0,
+        reserveCursor ? 31 : 32,
     };
     const CharTransferTemplateWithModes transferTemplate = {
         48 + 48, 1024 * 0x40, 512 * 0x20, GX_OBJVRAMMODE_CHAR_1D_64K, GX_OBJVRAMMODE_CHAR_1D_32K

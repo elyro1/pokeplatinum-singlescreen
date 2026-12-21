@@ -411,7 +411,7 @@ static BOOL CapsuleManager_SelectionActions(CapsuleAppManager *appMan)
     } break;
     case CAPSULE_CAPSULE_MENU_STATE_ID: {
         SealMenuCallback callback;
-        u32 result = Menu_ProcessInput(appMan->graphicsMan.menu);
+        menu_selection_t result = Menu_ProcessInput(appMan->graphicsMan.menu);
 
         switch (result) {
         case MENU_CANCEL:
@@ -781,6 +781,27 @@ void CapsuleManager_FreeThrownMonSprite(CapsuleAppManager *appMan)
     PokemonSprite_Delete(appMan->graphicsMan.pokemonSprite);
 }
 
+static void CapsuleManager_HandleShortcuts(CapsuleAppManager *appMan)
+{
+    static const struct {
+        int key, button;
+    } shortcuts[] = {
+        { PAD_BUTTON_B, UI_CANCEL_SPRITE_ID },
+        { PAD_BUTTON_START, UI_CONFIRM_SPRITE_ID },
+        { PAD_BUTTON_X, UI_THROW_SPRITE_ID },
+        { PAD_BUTTON_L, UI_PAGE_UP_SPRITE_ID },
+        { PAD_BUTTON_R, UI_PAGE_DOWN_SPRITE_ID },
+    };
+
+    for (int i = 0; i < NELEMS(shortcuts); i++) {
+        if (gSystem.pressedKeys & shortcuts[i].key) {
+            CapsuleManager_HandleSpritePress(shortcuts[i].button, TOUCH_BUTTON_PRESSED, appMan);
+            CapsuleManager_HandleSpritePress(shortcuts[i].button, TOUCH_BUTTON_RELEASED, appMan);
+            break;
+        }
+    }
+}
+
 static BOOL CapsuleManager_HandleCancelUpdateSeals(CapsuleAppManager *appMan)
 {
     switch (appMan->stateID) {
@@ -1046,7 +1067,7 @@ static BOOL CapsuleManager_HandleCancelUpdateSeals(CapsuleAppManager *appMan)
             appMan->cancelStateID++;
         case CANCEL_GET_INPUT_STATE_ID: {
             u32 yesNoInput;
-            yesNoInput = YesNoTouchMenu_ProcessInput(appMan->graphicsMan.yesNoTouchMenu);
+            yesNoInput = YesNoTouchMenu_ProcessWithPointer(appMan->graphicsMan.yesNoTouchMenu, appMan->stylus.enabled ? &appMan->stylus.pointer : NULL);
 
             switch (yesNoInput) {
             case YES_NO_TOUCH_MENU_YES:
@@ -1137,6 +1158,14 @@ static BOOL CapsuleManager_HandleCancelUpdateSeals(CapsuleAppManager *appMan)
         return 1;
     }
 
+    BOOL edit = appMan->stylus.enabled && appMan->stateID == CAPSULE_CAPSULE_MENU_STATE_ID;
+    if (edit) {
+        ScreenStylus_BeginInput(&appMan->stylus);
+        if (appMan->graphicsMan.index == 0xFF && !gSystem.touchHeld) {
+            CapsuleManager_HandleShortcuts(appMan);
+        }
+    }
+
     if (appMan->graphicsMan.index == 0xFF) {
         TouchScreenActions_HandleAction(appMan->graphicsMan.touchScreenActions);
     } else {
@@ -1171,6 +1200,10 @@ static BOOL CapsuleManager_HandleCancelUpdateSeals(CapsuleAppManager *appMan)
             appMan->graphicsMan.index = 0xFF;
             CapsuleGraphics_UpdateSealNameText(appMan->graphicsMan.windows, 0xFFFF);
         }
+    }
+
+    if (edit) {
+        ScreenStylus_EndInput(&appMan->stylus);
     }
 
     CapsuleGraphics_Dummy(appMan);
@@ -1494,6 +1527,13 @@ void CapsuleManager_VBlankCallback(void *appMan)
     SpriteSystem_TransferOam();
     PaletteData_CommitFadedBuffers(appMan_dupe->graphicsMan.paletteData);
     Bg_RunScheduledUpdates(appMan_dupe->graphicsMan.bgConfig);
+    if (appMan_dupe->stylus.enabled) {
+        int state = appMan_dupe->stateID;
+        BOOL editor = appMan_dupe->funcIndex == 1 && state >= CAPSULE_FADE_IN_STATE_ID
+            && state <= CAPSULE_EXIT_FADE_OUT_STATE_ID && state != CAPSULE_FADE_OUT_STATE_ID;
+        GX_SetDispSelect(editor ? GX_DISP_SELECT_SUB_MAIN : GX_DISP_SELECT_MAIN_SUB);
+        ScreenStylus_VBlank(&appMan_dupe->stylus, editor && state == CAPSULE_CAPSULE_MENU_STATE_ID);
+    }
 
     OS_SetIrqCheckFlag(OS_IE_V_BLANK);
 }

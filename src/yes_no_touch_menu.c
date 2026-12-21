@@ -10,6 +10,7 @@
 #include "graphics.h"
 #include "heap.h"
 #include "sound_playback.h"
+#include "system.h"
 #include "sys_task.h"
 #include "sys_task_manager.h"
 #include "touch_screen.h"
@@ -120,6 +121,22 @@ u32 YesNoTouchMenu_ProcessInputInstant(YesNoTouchMenu *menu)
     }
 
     return input;
+}
+
+u32 YesNoTouchMenu_ProcessWithPointer(YesNoTouchMenu *menu, ScreenPointer *pointer)
+{
+    if (pointer && menu->pressedButton == BUTTON_NONE) {
+        ScreenPointer_Read(pointer);
+        for (int i = 0; i < BUTTON_COUNT; i++) {
+            if ((gSystem.pressedKeys & (i == BUTTON_YES ? PAD_BUTTON_A : PAD_BUTTON_B))
+                || (pointer->pressed && TouchScreen_IsTouchInHitTable(&menu->hitTable[i], pointer->x, pointer->y))) {
+                YesNoTouchMenu_ButtonPressedCallback(i, TOUCH_BUTTON_PRESSED, menu);
+                break;
+            }
+        }
+    }
+
+    return YesNoTouchMenu_ProcessInput(menu);
 }
 
 u32 YesNoTouchMenu_ProcessInput(YesNoTouchMenu *menu)

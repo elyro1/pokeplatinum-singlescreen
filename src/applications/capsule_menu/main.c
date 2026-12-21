@@ -93,19 +93,12 @@ static int CapsuleMenu_Init(ApplicationManager *appMan, int *unused)
     capsuleAppMan->graphicsMan.index = 0xFF;
     capsuleAppMan->sealPages.page = 0;
 
-    int offset = 0;
-    int sealCount;
+    int sealCount = SealCase_CountUniqueSeals(capsuleAppMan->appData->sealCase);
+    // Keep an empty page so both page buttons can wrap safely with no Seals.
+    capsuleAppMan->sealPages.maxPage = sealCount ? (sealCount + SEALS_PER_PAGE - 1) / SEALS_PER_PAGE : 1;
 
-    sealCount = (SealCase_CountUniqueSeals(capsuleAppMan->appData->sealCase));
-
-    if (sealCount % 8) {
-        offset = 1;
-    }
-
-    capsuleAppMan->sealPages.maxPage = (SealCase_CountUniqueSeals(capsuleAppMan->appData->sealCase) / 8) + offset;
-
-    if (capsuleAppMan->sealPages.maxPage > (SEAL_ID_MAX / 8)) {
-        capsuleAppMan->sealPages.maxPage = (SEAL_ID_MAX / 8);
+    if (capsuleAppMan->sealPages.maxPage > (SEAL_ID_MAX / SEALS_PER_PAGE)) {
+        capsuleAppMan->sealPages.maxPage = (SEAL_ID_MAX / SEALS_PER_PAGE);
     }
 
     capsuleAppMan->capsuleIndex[0] = CapsuleMenu_GetCapsuleIndex(capsuleAppMan->appData);
@@ -165,6 +158,7 @@ static int CapsuleMenu_Init(ApplicationManager *appMan, int *unused)
         (void)0;
     }
 
+    ScreenStylus_Init(&capsuleAppMan->stylus, 16, 24, TRUE);
     CapsuleManager_InitTouchRects(capsuleAppMan);
     SetVBlankCallback(CapsuleManager_VBlankCallback, capsuleAppMan);
     CapsuleGraphics_InitFontOAMManager(capsuleAppMan);
@@ -207,6 +201,11 @@ static int CapsuleMenu_Main(ApplicationManager *appMan, int *field)
 static int CapsuleMenu_Exit(ApplicationManager *appMan, int *unused)
 {
     CapsuleAppManager *capsuleAppMan = ApplicationManager_Data(appMan);
+
+    if (capsuleAppMan->stylus.enabled) {
+        ScreenPointer_Hide();
+        GX_SetDispSelect(GX_DISP_SELECT_MAIN_SUB);
+    }
 
     GXLayers_EngineAToggleLayers(GX_PLANEMASK_BG0, 0);
     GXLayers_EngineAToggleLayers(GX_PLANEMASK_BG1, 0);

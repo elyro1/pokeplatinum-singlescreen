@@ -36,7 +36,7 @@
 #include "particle_system.h"
 #include "pokemon.h"
 #include "pokemon_sprite.h"
-#include "port/visuals/contest_ui.h"
+#include "port/visuals/screen_ui.h"
 #include "port/visuals/widescreen.h"
 #include "render_window.h"
 #include "screen_fade.h"
@@ -804,7 +804,7 @@ static void ov17_0223E67C(UnkStruct_ov17_0224DF54 *param0, NARC *param1)
 
     // Stage lighting rebuilds the palette from the snapshot below each frame.
     if (Widescreen_IsSingleScreen()) {
-        ContestUI_LoadPalette(param0->unk_14.unk_90);
+        ScreenUI_LoadPalette(param0->unk_14.unk_90);
     }
 
     {

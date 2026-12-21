@@ -70,13 +70,28 @@ Visual upgrades are **on by default**. Toggle them under **Tab → Graphics** ([
 
 </details>
 
+<details>
+<summary>Single-screen Super Contests</summary>
+
 ### Single-screen Super Contests
 
 - **Dress-up** — Drag an accessory onto your Pokémon or drag it back into the case to remove it. With the D-pad, select an item, press **A** to pick it up, move it, then press **A** to place it. **B** cancels a drag. **Y** cycles through worn items, including covered ones. Press **B** on a selected worn item to remove it.
 - **L / R** change pages, **X** switches between accessories and backdrops, and **Start** opens the finish prompt. The item name, theme and timer sit above the stage. The accessory count is below the case.
 - **Dance** — Follow the beat track. Click the top buttons, use the D-pad, or press **Y** for left, **X** for jump, **B** for front and **A** for right.
 - **Acting** — Choose a move, then a judge. Click a choice or use the D-pad and **A**. **B** returns to the moves.
+</details>
+<details>
+<summary>Single-screen editors and cooking</summary>
 
+### Single-screen editors and cooking
+
+Use the mouse or the mapped buttons. In Yes/No prompts, **A** chooses Yes and **B** chooses No.
+
+- **Jubilife TV Gallery** uses the contest dress-up controls without a timer. Press **Start** to preview. Decline the first prompt to keep editing. The second prompt asks whether to save the design.
+- **Ball Capsules** — Move the cursor with the D-pad. Hold **A** to drag a Seal and release to drop it. **L / R** change pages, **X** previews the throw, **Start** saves and **B** cancels.
+- **Trainer Card signature** — Move with the D-pad and hold **A** to draw. Press **Start** to finish or **B** while drawing to leave the previous signature unchanged.
+- **Poffins** — Stir in circles with the mouse or hold **Left / L** for counterclockwise and **Right / R** for clockwise. Follow the direction above the bowl. Hold **A** with a direction to accelerate, then release the direction to slow down. Keep the speed bar green.
+</details>
 ## Settings (press Tab)
 
 Out of the box: one screen, 60 FPS, Smooth battle pacing, Fast text, Fast HP/EXP bars. Speed correction is automatic at 60 FPS. Existing config files may override these.

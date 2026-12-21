@@ -22,6 +22,7 @@
 #include "overlay083/struct_ov83_0223F770.h"
 #include "overlay083/struct_ov83_0223F7A4.h"
 #include "overlay083/struct_ov83_0223FE50.h"
+#include "port/visuals/screen_pointer.h"
 
 #include "bg_window.h"
 #include "narc.h"
@@ -116,6 +117,6 @@ void ov83_0223F784(UnkStruct_ov83_0223F770 *param0);
 void ov83_0223F790(UnkStruct_ov83_0223F7A4 *param0, enum HeapID heapID, BgConfig *param2);
 void ov83_0223F7A4(UnkStruct_ov83_0223F7A4 *param0);
 void ov83_0223F7B0(UnkStruct_ov83_0223F7A4 *param0);
-u32 ov83_0223F7DC(UnkStruct_ov83_0223F7A4 *param0);
+u32 ov83_0223F7DC(UnkStruct_ov83_0223F7A4 *param0, ScreenPointer *pointer);
 
 #endif // POKEPLATINUM_OV83_0223D6A8_H

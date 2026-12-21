@@ -1,6 +1,8 @@
 #ifndef POKEPLATINUM_YES_NO_TOUCH_MENU_H
 #define POKEPLATINUM_YES_NO_TOUCH_MENU_H
 
+#include "port/visuals/screen_pointer.h"
+
 #include "bg_window.h"
 #include "touch_screen.h"
 #include "touch_screen_actions.h"
@@ -66,6 +68,7 @@ void YesNoTouchMenu_Free(YesNoTouchMenu *menu);
 void YesNoTouchMenu_InitWithParams(YesNoTouchMenu *menu, const YesNoTouchMenuParams *params);
 u32 YesNoTouchMenu_ProcessInputInstant(YesNoTouchMenu *menu);
 u32 YesNoTouchMenu_ProcessInput(YesNoTouchMenu *menu);
+u32 YesNoTouchMenu_ProcessWithPointer(YesNoTouchMenu *menu, ScreenPointer *pointer);
 void YesNoTouchMenu_Reset(YesNoTouchMenu *menu);
 
 #endif // POKEPLATINUM_YES_NO_TOUCH_MENU_H

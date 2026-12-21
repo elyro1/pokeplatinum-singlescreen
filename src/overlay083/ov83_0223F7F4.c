@@ -21,7 +21,6 @@
 #include "int_distance.h"
 #include "math_util.h"
 #include "poffin.h"
-#include "system.h"
 
 s32 ov83_0223F7F4(int param0, int param1, int param2, int param3, int param4, int param5)
 {
@@ -51,13 +50,11 @@ void ov83_0223F820(UnkStruct_ov83_0223F820 *param0)
     param0->unk_0C = 96;
 }
 
-void ov83_0223F83C(UnkStruct_ov83_0223F820 *param0)
+void ov83_0223F83C(UnkStruct_ov83_0223F820 *param0, int x, int y, BOOL held)
 {
-    s32 v0;
-
-    if (gSystem.touchHeld) {
-        param0->unk_00 = gSystem.touchX;
-        param0->unk_04 = gSystem.touchY;
+    if (held) {
+        param0->unk_00 = x;
+        param0->unk_04 = y;
 
         if (param0->unk_14 == 0) {
             param0->unk_08 = param0->unk_00;
@@ -68,7 +65,7 @@ void ov83_0223F83C(UnkStruct_ov83_0223F820 *param0)
     param0->unk_10 = ov83_0223F7F4(param0->unk_00, param0->unk_04, param0->unk_08, param0->unk_0C, 128, 96);
     param0->unk_08 = param0->unk_00;
     param0->unk_0C = param0->unk_04;
-    param0->unk_14 = gSystem.touchHeld;
+    param0->unk_14 = held;
 }
 
 void ov83_0223F88C(UnkStruct_ov83_0223F88C *param0, UnkStruct_ov83_0223F820 *param1)

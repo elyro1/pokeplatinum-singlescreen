@@ -197,7 +197,8 @@ int ov22_02255D44(ApplicationManager *appMan, int *param1)
     UnkStruct_0203DA00 *v2;
 
     Heap_Create(HEAP_ID_APPLICATION, HEAP_ID_13, 0x20000);
-    Heap_Create(HEAP_ID_APPLICATION, HEAP_ID_14, 0x40000);
+    // The gallery loads the same native sprite structures as contest dress-up.
+    Heap_Create(HEAP_ID_APPLICATION, HEAP_ID_14, 0x80000);
 
     v0 = ApplicationManager_NewData(appMan, sizeof(UnkStruct_ov22_02255D44), HEAP_ID_13);
     memset(v0, 0, sizeof(UnkStruct_ov22_02255D44));
@@ -216,6 +217,12 @@ int ov22_02255D44(ApplicationManager *appMan, int *param1)
 
     ov22_0225894C(v2->fashionCase, &v0->unk_1E8);
     ov22_022566C0(v0);
+    v0->ui.enabled = Widescreen_IsSingleScreen();
+    if (v0->ui.enabled) {
+        GX_SetDispSelect(GX_DISP_SELECT_MAIN_SUB);
+        SetForce30Hz(TRUE);
+    }
+
     ov22_02259484(&v0->unk_3C0, 700 + 1 + 18, HEAP_ID_13);
 
     v0->unk_3C8 = ov22_02254DE0(700, HEAP_ID_13);
@@ -230,6 +237,10 @@ int ov22_02255D44(ApplicationManager *appMan, int *param1)
     v0->unk_714 = YesNoTouchMenu_New(HEAP_ID_13);
     v0->unk_718 = Window_New(HEAP_ID_13, 1);
     v0->unk_70C = 0;
+
+    if (v0->ui.enabled) {
+        ContestDress_Init(&v0->ui, v0->unk_00.unk_40, -1);
+    }
 
     Sound_SetSceneAndPlayBGM(SOUND_SCENE_SUB_53, SEQ_NONE, 0);
 
@@ -254,7 +265,7 @@ int ov22_02255E50(ApplicationManager *appMan, int *param1)
         }
         break;
     case 3:
-        if (v2->unk_1C == 1) {
+        if (!v0->ui.enabled && v2->unk_1C == 1) {
             RenderControlFlags_SetSpeedUpOnTouch(TRUE);
 
             v0->unk_73C = ov22_0225A660(&v0->unk_5C4, 26, 385, 47);
@@ -281,12 +292,22 @@ int ov22_02255E50(ApplicationManager *appMan, int *param1)
             ov22_02256C48(v0, &v0->unk_710);
 
             (*param1) = 7;
+            if (v0->ui.enabled) {
+                v0->ui.showCursor = FALSE;
+                break;
+            }
         }
 
-        ov22_0225890C(&v0->unk_4FC);
+        if (v0->ui.enabled) {
+            ContestDress_Update(&v0->ui, &v0->unk_3CC, &v0->unk_458, &v0->unk_4FC, &v0->unk_544, -1);
+        } else {
+            ov22_0225890C(&v0->unk_4FC);
+        }
         ov22_02257564(v0);
         ov22_0225A610(&v0->unk_5C4);
-        ov22_02256AC4(v0);
+        if (!v0->ui.enabled) {
+            ov22_02256AC4(v0);
+        }
         break;
     case 7:
         if (v0->unk_710) {
@@ -335,6 +356,8 @@ int ov22_02255E50(ApplicationManager *appMan, int *param1)
             v0->unk_710 = 0;
             (*param1) = 6;
             v0->unk_70C = 0;
+            v0->ui.lastSeconds = 0;
+            v0->ui.lastCount = -1;
 
             ov22_0225AF74(&v0->unk_4E0);
         }
@@ -376,6 +399,10 @@ int ov22_02256098(ApplicationManager *appMan, int *param1)
         }
     }
 
+    if (v0->ui.enabled) {
+        ContestDress_Free(&v0->ui);
+        SetForce30Hz(FALSE);
+    }
     YesNoTouchMenu_Free(v0->unk_714);
     Windows_Delete(v0->unk_718, 1);
 
@@ -1325,7 +1352,7 @@ static void ov22_02257258(UnkStruct_ov22_02255D44 *param0)
 
 static u32 ov22_02257278(UnkStruct_ov22_02255D44 *param0)
 {
-    u32 v0 = YesNoTouchMenu_ProcessInput(param0->unk_714);
+    u32 v0 = YesNoTouchMenu_ProcessWithPointer(param0->unk_714, param0->ui.enabled ? &param0->ui.pointer : NULL);
 
     switch (v0) {
     case YES_NO_TOUCH_MENU_NOTHING_CHOSEN:
@@ -1526,7 +1553,7 @@ static void ov22_022575B4(UnkStruct_ov22_02255D44 *param0)
 
 static u32 ov22_02257624(UnkStruct_ov22_02255D44 *param0)
 {
-    u32 v0 = YesNoTouchMenu_ProcessInput(param0->unk_714);
+    u32 v0 = YesNoTouchMenu_ProcessWithPointer(param0->unk_714, param0->ui.enabled ? &param0->ui.pointer : NULL);
 
     switch (v0) {
     case YES_NO_TOUCH_MENU_NOTHING_CHOSEN:

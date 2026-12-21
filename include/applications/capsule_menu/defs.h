@@ -10,6 +10,7 @@
 #include "battle_anim/struct_ball_rotation_decl.h"
 #include "battle_anim/struct_ov12_02235FE0_decl.h"
 #include "overlay022/struct_ov22_02258A48.h"
+#include "port/visuals/stylus.h"
 
 #include "bg_window.h"
 #include "char_transfer.h"
@@ -131,6 +132,7 @@ typedef struct CapsuleAppManager {
     SealPages sealPages;
     Pokemon *pokemon;
     NARC *narc;
+    ScreenStylus stylus;
 } CapsuleAppManager;
 
 #endif // POKEPLATINUM_APPLICATIONS_CAPSULE_MENU_DEFS_H

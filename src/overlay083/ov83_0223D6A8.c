@@ -1090,10 +1090,7 @@ static void ov83_0223E8DC(SysTask *param0, void *param1)
     v0->unk_30++;
 
     if (v0->unk_30 >= 30) {
-        GXLayers_EngineAToggleLayers(GX_PLANEMASK_BG1, 0);
-        GXLayers_EngineAToggleLayers(GX_PLANEMASK_BG2, 0);
-        SysTask_Done(param0);
-        v0->unk_2C = NULL;
+        ov83_0223E994(v0);
     }
 }
 
@@ -1132,7 +1129,12 @@ void ov83_0223E994(UnkStruct_ov83_0223E824 *param0)
     }
 
     GXLayers_EngineAToggleLayers(GX_PLANEMASK_BG1, 0);
-    GXLayers_EngineAToggleLayers(GX_PLANEMASK_BG2, 0);
+    if (param0->stirHud.pixels) {
+        // The warning shares its layer with the single-screen speed meter.
+        Window_ClearAndScheduleCopyToVRAM(param0->unk_08[0]);
+    } else {
+        GXLayers_EngineAToggleLayers(GX_PLANEMASK_BG2, 0);
+    }
     SysTask_Done(param0->unk_2C);
 
     param0->unk_2C = NULL;
@@ -1333,12 +1335,13 @@ void ov83_0223EDDC(UnkStruct_ov83_0223ED3C *param0, int param1, int param2)
     UnkStruct_ov83_0223F054 *v0;
     u16 v1;
     fx32 v2, v3, v4, v5, v6, v7, v8;
-    UnkStruct_ov83_022404B0 v9 = Unk_ov83_022404B0[param1 * 3 + param2];
+    int index = param1 * 3 + param2;
     int v10, v11;
 
-    if ((param1 * 3 + param2) >= ((3 * 3) - 1)) {
+    if ((unsigned)index >= NELEMS(Unk_ov83_022404B0)) {
         return;
     }
+    UnkStruct_ov83_022404B0 v9 = Unk_ov83_022404B0[index];
 
     v0 = ov83_0223EFF4(param0);
 
@@ -1350,7 +1353,9 @@ void ov83_0223EDDC(UnkStruct_ov83_0223ED3C *param0, int param1, int param2)
 
     v1 = MTRNG_Next();
     v10 = v9.unk_10 + (MTRNG_Next() % v9.unk_11);
-    v11 = v9.unk_12 + (MTRNG_Next() % v9.unk_13);
+    // Fixed-distance splashes have no random range. Preserve the RNG advance.
+    u32 roll = MTRNG_Next();
+    v11 = v9.unk_12 + (v9.unk_13 ? roll % v9.unk_13 : 0);
 
     v11 += v10;
 
@@ -1852,9 +1857,9 @@ void ov83_0223F7B0(UnkStruct_ov83_0223F7A4 *param0)
     YesNoTouchMenu_InitWithParams(param0->unk_00, &v0);
 }
 
-u32 ov83_0223F7DC(UnkStruct_ov83_0223F7A4 *param0)
+u32 ov83_0223F7DC(UnkStruct_ov83_0223F7A4 *param0, ScreenPointer *pointer)
 {
-    u32 v0 = YesNoTouchMenu_ProcessInput(param0->unk_00);
+    u32 v0 = YesNoTouchMenu_ProcessWithPointer(param0->unk_00, pointer);
 
     if (v0 != YES_NO_TOUCH_MENU_NOTHING_CHOSEN) {
         YesNoTouchMenu_Reset(param0->unk_00);

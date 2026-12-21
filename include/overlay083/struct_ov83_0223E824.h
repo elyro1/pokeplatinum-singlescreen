@@ -19,6 +19,8 @@ typedef struct {
     SysTask *unk_2C;
     int unk_30;
     void *unk_34;
+    Window stirHud;
+    int lastDirection, lastStage;
 } UnkStruct_ov83_0223E824;
 
 #endif // POKEPLATINUM_STRUCT_OV83_0223E824_H

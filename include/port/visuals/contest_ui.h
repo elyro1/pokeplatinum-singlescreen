@@ -7,13 +7,11 @@
 #include "overlay022/struct_ov22_02257F50.h"
 #include "overlay022/struct_ov22_02258A48.h"
 #include "overlay022/struct_ov22_02259D2C.h"
-#include "port/visuals/contest_pointer.h"
-
-#include "bg_window.h"
-#include "palette.h"
+#include "port/visuals/screen_pointer.h"
+#include "port/visuals/screen_ui.h"
 
 typedef struct {
-    ContestPointer pointer;
+    ScreenPointer pointer;
     Window hud, counter;
     String *theme;
     UnkStruct_ov22_02259560 *selected, *lastItem;
@@ -24,10 +22,6 @@ typedef struct {
     BOOL enabled, placed, dragging, confirm, showCursor;
 } ContestDressUI;
 
-void ContestUI_LoadPalette(PaletteData *palette);
-void ContestUI_Print(Window *window, const String *text, int x, int y, int width, int color);
-void ContestUI_Label(Window *window, const char *text, int x, int y, int width, int color);
-void ContestUI_Button(Window *window, int x, int y, int width, int height, BOOL selected);
 void ContestDress_ShowControls(ContestDressUI *ui, BgConfig *bg);
 void ContestDress_Init(ContestDressUI *ui, BgConfig *bg, int theme);
 void ContestDress_VBlank(const ContestDressUI *ui);

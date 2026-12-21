@@ -65,7 +65,7 @@ void ov83_0223C958(UnkStruct_ov83_0223B784 *param0)
 
     NARC_dtor(v0);
 
-    gSystem.whichScreenIs3D = DS_SCREEN_SUB;
+    gSystem.whichScreenIs3D = param0->singleScreen ? DS_SCREEN_MAIN : DS_SCREEN_SUB;
     GXLayers_SwapDisplay();
 }
 
@@ -83,6 +83,7 @@ void ov83_0223CAA4(UnkStruct_ov83_0223B784 *param0)
     ov83_0223F348(&param0->unk_AEC);
     ov83_0223F510(&param0->unk_B6C);
 
+    // The main loop and VBlank still check these pointers during the final fade.
     ov83_0223CCCC(&(param0->unk_20));
     ov83_0223CD1C(param0);
     ov83_0223CDC0(param0);
@@ -257,6 +258,7 @@ static void ov83_0223CCCC(BgConfig **param0)
     Bg_FreeTilemapBuffer(*param0, 2);
     Bg_FreeTilemapBuffer(*param0, 1);
     Heap_Free(*param0);
+    *param0 = NULL;
 }
 
 static void ov83_0223CCF8(UnkStruct_ov83_0223B784 *param0)
@@ -287,6 +289,7 @@ static void ov83_0223CD28(UnkStruct_ov83_0223B784 *param0)
 static void ov83_0223CD54(UnkStruct_ov83_0223B784 *param0)
 {
     SoftwareSpriteManager_Free(param0->unk_320);
+    param0->unk_320 = NULL;
 }
 
 static void ov83_0223CD64(UnkStruct_ov83_0223B784 *param0)

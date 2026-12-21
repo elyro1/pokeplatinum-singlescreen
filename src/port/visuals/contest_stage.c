@@ -19,7 +19,7 @@ enum {
     GRID_HEIGHT = 80,
 };
 
-static int HoveredChoice(const ContestPointer *pointer, BOOL judges)
+static int HoveredChoice(const ScreenPointer *pointer, BOOL judges)
 {
     int x = pointer->x - GRID_X;
     int y = pointer->y - GRID_Y;
@@ -34,7 +34,7 @@ static int HoveredChoice(const ContestPointer *pointer, BOOL judges)
 
 int ContestActing_Hit(ContestActingUI *ui, BOOL judges, s8 *row, s8 *column)
 {
-    ContestUI_ReadPointer(&ui->pointer);
+    ScreenPointer_Read(&ui->pointer);
     int hover = HoveredChoice(&ui->pointer, judges);
     if (!ui->visible || hover == TOUCHSCREEN_INPUT_NONE) {
         return TOUCHSCREEN_INPUT_NONE;
@@ -57,7 +57,7 @@ static void OpenGrid(ContestActingUI *ui, UnkStruct_ov17_0223F88C *view)
         memcpy(ui->savedTiles[i], map + (8 + i) * 32 + 10, sizeof(ui->savedTiles[i]));
     }
     memcpy(ui->savedPalette, PaletteData_GetUnfadedBuffer(view->unk_50, PLTTBUF_MAIN_BG) + 15 * 16, sizeof(ui->savedPalette));
-    ContestUI_LoadPalette(view->unk_50);
+    ScreenUI_LoadPalette(view->unk_50);
     Window_Add(bg, &ui->grid, BG_LAYER_MAIN_1, 10, 8, 22, 10, 15, 512);
     Window_Add(bg, &ui->description, BG_LAYER_MAIN_1, 10, 18, 22, 6, 15, 880);
     ui->visible = TRUE;
@@ -68,7 +68,7 @@ void ContestActing_Close(ContestActingUI *ui, UnkStruct_ov17_0223F88C *view)
     if (!ui->visible) {
         return;
     }
-    ContestUI_HidePointer();
+    ScreenPointer_Hide();
     Window_Remove(&ui->grid);
     Window_Remove(&ui->description);
     u16 *map = Bg_GetTilemapBuffer(view->unk_24, BG_LAYER_MAIN_1);
@@ -87,23 +87,23 @@ static void DrawMoves(ContestActingUI *ui, UnkStruct_ov17_0223F88C *view, int di
     for (int i = 0; i < LEARNED_MOVES_MAX; i++) {
         int x = (i % 2) * 88, y = (i / 2) * 40;
         int move = Pokemon_GetValue(mon, MON_DATA_MOVE1 + i, NULL);
-        ContestUI_Button(&ui->grid, x, y, 88, 40, i == ui->selection);
+        ScreenUI_Button(&ui->grid, x, y, 88, 40, i == ui->selection);
         if (!move) {
             continue;
         }
         int effect = MoveTable_LoadParam(move, MOVEATTRIBUTE_CONTEST_EFFECT);
         int type = MoveTable_LoadParam(move, MOVEATTRIBUTE_CONTEST_TYPE);
         String *name = MessageUtil_MoveName(move, HEAP_ID_21);
-        ContestUI_Print(&ui->grid, name, x + 3, y + 3, 82, i == disabled ? 6 : 1);
+        ScreenUI_Print(&ui->grid, name, x + 3, y + 3, 82, i == disabled ? 6 : 1);
         String_Free(name);
         if (i == disabled) {
-            ContestUI_Label(&ui->grid, "Used", x, y + 19, 88, 13);
+            ScreenUI_Label(&ui->grid, "Used", x, y + 19, 88, 13);
         } else {
-            ContestUI_Label(&ui->grid, types[type], x + 3, y + 19, 48, 8 + type);
+            ScreenUI_Label(&ui->grid, types[type], x + 3, y + 19, 48, 8 + type);
             String *hearts = String_Init(4, HEAP_ID_21);
             String_AppendChar(hearts, CHAR_HEART);
             String_AppendChar(hearts, CHAR_0 + MATH_IAbs(sub_02095734(effect)) / POINTS_PER_APPEAL_HEART);
-            ContestUI_Print(&ui->grid, hearts, x + 51, y + 19, 32, 8);
+            ScreenUI_Print(&ui->grid, hearts, x + 51, y + 19, 32, 8);
             String_Free(hearts);
         }
         if (i == ui->selection) {
@@ -111,7 +111,7 @@ static void DrawMoves(ContestActingUI *ui, UnkStruct_ov17_0223F88C *view, int di
             Contest_LoadTwoLineContestEffectMessages(effect, &lines[0], &lines[1]);
             for (int j = 0; j < 2; j++) {
                 String *line = MessageLoader_GetNewString(view->contestEffectMessages, lines[j]);
-                ContestUI_Print(&ui->description, line, 0, 7 + j * 16, GRID_WIDTH, 1);
+                ScreenUI_Print(&ui->description, line, 0, 7 + j * 16, GRID_WIDTH, 1);
                 String_Free(line);
             }
         }
@@ -122,17 +122,17 @@ static void DrawJudges(ContestActingUI *ui, UnkStruct_ov17_0223F88C *view, UnkSt
 {
     for (int i = 0; i < CONTEST_NUM_JUDGES; i++) {
         int x = i * GRID_WIDTH / 3;
-        ContestUI_Button(&ui->grid, x, 0, 58, 52, ui->selection == i);
+        ScreenUI_Button(&ui->grid, x, 0, 58, 52, ui->selection == i);
         String *name = Contest_GetJudgeName(view->unk_00->unk_C0[i].judgeNameMessageID, HEAP_ID_21);
-        ContestUI_Print(&ui->grid, name, x, 8, 58, i == view->unk_00->unk_10E ? 4 : 1);
+        ScreenUI_Print(&ui->grid, name, x, 8, 58, i == view->unk_00->unk_10E ? 4 : 1);
         String_Free(name);
         for (int j = 0; j < 5; j++) {
             Window_FillRectWithColor(&ui->grid, j < round->unk_22[i] / 10 ? 8 : 6, x + 7 + j * 9, 31, 7, 9);
         }
     }
-    ContestUI_Button(&ui->grid, 0, 52, GRID_WIDTH, 28, ui->selection == 3);
-    ContestUI_Label(&ui->grid, "Back", 0, 58, GRID_WIDTH, 1);
-    ContestUI_Label(&ui->description, "Choose a Judge", 0, 15, GRID_WIDTH, 4);
+    ScreenUI_Button(&ui->grid, 0, 52, GRID_WIDTH, 28, ui->selection == 3);
+    ScreenUI_Label(&ui->grid, "Back", 0, 58, GRID_WIDTH, 1);
+    ScreenUI_Label(&ui->description, "Choose a Judge", 0, 15, GRID_WIDTH, 4);
 }
 
 void ContestActing_Draw(ContestActingUI *ui, UnkStruct_ov17_0223F88C *view, UnkStruct_ov17_022472F8 *round, BOOL judges, int selection, int disabled)
@@ -174,14 +174,14 @@ void ContestDance_Draw(ContestDanceUI *ui, BgConfig *bg, BOOL accepting, BOOL fi
 
     if (finished) {
         if (ui->visible) {
-            ContestUI_HidePointer();
+            ScreenPointer_Hide();
             Window_ClearAndScheduleCopyToVRAM(&ui->pads);
             Window_Remove(&ui->pads);
             ui->visible = FALSE;
         }
         return;
     }
-    ContestUI_ReadPointer(&ui->pointer);
+    ScreenPointer_Read(&ui->pointer);
     int highlight = ui->flash ? ui->step : -1;
     if (ui->flash) {
         ui->flash--;
@@ -202,7 +202,7 @@ void ContestDance_Draw(ContestDanceUI *ui, BgConfig *bg, BOOL accepting, BOOL fi
         Window_FillRectWithColor(&ui->pads, active ? 7 : 3, x + 1, 0, 62, 16);
         Window_FillRectWithColor(&ui->pads, active || accepting ? colors[i] : 6, x + 1, 15, 62, 1);
         int labelColor = accepting ? colors[i] : 13;
-        ContestUI_Label(&ui->pads, labels[i], x, 0, 64, active ? 1 : labelColor);
+        ScreenUI_Label(&ui->pads, labels[i], x, 0, 64, active ? 1 : labelColor);
     }
     Window_ScheduleCopyToVRAM(&ui->pads);
 }

@@ -16,7 +16,7 @@
 
 s32 ov83_0223F7F4(int param0, int param1, int param2, int param3, int param4, int param5);
 void ov83_0223F820(UnkStruct_ov83_0223F820 *param0);
-void ov83_0223F83C(UnkStruct_ov83_0223F820 *param0);
+void ov83_0223F83C(UnkStruct_ov83_0223F820 *param0, int x, int y, BOOL held);
 void ov83_0223F88C(UnkStruct_ov83_0223F88C *param0, UnkStruct_ov83_0223F820 *param1);
 u16 ov83_0223F900(UnkStruct_ov83_0223F8AC *param0, const UnkStruct_ov83_0223FE50 *param1, u32 param2, u32 param3);
 u16 ov83_0223FA84(const UnkStruct_ov83_0223F8AC *param0);

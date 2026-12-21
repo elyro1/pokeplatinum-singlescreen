@@ -19,6 +19,7 @@
 #include "overlay083/struct_ov83_0223F820.h"
 #include "overlay083/struct_ov83_0223FDB0.h"
 #include "overlay083/struct_ov83_0223FE50.h"
+#include "port/visuals/screen_pointer.h"
 
 #include "bg_window.h"
 #include "software_sprite.h"
@@ -74,6 +75,9 @@ typedef struct {
     u32 unk_1658;
     u16 unk_165C[5];
     u16 unk_1666;
+    BOOL singleScreen;
+    ScreenPointer pointer;
+    u16 stirAngle;
 } UnkStruct_ov83_0223B784;
 
 #endif // POKEPLATINUM_STRUCT_OV83_0223B784_H

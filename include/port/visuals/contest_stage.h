@@ -6,7 +6,7 @@
 #include "port/visuals/contest_ui.h"
 
 typedef struct {
-    ContestPointer pointer;
+    ScreenPointer pointer;
     Window grid, description;
     u16 savedTiles[16][22];
     u16 savedPalette[16];
@@ -19,7 +19,7 @@ void ContestActing_Draw(ContestActingUI *ui, UnkStruct_ov17_0223F88C *view, UnkS
 void ContestActing_Close(ContestActingUI *ui, UnkStruct_ov17_0223F88C *view);
 
 typedef struct {
-    ContestPointer pointer;
+    ScreenPointer pointer;
     Window pads;
     int step, flash, highlight;
     BOOL enabled, visible, accepting;

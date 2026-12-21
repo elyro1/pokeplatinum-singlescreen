@@ -1,4 +1,4 @@
-#include "port/visuals/contest_pointer.h"
+#include "port/visuals/screen_pointer.h"
 
 #include <simulator/imgui/imgui.hpp>
 #include <simulator/sim.h>
@@ -8,7 +8,7 @@
 
 // The simulator only generates touch events for layouts with a bottom screen.
 // These overlays use the centered 256x192 canvas even in a wide window.
-void ContestUI_ReadPointer(ContestPointer *pointer)
+void ScreenPointer_Read(ScreenPointer *pointer)
 {
     SDL_Window *window = SIM_GetSDLWindow();
     int w, h, x, y;
@@ -44,7 +44,7 @@ void ContestUI_ReadPointer(ContestPointer *pointer)
     }
 }
 
-void ContestUI_HidePointer(void)
+void ScreenPointer_Hide(void)
 {
     ImGui::GetIO().MouseDrawCursor = false;
 }

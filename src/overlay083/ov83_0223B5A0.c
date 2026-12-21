@@ -18,6 +18,8 @@
 #include "overlay083/ov83_0223F7F4.h"
 #include "overlay083/struct_ov83_0223B784.h"
 #include "overlay083/struct_ov83_0223FCE8.h"
+#include "port/visuals/screen_ui.h"
+#include "port/visuals/widescreen.h"
 #include "savedata/save_table.h"
 
 #include "bag.h"
@@ -29,6 +31,7 @@
 #include "gx_layers.h"
 #include "heap.h"
 #include "journal.h"
+#include "main.h"
 #include "network_icon.h"
 #include "overlay_manager.h"
 #include "poffin.h"
@@ -107,10 +110,15 @@ int ov83_0223B5B0(ApplicationManager *appMan, int *param1)
     PoffinBerrySelectionData *v0 = ApplicationManager_Args(appMan);
     UnkStruct_ov83_0223B784 *v1;
 
-    Heap_Create(HEAP_ID_APPLICATION, HEAP_ID_56, 0x20000);
+    // Allow room for the native cooking sprites and particle buffers.
+    Heap_Create(HEAP_ID_APPLICATION, HEAP_ID_56, 0x60000);
     v1 = ApplicationManager_NewData(appMan, sizeof(UnkStruct_ov83_0223B784), HEAP_ID_56);
     memset(v1, 0, sizeof(UnkStruct_ov83_0223B784));
 
+    v1->singleScreen = Widescreen_IsSingleScreen();
+    if (v1->singleScreen) {
+        SetForce30Hz(TRUE);
+    }
     v0->buffer = v1;
     v1->heapID = HEAP_ID_56;
 
@@ -207,6 +215,10 @@ int ov83_0223B710(ApplicationManager *appMan, int *param1)
     UnkStruct_ov83_0223B784 *v2 = (UnkStruct_ov83_0223B784 *)ApplicationManager_Data(appMan);
 
     heapID = v2->heapID;
+    if (v2->singleScreen) {
+        ScreenPointer_Hide();
+        SetForce30Hz(FALSE);
+    }
 
     if (v1->unk_26) {
         if (CommSys_CurNetId() == 0) {
@@ -432,11 +444,67 @@ static int ov83_0223B9EC(PoffinBerrySelectionData *param0, UnkStruct_ov83_0223B7
     return param1->unk_0C;
 }
 
+static void ReadStirInput(UnkStruct_ov83_0223B784 *app)
+{
+    if (app->singleScreen) {
+        ScreenPointer *pointer = &app->pointer;
+        ScreenPointer_Read(pointer);
+        int direction = !!(gSystem.heldKeys & (PAD_KEY_RIGHT | PAD_BUTTON_R)) - !!(gSystem.heldKeys & (PAD_KEY_LEFT | PAD_BUTTON_L));
+        if (direction) {
+            // Trace a circle inside the bowl. The original physics still handles spills and burns.
+            int stage = app->unk_1494.unk_90[0].unk_08.unk_0D;
+            int step = 4100 + stage * 600;
+            app->stirAngle += direction * ((gSystem.heldKeys & PAD_BUTTON_A) ? 6500 : step);
+            int x = 128 + (56 * FX_CosIdx(app->stirAngle) >> FX32_SHIFT);
+            int y = 96 + (56 * FX_SinIdx(app->stirAngle) >> FX32_SHIFT);
+            ov83_0223F83C(&app->unk_334, x, y, TRUE);
+        } else {
+            ov83_0223F83C(&app->unk_334, pointer->x, pointer->y, pointer->held);
+        }
+    } else {
+        ov83_0223F83C(&app->unk_334, gSystem.touchX, gSystem.touchY, gSystem.touchHeld);
+    }
+}
+
+static void DrawStirHud(UnkStruct_ov83_0223E824 *ui, const UnkStruct_ov83_0223FCE8 *mix)
+{
+    Window *hud = &ui->stirHud;
+    if (!hud->pixels) {
+        // The results windows use tiles 1 through 599 on this layer.
+        Window_Add(ui->unk_04, hud, BG_LAYER_MAIN_2, 1, 1, 30, 2, 15, 600);
+        ScreenUI_LoadPalette(NULL);
+        GXLayers_EngineAToggleLayers(GX_PLANEMASK_BG2, 1);
+        ui->lastStage = -1;
+    }
+
+    int stage = mix->unk_0D;
+    int direction = mix->unk_11;
+    if (ui->lastStage != stage || ui->lastDirection != direction) {
+        static const char *const phases[] = { "1/3", "2/3", "3/3" };
+        Window_FillTilemap(hud, 3);
+        ScreenUI_Label(hud, phases[stage], 0, 0, 36, 1);
+        ScreenUI_Label(hud, direction ? "Stir Left / L" : "Stir Right / R", 36, 0, 102, 4);
+        ui->lastStage = stage;
+        ui->lastDirection = direction;
+    }
+
+    // Mark the burn threshold and the spill limit using the same speed as the pot.
+    int speed = mix->unk_0A;
+    int color = ov83_0223FB50(speed, stage) || ov83_0223FB30(speed, stage) ? 8 : 11;
+    Window_FillRectWithColor(hud, 6, 140, 5, 96, 6);
+    Window_FillRectWithColor(hud, color, 140, 5, 96 * speed / 3640, 6);
+    Window_FillRectWithColor(hud, 1, 164, 3, 1, 10);
+    if (stage < 2) {
+        Window_FillRectWithColor(hud, 8, 235, 3, 1, 10);
+    }
+    Window_ScheduleCopyToVRAM(hud);
+}
+
 static int ov83_0223BB40(PoffinBerrySelectionData *param0, UnkStruct_ov83_0223B784 *param1, int *param2)
 {
     BOOL v0;
 
-    ov83_0223F83C(&param1->unk_334);
+    ReadStirInput(param1);
     ov83_0223F88C(&param1->unk_1494.unk_04.unk_00, &param1->unk_334);
 
     if (ov83_0223D570(param1->unk_148C) == 0) {
@@ -504,6 +572,9 @@ static int ov83_0223BB40(PoffinBerrySelectionData *param0, UnkStruct_ov83_0223B7
     }
 
     ov83_0223C3E8(param1);
+    if (param1->singleScreen) {
+        DrawStirHud(&param1->unk_6A0, &param1->unk_1494.unk_90[0].unk_08);
+    }
     ov83_0223EDA4(&param1->unk_6D8, &param1->unk_1494);
     ov83_0223F378(&param1->unk_AEC);
     ov83_0223F52C(&param1->unk_B6C);
@@ -521,6 +592,11 @@ static int ov83_0223BCEC(PoffinBerrySelectionData *param0, UnkStruct_ov83_0223B7
     switch (*param2) {
     case 0:
         ov83_0223E994(&param1->unk_6A0);
+        if (param1->unk_6A0.stirHud.pixels) {
+            Window_ClearAndCopyToVRAM(&param1->unk_6A0.stirHud);
+            Window_Remove(&param1->unk_6A0.stirHud);
+            GXLayers_EngineAToggleLayers(GX_PLANEMASK_BG2, 0);
+        }
         ov83_0223F3D0(&param1->unk_AEC, 0);
         ov83_0223F3D0(&param1->unk_AEC, 1);
         ov83_0223F3D0(&param1->unk_AEC, 2);
@@ -627,6 +703,16 @@ static int ov83_0223BCEC(PoffinBerrySelectionData *param0, UnkStruct_ov83_0223B7
     return param1->unk_0C;
 }
 
+static BOOL AdvanceCookingResults(UnkStruct_ov83_0223B784 *app)
+{
+    if (app->singleScreen) {
+        ScreenPointer_Read(&app->pointer);
+    }
+
+    return (gSystem.pressedKeys & (PAD_BUTTON_A | PAD_BUTTON_B))
+        || (app->singleScreen ? app->pointer.pressed : gSystem.touchPressed);
+}
+
 static int ov83_0223BF74(PoffinBerrySelectionData *param0, UnkStruct_ov83_0223B784 *param1, int *param2)
 {
     u32 v0;
@@ -676,7 +762,7 @@ static int ov83_0223BF74(PoffinBerrySelectionData *param0, UnkStruct_ov83_0223B7
     case 4:
         param1->unk_1C--;
 
-        if ((param1->unk_1C < 0) || (gSystem.touchPressed) || (gSystem.pressedKeys & (PAD_BUTTON_A | PAD_BUTTON_B))) {
+        if (param1->unk_1C < 0 || AdvanceCookingResults(param1)) {
             (*param2)++;
             break;
         }
@@ -694,7 +780,7 @@ static int ov83_0223BF74(PoffinBerrySelectionData *param0, UnkStruct_ov83_0223B7
     case 6:
         param1->unk_1C--;
 
-        if ((gSystem.touchPressed) || (param1->unk_1C < 0) || (gSystem.pressedKeys & (PAD_BUTTON_A | PAD_BUTTON_B))) {
+        if (param1->unk_1C < 0 || AdvanceCookingResults(param1)) {
             (*param2)++;
         }
         break;
@@ -704,7 +790,7 @@ static int ov83_0223BF74(PoffinBerrySelectionData *param0, UnkStruct_ov83_0223B7
         (*param2)++;
         break;
     case 8:
-        v0 = ov83_0223F7DC(&param1->unk_1480);
+        v0 = ov83_0223F7DC(&param1->unk_1480, param1->singleScreen ? &param1->pointer : NULL);
 
         if (v0 == YES_NO_TOUCH_MENU_YES || v0 == YES_NO_TOUCH_MENU_NO) {
             if (v0 == YES_NO_TOUCH_MENU_YES) {
@@ -744,7 +830,7 @@ static int ov83_0223BF74(PoffinBerrySelectionData *param0, UnkStruct_ov83_0223B7
     case 10:
         param1->unk_1C--;
 
-        if ((gSystem.touchPressed) || (param1->unk_1C < 0) || (gSystem.pressedKeys & (PAD_BUTTON_A | PAD_BUTTON_B))) {
+        if (param1->unk_1C < 0 || AdvanceCookingResults(param1)) {
             if (param1->unk_1488 > 1) {
                 ov83_0223EC8C(&param1->unk_6A0, 6);
                 ov83_0223E9BC(&param1->unk_6A0);

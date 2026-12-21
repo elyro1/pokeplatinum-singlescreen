@@ -5,6 +5,8 @@
 #include "generated/game_records.h"
 #include "generated/trainer_score_events.h"
 
+#include "port/visuals/screen_ui.h"
+
 #include "assert.h"
 #include "bg_window.h"
 #include "char_transfer.h"
@@ -81,7 +83,7 @@ enum DoneButtonAnim {
     DONE_BUTTON_ANIM_PRESSED,
 };
 
-static void SignatureApp_VBlankCallback(void *bgConfig);
+static void SignatureApp_VBlankCallback(void *data);
 static void SignatureApp_SetVRAMBanks(void);
 static void SignatureApp_InitBackgrounds(BgConfig *bgConfig);
 static void SignatureApp_InitFields(SignatureApp *signatureApp);
@@ -170,17 +172,18 @@ BOOL SignatureApp_Init(ApplicationManager *appMan, int *state)
 
         EnableTouchPad();
         InitializeTouchPad(1);
-        SetVBlankCallback(SignatureApp_VBlankCallback, signatureApp->bgConfig);
+        SetVBlankCallback(SignatureApp_VBlankCallback, signatureApp);
         Font_InitManager(FONT_SUBSCREEN, HEAP_ID_DRAWING);
 
         SignatureApp_InitFields(signatureApp);
         SignatureApp_InitCharPlttTransferBuffers();
         SignatureApp_LoadButtonSpriteResources(signatureApp, narc);
         SignatureApp_InitButtonSprite(signatureApp);
+        ScreenStylus_Init(&signatureApp->stylus, 128, 104, FALSE);
         SignatureApp_InitWindows(signatureApp, appMan);
 
         Sound_SetSceneAndPlayBGM(SOUND_SCENE_SUB_56, SEQ_NONE, 0);
-        GX_SetDispSelect(GX_DISP_SELECT_SUB_MAIN);
+        GX_SetDispSelect(signatureApp->stylus.enabled ? GX_DISP_SELECT_MAIN_SUB : GX_DISP_SELECT_SUB_MAIN);
         NARC_dtor(narc);
         (*state)++;
         break;
@@ -228,7 +231,12 @@ BOOL SignatureApp_Exit(ApplicationManager *appMan, int *state)
 {
     SignatureApp *signatureApp = ApplicationManager_Data(appMan);
 
-    SignatureApp_ConvertSignature4BppTo1Bpp(signatureApp->savedSignature, signatureApp->signatureWindow.pixels);
+    if (!signatureApp->cancelled) {
+        SignatureApp_ConvertSignature4BppTo1Bpp(signatureApp->savedSignature, signatureApp->signatureWindow.pixels);
+    }
+    if (signatureApp->stylus.enabled) {
+        ScreenPointer_Hide();
+    }
 
     SetVBlankCallback(NULL, NULL);
     SpriteTransfer_ResetCharTransfer(signatureApp->spriteResources[0][SPRITE_RESOURCE_CHAR]);
@@ -262,11 +270,13 @@ BOOL SignatureApp_Exit(ApplicationManager *appMan, int *state)
     return TRUE;
 }
 
-static void SignatureApp_VBlankCallback(void *bgConfig)
+static void SignatureApp_VBlankCallback(void *data)
 {
     VramTransfer_Process();
     RenderOam_Transfer();
-    Bg_RunScheduledUpdates((BgConfig *)bgConfig);
+    SignatureApp *app = data;
+    Bg_RunScheduledUpdates(app->bgConfig);
+    ScreenStylus_VBlank(&app->stylus, app->subState == SIGNATURE_APP_SUBSTATE_MAIN);
 
     OS_SetIrqCheckFlag(OS_IE_V_BLANK);
 }
@@ -614,7 +624,12 @@ static void SignatureApp_InitWindows(SignatureApp *signatureApp, ApplicationMana
     int xOffset = (28 * TILE_WIDTH_PIXELS - stringWidth) / 2;
 
     Window_FillTilemap(&signatureApp->descriptionWindow, 0);
-    Text_AddPrinterWithParamsAndColor(&signatureApp->descriptionWindow, FONT_MESSAGE, signatureApp->descriptionText, xOffset, 0, TEXT_SPEED_INSTANT, TEXT_COLOR(1, 2, 0), NULL);
+    if (signatureApp->stylus.enabled) {
+        ScreenUI_Label(&signatureApp->descriptionWindow, "A Draw    Start Done    B Cancel", 0, 0, 224, 1);
+        Window_CopyToVRAM(&signatureApp->descriptionWindow);
+    } else {
+        Text_AddPrinterWithParamsAndColor(&signatureApp->descriptionWindow, FONT_MESSAGE, signatureApp->descriptionText, xOffset, 0, TEXT_SPEED_INSTANT, TEXT_COLOR(1, 2, 0), NULL);
+    }
 
     for (int i = 0; i < DUMMY_COUNT; i++) {
         Window_Add(signatureApp->bgConfig, &signatureApp->dummyWindows[i], BG_LAYER_SUB_0, 5, 3 + i * 4, 10, 2, 13, 1 + i * 20);
@@ -658,6 +673,10 @@ static void SignatureApp_HandleTouchInput(SignatureApp *signatureApp)
 {
     int touchedIndex = TouchScreen_CheckRectanglePressed(sDoneTouchRect);
 
+    if (signatureApp->stylus.enabled && (gSystem.pressedKeys & PAD_BUTTON_START)) {
+        touchedIndex = 0;
+    }
+
     if (touchedIndex != TOUCHSCREEN_INPUT_NONE) {
         if (touchedIndex == 0) {
             if (signatureApp->subState == SIGNATURE_APP_SUBSTATE_MAIN) {
@@ -677,6 +696,15 @@ static void SignatureApp_HandleTouchInput(SignatureApp *signatureApp)
 
     if (heldIndex != TOUCHSCREEN_INPUT_NONE) {
         SignatureApp_HandleDrawingSoundEffects(signatureApp);
+    }
+
+    if (signatureApp->stylus.enabled) {
+        SignatureTouchDataBuffer *sample = &signatureApp->touchDataBuffer;
+        sample->bufferSize = heldIndex != TOUCHSCREEN_INPUT_NONE;
+        sample->x[0] = gSystem.touchX;
+        sample->y[0] = gSystem.touchY;
+        sample->brushTypeUnused = signatureApp->brushTypeUnused;
+        return;
     }
 
     TouchPadDataBuffer tpBuffer;
@@ -714,7 +742,18 @@ static void SignatureApp_AnimateDoneButton(Sprite **buttonSprite, BOOL isPressed
 
 static int SignatureApp_MainLoop(SignatureApp *signatureApp, int state)
 {
+    if (signatureApp->stylus.enabled) {
+        if (gSystem.pressedKeys & PAD_BUTTON_B) {
+            signatureApp->cancelled = TRUE;
+            StartScreenFade(FADE_BOTH_SCREENS, FADE_TYPE_BRIGHTNESS_OUT, FADE_TYPE_BRIGHTNESS_OUT, COLOR_BLACK, 16, 1, HEAP_ID_DRAWING);
+            return SIGNATURE_APP_STATE_EXIT_AFTER_FADE;
+        }
+        ScreenStylus_BeginInput(&signatureApp->stylus);
+    }
     SignatureApp_HandleTouchInput(signatureApp);
+    if (signatureApp->stylus.enabled) {
+        ScreenStylus_EndInput(&signatureApp->stylus);
+    }
     SignatureApp_Dummy3(signatureApp->dummyWindows, 0, TEXT_COLOR(14, 12, 15), signatureApp);
     SignatureApp_CopyTouchData(signatureApp);
     SignatureApp_Dummy2(signatureApp);
@@ -759,7 +798,7 @@ static int SignatureApp_OpenConfirmDoneMenu(SignatureApp *signatureApp, int stat
 
 static int SignatureApp_ConfirmDone(SignatureApp *signatureApp, int state)
 {
-    int input = YesNoTouchMenu_ProcessInput(signatureApp->yesNoMenu);
+    int input = YesNoTouchMenu_ProcessWithPointer(signatureApp->yesNoMenu, signatureApp->stylus.enabled ? &signatureApp->stylus.pointer : NULL);
 
     switch (input) {
     case YES_NO_TOUCH_MENU_YES:
@@ -785,7 +824,7 @@ static int SignatureApp_ConfirmDone(SignatureApp *signatureApp, int state)
 
 static int SignatureApp_ConfirmReset(SignatureApp *signatureApp, int state)
 {
-    int input = YesNoTouchMenu_ProcessInput(signatureApp->yesNoMenu);
+    int input = YesNoTouchMenu_ProcessWithPointer(signatureApp->yesNoMenu, signatureApp->stylus.enabled ? &signatureApp->stylus.pointer : NULL);
 
     switch (input) {
     case YES_NO_TOUCH_MENU_YES:
