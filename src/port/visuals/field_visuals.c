@@ -8,6 +8,7 @@
 #include "constants/overworld_weather.h"
 #include "generated/map_headers.h"
 #include "port/visuals/field_lights.h"
+#include "port/visuals/field_dust.h"
 #include "port/visuals/field_rain.h"
 #include "port/visuals/field_snow.h"
 
@@ -346,6 +347,28 @@ BOOL FieldVisuals_IsOrdinaryWeather(int weather)
 static float ApproachWeather(float value, BOOL target, float step)
 {
     return target ? fminf(1, value + step) : fmaxf(0, value - step);
+}
+
+void FieldDust_Update(FieldDust *dust, BOOL continuous, int weather, float time, float delta)
+{
+    BOOL active = weather == OVERWORLD_WEATHER_SLOW_ASHFALL || weather == OVERWORLD_WEATHER_SANDSTORM;
+    if (!continuous || (active && dust->progress > 0 && dust->weather != weather)) {
+        *dust = (FieldDust) { .progress = active ? 1 : 0 };
+    }
+    dust->progress = ApproachWeather(dust->progress, active, delta / FIELD_WEATHER_FADE_SECONDS);
+    dust->intensity = SmoothStep(dust->progress);
+    if (dust->progress == 0) {
+        dust->drift = 0;
+        return;
+    }
+
+    // Keep the outgoing particles moving through a reversal at the border.
+    if (active)
+        dust->weather = weather;
+    BOOL sand = dust->weather == OVERWORLD_WEATHER_SANDSTORM;
+    float phase = time * (sand ? 1.31f : 0.73f);
+    dust->gust = 0.5f + 0.34f * sinf(phase) + 0.16f * sinf(2.37f * phase + 1);
+    dust->drift += delta * (sand ? 120 + 185 * dust->gust : 4 + 16 * dust->gust);
 }
 
 void FieldRain_Update(FieldRain *rain, BOOL continuous, int weather, float time, float delta)

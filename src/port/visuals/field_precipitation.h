@@ -19,6 +19,16 @@ static inline BOOL PrecipitationEnabled(const FieldSystem *field)
         && field->camera && field->camera->projection == CAMERA_PROJECTION_PERSPECTIVE;
 }
 
+static inline void SetPrecipitationHaze(const FieldEnvironment *visible, float amount, const float color[3], float haze, float start, float end)
+{
+    float base = (1 - amount) * visible->hazeStrength;
+    float rgb[3];
+    for (int c = 0; c < 3; c++) {
+        rgb[c] = (base * visible->haze[c] + haze * color[c]) / (base + haze);
+    }
+    SIM_SetFieldAtmosphere(rgb[0], rgb[1], rgb[2], base + haze, start, end);
+}
+
 static inline float Random(u32 seed, u32 property)
 {
     u32 value = seed * 0x9e3779b9u ^ property * 0x85ebca6bu;
@@ -43,6 +53,17 @@ static inline void BeginLayer(float opacity, GXRgb color)
     G3_PolygonAttr(GX_LIGHTMASK_NONE, GX_POLYGONMODE_MODULATE, GX_CULL_NONE, 50, 30, GX_POLYGON_ATTR_MISC_NONE);
     G3_Color(color);
     G3_Begin(GX_BEGIN_QUADS);
+}
+
+static inline void DrawWindQuad(float x, float y, float length, float radius, float slope)
+{
+    const int signs[4][2] = { { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } };
+    for (int i = 0; i < 4; i++) {
+        float dx = signs[i][0] * length;
+        float dy = signs[i][1] * radius;
+        G3_TexCoord((signs[i][0] + 1) * 4 * FX32_ONE, (signs[i][1] + 1) * 4 * FX32_ONE);
+        G3_Vtx((fx16)((x + dx - slope * dy) * 64), (fx16)((y + dy + slope * dx) * 64), 0);
+    }
 }
 
 static inline void BeginPrecipitation(FieldSystem *field)

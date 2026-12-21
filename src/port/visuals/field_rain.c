@@ -1,16 +1,10 @@
 #include "port/visuals/field_rain.h"
 
 #include "field_precipitation.h"
-#include "map_header.h"
 #include "map_matrix.h"
 #include "terrain_collision_manager.h"
 
 #define DROP_SPEED_SCALE 1.4f
-
-BOOL FieldRain_Enabled(const FieldSystem *field)
-{
-    return PrecipitationEnabled(field) && MapHeader_IsOutdoors(field->location->mapHeaderID);
-}
 
 void FieldRain_Begin(const FieldRain *rain, FieldSystem *field, const FieldEnvironment *visible, float night)
 {
@@ -30,13 +24,8 @@ void FieldRain_Begin(const FieldRain *rain, FieldSystem *field, const FieldEnvir
 
     float distance = FX_FX32_TO_F32(Camera_GetDistance(field->camera));
     float haze = amount * (0.41f + 0.29f * storm);
-    float base = (1 - amount) * visible->hazeStrength;
     const float color[] = { 0.59f - 0.39f * night, 0.72f - 0.45f * night, 0.86f - 0.43f * night };
-    float rgb[3];
-    for (int c = 0; c < 3; c++) {
-        rgb[c] = (base * visible->haze[c] + haze * color[c]) / (base + haze);
-    }
-    SIM_SetFieldAtmosphere(rgb[0], rgb[1], rgb[2], base + haze, distance - 80 + amount * 69, distance + 120 - amount * (35 + 22 * storm));
+    SetPrecipitationHaze(visible, amount, color, haze, distance - 80 + amount * 69, distance + 120 - amount * (35 + 22 * storm));
 }
 
 // Narrow tail above a brighter, round leading edge. Local units are

@@ -11,6 +11,7 @@ typedef struct NNSG3dRenderObj_ NNSG3dRenderObj;
 #ifdef __cplusplus
 extern "C" {
 #endif
+BOOL FieldVisualEffects_OutdoorWeatherEnabled(const FieldSystem *field);
 void FieldVisualEffects_ResetScene(void);
 void FieldVisualEffects_SetScene(FieldSystem *field, BOOL allowed, BOOL details, enum FieldAtmosphereRegion region, int weather, FieldEnvironment environment);
 void FieldVisualEffects_LightPlayerPalette(FieldSystem *field, u16 *palette);

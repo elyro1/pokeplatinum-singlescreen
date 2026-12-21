@@ -741,7 +741,7 @@ static void FieldMap_ApplyVisualEnhancements(FieldSystem *fieldSystem)
     BOOL ordinaryScene = !FieldMap_InDistortionWorld(fieldSystem)
         && !fieldSystem->encounterEffectBorders && fieldSystem->npcSceneNativeViewLocks == 0
         && fieldSystem->areaLightMan->applyToAreaModelAttrs;
-    // Authored fog, Flash, sandstorms and supernatural effects retain their
+    // Authored fog, Flash and supernatural effects retain their
     // exact visibility. UI composition happens after this world-only pass.
     BOOL ordinaryWeather = FieldVisuals_IsOrdinaryWeather(weather)
         || (weather == OVERWORLD_WEATHER_BLIZZARD && FieldSnow_Enabled(fieldSystem));
@@ -809,9 +809,9 @@ static void FieldMap_ApplyVisualEnhancements(FieldSystem *fieldSystem)
         && fieldSystem->camera->projection == CAMERA_PROJECTION_PERSPECTIVE) {
         FieldVisuals_Atmosphere(region, weather, seconds, FieldVisuals_EnhancedDayNightEnabled(), environment.haze, &environment.hazeStrength);
     }
-    // Falling ash keeps the game's own haze and colors, but the effects (lava
-    // glow, shadows) still run in it.
-    BOOL effectsWeather = ordinaryWeather || weather == OVERWORLD_WEATHER_SLOW_ASHFALL;
+    // Ash keeps lava glow and shadows even with the original weather.
+    BOOL effectsWeather = ordinaryWeather || weather == OVERWORLD_WEATHER_SLOW_ASHFALL
+        || (weather == OVERWORLD_WEATHER_SANDSTORM && FieldVisualEffects_OutdoorWeatherEnabled(fieldSystem));
     // Retain the game's own fog in the Chateau and Galactic HQ.
     BOOL details = ordinaryScene && SIM_Config_prj_GetConfig()->environmentalParticles
         && (effectsWeather || (map == MAP_HEADER_OLD_CHATEAU && weather == OVERWORLD_WEATHER_27)

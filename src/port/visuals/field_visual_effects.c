@@ -10,6 +10,7 @@
 #include "map_header_data.h"
 
 #include "field/field_system.h"
+#include "port/visuals/field_dust.h"
 #include "port/visuals/field_rain.h"
 #include "port/visuals/field_snow.h"
 #include "port/visuals/field_lights.h"
@@ -18,6 +19,7 @@
 #include "billboard.h"
 #include "camera.h"
 #include "field_overworld_state.h"
+#include "field_precipitation.h"
 #include "map_header.h"
 #include "map_matrix.h"
 #include "map_object.h"
@@ -89,6 +91,7 @@ static struct {
     BOOL outdoors;
     float clear, wet;
     FieldEnvironmentTransition lighting;
+    FieldDust dust;
     FieldRain rain;
     FieldSnow snow;
 } sSunWeather;
@@ -236,6 +239,11 @@ static void BillboardPatch(FieldSystem *field, const VecFx32 *position, float ha
     EndPatch();
 }
 
+BOOL FieldVisualEffects_OutdoorWeatherEnabled(const FieldSystem *field)
+{
+    return PrecipitationEnabled(field) && MapHeader_IsOutdoors(field->location->mapHeaderID);
+}
+
 void FieldVisualEffects_ResetScene(void)
 {
     sEffects.owner = NULL;
@@ -328,17 +336,23 @@ void FieldVisualEffects_SetScene(FieldSystem *field, BOOL allowed, BOOL details,
         && (region == FIELD_ATMOSPHERE_PLAIN || region == FIELD_ATMOSPHERE_COAST);
     BOOL caveMist = sEffects.details && sEffects.cave && weather != OVERWORLD_WEATHER_SLOW_ASHFALL;
     BOOL snow = outdoors && weather >= OVERWORLD_WEATHER_SNOWING && weather <= OVERWORLD_WEATHER_BLIZZARD && FieldSnow_Enabled(field);
-    BOOL rainScene = outdoors && FieldRain_Enabled(field) && (wetTarget || sunTarget || weather == OVERWORLD_WEATHER_CLOUDY);
+    BOOL weatherEnabled = outdoors && FieldVisualEffects_OutdoorWeatherEnabled(field);
+    BOOL dry = sunTarget || weather == OVERWORLD_WEATHER_CLOUDY;
+    BOOL rainScene = weatherEnabled && (wetTarget || dry);
     FieldRain_Update(&sSunWeather.rain, continuousOutdoors && rainScene, rainScene ? weather : OVERWORLD_WEATHER_CLEAR,
         sEffects.time + delta, delta);
-    if (!snow && outdoors && config->weatherEffects && perspective) {
+    BOOL dusty = weather == OVERWORLD_WEATHER_SLOW_ASHFALL || weather == OVERWORLD_WEATHER_SANDSTORM;
+    BOOL dustScene = weatherEnabled && (dusty || dry);
+    FieldDust_Update(&sSunWeather.dust, continuousOutdoors && dustScene, dustScene ? weather : OVERWORLD_WEATHER_CLEAR,
+        sEffects.time + delta, delta);
+    if (!snow && !dusty && outdoors && config->weatherEffects && perspective) {
         FieldVisuals_GroundMist(region, weather, FieldVisuals_GetTime(GetSecondsSinceMidnight()),
             environment.mist.color, &environment.mist.strength, &environment.mist.depth);
     }
     if (perspective && clouds && environment.mist.strength == 0) {
         environment.mist = (FieldMist) { { 0.09f, 0.13f, 0.23f }, 0.12f * sEffects.night.sunIntensity, 32, TRUE };
     }
-    BOOL blend = continuousOutdoors && perspective && weather != OVERWORLD_WEATHER_SLOW_ASHFALL;
+    BOOL blend = continuousOutdoors && perspective && (dustScene || weather != OVERWORLD_WEATHER_SLOW_ASHFALL);
     FieldVisuals_UpdateEnvironment(&sSunWeather.lighting, &environment, blend, changed, delta);
     const FieldEnvironment *visible = &sSunWeather.lighting.current;
     if (snow) {
@@ -347,6 +361,8 @@ void FieldVisualEffects_SetScene(FieldSystem *field, BOOL allowed, BOOL details,
         FieldSnow_Begin(&sSunWeather.snow, field, sEffects.time + delta, sEffects.night.emissionActivation);
     } else if (sSunWeather.rain.intensity > 0) {
         FieldRain_Begin(&sSunWeather.rain, field, visible, sEffects.night.emissionActivation);
+    } else if (sSunWeather.dust.intensity > 0) {
+        FieldDust_Begin(&sSunWeather.dust, field, visible, sEffects.night.emissionActivation);
     } else {
         const FieldGrade *grade = &visible->grade;
         float distance = FX_FX32_TO_F32(Camera_GetDistance(field->camera));
@@ -1055,6 +1071,8 @@ void FieldVisualEffects_Render(FieldSystem *field)
         sEffects.particlesDrawn = FieldSnow_Draw(&sSunWeather.snow, field, sEffects.time, sEffects.night.emissionActivation);
     } else if (sSunWeather.rain.intensity > 0) {
         sEffects.particlesDrawn = FieldRain_Draw(&sSunWeather.rain, field, sEffects.time, sEffects.night.emissionActivation);
+    } else if (sSunWeather.dust.intensity > 0) {
+        sEffects.particlesDrawn = FieldDust_Draw(&sSunWeather.dust, field, sEffects.time, sEffects.night.emissionActivation);
     } else if (sEffects.details && sEffects.cave) {
         DrawCave(field);
     } else if (sEffects.details && (sEffects.exterior || sEffects.map == MAP_HEADER_FLOAROMA_MEADOW)) {

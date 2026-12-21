@@ -17,7 +17,7 @@
 | Soft character shadows | `SoftContactShadows` | Feathered blob under each character |
 | Character cast shadows | `CastShadows` | Sprite-shaped sun shadow |
 | Water shimmer and ripples | `WaterEffects` | Light bands, sparkles, rings when you move through water |
-| Weather effects | `WeatherEffects` | Wind-driven rain, wet ground, puddles, low mist, drifting snow and blizzards |
+| Weather effects | `WeatherEffects` | Wind-driven rain, wet ground, puddles, low mist, drifting snow, blizzards, volcanic ash and sandstorms |
 | Coherent night lighting | `NightLighting` | Real dusk/dawn, shadows fade at night |
 | Night window and lamp glow | `NightGlows` | Windows, signs, lamps light up |
 | Emissive bloom | `EmissiveBloom` | Soft halo around glowing things + reflections on water |
@@ -115,6 +115,10 @@ The existing `EnvironmentalParticles` key controls the whole effect. Older setti
   the same flakes accelerate sideways as blowing powder and distant haze close in. The change
   takes 1.5 seconds and reverses if you turn back. Visibility varies with each gust.
   Turn off Weather effects for Platinum's original snow.
+- **Route 227 and the approach to Stark Mountain** have slowly tumbling ash, smoke and occasional
+  glowing cinders that rise against the falling flakes.
+- **Route 228** has windblown sand. Gusts lift plumes of dust and reduce visibility in the distance.
+  Ash and sand fade over **1.5 s** at clear route borders. Turn off Weather effects for the original visuals.
 - The shader rebuilds each pixel's world position and normal, so effects stay put as the camera moves.
 - **Rain:**
   - On **Routes 212 South, 213 and 215**, drops fall at different speeds and splash on the terrain.
@@ -172,7 +176,7 @@ flickering TV screen.
 - Vista Lighthouse: two beams every 8 s; the lantern flares when a beam faces the camera.
 - Cycling Road: glowing lens + a blooming cone down to a warm pool that follows the deck's height. On while the head
   or the pool is in view.
-- Stark Mountain: glow + bloom by day on those two maps; the ash keeps the game's haze.
+- Stark Mountain: glow + bloom by day on those two maps; the original ash haze remains when Weather effects is off.
 
 **Light pools** (characters in them get warm light, up to 70% near the source):
 - All 16 Jubilife street lamps, 12 Cycling Road lights, Eterna `c4_h01` round window (tile **317,520**), Pokémon
@@ -319,6 +323,7 @@ The pixel presets use the current aspect ratio and never exceed the internal 3D 
 | Cast shadows | Jubilife central crossing, day and sunset. |
 | Water | Canalave canal, Lake Verity shore. Surf or wade for rings. |
 | Weather | Walk west from Route 215 (`382:578:597`) into Route 210 and turn back. Check `field.weather` on Route 212 South (2 for rain, 3 for heavy rain, 4 for thunderstorms). Lake Verity / Eterna outskirts at dawn for mist. Walk north from Route 216 (`383:304:386`) into Route 217 and turn back mid-gust. |
+| Ash and sand | Walk south from Route 227 (`403:755:318`) onto Route 226 and turn back. Check ash (weather 9) outside Stark Mountain (`262:741:248`) and sand (weather 10) on Route 228 (`406:781:365`) by day and night. |
 
 **Full in-game pass:** town at dawn and sunset · Eterna Forest · snow route · coast · cave · Flash area · authored fog ·
 Distortion World · native **and** wide view · battle/menu transitions · toggle each option while playing.

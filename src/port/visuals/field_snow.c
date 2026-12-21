@@ -31,17 +31,6 @@ void FieldSnow_Begin(const FieldSnow *snow, FieldSystem *field, float time, floa
         Mix(0.50f, 0.85f + 0.12f * gust, storm), distance - 8 - 13 * gust * storm, distance + Mix(84, 55 - 15 * gust, storm));
 }
 
-static void DrawWindQuad(float x, float y, float length, float radius, float slope)
-{
-    const int signs[4][2] = { { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } };
-    for (int i = 0; i < 4; i++) {
-        float dx = signs[i][0] * length;
-        float dy = signs[i][1] * radius;
-        G3_TexCoord((signs[i][0] + 1) * 4 * FX32_ONE, (signs[i][1] + 1) * 4 * FX32_ONE);
-        G3_Vtx((fx16)((x + dx - slope * dy) * 64), (fx16)((y + dy + slope * dx) * 64), 0);
-    }
-}
-
 typedef struct {
     float time, drift, fall, storm, gust, halfWidth;
     float cameraX, cameraY;

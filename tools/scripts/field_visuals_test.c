@@ -8,6 +8,7 @@
 #include "generated/map_headers.h"
 #include "port/arena_scenery.h"
 #include "port/visuals/field_lights.h"
+#include "port/visuals/field_dust.h"
 #include "port/visuals/field_rain.h"
 #include "port/visuals/field_snow.h"
 #include "port/visuals/field_visuals.h"
@@ -159,6 +160,47 @@ static void CheckHaloAlignment(void)
         }
     }
     puts("PASS: halo center and apparent size stay aligned across moving perspective/orthographic views");
+}
+
+static void CheckRouteDust(int fps)
+{
+    float delta = 1.0f / fps;
+    int frames = 3 * fps / 2;
+    const int weather[] = { OVERWORLD_WEATHER_SLOW_ASHFALL, OVERWORLD_WEATHER_SANDSTORM };
+    for (int w = 0; w < 2; w++) {
+        FieldDust dust = { 0 };
+        FieldDust_Update(&dust, FALSE, OVERWORLD_WEATHER_CLEAR, 0, delta);
+        for (int i = 1; i <= frames; i++) {
+            FieldDust prev = dust;
+            FieldDust_Update(&dust, TRUE, weather[w], i * delta, delta);
+            assert(dust.weather == weather[w] && dust.gust >= 0 && dust.gust <= 1);
+            assert(dust.intensity >= prev.intensity && dust.intensity - prev.intensity <= delta + 1e-5f);
+            float speed = (dust.drift - prev.drift) * fps;
+            if (weather[w] == OVERWORLD_WEATHER_SANDSTORM)
+                assert(speed >= 119.99f && speed <= 305.01f);
+            else
+                assert(speed >= 3.99f && speed <= 20.01f);
+        }
+        assert(fabsf(dust.intensity - 1) < 1e-5f);
+
+        for (int i = 1; i <= fps / 2; i++) {
+            FieldDust prev = dust;
+            FieldDust_Update(&dust, TRUE, OVERWORLD_WEATHER_CLEAR, 1.5f + i * delta, delta);
+            assert(dust.weather == weather[w] && dust.drift > prev.drift);
+            assert(dust.intensity < prev.intensity && prev.intensity - dust.intensity <= delta + 1e-5f);
+        }
+        FieldDust prev = dust;
+        FieldDust_Update(&dust, TRUE, weather[w], 2 + delta, delta);
+        assert(dust.drift > prev.drift && dust.intensity > prev.intensity && dust.intensity < 1);
+        for (int i = 1; i <= frames; i++)
+            FieldDust_Update(&dust, TRUE, OVERWORLD_WEATHER_CLEAR, 2 + (i + 1) * delta, delta);
+        assert(dust.intensity == 0 && dust.drift == 0);
+
+        FieldDust_Update(&dust, FALSE, weather[w], 0, delta);
+        assert(dust.intensity == 1 && dust.drift > 0);
+        FieldDust_Update(&dust, FALSE, OVERWORLD_WEATHER_CLEAR, delta, delta);
+        assert(dust.intensity == 0 && dust.drift == 0);
+    }
 }
 
 static void CheckRouteRain(int fps)
@@ -324,6 +366,9 @@ int main(void)
     CheckLandingPalette();
     CheckArenaLighting();
     CheckHaloAlignment();
+    CheckRouteDust(30);
+    CheckRouteDust(60);
+    puts("PASS: ash and sandstorm transitions, reversals and wind at 30 and 60 FPS");
     CheckRouteRain(30);
     CheckRouteRain(60);
     puts("PASS: rain, heavy rain, thunderstorm, reversals and scene resets at 30 and 60 FPS");
@@ -450,7 +495,7 @@ int main(void)
     assert(FieldVisuals_IsOrdinaryWeather(0));
     assert(FieldVisuals_IsOrdinaryWeather(2));
     assert(FieldVisuals_IsOrdinaryWeather(6));
-    // Blizzard, sandstorm, spirits, fog/deep fog and Flash must remain authored.
+    // Special weather requires an explicit override before replacing authored fog.
     const int protectedWeather[] = { 7, 9, 10, 12, 14, 15, 16, 23, 26, 32, -1 };
     for (int i = 0; i < sizeof(protectedWeather) / sizeof(protectedWeather[0]); i++) {
         assert(!FieldVisuals_IsOrdinaryWeather(protectedWeather[i]));
