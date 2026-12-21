@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """Normal-input system interaction checks, independently resumable after Fantina."""
-from first_gym import A, B, DOWN, LEFT, RIGHT, UP, ROOT, DIRECTIONS, StoryFailure, main
+from first_gym import A, B, START, X, DOWN, LEFT, RIGHT, UP, ROOT, DIRECTIONS, StoryFailure, main
 from third_gym import Controller as ThirdGymController
 from fourth_gym import Controller as FourthGymController
+
+
+R_BUTTON = 256
 
 
 class Controller(ThirdGymController):
@@ -103,38 +106,260 @@ class Controller(ThirdGymController):
         if self.s['field']['map'] == self.map_id('HEARTHOME_CITY_GYM_ENTRANCE_ROOM'):
             yield from self.warp('HEARTHOME_CITY')
 
+    def expect_ui(self, name, label, **fields):
+        def matches():
+            ui = self.ui(name)
+            return ui and all(ui[k] == v for k, v in fields.items())
+        yield from self.wait(matches, label, auto=False, limit=600)
+        return self.ui(name)
+
+    def press(self, key=0, touch=None):
+        # Release the previous button, including A held by the story controller.
+        yield from self.tick()
+        yield from self.tick(key, touch)
+
+    def open_feature(self, target, app):
+        yield from self.open_pause_menu(target)
+        yield from self.wait(lambda: self.s.get('app_name') == app, f'open {target}',
+                             controls=lambda: self.auto() if self.s.get('menu') else (0, None), limit=600)
+        self.menu_target = None
+
+    def cycle_pages(self, name, field, visit=None):
+        pages = []
+        while True:
+            page = self.ui(name)[field]
+            if page in pages:
+                if page != pages[0] or len(pages) < 2:
+                    raise StoryFailure(f'{name} page cycle incomplete: {pages} -> {page}')
+                return pages
+            pages.append(page)
+            if visit:
+                yield from visit(page)
+            yield from self.press(RIGHT)
+            yield from self.wait(lambda: self.ui(name) and self.ui(name)[field] != page,
+                                 f'advance {name} from page {page}', auto=False, limit=300)
+
+    def dex_checks(self):
+        yield from self.expect_ui('dex_list', 'display Pokédex list')
+        yield from self.press(X)
+        search = yield from self.expect_ui('dex_search', 'open Pokédex search')
+        yield from self.press(DOWN)
+        yield from self.wait(lambda: self.ui('dex_search') and self.ui('dex_search')['cursor'] != search['cursor'],
+                             'move Pokédex search cursor', auto=False, limit=300)
+        yield from self.press(B)
+        yield from self.expect_ui('dex_list', 'cancel Pokédex search')
+        self.checked('dex:search')
+        yield from self.wait(lambda: self.ui('dex_list').get('detail') == 1, 'select seen species',
+                             controls=lambda: (self.pulse(DOWN), None), limit=2000)
+        yield from self.press(A)
+        entry = yield from self.expect_ui('dex_entry', 'open Pokédex entry')
+        tabs = yield from self.cycle_pages('dex_entry', 'state')
+        if not {0, 1}.issubset(tabs):
+            raise StoryFailure(f'missing info or area tab: {tabs}')
+        self.checked('dex:entry', species=entry['cursor'], tabs=tabs)
+
+    def summary_page(self, page):
+        if page == 2:  # Skills
+            for view in (1, 2, 0):
+                yield from self.press(A)
+                yield from self.expect_ui('summary', f'show stats view {view}', state=2, cursor=page, detail=view << 8)
+            self.checked('summary:stats', views=['stats', 'EVs', 'IVs'])
+        elif page in (3, 5):  # Battle and contest move details
+            yield from self.press(A)
+            yield from self.expect_ui('summary', 'inspect moves', state=7, cursor=page)
+            yield from self.press(B)
+            yield from self.expect_ui('summary', 'close move details', state=2, cursor=page)
+            self.checked(f'summary:moves:{page}')
+
+    def party_action(self, action):
+        yield from self.expect_ui('party', 'select lead Pokémon', state=1, cursor=0)
+        yield from self.press(A)
+        yield from self.wait(lambda: self.s.get('menu') and action in self.s['menu']['choices'],
+                             f'find party action {action}', auto=False, limit=300)
+        choices = self.s['menu']['choices']
+        target = choices.index(action)
+        yield from self.wait(lambda: self.s.get('menu') and self.s['menu']['cursor'] == target, f'highlight {action}',
+                             controls=lambda: (self.pulse(DOWN), None), limit=300)
+        yield from self.press(A)
+        return choices
+
+    def party_checks(self):
+        actions = yield from self.party_action('SUMMARY')
+        yield from self.expect_ui('summary', 'open summary', state=2)
+        pages = yield from self.cycle_pages('summary', 'cursor', self.summary_page)
+        if not {0, 1, 2, 3, 7}.issubset(pages):
+            raise StoryFailure(f'missing summary pages: {pages}')
+        # Memo allows scrolling through eggs as well as hatched Pokémon.
+        yield from self.press(RIGHT)
+        yield from self.expect_ui('summary', 'open trainer memo', cursor=1)
+        for key, slots in ((DOWN, range(1, self.s['party'])), (UP, range(self.s['party'] - 2, -1, -1))):
+            for slot in slots:
+                yield from self.press(key)
+                yield from self.expect_ui('summary', f'view party member {slot}', state=2, cursor=1, detail=slot)
+        yield from self.press(B)
+        yield from self.expect_ui('party', 'return from summary', state=1, cursor=0)
+        self.checked('party:summary', actions=actions, pages=pages, members=self.s['party'])
+
+        for action in ('SWITCH', 'ITEM', 'HMs', 'POK DEX'):
+            if action not in actions:
+                continue
+            yield from self.party_action(action)
+            if action == 'SWITCH':
+                yield from self.expect_ui('party', 'select switch destination', state=28)
+            elif action == 'POK DEX':
+                yield from self.expect_ui('dex_entry', 'view lead Pokédex entry', cursor=self.s['mons'][0][0])
+            else:
+                yield from self.wait(lambda: self.s.get('menu') and self.s['menu']['choices'] != actions,
+                                     f'open {action} submenu', auto=False, limit=300)
+                if action == 'ITEM' and not {'GIVE', 'TAKE'}.issubset(self.s['menu']['choices']):
+                    raise StoryFailure('missing held item actions')
+            yield from self.press(B)
+            yield from self.expect_ui('party', f'cancel {action}', state=1, cursor=0)
+            self.checked('party:' + action)
+
+    def bag_ui(self):
+        return self.ui('bag_grid') or self.ui('bag_list')
+
+    def bag_checks(self):
+        pockets = []
+        for i in range(9):
+            yield from self.wait(lambda: self.bag_ui() and (not pockets or self.bag_ui()['state'] != pockets[-1]),
+                                 f'visit Bag pocket {i}', limit=600,
+                                 controls=lambda: (self.pulse(LEFT) if self.bag_ui() else 0, None))
+            pockets.append(self.bag_ui()['state'])
+        if set(pockets[:-1]) != set(range(8)) or pockets[-1] != pockets[0]:
+            raise StoryFailure(f'incomplete Bag traversal: {pockets}')
+        self.checked('bag:pockets', pockets=pockets[:-1])
+
+    def key_item_controls(self):
+        ui = self.bag_ui()
+        if not ui:
+            return 0, None
+        if ui['state'] != 7:
+            return self.pulse(LEFT), None
+        if ui['name'] == 'bag_grid':
+            return self.grid_bag_scan(ui), None
+        if ui['cursor'] == 1:
+            self.list_from_top = True
+        return self.pulse(DOWN if self.list_from_top else UP), None
+
+    def use_key_item(self, item):
+        if not self.count(item):
+            raise StoryFailure(f'missing key item: {item}')
+        yield from self.open_feature('BAG', 'BagApplication_Main')
+        self.grid_scan = [None, 0]
+        self.list_from_top = False
+        yield from self.wait(lambda: self.bag_ui() and self.bag_ui()['detail'] & 0xffff == self.items[item],
+                             f'find {item}', controls=self.key_item_controls, limit=2000)
+        yield from self.press(A)
+        yield from self.wait(lambda: self.s.get('menu') and self.s['menu']['kind'] == 1,
+                             f'open {item} actions', auto=False, limit=300)
+        menu = self.s['menu']
+        if menu['cursor'] != 0 or not menu['choices'] or menu['choices'][0] not in ('USE', 'WALK'):
+            raise StoryFailure(f'unexpected {item} action selection: {menu}')
+        yield from self.press(A)
+
+    def key_item_checks(self):
+        yield from self.use_key_item('ITEM_TOWN_MAP')
+        start = yield from self.expect_ui('town_map', 'open Town Map')
+        yield from self.press(RIGHT)
+        yield from self.wait(lambda: self.ui('town_map') and self.ui('town_map')['cursor'] != start['cursor']
+                             and not self.ui('town_map')['detail'], 'move Town Map cursor', auto=False, limit=300)
+        yield from self.press(LEFT)
+        yield from self.expect_ui('town_map', 'restore Town Map cursor', cursor=start['cursor'], detail=0)
+        yield from self.return_to_field('close Town Map')
+        self.checked('key:town-map', cursor=start['cursor'])
+        yield from self.use_key_item('ITEM_JOURNAL')
+        yield from self.wait(lambda: self.s.get('app_name') == 'JournalController_Main',
+                             'open Journal', auto=False, limit=600)
+        yield from self.return_to_field('close Journal')
+        self.checked('key:journal')
+        initial = self.s['avatar_state']
+        for target in (1 - initial, initial):
+            yield from self.use_key_item('ITEM_BICYCLE')
+            yield from self.wait(lambda: self.field_ready() and self.s.get('avatar_state') == target,
+                                 f'change bicycle state to {target}', auto=False, limit=600)
+            self.checked('key:bicycle' if target else 'key:walk', avatar_state=target)
+
+    def poketch_checks(self):
+        def ready():
+            ui = self.ui('poketch')
+            return ui.get('state') == 19 and ui['detail'] > 0
+        yield from self.wait(ready, 'display Pokétch', limit=600,
+                             controls=lambda: self.auto() if self.s.get('menu') else (0, None))
+        count = self.ui('poketch')['detail']
+        apps = [self.ui('poketch')['cursor']]
+        if count > 1:
+            yield from self.press(START)
+            yield from self.expect_ui('poketch', 'open app picker', detail=-1)
+            yield from self.wait(ready, 'cancel app picker', limit=600,
+                                 controls=lambda: self.cancel_controls() if self.ui('poketch').get('detail') == -1 else (0, None))
+            for _ in range(count):
+                yield from self.press(R_BUTTON)
+                yield from self.wait(lambda: ready() and self.ui('poketch')['cursor'] != apps[-1],
+                                     f'switch Pokétch app from {apps[-1]}', auto=False, limit=600)
+                apps.append(self.ui('poketch')['cursor'])
+            if apps.pop() != apps[0] or len(set(apps)) != count:
+                raise StoryFailure(f'incomplete Pokétch app cycle: {apps}')
+        self.checked('poketch:apps', apps=apps)
+
+    def trainer_checks(self):
+        yield from self.expect_ui('trainer_card', 'display trainer card', cursor=0)
+        for side in (1, 0):
+            yield from self.press(A)
+            yield from self.expect_ui('trainer_card', 'flip trainer card', cursor=side)
+        for opened in (1, 0):
+            yield from self.press(touch=(135, 167))
+            yield from self.expect_ui('trainer_card', 'toggle badge case', detail=opened)
+        self.checked('trainer:card', sides=2, badge_case=True)
+
+    def options_checks(self):
+        original = []
+        for row in range(6):
+            ui = yield from self.expect_ui('options', f'visit option {row}', cursor=row)
+            original.append(ui['detail'])
+            yield from self.press(RIGHT)
+            yield from self.wait(lambda: self.ui('options') and self.ui('options')['detail'] != original[-1],
+                                 f'change option {row}', auto=False, limit=300)
+            yield from self.press(LEFT)
+            yield from self.expect_ui('options', f'restore option {row}', cursor=row, detail=original[-1])
+            yield from self.press(DOWN)
+        yield from self.expect_ui('options', 'reach Close', cursor=6)
+        self.checked('options:restore', values=original)
+
     def start_menu_checks(self):
         yield from self.leave_gym()
+        baseline = self.saved_state()
         yield from self.open_pause_menu('BAG')
-        choices = list(self.s['menu']['choices'])
+        choices = self.s['menu']['choices']
         yield from self.return_to_field('close start menu inventory')
+        features = {'POK DEX': ('PokedexMain_Main', self.dex_checks),
+                    'POK MON': ('PartyMenu_Main', self.party_checks),
+                    'BAG': ('BagApplication_Main', self.bag_checks),
+                    'OPTIONS': ('OptionsMenu_Main', self.options_checks)}
         for choice in choices:
-            if choice.upper() == 'SAVE':
-                continue  # The ordinary save at the end of this chapter tests it.
-            yield from self.open_pause_menu(choice.upper())
-            if choice.upper() == 'QUIT':
-                yield from self.wait(lambda: self.s.get('menu') and len(self.s['menu']['choices']) == 2,
-                                     'open Quit confirmation')
-                yield from self.return_to_field('cancel Quit confirmation')
+            target = choice.upper()
+            if target in ('SAVE', 'QUIT'):
+                yield from self.open_pause_menu(target)
+                yield from self.wait(lambda: self.s.get('menu') and self.s['menu']['choices'] == ['YES', 'NO'],
+                                     f'open {choice} confirmation', limit=600)
                 app = 'FieldMap_Main'
-            elif choice.upper() == 'POK TCH':
-                yield from self.wait(lambda: bool(self.ui('poketch')), 'open Poketch from start menu')
-                # Allow the switch to the watch screen to finish before closing.
-                yield from self.wait(lambda: self.ui('poketch').get('state') == 19,
-                                     'display Poketch', auto=False, limit=1000)
+            elif target == 'POK TCH':
+                yield from self.open_pause_menu(target)
+                yield from self.poketch_checks()
                 app = 'Poketch'
-                yield from self.return_to_field('close Poketch')
             else:
-                expected = {'POK DEX': 'PokedexMain_Main', 'POK MON': 'PartyMenu_Main',
-                            'BAG': 'BagApplication_Main', 'OPTIONS': 'OptionsMenu_Main'}.get(choice.upper(), 'TrainerCaseApp_Main')
-                yield from self.wait(lambda: self.s.get('app_name') == expected,
-                                     f'open start menu feature: {choice}')
-                app = self.s['app_name']
-                # Let each app finish its initial visual setup.
-                for _ in range(60):
-                    yield from self.tick()
-                yield from self.return_to_field(f'close start menu feature: {choice}')
-            self.checked('menu:' + choice, application=app)
+                app, check = features.get(target, ('TrainerCaseApp_Main', self.trainer_checks))
+                yield from self.open_feature(target, app)
+                yield from check()
+            yield from self.return_to_field(f'close {choice}')
+            self.checked('menu:cancel-save' if target == 'SAVE' else 'menu:' + choice, application=app)
+        yield from self.key_item_checks()
+        after = self.saved_state()
+        changed = [key for key in baseline if baseline[key] != after[key]]
+        if changed:
+            raise StoryFailure(f'menu traversal changed {", ".join(changed)}')
+        self.checked('menu:unchanged')
         yield from self.save('menus')
         self.checked('menu:SAVE')
 
@@ -361,7 +586,7 @@ class Controller(ThirdGymController):
         yield from self.save('interactions')
 
     def saved_state(self):
-        return dict(party=[(mon[0], mon[4]) for mon in self.s['mons']],
+        return dict(party=[(mon[0], mon[4], mon[6]) for mon in self.s['mons']], badges=self.s['badges'],
                     boxed=self.s['boxed'], inventory=self.s['inventory'], money=self.s['money'])
 
     def verify_completion(self):
@@ -369,7 +594,7 @@ class Controller(ThirdGymController):
         if self.count('ITEM_POTION') < 2:
             raise StoryFailure('reloaded save lost department store purchase')
         if self.saved_state() != self.expected_final:
-            raise StoryFailure('reloaded save changed party, boxes, items, or money')
+            raise StoryFailure('reloaded save changed party, badges, boxes, items, or money')
         self.checked('save:reload')
 
 

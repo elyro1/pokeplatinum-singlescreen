@@ -24,6 +24,7 @@
 #include "applications/pokedex/struct_ov21_021D5B68.h"
 #include "applications/pokedex/struct_ov21_021E68F4.h"
 
+#include "port/debug/autoplay_test.h"
 #include "bg_window.h"
 #include "brightness_controller.h"
 #include "font.h"
@@ -1503,6 +1504,7 @@ static void ov21_021E3C34(UnkStruct_ov21_021E342C *param0)
     int v1;
     int v2;
 
+    AutoplayTest_UI("dex_entry", v0->unk_08, PokedexSort_CurrentSpecies(v0->unk_04), PokedexSort_CurrentCaughtStatus(v0->unk_04));
     ov21_021E3C64(param0);
 
     if (gSystem.pressedKeys & PAD_BUTTON_B) {

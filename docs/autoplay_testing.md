@@ -244,10 +244,26 @@ slide not tried yet. This takes a few hundred slides (about 65k frames).
 ## General interaction scenario
 
 `tools/autoplay/interactions.py` continues from Fantina's save with system
-interaction checks. It visits every available start-menu entry (Pokédex,
-Pokémon, Bag, Pokétch, trainer card, Options, Save, and Quit), opens each app,
-and returns to the field. Quit's confirmation is cancelled. These are app
-entry/exit checks, not exhaustive tests of every page inside each app.
+interaction checks. The `menus` chapter discovers the start-menu entries on
+the loaded save. It uses the test bridge to wait for each screen to accept input
+and records the pages, slots and apps it reaches in `report.json`.
+
+| Entry | Checks |
+| --- | --- |
+| Pokédex | Move the search cursor, cancel, open a seen species and cycle its available tabs back to the first. |
+| Pokémon | Cycle the lead's summary pages, inspect move details and switch between stats, EVs and IVs. Visit every party slot on Trainer Memo, including Eggs, then return to the lead. Open and cancel Switch, Item, HMs and the Pokédex shortcut when offered. |
+| Bag | Visit all eight pockets and return to the starting pocket. Both grid and list layouts report the selected item ID. |
+| Pokétch | Cancel the app picker and cycle through every visible app back to the original when multiple apps are available. |
+| Trainer card | Flip the card twice and open and close the badge case. |
+| Options | Change and restore each of the six settings, then reach Close. |
+| Save and Quit | Cancel both confirmations. Save normally at the end of the chapter. |
+
+The chapter also uses the Town Map, Journal and Bicycle from the Bag. It moves the
+map cursor out and back, closes the Journal, and verifies both cycling and walking.
+Before saving it checks that party order, identities, held items, badges, PC contents,
+inventory and money are unchanged. The checks cover navigation and state changes.
+They do not judge rendering, use every field move or exercise each app's internal
+controls. A run resumed after `menus` skips these checks.
 
 The scenario buys Poké Balls and Potions in Hearthome, finds ordinary wild
 encounters, switches to Bibarel and back to Mew, wins a wild battle, and catches

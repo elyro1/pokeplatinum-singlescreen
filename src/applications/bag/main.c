@@ -16,6 +16,7 @@
 
 #include "bag.h"
 #include "bag_context.h"
+#include "port/debug/autoplay_test.h"
 #include "bg_window.h"
 #include "font.h"
 #include "font_special_chars.h"
@@ -1307,6 +1308,14 @@ static void FreeItemListMenu(BagController *controller)
 
 static int ProcessItemListInput_Normal(BagController *controller)
 {
+#ifdef PLATINUM_AUTOPLAY_TEST
+    if (!BagGrid_IsActive()) {
+        BagApplicationPocket *current = &controller->bagCtx->accessiblePockets[controller->bagCtx->currPocketIdx];
+        int pos = current->cursorScroll + current->cursorPos;
+        list_index_t index = ListMenu_GetIndexOfChoice(controller->itemList, pos);
+        AutoplayTest_UI("bag_list", controller->bagCtx->currPocketIdx, pos, index == MENU_CANCEL || index == ITEM_LIST_EMPTY_ENTRY ? ITEM_NONE : current->items[index].item);
+    }
+#endif
     StepPocketSelectorArrowsAnim(controller);
 
     if (CheckItemListDialScroll_Normal(controller) == TRUE) {

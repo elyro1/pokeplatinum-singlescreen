@@ -18,6 +18,7 @@
 #include "applications/pokedex/struct_ov21_021D5B68.h"
 #include "applications/pokedex/struct_ov21_021E68F4.h"
 
+#include "port/debug/autoplay_test.h"
 #include "bg_window.h"
 #include "brightness_controller.h"
 #include "heap.h"
@@ -586,6 +587,11 @@ static void ov21_021D5FC4(UnkStruct_ov21_021D5B68 *param0)
 
 static void ov21_021D5FD4(UnkStruct_ov21_021D5B68 *param0)
 {
+#ifdef PLATINUM_AUTOPLAY_TEST
+    int displayIndex = PokedexSort_CurrentDisplayIndex(param0->unk_04);
+    AutoplayTest_UI("dex_list", param0->unk_04->unk_1740, displayIndex,
+        PokedexSort_DisplayIndexToStatusIndex(param0->unk_04, displayIndex) != NATIONAL_DEX_COUNT + 1);
+#endif
     if (gSystem.pressedKeys & PAD_BUTTON_B) {
         if (param0->unk_04->unk_1740 == 0) {
             param0->unk_28 = 1;

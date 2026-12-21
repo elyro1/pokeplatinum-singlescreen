@@ -19,6 +19,7 @@
 #include "applications/pokemon_summary_screen/wide.h"
 #include "applications/pokemon_summary_screen/window.h"
 
+#include "port/debug/autoplay_test.h"
 #include "bg_window.h"
 #include "font.h"
 #include "font_special_chars.h"
@@ -270,6 +271,7 @@ static int PokemonSummaryScreen_Init(ApplicationManager *appMan, int *state)
 static int PokemonSummaryScreen_Main(ApplicationManager *appMan, int *state)
 {
     PokemonSummaryScreen *summaryScreen = ApplicationManager_Data(appMan);
+    AutoplayTest_UI("summary", *state, summaryScreen->page, summaryScreen->data->monIndex | summaryScreen->statsView << 8);
 
     switch (*state) {
     case SUMMARY_STATE_TRANSITION_IN:

@@ -985,8 +985,16 @@ static BOOL StartMenu_SelectPoketch(FieldTask *fieldTask)
 static void StartMenu_Poketch(FieldTask *fieldTask)
 {
     StartMenu *menu = FieldTask_GetEnv(fieldTask);
-    AutoplayTest_UI("poketch", menu->state, 0, 0);
     PoketchSystem *poketchSys = FieldSystem_GetPoketchSystem();
+#ifdef PLATINUM_AUTOPLAY_TEST
+    int visibleApps = 0;
+    if (PoketchSystem_IsAppPickerOpen(poketchSys)) {
+        visibleApps = -1;
+    } else if (PoketchSystem_IsReadyForMenu(poketchSys) && IsScreenFadeDone()) {
+        visibleApps = Poketch_VisibleAppCount(SaveData_GetPoketch(FieldTask_GetFieldSystem(fieldTask)->saveData));
+    }
+    AutoplayTest_UI("poketch", menu->state, poketchSys ? PoketchSystem_CurrentAppID(poketchSys) : -1, visibleApps);
+#endif
 
     if (poketchSys != NULL) {
         PoketchSystem_SetMenuAppInputEnabled(poketchSys, FALSE);

@@ -17,6 +17,7 @@
 
 #include "appearance.h"
 #include "badges.h"
+#include "port/debug/autoplay_test.h"
 #include "bg_window.h"
 #include "graphics.h"
 #include "gx_layers.h"
@@ -323,6 +324,7 @@ BOOL TrainerCaseApp_Main(ApplicationManager *appMan, int *state)
         break;
 
     case TRAINER_CASE_STATE_MAIN: {
+        AutoplayTest_UI("trainer_card", *state, trainerCaseApp->viewingBack, trainerCaseApp->badgeCaseOpenState);
         int input = TrainerCase_GetPlayerInput(trainerCaseApp);
 
         if (input == INPUT_TOUCH_SCREEN_TAP) {

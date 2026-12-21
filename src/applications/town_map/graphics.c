@@ -215,6 +215,7 @@ BOOL TownMap_FadeOutTopScreen(TownMapAppData *appData)
 BOOL TownMap_HandleInput_Item(TownMapAppData *appData)
 {
     TownMapGraphicsManager *graphicsMan = appData->graphicsMan;
+    AutoplayTest_UI("town_map", graphicsMan->zoomedInMapTransitionStage, graphicsMan->cursorX | graphicsMan->cursorZ << 8, graphicsMan->queuedMovement);
 
 #ifndef SDK_BUILD_ARM
     if (graphicsMan->showingDetailsOnTop) {

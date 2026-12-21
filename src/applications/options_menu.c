@@ -10,6 +10,7 @@
 #include "constants/heap.h"
 #include "constants/narc.h"
 
+#include "port/debug/autoplay_test.h"
 #include "bg_window.h"
 #include "font.h"
 #include "game_options.h"
@@ -249,6 +250,7 @@ BOOL OptionsMenu_Main(ApplicationManager *appMan, int *state)
         break;
 
     case STATE_HANDLE_INPUT:
+        AutoplayTest_UI("options", menuData->state, menuData->cursor, menuData->cursor == ENTRY_CLOSE ? -1 : menuData->entries.asArray[menuData->cursor].selected);
         if ((JOY_NEW(PAD_BUTTON_A) && menuData->cursor == ENTRY_CLOSE) || JOY_NEW(PAD_BUTTON_B)) {
             if (ChangesWereMade(menuData) == TRUE) {
                 menuData->state = STATE_CONFIRM_NEW_SETTINGS;

@@ -20,6 +20,7 @@
 #include "constants/charcode.h"
 #include "generated/pokemon_types.h"
 
+#include "port/debug/autoplay_test.h"
 #include "bg_window.h"
 #include "brightness_controller.h"
 #include "font.h"
@@ -407,6 +408,7 @@ static int UpdateScreenState(PokedexDataManager *dataMan, void *data)
         }
 
 #ifndef SDK_BUILD_ARM
+        AutoplayTest_UI("dex_search", searchSettings->screenChange, searchSettings->selectedRow, 0);
         if (PokedexWide_IsEnabled()) {
             HandleSearchMenuInput(searchSettings);
         } else {
