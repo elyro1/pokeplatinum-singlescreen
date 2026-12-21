@@ -547,8 +547,7 @@ static void sub_02063CFC(MapObject *mapObj, u8 currTileBehavior, u8 prevTileBeha
 static BOOL MapObject_UsesWaterReflections(const MapObject *mapObj)
 {
     u32 graphicsID = MapObject_GetGraphicsID(mapObj);
-    // Surf riders and their Pokemon must agree on lake/sea water as well as
-    // the original river tiles. Walking trainers retain Platinum's policy.
+    // Surf riders and Pokemon can stand directly on the reflecting tile.
     return OverworldPokemonAssets_IsGraphicsID(graphicsID)
         || graphicsID == OBJ_EVENT_GFX_PLAYER_M_SURF
         || graphicsID == OBJ_EVENT_GFX_PLAYER_F_SURF;
@@ -560,20 +559,19 @@ static void sub_02063D30(MapObject *mapObj, u8 currTileBehavior, u8 prevTileBeha
         return;
     }
 
-    BOOL waterReflection = MapObject_UsesWaterReflections(mapObj);
-    if (waterReflection && MapObject_IsStatusOnElevatedBridge(mapObj)) {
+    if (MapObject_UsesWaterReflections(mapObj) && MapObject_IsStatusOnElevatedBridge(mapObj)) {
         return;
     }
 
     if (sub_02062F64(mapObj) == FALSE) {
         u8 tileBehavior = GetNullTileBehaviorID();
 
-        if (waterReflection ? PokemonReflection_IsSurface(currTileBehavior) : TileBehavior_HasReflectiveSurface(currTileBehavior)) {
+        if (TileBehavior_HasReflectiveSurface(currTileBehavior)) {
             tileBehavior = currTileBehavior;
         } else {
             u8 southTileBehavior = MapObject_GetTileBehaviorFromDir(mapObj, DIR_SOUTH);
 
-            if (waterReflection ? PokemonReflection_IsSurface(southTileBehavior) : TileBehavior_HasReflectiveSurface(southTileBehavior)) {
+            if (TileBehavior_HasReflectiveSurface(southTileBehavior)) {
                 tileBehavior = southTileBehavior;
             }
         }
@@ -606,7 +604,7 @@ static void sub_02063DA8(MapObject *mapObj, u8 currTileBehavior, u8 prevTileBeha
 
     if (MapObject_UsesWaterReflections(mapObj)) {
         if (MapObject_IsStatusOnElevatedBridge(mapObj)
-            || (!PokemonReflection_IsSurface(currTileBehavior) && !PokemonReflection_IsSurface(southTileBehavior))) {
+            || (!TileBehavior_HasReflectiveSurface(currTileBehavior) && !TileBehavior_HasReflectiveSurface(southTileBehavior))) {
             sub_02062F48(mapObj, 0);
         }
         return;

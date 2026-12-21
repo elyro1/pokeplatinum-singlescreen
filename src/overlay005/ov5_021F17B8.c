@@ -113,12 +113,6 @@ void PokemonReflection_Update(Billboard *reflection, const Billboard *source, co
     Billboard_SetScale(reflection, &scale);
 }
 
-BOOL PokemonReflection_IsSurface(u8 tile)
-{
-    return (TileBehavior_IsSurfable(tile) || TileBehavior_HasReflectiveSurface(tile))
-        && !TileBehavior_IsBridgeOverWater(tile) && !TileBehavior_IsWaterfall(tile);
-}
-
 static void ReflectionClipDepth(const VecFx32 *position, const MtxFx43 *view, const MtxFx44 *projection, fx32 *z, fx32 *w)
 {
     VecFx32 camera;
@@ -174,7 +168,8 @@ BOOL PokemonReflection_GetWaterPosition(FieldSystem *fieldSystem, const Billboar
     }
     u8 tile = TerrainCollisionManager_GetTileBehavior(fieldSystem,
         anchor->x / MAP_OBJECT_TILE_SIZE, anchor->z / MAP_OBJECT_TILE_SIZE);
-    if (!PokemonReflection_IsSurface(tile)) {
+    // Opaque sea tiles hide the mirror except where it leaks through the shore.
+    if (!TileBehavior_HasReflectiveSurface(tile)) {
         return FALSE;
     }
     *position = *anchor;

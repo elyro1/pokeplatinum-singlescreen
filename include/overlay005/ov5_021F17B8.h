@@ -15,7 +15,6 @@ void ov5_021F17D4(void *param0);
 void ov5_021F1800(MapObject *param0, int param1);
 // Borrow the source texture/VRAM; the owner deletes this before its source.
 Billboard *PokemonReflection_New(FieldEffectManager *manager, const BillboardResources *resources, const VecFx32 *position);
-BOOL PokemonReflection_IsSurface(u8 tile);
 void PokemonReflection_Update(Billboard *reflection, const Billboard *source, const VecFx32 *position, BOOL large);
 // Puts billboard just in front of (or behind) reference in depth, for this draw only.
 void PokemonReflection_SetLayer(Billboard *billboard, Billboard *reference, BOOL front, const MtxFx43 *view, const MtxFx44 *projection);
