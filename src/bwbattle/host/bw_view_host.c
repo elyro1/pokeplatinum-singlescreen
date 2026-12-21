@@ -331,10 +331,21 @@ void BwBattleView_SetTrainer(unsigned int viewPos, unsigned int trainerClass, bo
     if (sViewActive && viewPos >= BTLV_MCSS_POS_TRAINER && viewPos < BTLV_MCSS_POS_MAX) {
         BtlvEffect_DelTrainer(viewPos);
         BtlvEffect_SetTrainer(trainerClass, viewPos, 0, 0, 0);
+        // The Great Marsh adds the player here. Ordinary send-outs create their own temporary trainer in the VM.
+        if (viewPos == BTLV_MCSS_POS_TRAINER) {
+            BtlvMcss_SetSafariTrainer(BtlvEffect_GetMcss());
+        }
         // As BW2's battle start holds the trainer still until the throw (btlv_scu.c)
         if (!animate) {
             BtlvEffect_SetPokeAnimeSpeed(viewPos, 0);
         }
+    }
+}
+
+void BwBattleView_StartSafariThrow(void) {
+    if (sViewActive && BtlvMcss_SetAnimation(BtlvEffect_GetMcss(), BTLV_MCSS_POS_TRAINER, 1)) {
+        BtlvEffect_SetPokeAnimeSpeed(BTLV_MCSS_POS_TRAINER, FX32_ONE);
+        BtlvMcss_WatchAnimationEnd(BtlvEffect_GetMcss(), BTLV_MCSS_POS_TRAINER);
     }
 }
 

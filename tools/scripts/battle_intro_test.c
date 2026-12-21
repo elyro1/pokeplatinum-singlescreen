@@ -10,8 +10,12 @@ static BattlerData sPartner;
 static s16 sX, sY;
 static int sDeleted, sUnloaded, sCleared, sDone, sPartnerDelay;
 static BOOL sFastIntro;
+static BOOL sDrawing;
+static int sItemsShown;
 static int sCryCalls, sCryDelay, sCryPan, sCryDelayLoads;
 
+BOOL BwAdapter_IsDrawing(void) { return sDrawing; }
+void BallRotation_ShowSafariItem(BallRotation *ball) { assert(ball->mode == BALL_THROW_MODE_SEND_OUT); sItemsShown++; }
 BOOL BwAdapter_FastIntro(void) { return sFastIntro; }
 ChatotCry *BattleSystem_GetChatotCry(BattleSystem *battleSys, int battler) { return NULL; }
 void PokemonSprite_LoadCryDelay(NARC *narc, u8 *delay, u16 species, u16 type)
@@ -121,8 +125,28 @@ static void CheckEncounterCry(BOOL fast, int face)
     assert(sCryPan == (face == FACE_FRONT ? BATTLE_SOUND_PAN_RIGHT : BATTLE_SOUND_PAN_LEFT));
 }
 
+static void CheckSafariRelease(BOOL drawing, int target)
+{
+    BallRotation ball = { BALL_THROW_MODE_TRAINER_SEND_OUT };
+    ManagedSprite sprite = { 0 };
+    BattlerData battler = { .managedSprite = &sprite, .ballRotation = &ball };
+    TrainerThrowBallData data = { .state = 3, .battlerData = &battler, .ballTargetState = target };
+    sBattleType = BATTLE_TYPE_SAFARI;
+    sDrawing = drawing;
+    sItemsShown = 0;
+    Task_ThrowTrainerBall(NULL, &data);
+    Task_ThrowTrainerBall(NULL, &data);
+    assert(ball.mode == target);
+    // Only rocks and bait use Platinum's projectile. BW2 draws the Safari Ball.
+    assert(sItemsShown == (drawing && target == BALL_THROW_MODE_SEND_OUT));
+}
+
 int main(void)
 {
+    for (int drawing = 0; drawing <= 1; drawing++) {
+        CheckSafariRelease(drawing, BALL_THROW_MODE_SEND_OUT);
+        CheckSafariRelease(drawing, BALL_THROW_MODE_THROW);
+    }
     for (int fast = 0; fast < 2; fast++) {
         CheckEncounterCry(fast, FACE_FRONT);
         CheckEncounterCry(fast, FACE_BACK);

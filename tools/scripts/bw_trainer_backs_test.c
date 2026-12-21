@@ -120,11 +120,12 @@ int main(void)
         // still look detached if the body draws over the upper arm at the joint.
         sprite.trainerBack = trainer;
         sprite.alpha = 31;
+        int pose = trainer == BW_TRAINER_BACK_DAWN ? 2 : 0;
         int nodeCount = trainer == BW_TRAINER_BACK_DAWN ? 3 : 2;
         double bodyDepth = 0, armDepth = 0, sleeveDepth = 0;
         for (int step = 0; step < nodeCount; step++) {
             fx32 depth;
-            int nodeIdx = MCSS_TrainerBackNode(trainer, nodeCount, step, &depth);
+            int nodeIdx = MCSS_TrainerBackNode(trainer, pose, nodeCount, step, &depth);
             unsigned index = trainer == BW_TRAINER_BACK_DAWN ? (nodeIdx == 0 ? 3 : nodeIdx == 1 ? 2 : 0)
                 : (nodeIdx == 0 ? 1 : 0);
             DrawAtDepth(&sprite, &system, &data->cells[index], index, 0, depth);
@@ -140,11 +141,19 @@ int main(void)
         }
         if (trainer == BW_TRAINER_BACK_DAWN) {
             assert(armDepth < sleeveDepth && sleeveDepth < bodyDepth);
+            // Idle and the first wind-up both have two nodes, with opposite layer orders.
+            fx32 arm, body;
+            assert(MCSS_TrainerBackNode(trainer, 0, 2, 0, &body) == 1);
+            assert(MCSS_TrainerBackNode(trainer, 0, 2, 1, &arm) == 0);
+            assert(arm > body);
+            assert(MCSS_TrainerBackNode(trainer, 1, 2, 0, &arm) == 0);
+            assert(MCSS_TrainerBackNode(trainer, 1, 2, 1, &body) == 1);
+            assert(arm < body);
         } else {
             assert(armDepth > bodyDepth);
         }
         fx32 stillDepth;
-        assert(MCSS_TrainerBackNode(trainer, 1, 0, &stillDepth) == 0 && stillDepth == 0);
+        assert(MCSS_TrainerBackNode(trainer, 3, 1, 0, &stillDepth) == 0 && stillDepth == 0);
         checks++;
         // The resting hand must also extend beyond the torso silhouette. Joint overlap alone allowed
         // it to fold entirely behind the torso while all throw-pose checks still passed.

@@ -1742,6 +1742,8 @@ static void SysTask_DrawSprites(SysTask *task, void *inBattleSys)
             if (battleSys->renderMode == 0) {
                 ParticleHelper_DrawParticleSystems();
             }
+            // The Great Marsh's bait and mud still use Platinum's animation clock.
+            SpriteList_DrawSkippedBattleLists();
             PokemonSpriteManager_UpdateWithoutDrawing(battleSys->monSpriteMan);
             SpriteSystem_DrawSprites(battleSys->spriteMan);
             SpriteSystem_UpdateTransfer();

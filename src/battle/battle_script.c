@@ -10562,15 +10562,16 @@ static void BattleScript_CatchMonTask(SysTask *task, void *inData)
     }
 
     switch (data->seqNum) {
-    case SEQ_CATCH_MON_START:
-        if (data->flag == 0) {
+    case SEQ_CATCH_MON_START: {
 #ifdef SDK_PORT
-            // The camera can still be returning from command selection (including after a replacement). Wait before
-            // creating Platinum's hidden ball, so a busy BW2 effect can't make the visible throw fall back to it.
-            if (BwAdapter_IsDrawing() && !BwAdapter_CanStartCatch()) {
-                break;
-            }
+        // Wait for the command camera before taking ownership of either kind of ball.
+        BOOL useBwCatch = BwAdapter_IsDrawing()
+            && (!data->flag || (BattleSystem_GetBattleType(data->battleSys) & BATTLE_TYPE_SAFARI));
+        if (useBwCatch && !BwAdapter_CanStartCatch()) {
+            break;
+        }
 #endif
+        if (data->flag == 0) {
             BallThrow ballThrow;
 
             ballThrow.mode = BALL_THROW_MODE_THROW;
@@ -10594,44 +10595,42 @@ static void BattleScript_CatchMonTask(SysTask *task, void *inData)
             }
 
             data->ballRotation = ov12_02237728(&ballThrow);
-            data->seqNum = SEQ_CATCH_MON_CHECK_BATTLE_TYPE;
-
-            Sound_PlayEffect(SEQ_SE_DP_NAGERU_sseq);
-            data->battleSys->ballsThrown++;
-            ov12_022368C8(data->ballRotation, 0);
-#ifdef SDK_PORT
-            // BW2's throw plays the shakes and the outcome at once; Platinum's ball runs on hidden, for the states
-            // after it
-            if (BwAdapter_CanStartCatch()) {
-                BOOL blocked = (BattleSystem_GetBattleType(data->battleSys) & BATTLE_TYPE_TRAINER) != 0;
-                int shakes = 0;
-
-                if (!blocked) {
-                    BattleController_EmitOpenCaptureBall(data->battleSys, battler, data->ball);
-                    data->tmpData[CATCH_MON_TOTAL_SHAKES] = BattleScript_CalcCatchShakes(data->battleSys, data->battleCtx);
-                    shakes = data->tmpData[CATCH_MON_TOTAL_SHAKES] < BALL_3_SHAKES_SUCCESS ? data->tmpData[CATCH_MON_TOTAL_SHAKES] : 3;
-                }
-                BwAdapter_StartCatch(data->battleSys, battler, data->ball, shakes,
-                    data->tmpData[CATCH_MON_TOTAL_SHAKES] == BALL_3_SHAKES_SUCCESS, blocked);
-                BallRotation_Hide(data->ballRotation);
-                data->tmpData[CATCH_MON_REMAINING_SHAKES] = blocked;
-                data->seqNum = SEQ_CATCH_MON_WAIT_BW_BALL;
-            }
-#endif
         } else {
-            BattlerData *battlerData = BattleSystem_GetBattlerData(data->battleSys, 0);
+            // The trainer owns the Safari Ball until the release frame.
+            BattlerData *battlerData = BattleSystem_GetBattlerData(data->battleSys, BATTLER_PLAYER_1);
 
-            if (ov12_02237890(battlerData->ballRotation) != 4) {
-                data->ballRotation = battlerData->ballRotation;
-                battlerData->ballRotation = NULL;
-                data->seqNum = SEQ_CATCH_MON_CHECK_BATTLE_TYPE;
-
-                Sound_PlayEffect(SEQ_SE_DP_NAGERU_sseq);
-                data->battleSys->ballsThrown++;
-                ov12_022368C8(data->ballRotation, 0);
+            if (battlerData->ballRotation == NULL || ov12_02237890(battlerData->ballRotation) == BALL_THROW_MODE_TRAINER_SEND_OUT) {
+                break;
             }
+            data->ballRotation = battlerData->ballRotation;
+            battlerData->ballRotation = NULL;
         }
+
+        data->seqNum = SEQ_CATCH_MON_CHECK_BATTLE_TYPE;
+
+        Sound_PlayEffect(SEQ_SE_DP_NAGERU_sseq);
+        data->battleSys->ballsThrown++;
+        ov12_022368C8(data->ballRotation, 0);
+#ifdef SDK_PORT
+        // BW2 plays the full capture. Keep Platinum's hidden ball for the later cleanup states.
+        if (useBwCatch) {
+            BOOL blocked = (BattleSystem_GetBattleType(data->battleSys) & BATTLE_TYPE_TRAINER) != 0;
+            int shakes = 0;
+
+            if (!blocked) {
+                BattleController_EmitOpenCaptureBall(data->battleSys, battler, data->ball);
+                data->tmpData[CATCH_MON_TOTAL_SHAKES] = BattleScript_CalcCatchShakes(data->battleSys, data->battleCtx);
+                shakes = data->tmpData[CATCH_MON_TOTAL_SHAKES] < BALL_3_SHAKES_SUCCESS ? data->tmpData[CATCH_MON_TOTAL_SHAKES] : 3;
+            }
+            BwAdapter_StartCatch(data->battleSys, battler, data->ball, shakes,
+                data->tmpData[CATCH_MON_TOTAL_SHAKES] == BALL_3_SHAKES_SUCCESS, blocked);
+            BallRotation_Hide(data->ballRotation);
+            data->tmpData[CATCH_MON_REMAINING_SHAKES] = blocked;
+            data->seqNum = SEQ_CATCH_MON_WAIT_BW_BALL;
+        }
+#endif
         break;
+    }
     case SEQ_CATCH_MON_CHECK_BATTLE_TYPE:
         if (ov12_022368D0(data->ballRotation, 0) == FALSE) {
             u32 battleType = BattleSystem_GetBattleType(data->battleSys);

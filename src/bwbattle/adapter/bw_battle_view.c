@@ -94,6 +94,7 @@ typedef struct {
 #define BW_EFFECT_TO_PLAYER 0x232 // The camera turns to the player's side before the player throws
 #define BW_EFFECT_TO_PLAYER_AND_PARTNER 0x233 // The same, with the partner beside the player
 #define BW_EFFECT_PLAYER_SEND_OUT 0x234
+#define BW_EFFECT_RESET_CAMERA 0x236
 #define BW_EFFECT_TRAINER_APPEAR 0x237
 #define BW_EFFECT_TRAINER_THROW 0x238
 #define BW_EFFECT_TRAINER_SEND_OUT 0x239
@@ -132,7 +133,7 @@ static BOOL sFastPlayerSendOut;
 // A fast opening's 3D layer stays black until its send-out starts: before it, the view shows BW2's default camera on
 // an empty field, then the wild Pokémon appearing, for the frame or two its setup steps take
 static BOOL sFastIntroHidden;
-// BW2's player stands on the field from the camera's turn to the player's side to the send-out
+// A send-out lasts until the Pokémon appears. A Safari throw lasts until the next command menu.
 static BOOL sPlayerThrowing;
 // A partner fights beside the player (a 2 vs 2 battle): BW2's multi battle, whose send-out brings the partner in
 // beside the player (0x233)
@@ -638,6 +639,7 @@ static const u16 sBw2ClassOfTrainerClass[] = {
 // Platinum's sprites' sizes beside BW2's, in percent: the front ones as they are, the back ones as big as BW2's
 #define BW_PLATINUM_FRONT_SCALE 100
 #define BW_PLATINUM_BACK_SCALE 200
+#define BW_TRAINER_POS_PLAYER 8
 // The partner's place beside the player in BW2's multi battle (0x233)
 #define BW_TRAINER_POS_PARTNER 12
 #define BW_PLATINUM_TRAINER_SIZE 80
@@ -904,7 +906,7 @@ void BwAdapter_BattleCreate(BattleSystem *battleSys)
         return;
     }
     sPartner = (battleType & BATTLE_TYPE_2vs2) != 0;
-    BwBattleView_SetTrainerBackSprite(8, setup.playerFemale ? BW_TRAINER_BACK_DAWN : BW_TRAINER_BACK_LUCAS);
+    BwBattleView_SetTrainerBackSprite(BW_TRAINER_POS_PLAYER, setup.playerFemale ? BW_TRAINER_BACK_DAWN : BW_TRAINER_BACK_LUCAS);
     BwBattleView_SetTrainerBackSprite(10, setup.playerFemale ? BW_TRAINER_BACK_DAWN : BW_TRAINER_BACK_LUCAS);
     if (sPartner && partnerBack != BW_TRAINER_BACK_NONE) {
         BwBattleView_SetTrainerBackSprite(BW_TRAINER_POS_PARTNER, partnerBack);
@@ -1149,6 +1151,10 @@ static void BwAdapter_SyncGauges(BattleSystem *battleSys)
 
         // The Safari Zone's and Pal Park's boxes count balls, which BW2's gauges don't
         if (healthbox->type >= HEALTHBOX_TYPE_SAFARI_ZONE) {
+            // The trainer's follow-through and the ball both cross the counter's position.
+            if (healthbox->type == HEALTHBOX_TYPE_SAFARI_ZONE) {
+                BwAdapter_SetHealthboxHidden(healthbox, sPlayerThrowing);
+            }
             continue;
         }
         // The gauge is made with the healthbox and goes with it, and shows while the healthbox is drawn (Platinum
@@ -1649,7 +1655,13 @@ void BwAdapter_OnTrainerEncounter(BattleSystem *battleSys, int battler, int trai
     }
     // The send-out effects add the player and partner with the back sprites registered at battle creation.
     if (!BwAdapter_IsEnemy(battler)) {
-        sBattlers[battler].bwTrainer = battler == 0 || (battler == BATTLER_PLAYER_2 && sPartner);
+        sBattlers[battler].bwTrainer = battler == BATTLER_PLAYER_1 || (battler == BATTLER_PLAYER_2 && sPartner);
+        if (battler == BATTLER_PLAYER_1 && (BattleSystem_GetBattleType(battleSys) & BATTLE_TYPE_SAFARI)) {
+            // No send-out follows the wild close-up. Add the player and return to the field here.
+            step = (BwAdapterStep) { .type = BW_STEP_SET_TRAINER, .battler = battler,
+                .trainerPos = BW_TRAINER_POS_PLAYER, .trainerClass = sSetup.trainerClasses[battler], .platinumClass = -1 };
+            BwAdapter_QueueWithEffect(&step, BW_EFFECT_RESET_CAMERA, -1);
+        }
         return;
     }
     sBattlers[battler].bwTrainer = TRUE;
@@ -1662,7 +1674,14 @@ void BwAdapter_OnTrainerEncounter(BattleSystem *battleSys, int battler, int trai
 
 void BwAdapter_OnThrowTrainerBall(BattleSystem *battleSys, int battler, int ballTypeIn)
 {
-    if (!sActive || ballTypeIn != BTLSCR_THROW_POKE_BALL) {
+    if (!sActive) {
+        return;
+    }
+    if (ballTypeIn != BTLSCR_THROW_POKE_BALL) {
+        if (battler == BATTLER_PLAYER_1 && (BattleSystem_GetBattleType(battleSys) & BATTLE_TYPE_SAFARI)) {
+            sPlayerThrowing = TRUE;
+            BwBattleView_StartSafariThrow();
+        }
         return;
     }
     if (!BwAdapter_IsEnemy(battler)) {
@@ -1713,8 +1732,10 @@ void BwAdapter_OnReturnMon(BattleSystem *battleSys, int battler)
 
 void BwAdapter_OnCommandSelection(BattleSystem *battleSys, BOOL selecting)
 {
-    (void)battleSys;
     if (sActive) {
+        if (selecting && (BattleSystem_GetBattleType(battleSys) & BATTLE_TYPE_SAFARI)) {
+            sPlayerThrowing = FALSE;
+        }
         if (!selecting) {
             for (int i = 0; i < BW_ADAPTER_BATTLERS; i++) {
                 sBattlers[i].announcedAbility = 0;

@@ -34,7 +34,7 @@ ARM_JOINTS = {
 # rather than projecting up beside the neck. Raised arms keep their own attachment.
 REST_SHOULDERS = {
     "player_male": (30, 48),
-    "player_female": (36, 48),
+    "player_female": (31, 48),  # The resting sleeve sits between the hair and scarf.
     "rival": (29, 46),
     "trainer_cheryl": (31, 45),
     "trainer_riley": (33, 46),

@@ -2098,6 +2098,11 @@ BallRotation *ov12_02237728(BallThrow *param0)
 }
 
 #ifdef SDK_PORT
+void BallRotation_ShowSafariItem(BallRotation *ballRotation)
+{
+    ballRotation->unk_30->sprite->portHidden = FALSE;
+}
+
 void BallRotation_Hide(BallRotation *ballRotation)
 {
     ManagedSprite_SetDrawFlag(ballRotation->unk_30, FALSE);

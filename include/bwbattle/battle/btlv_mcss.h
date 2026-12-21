@@ -73,6 +73,7 @@ void BtlvMcss_DrawMirrored(BtlvMcss *work);
 void BtlvMcss_AddPokemon(BtlvMcss *work, PartyPkm *pkm, int pos);
 void BtlvMcss_AddTrainer(BtlvMcss *work, u32 trainerType, int pos);
 #ifdef BWBATTLE
+void BtlvMcss_SetSafariTrainer(BtlvMcss *work);
 void BtlvMcss_SetTrainerBackSprite(BtlvMcss *work, int pos, BwTrainerBack trainer);
 #endif
 void BtlvMcss_Remove(BtlvMcss *work, int pos);

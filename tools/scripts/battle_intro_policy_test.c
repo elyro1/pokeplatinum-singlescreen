@@ -10,6 +10,39 @@ SIM_Config_prj_type *SIM_Config_prj_GetConfig(void) { return &sConfig; }
 u32 BattleSystem_GetBattleType(BattleSystem *sys) { return sType; }
 u32 BattleSystem_GetBattleStatusMask(BattleSystem *sys) { return sStatus; }
 
+static int sSafariThrows;
+u32 FlagIndex(int index) { return 1u << index; }
+void BwBattleView_SetIdleCamera(bool on) { }
+void BwBattleView_StartSafariThrow(void) { sSafariThrows++; }
+
+static void CheckSafariTrainer(void)
+{
+    sType = BATTLE_TYPE_SAFARI;
+    sActive = TRUE;
+    for (int female = 0; female <= 1; female++) {
+        sSetup.trainerClasses[BATTLER_PLAYER_1] = female;
+        sStepCount = 0;
+        BwAdapter_OnTrainerEncounter(NULL, BATTLER_PLAYER_1, female ? TRAINER_CLASS_PLAYER_FEMALE : TRAINER_CLASS_PLAYER_MALE);
+        assert(sBattlers[BATTLER_PLAYER_1].bwTrainer);
+        assert(sStepCount == 2 && sSteps[0].type == BW_STEP_SET_TRAINER);
+        assert(sSteps[0].trainerPos == BW_TRAINER_POS_PLAYER && sSteps[0].trainerClass == female);
+        assert(sSteps[0].platinumClass == -1 && sSteps[1].effect == BW_EFFECT_RESET_CAMERA);
+
+        sStepCount = sSafariThrows = 0;
+        BwAdapter_OnThrowTrainerBall(NULL, BATTLER_PLAYER_1, BTLSCR_THROW_SAFARI_BALL);
+        BwAdapter_OnThrowTrainerBall(NULL, BATTLER_PLAYER_1, BTLSCR_THROW_SAFARI_ROCK);
+        BwAdapter_OnThrowTrainerBall(NULL, BATTLER_PLAYER_1, BTLSCR_THROW_SAFARI_BAIT);
+        assert(sSafariThrows == 3 && sStepCount == 0 && sPlayerThrowing);
+        BwAdapter_OnCommandSelection(NULL, TRUE);
+        assert(!sPlayerThrowing);
+    }
+    sType = BATTLE_TYPE_WILD_MON;
+    BwAdapter_OnTrainerEncounter(NULL, BATTLER_PLAYER_1, TRAINER_CLASS_PLAYER_MALE);
+    assert(sStepCount == 0);
+    BwAdapter_OnThrowTrainerBall(NULL, BATTLER_PLAYER_1, BTLSCR_THROW_POKE_BALL);
+    assert(sStepCount == 1 && sSteps[0].effect == BW_EFFECT_TO_PLAYER && sSafariThrows == 3);
+}
+
 int main(void)
 {
     const u32 types[] = { 0, BATTLE_TYPE_DOUBLES, BATTLE_TYPE_DOUBLES | BATTLE_TYPE_TAG,
@@ -50,5 +83,7 @@ int main(void)
             }
         }
     }
+    CheckSafariTrainer();
+    puts("Safari trainer: both player sprites, all throws and command menu reset passed.");
     puts("Intro policy: 120 cases; eligible wild shortening, full trainer openings and special-battle exclusions passed.");
 }

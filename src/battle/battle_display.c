@@ -3207,6 +3207,7 @@ static void Task_ThrowTrainerBall(SysTask *task, void *data)
             }
 
             ballThrow.heapID = HEAP_ID_BATTLE;
+            ballThrow.bgPrio = 2;
             ballThrow.mode = BALL_THROW_MODE_TRAINER_SEND_OUT;
             ballThrow.target = trainerThrowBallData->battler;
             ballThrow.cellActorSys = BattleSystem_GetSpriteSystem(trainerThrowBallData->battleSys);
@@ -3328,7 +3329,12 @@ static void Task_ThrowTrainerBall(SysTask *task, void *data)
                     ov12_02237E40(trainerThrowBallData->battlerData->ballRotation, 1);
                     ov12_02237E30(trainerThrowBallData->battlerData->ballRotation, 1);
 
-                    if (trainerThrowBallData->ballTargetState != 3) {
+                    if (trainerThrowBallData->ballTargetState != BALL_THROW_MODE_THROW) {
+#ifdef SDK_PORT
+                        if ((battleType & BATTLE_TYPE_SAFARI) && BwAdapter_IsDrawing()) {
+                            BallRotation_ShowSafariItem(trainerThrowBallData->battlerData->ballRotation);
+                        }
+#endif
                         Sound_PlayEffect(SEQ_SE_DP_NAGERU_sseq);
                     }
                 }

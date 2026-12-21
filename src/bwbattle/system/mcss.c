@@ -432,14 +432,13 @@ static inline void MCSS_GetAnimSrt(const NNSG2dAnimController *animCtrl, NNSG2dA
 }
 
 #ifdef BWBATTLE
-static int MCSS_TrainerBackNode(BwTrainerBack trainer, int nodeCount, int step, fx32 *z) {
-    if (trainer == BW_TRAINER_BACK_DAWN) {
-        // Rosa's separate sleeve and forearm remain behind Dawn's long hair.
+static int MCSS_TrainerBackNode(BwTrainerBack trainer, int pose, int nodeCount, int step, fx32 *z) {
+    if (trainer == BW_TRAINER_BACK_DAWN && pose != 0) {
+        // Keep Dawn's raised arm behind her hair during the throw.
         *z = (step + 1 - nodeCount) * 0x100;
         return step;
     }
-    // Nate's rig lists the arm before the body. Draw the body first and put the right arm in front;
-    // burying the whole limb behind the body masks its upper sleeve at the shoulder connection.
+    // Both rigs list the resting arm first. Draw it over the torso so the sleeve stays visible.
     *z = step * 0x100;
     return nodeCount - 1 - step;
 }
@@ -754,7 +753,7 @@ void MCSSSys_Draw(MCSSSystem *system) {
 
 #ifdef BWBATTLE
             if (mcss->trainerBack != BW_TRAINER_BACK_NONE) {
-                node = MCSS_TrainerBackNode(mcss->trainerBack,
+                node = MCSS_TrainerBackNode(mcss->trainerBack, mcSrt.index,
                     mcss->mcAnim.pMultiCellDataBank->pMultiCellDataArray[mcSrt.index].numNodes, j, &z);
             } else if (system->mirrored) {
                 // The nearest cell first: the image's cells blend once where they overlap

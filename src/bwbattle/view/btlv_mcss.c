@@ -91,6 +91,9 @@ struct BtlvMcss {
     u8 blinkSeq[BTLV_MCSS_POS_MAX];           // 0x588
     u8 alphaSeq[BTLV_MCSS_POS_MAX];           // 0x596
     u8 levelSeq[BTLV_MCSS_POS_MAX];           // 0x5a4
+#ifdef BWBATTLE
+    BtlvMcssEntry *safariTrainer;
+#endif
 };
 
 // A move of a value of a sprite toward a goal, or a swing, or a blink, 0x54 bytes
@@ -291,6 +294,14 @@ void BtlvMcss_Main(BtlvMcss *work) {
         }
     }
     MCSSSys_Update(work->mcssSys);
+#ifdef BWBATTLE
+    // The trainer stays for the next turn. Restore the standing pose after the animation callback returns.
+    if (work->safariTrainer && work->safariTrainer->animEnded) {
+        work->safariTrainer->animEnded = FALSE;
+        MCSS_SetAnimation(work->safariTrainer->mcss, 0);
+        BtlvMcss_SetAnimSpeed(work, BTLV_MCSS_POS_TRAINER, 0);
+    }
+#endif
     if (!work->rotating) {
         for (pos = BTLV_MCSS_POS_FIRST; pos < BTLV_MCSS_POS_TRAINER; pos++) {
             BOOL step;
@@ -505,6 +516,15 @@ void BtlvMcss_AddTrainer(BtlvMcss *work, u32 trainerType, int pos) {
 }
 
 #ifdef BWBATTLE
+void BtlvMcss_SetSafariTrainer(BtlvMcss *work) {
+    int index = BtlvMcss_GetIndex(work, BTLV_MCSS_POS_TRAINER);
+
+    if (index != -1) {
+        work->safariTrainer = &work->entries[index];
+        BtlvMcss_ClearFlat(work, BTLV_MCSS_POS_TRAINER);
+    }
+}
+
 void BtlvMcss_SetTrainerBackSprite(BtlvMcss *work, int pos, BwTrainerBack trainer) {
     int index = BtlvMcss_GetIndex(work, pos);
 
@@ -528,6 +548,11 @@ void BtlvMcss_Remove(BtlvMcss *work, int pos) {
 
     MCSSSys_Remove(work->mcssSys, work->entries[index].mcss);
     work->entries[index].mcss = NULL;
+#ifdef BWBATTLE
+    if (work->safariTrainer == &work->entries[index]) {
+        work->safariTrainer = NULL;
+    }
+#endif
     if (work->entries[index].idleTask != NULL) {
         GFL_HeapFree(GFL_TCBGetData(work->entries[index].idleTask));
         GFL_TCBRemove(work->entries[index].idleTask);
@@ -1491,6 +1516,12 @@ static void BtlvMcss_UpdateScale(BtlvMcss *work, int pos) {
     } else {
         value = FX_Mul(value, work->scaleNear);
     }
+#ifdef BWBATTLE
+    // Keep the full-length trainer in perspective when the camera switches from commands to a throw.
+    if (work->safariTrainer == &work->entries[index]) {
+        value = FX32_CONST(0.75);
+    }
+#endif
     scale.x = value;
     scale.y = value;
     scale.z = FX32_ONE;
@@ -2173,6 +2204,11 @@ static void BtlvMcss_OnSetAnimationEnd(u32 index, fx32 frame) {
     BtlvMcss *work = BtlvEffect_GetMcss();
 
     work->entries[index].animSet = FALSE;
+#ifdef BWBATTLE
+    if (work->safariTrainer == &work->entries[index]) {
+        work->safariTrainer->animEnded = TRUE;
+    }
+#endif
 }
 
 static void BtlvMcss_GetDefaultPosImpl(BtlvMcss *work, VecFx32 *out, int pos) {

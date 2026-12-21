@@ -208,6 +208,7 @@ void BwBattleView_SetSubstitute(unsigned int viewPos, bool substitute);
 // opponents'), still until an effect animates it unless animate is set
 void BwBattleView_SetTrainer(unsigned int viewPos, unsigned int trainerClass, bool animate);
 void BwBattleView_RemoveTrainer(unsigned int viewPos);
+void BwBattleView_StartSafariThrow(void);
 // Starts a move's effect from one view position at another; FALSE if the view has none for the move
 bool BwBattleView_StartMove(unsigned int attackerPos, unsigned int defenderPos, unsigned short move);
 // Starts one of BW2's other effects (archive 66: 0x231 and on) at a view position, or for the field with -1
