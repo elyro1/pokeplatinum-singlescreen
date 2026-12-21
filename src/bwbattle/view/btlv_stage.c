@@ -110,12 +110,15 @@ BtlvStage *BtlvStage_Create(u32 rule, u32 stageId, u8 variant, HeapID heapId, u3
         stage->models[1] = GFL_G3DSysReadArcSysResource(11, data[stageId].resources[0][1]);
         variant = 0;
     }
-    GFL_G3DResUploadTexData(stage->models[0]);
+    stage->fade.resources = GFL_HeapAllocate(stage->heapId, sizeof(stage->models), TRUE, "btlv_stage.c", 0x120);
+    stage->fade.count = 0;
+    if (GFL_G3DResUploadTexData(stage->models[0])) {
+        stage->fade.resources[stage->fade.count++] = stage->models[0];
+    }
 #ifdef BWBATTLE
-    // bwbattle: BW2 uploads only the first platform's textures. The second's keep VRAM address 0, which on the DS is
-    // where BW2's first allocation, the first platform's textures, landed; here it isn't
-    if (stage->models[1] != stage->models[0]) {
-        GFL_G3DResUploadTexData(stage->models[1]);
+    // BW2 shares the first platform's textures at VRAM address 0. Here the second has its own palette to fade.
+    if (stage->models[1] != stage->models[0] && GFL_G3DResUploadTexData(stage->models[1])) {
+        stage->fade.resources[stage->fade.count++] = stage->models[1];
     }
 #endif
     stage->anmCount = BtlvStage_CountAnimations(data, stageId, variant);
@@ -167,13 +170,12 @@ BtlvStage *BtlvStage_Create(u32 rule, u32 stageId, u8 variant, HeapID heapId, u3
         stage->actors[1] = GFL_G3DActorCreate(stage->mdls[1], NULL, 0);
     }
 
-    size = NNS_G3DResGetTexBlock(GFL_G3DResGetResData(stage->models[0]))->plttInfo.sizePltt << 3;
-    stage->fade.resources = GFL_HeapAllocate(stage->heapId, sizeof(void *), TRUE, "btlv_stage.c", 0x120);
-    stage->fade.palettes = GFL_HeapAllocate(stage->heapId, sizeof(void *), TRUE, "btlv_stage.c", 0x121);
-    stage->fade.resources[0] = stage->models[0];
-    stage->fade.palettes[0] = GFL_HeapAllocate(stage->heapId, size, TRUE, "btlv_stage.c", 0x124);
+    stage->fade.palettes = GFL_HeapAllocate(stage->heapId, sizeof(stage->models), TRUE, "btlv_stage.c", 0x121);
+    for (i = 0; i < stage->fade.count; i++) {
+        size = NNS_G3DResGetTexBlock(GFL_G3DResGetResData(stage->fade.resources[i]))->plttInfo.sizePltt << 3;
+        stage->fade.palettes[i] = GFL_HeapAllocate(stage->heapId, size, TRUE, "btlv_stage.c", 0x124);
+    }
     stage->fade.active = FALSE;
-    stage->fade.count = 1;
 
     // Larger grounds for double and triple battles
     scale = FX32_ONE;
@@ -224,7 +226,9 @@ void BtlvStage_Delete(BtlvStage *stage) {
     }
     GFL_G3DResFree(stage->models[1]);
     GFL_G3DResFree(stage->models[0]);
-    GFL_HeapFree(stage->fade.palettes[0]);
+    for (i = 0; i < stage->fade.count; i++) {
+        GFL_HeapFree(stage->fade.palettes[i]);
+    }
     GFL_HeapFree(stage->fade.palettes);
     GFL_HeapFree(stage->fade.resources);
     GFL_HeapFree(stage);
