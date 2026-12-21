@@ -23,6 +23,7 @@ int MapObject_IsOnElevatedBridge(MapObject *mapObj, u32 tileBehavior);
 int MapObject_IsOnBikeBridgeNorthSouth(MapObject *mapObj, u32 tileBehavior);
 int MapObject_IsOnBikeBridgeEastWest(MapObject *mapObj, u32 tileBehavior);
 #ifdef SDK_PORT
+BOOL MapObject_TileKeepsEnhancedShadow(u32 tileBehavior);
 // Whether the game hides a character's shadow on this tile (tall grass, water, snow, mud...).
 BOOL MapObject_TileHidesShadow(MapObject *mapObj, u32 tileBehavior);
 #endif

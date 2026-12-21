@@ -11,7 +11,6 @@
 
 #include "map_object.h"
 #include "map_object_move.h"
-#include "map_tile_behavior.h"
 #include "overworld_anim_manager.h"
 #include "rtc.h"
 #include "simple3d.h"
@@ -315,14 +314,13 @@ static void UpdateShadow(OverworldAnimManager *animManager, void *data)
     if (MapObject_CheckStatusFlag(mapObj, MAP_OBJ_STATUS_HIDE | MAP_OBJ_STATUS_HIDE_SHADOW) == TRUE) {
         shadow->visibility = SHADOW_HIDDEN;
 #ifdef SDK_PORT
-        // Keep enhanced shadows in tall grass, where the original blob hides.
-        // Stepping out of it, the game keeps the shadow hidden until the
-        // step ends; keep them then too, unless the new tile hides shadows.
+        // The blob stays hidden until the step ends. Keep enhanced shadows
+        // through the step out of tall grass or a puddle onto normal ground.
         u32 currTileBehavior = MapObject_GetCurrTileBehavior(mapObj);
         u32 prevTileBehavior = MapObject_GetPrevTileBehavior(mapObj);
         if (!MapObject_CheckStatusFlag(mapObj, MAP_OBJ_STATUS_HIDE)
-            && (TileBehavior_IsTallGrass(currTileBehavior)
-                || (TileBehavior_IsTallGrass(prevTileBehavior) && !MapObject_TileHidesShadow(mapObj, currTileBehavior)))) {
+            && (MapObject_TileKeepsEnhancedShadow(currTileBehavior)
+                || (MapObject_TileKeepsEnhancedShadow(prevTileBehavior) && !MapObject_TileHidesShadow(mapObj, currTileBehavior)))) {
             shadow->visibility = SHADOW_CONTACT_ONLY;
         }
 #endif

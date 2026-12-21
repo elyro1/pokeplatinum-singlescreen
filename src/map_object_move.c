@@ -412,9 +412,8 @@ static void sub_02063A78(MapObject *mapObj, u8 currTileBehavior, u8 prevTileBeha
         || TileBehavior_IsReflective(currTileBehavior)) {
         MapObject_SetStatusFlagOn(mapObj, MAP_OBJ_STATUS_HIDE_SHADOW);
 #ifdef SDK_PORT
-        // The PC's soft and cast shadows show in tall grass, so a character
-        // placed there needs its shadow animation; it hides the game's blob.
-        if (TileBehavior_IsTallGrass(currTileBehavior) && !MapObject_CheckStatus(mapObj, MAP_OBJ_STATUS_SHOW_SHADOW)) {
+        // Start the animation even when spawning on a tile that hides the blob.
+        if (MapObject_TileKeepsEnhancedShadow(currTileBehavior) && !MapObject_CheckStatus(mapObj, MAP_OBJ_STATUS_SHOW_SHADOW)) {
             MapObjectShadow_Start(mapObj);
             MapObject_SetStatusFlagOn(mapObj, MAP_OBJ_STATUS_SHOW_SHADOW);
         }
@@ -428,6 +427,11 @@ static void sub_02063A78(MapObject *mapObj, u8 currTileBehavior, u8 prevTileBeha
 }
 
 #ifdef SDK_PORT
+BOOL MapObject_TileKeepsEnhancedShadow(u32 tileBehavior)
+{
+    return TileBehavior_IsTallGrass(tileBehavior) || TileBehavior_IsPuddle(tileBehavior);
+}
+
 // The tiles sub_02063A78 and sub_02063B20 hide shadows on.
 BOOL MapObject_TileHidesShadow(MapObject *mapObj, u32 tileBehavior)
 {
