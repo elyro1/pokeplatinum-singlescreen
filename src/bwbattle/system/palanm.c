@@ -56,6 +56,10 @@ struct PaletteFade {
     u16 taskActive : 1;
     u16 transferAll : 1;
     u8 stopRequested;
+#ifdef BWBATTLE
+    u8 objFadeLevel;
+    u16 objFadeColor;
+#endif
 };
 
 static void PaletteFade_SetBuffer(PaletteFade *fade, u32 buffer, u16 *unfaded, u16 *faded, u32 size);
@@ -406,6 +410,13 @@ static void FadeControl_Advance(PaletteFade *fade, u8 buffer, FadeControl *contr
     }
 }
 
+#ifdef BWBATTLE
+void PaletteFade_SetObjFade(PaletteFade *fade, u8 level, u16 color) {
+    fade->objFadeLevel = level;
+    fade->objFadeColor = color;
+}
+#endif
+
 void PaletteFade_Transfer(PaletteFade *fade) {
     int i;
 
@@ -422,7 +433,15 @@ void PaletteFade_Transfer(PaletteFade *fade) {
         if (i != PALFADE_BUFFER_MAIN_OBJ) {
             continue;
         }
-        GX_LoadOBJPltt(fade->buffers[i].faded, BW_OBJ_EXT_PLTT_OFFSET, fade->buffers[i].size);
+        // Apply Platinum's screen fade after BW2's effects (including the ball shadow).
+        // Keep the effect palette intact so successive frames don't compound the fade.
+        const u16 *colors = fade->buffers[i].faded;
+        u16 blended[HW_OBJ_PLTT_SIZE / sizeof(u16)];
+        if (fade->objFadeLevel != 0) {
+            BlendColors(colors, blended, fade->buffers[i].size / sizeof(u16), fade->objFadeLevel, fade->objFadeColor);
+            colors = blended;
+        }
+        GX_LoadOBJPltt(colors, BW_OBJ_EXT_PLTT_OFFSET, fade->buffers[i].size);
         continue;
 #endif
         DC_FlushRange(fade->buffers[i].faded, fade->buffers[i].size);

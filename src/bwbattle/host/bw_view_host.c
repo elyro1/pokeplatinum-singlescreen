@@ -243,19 +243,8 @@ bool BwBattleView_IsIdleCameraActive(void) {
 }
 
 void BwBattleView_SetObjFade(unsigned int level, unsigned short color) {
-    PaletteFade *fade;
-    u16 *colors;
-
-    if (!sViewActive) {
-        return;
-    }
-    fade = BtlvEffect_GetPaletteFade();
-    PaletteFade_BlendBuffer(fade, PALFADE_BUFFER_MAIN_OBJ, 0, HW_OBJ_PLTT_SIZE / sizeof(u16), level > 16 ? 16 : level,
-                            color);
-    colors = PaletteFade_GetFadedBuffer(fade, PALFADE_BUFFER_MAIN_OBJ);
-    if (colors != NULL) {
-        DC_FlushRange(colors, HW_OBJ_PLTT_SIZE);
-        GX_LoadOBJPltt(colors, BW_OBJ_EXT_PLTT_OFFSET, HW_OBJ_PLTT_SIZE);
+    if (sViewActive) {
+        PaletteFade_SetObjFade(BtlvEffect_GetPaletteFade(), level > 16 ? 16 : level, color);
     }
 }
 

@@ -78,6 +78,9 @@ u8 PaletteFade_RestartFade(PaletteFade *fade, u16 bufferMask, u16 paletteMask, s
 void PaletteFade_RequestStop(PaletteFade *fade);
 // Copies the faded buffers to VRAM, those that changed or all of them
 void PaletteFade_Transfer(PaletteFade *fade);
+#ifdef BWBATTLE
+void PaletteFade_SetObjFade(PaletteFade *fade, u8 level, u16 color);
+#endif
 // The buffers still fading
 u16 PaletteFade_GetActiveMask(PaletteFade *fade);
 // Makes PaletteFade_Transfer copy every buffer
