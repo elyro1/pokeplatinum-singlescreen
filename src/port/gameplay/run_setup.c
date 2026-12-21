@@ -116,7 +116,12 @@ static void RunSetup_UpdateVisibleRows(RunSetup *setup)
 static void RunSetup_PrintDescription(RunSetup *setup)
 {
     Window_FillTilemap(&setup->description, PIXEL_FILL(15));
-    String *string = MessageLoader_GetNewString(setup->loader, sRows[setup->visible[setup->cursor]].description);
+    int row = setup->visible[setup->cursor];
+    u16 description = sRows[row].description;
+    if (row == ROW_RULES && setup->values[row] == RULES_CLASSIC) {
+        description = RunSetup_Text_RulesClassicDescription;
+    }
+    String *string = MessageLoader_GetNewString(setup->loader, description);
     Text_AddPrinterWithParamsAndColor(&setup->description, FONT_MESSAGE, string, 4, 0, TEXT_SPEED_NO_TRANSFER, TEXT_COLOR(1, 2, 15), NULL);
     String_Free(string);
     Window_ScheduleCopyToVRAM(&setup->description);
@@ -325,6 +330,9 @@ static BOOL RunSetup_HandleInput(RunSetup *setup)
             RunSetup_UpdateVisibleRows(setup);
         }
         RunSetup_PrintEntries(setup);
+        if (row == ROW_RULES) {
+            RunSetup_PrintDescription(setup);
+        }
         Sound_PlayEffect(SE_CONFIRM_sseq_3);
     }
 

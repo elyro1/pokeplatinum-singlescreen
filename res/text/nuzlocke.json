@@ -64,8 +64,8 @@
     {
       "id": "RunSetup_Text_RulesDescription",
       "en_US": [
-        "The other gameplay rules. Most\n",
-        "can be changed in the Tab menu."
+        "QoL and gameplay changes include\n",
+        "reusable TMs and faster hatching."
       ]
     },
     {
@@ -168,6 +168,13 @@
     {
       "id": "Nuzlocke_Text_PoketchRunFailed",
       "en_US": "NUZLOCKE FAILED"
+    },
+    {
+      "id": "RunSetup_Text_RulesClassicDescription",
+      "en_US": [
+        "Same rules as Pokémon Platinum\n",
+        "on Nintendo DS."
+      ]
     }
   ]
 }
