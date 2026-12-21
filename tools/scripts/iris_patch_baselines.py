@@ -22,11 +22,17 @@ APPENDED_TEXT_BANKS = (
 )
 # Tracked text banks that only append messages, with their retail message counts.
 APPENDED_MESSAGE_BANKS = {
+    'fight_area': 52,
     'iron_island': 6,
     'unk_0360': 8,
     'scratch_off_cards_app': 13,
     'trainer_class_names': 105,
     'trainer_class_names_with_articles': 105,
+}
+# Event files that only append object events: (retail objects, added objects).
+APPENDED_OBJECT_EVENTS = {
+    'events_fight_area': (32, 3),
+    'events_iron_island': (2, 1),
 }
 # Only adds lines to the source; the retail member is rebuilt from the compiled script.
 IRIS_SCRIPT = 'scripts_iron_island'
@@ -94,13 +100,14 @@ def resources(build, members):
         archive = build / 'res/field/events/zone_event.narc'
         events = members(archive.read_bytes())
         order = (ROOT / 'res/field/events/zone_event.order').read_text().splitlines()
-        index = order.index('events_iron_island')
-        data = bytearray(events[index])
-        objects = 4 + struct.unpack_from('<I', data)[0] * 20
-        assert struct.unpack_from('<I', data, objects)[0] == 3
-        struct.pack_into('<I', data, objects, 2)
-        del data[objects + 4 + 2 * 32:objects + 4 + 3 * 32]
-        events[index] = bytes(data)
+        for name, (retail, added) in APPENDED_OBJECT_EVENTS.items():
+            index = order.index(name)
+            data = bytearray(events[index])
+            objects = 4 + struct.unpack_from('<I', data)[0] * 20
+            assert struct.unpack_from('<I', data, objects)[0] == retail + added
+            struct.pack_into('<I', data, objects, retail)
+            del data[objects + 4 + retail * 32:objects + 4 + (retail + added) * 32]
+            events[index] = bytes(data)
         result['fielddata/eventdata/zone_event.narc'] = (archive, events)
 
         for name, path in [('trdata', 'poketool/trainer/trdata.narc'),

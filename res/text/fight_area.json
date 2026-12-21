@@ -483,6 +483,371 @@
         "There’s no end to Pokémon.\n",
         "That’s what I’m saying, {STRVAR_1 3, 1, 0}."
       ]
+    },
+    {
+      "id": "FightArea_Text_ProfOakGreeting",
+      "en_US": [
+        "Prof. Oak: Ah, hello there!\n",
+        "I’m just enjoying the sea air."
+      ]
+    },
+    {
+      "id": "FightArea_Text_NatureIntro",
+      "en_US": [
+        "I can reshape a Pokémon’s nature.\n",
+        "It’s free! Shall I give it a try?"
+      ]
+    },
+    {
+      "id": "FightArea_Text_NaturePickPokemon",
+      "en_US": [
+        "Which Pokémon should I work with?\r"
+      ]
+    },
+    {
+      "id": "FightArea_Text_NatureNoEggs",
+      "en_US": [
+        "An Egg doesn’t have a nature\n",
+        "for me to change just yet!"
+      ]
+    },
+    {
+      "id": "FightArea_Text_NatureChoose",
+      "en_US": [
+        "What nature should it have?"
+      ]
+    },
+    {
+      "id": "FightArea_Text_NatureAlreadyHas",
+      "en_US": [
+        "{STRVAR_1 1, 0, 0} already has\n",
+        "that nature!"
+      ]
+    },
+    {
+      "id": "FightArea_Text_NatureConfirm",
+      "en_US": [
+        "Change {STRVAR_1 1, 0, 0}’s nature\n",
+        "to {STRVAR_1 7, 1, 0}?"
+      ]
+    },
+    {
+      "id": "FightArea_Text_NatureDone",
+      "en_US": [
+        "{STRVAR_1 1, 0, 0}’s nature is now\n",
+        "{STRVAR_1 7, 1, 0}!"
+      ]
+    },
+    {
+      "id": "FightArea_Text_NatureBye",
+      "en_US": [
+        "Come back any time."
+      ]
+    },
+    {
+      "id": "FightArea_Text_IVIntro",
+      "en_US": [
+        "I can draw out a Pokémon’s full\n",
+        "potential. It’s free! Interested?"
+      ]
+    },
+    {
+      "id": "FightArea_Text_IVPickPokemon",
+      "en_US": [
+        "Which Pokémon should I train?\r"
+      ]
+    },
+    {
+      "id": "FightArea_Text_IVNoEggs",
+      "en_US": [
+        "I can’t train an Egg!\n",
+        "Hatch it first."
+      ]
+    },
+    {
+      "id": "FightArea_Text_IVChoose",
+      "en_US": [
+        "Which type should its\n",
+        "Hidden Power be?"
+      ]
+    },
+    {
+      "id": "FightArea_Text_IVConfirm",
+      "en_US": [
+        "Train {STRVAR_1 1, 0, 0} to its peak\n",
+        "with {STRVAR_1 15, 1, 0}-type Hidden Power?"
+      ]
+    },
+    {
+      "id": "FightArea_Text_IVDone",
+      "en_US": [
+        "{STRVAR_1 1, 0, 0} has reached\n",
+        "its full potential!"
+      ]
+    },
+    {
+      "id": "FightArea_Text_IVBye",
+      "en_US": [
+        "Train hard, and come back any time."
+      ]
+    },
+    {
+      "id": "FightArea_Text_NatureHardy",
+      "en_US": [
+        "Hardy (Neutral)"
+      ]
+    },
+    {
+      "id": "FightArea_Text_NatureLonely",
+      "en_US": [
+        "Lonely +Att -Def"
+      ]
+    },
+    {
+      "id": "FightArea_Text_NatureBrave",
+      "en_US": [
+        "Brave +Att -Spe"
+      ]
+    },
+    {
+      "id": "FightArea_Text_NatureAdamant",
+      "en_US": [
+        "Adamant +Att -Sp.Att"
+      ]
+    },
+    {
+      "id": "FightArea_Text_NatureNaughty",
+      "en_US": [
+        "Naughty +Att -Sp.Def"
+      ]
+    },
+    {
+      "id": "FightArea_Text_NatureBold",
+      "en_US": [
+        "Bold +Def -Att"
+      ]
+    },
+    {
+      "id": "FightArea_Text_NatureDocile",
+      "en_US": [
+        "Docile (Neutral)"
+      ]
+    },
+    {
+      "id": "FightArea_Text_NatureRelaxed",
+      "en_US": [
+        "Relaxed +Def -Spe"
+      ]
+    },
+    {
+      "id": "FightArea_Text_NatureImpish",
+      "en_US": [
+        "Impish +Def -Sp.Att"
+      ]
+    },
+    {
+      "id": "FightArea_Text_NatureLax",
+      "en_US": [
+        "Lax +Def -Sp.Def"
+      ]
+    },
+    {
+      "id": "FightArea_Text_NatureTimid",
+      "en_US": [
+        "Timid +Spe -Att"
+      ]
+    },
+    {
+      "id": "FightArea_Text_NatureHasty",
+      "en_US": [
+        "Hasty +Spe -Def"
+      ]
+    },
+    {
+      "id": "FightArea_Text_NatureSerious",
+      "en_US": [
+        "Serious (Neutral)"
+      ]
+    },
+    {
+      "id": "FightArea_Text_NatureJolly",
+      "en_US": [
+        "Jolly +Spe -Sp.Att"
+      ]
+    },
+    {
+      "id": "FightArea_Text_NatureNaive",
+      "en_US": [
+        "Naive +Spe -Sp.Def"
+      ]
+    },
+    {
+      "id": "FightArea_Text_NatureModest",
+      "en_US": [
+        "Modest +Sp.Att -Att"
+      ]
+    },
+    {
+      "id": "FightArea_Text_NatureMild",
+      "en_US": [
+        "Mild +Sp.Att -Def"
+      ]
+    },
+    {
+      "id": "FightArea_Text_NatureQuiet",
+      "en_US": [
+        "Quiet +Sp.Att -Spe"
+      ]
+    },
+    {
+      "id": "FightArea_Text_NatureBashful",
+      "en_US": [
+        "Bashful (Neutral)"
+      ]
+    },
+    {
+      "id": "FightArea_Text_NatureRash",
+      "en_US": [
+        "Rash +Sp.Att -Sp.Def"
+      ]
+    },
+    {
+      "id": "FightArea_Text_NatureCalm",
+      "en_US": [
+        "Calm +Sp.Def -Att"
+      ]
+    },
+    {
+      "id": "FightArea_Text_NatureGentle",
+      "en_US": [
+        "Gentle +Sp.Def -Def"
+      ]
+    },
+    {
+      "id": "FightArea_Text_NatureSassy",
+      "en_US": [
+        "Sassy +Sp.Def -Spe"
+      ]
+    },
+    {
+      "id": "FightArea_Text_NatureCareful",
+      "en_US": [
+        "Careful +Sp.Def -Sp.Att"
+      ]
+    },
+    {
+      "id": "FightArea_Text_NatureQuirky",
+      "en_US": [
+        "Quirky (Neutral)"
+      ]
+    },
+    {
+      "id": "FightArea_Text_NatureCancel",
+      "en_US": [
+        "Cancel"
+      ]
+    },
+    {
+      "id": "FightArea_Text_TypeDark",
+      "en_US": [
+        "Dark"
+      ]
+    },
+    {
+      "id": "FightArea_Text_TypeFighting",
+      "en_US": [
+        "Fighting"
+      ]
+    },
+    {
+      "id": "FightArea_Text_TypeFlying",
+      "en_US": [
+        "Flying"
+      ]
+    },
+    {
+      "id": "FightArea_Text_TypePoison",
+      "en_US": [
+        "Poison"
+      ]
+    },
+    {
+      "id": "FightArea_Text_TypeGround",
+      "en_US": [
+        "Ground"
+      ]
+    },
+    {
+      "id": "FightArea_Text_TypeRock",
+      "en_US": [
+        "Rock"
+      ]
+    },
+    {
+      "id": "FightArea_Text_TypeBug",
+      "en_US": [
+        "Bug"
+      ]
+    },
+    {
+      "id": "FightArea_Text_TypeGhost",
+      "en_US": [
+        "Ghost"
+      ]
+    },
+    {
+      "id": "FightArea_Text_TypeSteel",
+      "en_US": [
+        "Steel"
+      ]
+    },
+    {
+      "id": "FightArea_Text_TypeFire",
+      "en_US": [
+        "Fire"
+      ]
+    },
+    {
+      "id": "FightArea_Text_TypeWater",
+      "en_US": [
+        "Water"
+      ]
+    },
+    {
+      "id": "FightArea_Text_TypeGrass",
+      "en_US": [
+        "Grass"
+      ]
+    },
+    {
+      "id": "FightArea_Text_TypeElectric",
+      "en_US": [
+        "Electric"
+      ]
+    },
+    {
+      "id": "FightArea_Text_TypePsychic",
+      "en_US": [
+        "Psychic"
+      ]
+    },
+    {
+      "id": "FightArea_Text_TypeIce",
+      "en_US": [
+        "Ice"
+      ]
+    },
+    {
+      "id": "FightArea_Text_TypeDragon",
+      "en_US": [
+        "Dragon"
+      ]
+    },
+    {
+      "id": "FightArea_Text_TypeCancel",
+      "en_US": [
+        "Cancel"
+      ]
     }
   ]
 }

@@ -29,6 +29,7 @@ static void AssertDefaults(void)
     assert(config->instantSpiritomb && config->regisWithoutEventRegigigas && config->gbaSlotAllGames && config->raisedRareEncounterRates && config->missingWildSpecies && config->unlimitedVitaminEVs);
     assert(config->bpShopStarters && config->bpShopLegendaries && config->bpShopMythicals);
     assert(config->freeMoveRelearning && config->freeMoveTutors && config->mainStoryMoveTutors);
+    assert(!config->natureAndIVNPCs);
     assert(!config->unlearnedHMs && !config->prohibitBattleItems);
     assert(config->tradeEvolutionLevel == 40 && config->eggHatchSpeedMultiplier == 5);
     assert(config->shinyRolls == 16 && config->rareCandyBPPrice == 1 && config->bpPricePercent == 25);
@@ -68,6 +69,7 @@ static void TestParse(void)
                 "guaranteedFishing=true\n"
                 "infiniteTMs=true\n"
                 "levelUpHeldItemEvolutions=TRUE\n"
+                "natureAndIVNPCs=true\n"
                 "instantSpiritomb=1\n"
                 "regisWithoutEventRegigigas=false\n"
                 "gbaSlotAllGames=false\n"
@@ -104,6 +106,7 @@ static void TestParse(void)
     assert(config->guaranteedFishing == TRUE);
     assert(config->infiniteTMs == TRUE);
     assert(config->levelUpHeldItemEvolutions == TRUE);
+    assert(config->natureAndIVNPCs == TRUE);
     assert(config->instantSpiritomb == TRUE);
     assert(config->regisWithoutEventRegigigas == FALSE);
     assert(config->gbaSlotAllGames == FALSE);
@@ -260,7 +263,7 @@ static void TestActive(void)
 
 static void TestOptions(void)
 {
-    assert(GameplayConfig_OptionCount() == 43);
+    assert(GameplayConfig_OptionCount() == 44);
     GameplayConfig values;
     GameplayConfig_LoadDefaults(&values);
     unsigned int fixed = 0;

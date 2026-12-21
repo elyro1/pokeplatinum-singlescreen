@@ -235,6 +235,45 @@ BOOL ScrCmd_GetPartyMonNature(ScriptContext *ctx)
     return FALSE;
 }
 
+static Pokemon *GetEditablePartyMon(FieldSystem *fieldSystem, u16 slot)
+{
+    Party *party = SaveData_GetParty(fieldSystem->saveData);
+
+    if (slot >= Party_GetCurrentCount(party)) {
+        return NULL;
+    }
+
+    Pokemon *mon = Party_GetPokemonBySlotIndex(party, slot);
+
+    return Pokemon_GetValue(mon, MON_DATA_IS_EGG, NULL) ? NULL : mon;
+}
+
+BOOL ScrCmd_SetPartyMonNature(ScriptContext *ctx)
+{
+    u16 slot = ScriptContext_GetVar(ctx);
+    u16 nature = ScriptContext_GetVar(ctx);
+    Pokemon *mon = GetEditablePartyMon(ctx->fieldSystem, slot);
+
+    if (mon != NULL && nature < NATURE_COUNT) {
+        Pokemon_SetNature(mon, nature);
+    }
+
+    return FALSE;
+}
+
+BOOL ScrCmd_SetPartyMonOptimalIVs(ScriptContext *ctx)
+{
+    u16 slot = ScriptContext_GetVar(ctx);
+    u16 hiddenPowerType = ScriptContext_GetVar(ctx);
+    Pokemon *mon = GetEditablePartyMon(ctx->fieldSystem, slot);
+
+    if (mon != NULL) {
+        Pokemon_SetOptimalIVs(mon, hiddenPowerType);
+    }
+
+    return FALSE;
+}
+
 BOOL ScrCmd_FindPartySlotWithNature(ScriptContext *ctx)
 {
     FieldSystem *fieldSystem = ctx->fieldSystem;

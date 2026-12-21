@@ -247,6 +247,7 @@ typedef struct {
     FieldSystem *fieldSystem;
 } UnkStruct_02040F28;
 
+static BOOL ScrCmd_CheckNatureAndIVNPCs(ScriptContext *ctx);
 static BOOL ScrCmd_CheckInstantSpiritomb(ScriptContext *ctx);
 static BOOL ScrCmd_CheckIrisAssets(ScriptContext *ctx);
 static BOOL ScrCmd_GetNicknameMode(ScriptContext *ctx);
@@ -905,6 +906,16 @@ static BOOL ScrCmd_CheckIrisAssets(ScriptContext *ctx)
     *dest = FALSE;
 #ifdef SDK_PORT
     *dest = BwBattle_IrisAssetsReady();
+#endif
+    return FALSE;
+}
+
+static BOOL ScrCmd_CheckNatureAndIVNPCs(ScriptContext *ctx)
+{
+    u16 *dest = ScriptContext_GetVarPointer(ctx);
+    *dest = FALSE;
+#ifdef SDK_PORT
+    *dest = GameplayConfig_Get()->natureAndIVNPCs;
 #endif
     return FALSE;
 }

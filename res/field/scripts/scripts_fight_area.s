@@ -28,9 +28,14 @@
     ScriptEntry FightArea_BattleGirl2
     ScriptEntry FightArea_Sailor3
     ScriptEntry FightArea_Buck
+    ScriptEntry FightArea_ProfOak
+    ScriptEntry FightArea_NatureChanger
+    ScriptEntry FightArea_IVTrainer
     ScriptEntryEnd
 
 FightArea_OnTransition:
+    CheckNatureAndIVNPCs VAR_MAP_LOCAL_0x00
+    CallIfEq VAR_MAP_LOCAL_0x00, FALSE, FightArea_HideNatureAndIVNPCs
     GoToIfEq VAR_FIGHT_AREA_STATE, 1, FightArea_SetRivalPositionBattleFrontierGate
     GoToIfGe VAR_STARK_MOUNTAIN_ROOM_3_STATE, 1, FightArea_HideRival
     End
@@ -44,6 +49,10 @@ FightArea_SetRivalPositionBattleFrontierGate:
 FightArea_HideRival:
     SetFlag FLAG_HIDE_FIGHT_AREA_RIVAL
     End
+
+FightArea_HideNatureAndIVNPCs:
+    SetFlag FLAG_MAP_LOCAL_0x01
+    Return
 
 FightArea_CheckForWeekend_Unused:
     GetDayOfWeek VAR_MAP_LOCAL_0x00
@@ -696,6 +705,172 @@ FightArea_BattleGirl2:
 
 FightArea_Sailor3:
     NPCMessage FightArea_Text_ThatCombinationsIntriguing
+    End
+
+FightArea_ProfOak:
+    NPCMessage FightArea_Text_ProfOakGreeting
+    End
+
+FightArea_NatureAndIVNPCsDisabled:
+    End
+
+FightArea_NatureChanger:
+    CheckNatureAndIVNPCs VAR_RESULT
+    GoToIfEq VAR_RESULT, FALSE, FightArea_NatureAndIVNPCsDisabled
+    PlaySE SE_CONFIRM_sseq_3
+    LockAll
+    FacePlayer
+    Message FightArea_Text_NatureIntro
+    ShowYesNoMenu VAR_RESULT
+    GoToIfEq VAR_RESULT, MENU_NO, FightArea_NatureChanger_Bye
+    Message FightArea_Text_NaturePickPokemon
+    CloseMessage
+    FadeScreenOut
+    WaitFadeScreen
+    SelectMoveTutorPokemon
+    GetSelectedPartySlot VAR_0x8000
+    ReturnToField
+    FadeScreenIn
+    WaitFadeScreen
+    GoToIfEq VAR_0x8000, PARTY_SLOT_NONE, FightArea_NatureChanger_Bye
+    GetPartyMonSpecies VAR_0x8000, VAR_0x8001
+    GoToIfEq VAR_0x8001, SPECIES_NONE, FightArea_NatureChanger_NoEggs
+    Message FightArea_Text_NatureChoose
+    InitLocalTextListMenu 1, 1, 0, VAR_RESULT
+    AddListMenuEntry FightArea_Text_NatureHardy, NATURE_HARDY
+    AddListMenuEntry FightArea_Text_NatureLonely, NATURE_LONELY
+    AddListMenuEntry FightArea_Text_NatureBrave, NATURE_BRAVE
+    AddListMenuEntry FightArea_Text_NatureAdamant, NATURE_ADAMANT
+    AddListMenuEntry FightArea_Text_NatureNaughty, NATURE_NAUGHTY
+    AddListMenuEntry FightArea_Text_NatureBold, NATURE_BOLD
+    AddListMenuEntry FightArea_Text_NatureDocile, NATURE_DOCILE
+    AddListMenuEntry FightArea_Text_NatureRelaxed, NATURE_RELAXED
+    AddListMenuEntry FightArea_Text_NatureImpish, NATURE_IMPISH
+    AddListMenuEntry FightArea_Text_NatureLax, NATURE_LAX
+    AddListMenuEntry FightArea_Text_NatureTimid, NATURE_TIMID
+    AddListMenuEntry FightArea_Text_NatureHasty, NATURE_HASTY
+    AddListMenuEntry FightArea_Text_NatureSerious, NATURE_SERIOUS
+    AddListMenuEntry FightArea_Text_NatureJolly, NATURE_JOLLY
+    AddListMenuEntry FightArea_Text_NatureNaive, NATURE_NAIVE
+    AddListMenuEntry FightArea_Text_NatureModest, NATURE_MODEST
+    AddListMenuEntry FightArea_Text_NatureMild, NATURE_MILD
+    AddListMenuEntry FightArea_Text_NatureQuiet, NATURE_QUIET
+    AddListMenuEntry FightArea_Text_NatureBashful, NATURE_BASHFUL
+    AddListMenuEntry FightArea_Text_NatureRash, NATURE_RASH
+    AddListMenuEntry FightArea_Text_NatureCalm, NATURE_CALM
+    AddListMenuEntry FightArea_Text_NatureGentle, NATURE_GENTLE
+    AddListMenuEntry FightArea_Text_NatureSassy, NATURE_SASSY
+    AddListMenuEntry FightArea_Text_NatureCareful, NATURE_CAREFUL
+    AddListMenuEntry FightArea_Text_NatureQuirky, NATURE_QUIRKY
+    AddListMenuEntry FightArea_Text_NatureCancel, NATURE_COUNT
+    ShowListMenu
+    SetVar VAR_0x8001, VAR_RESULT
+    GoToIfEq VAR_0x8001, MENU_CANCEL, FightArea_NatureChanger_Bye
+    GoToIfEq VAR_0x8001, NATURE_COUNT, FightArea_NatureChanger_Bye
+    BufferPartyMonNickname 0, VAR_0x8000
+    BufferNatureName 1, VAR_0x8001
+    GetPartyMonNature VAR_0x8002, VAR_0x8000
+    GoToIfEq VAR_0x8002, VAR_0x8001, FightArea_NatureChanger_AlreadyHas
+    Message FightArea_Text_NatureConfirm
+    ShowYesNoMenu VAR_RESULT
+    GoToIfEq VAR_RESULT, MENU_NO, FightArea_NatureChanger_Bye
+    SetPartyMonNature VAR_0x8000, VAR_0x8001
+    Message FightArea_Text_NatureDone
+    WaitButton
+    CloseMessage
+    ReleaseAll
+    End
+
+FightArea_NatureChanger_AlreadyHas:
+    Message FightArea_Text_NatureAlreadyHas
+    WaitButton
+    CloseMessage
+    ReleaseAll
+    End
+
+FightArea_NatureChanger_NoEggs:
+    Message FightArea_Text_NatureNoEggs
+    WaitButton
+    CloseMessage
+    ReleaseAll
+    End
+
+FightArea_NatureChanger_Bye:
+    Message FightArea_Text_NatureBye
+    WaitButton
+    CloseMessage
+    ReleaseAll
+    End
+
+FightArea_IVTrainer:
+    CheckNatureAndIVNPCs VAR_RESULT
+    GoToIfEq VAR_RESULT, FALSE, FightArea_NatureAndIVNPCsDisabled
+    PlaySE SE_CONFIRM_sseq_3
+    LockAll
+    FacePlayer
+    Message FightArea_Text_IVIntro
+    ShowYesNoMenu VAR_RESULT
+    GoToIfEq VAR_RESULT, MENU_NO, FightArea_IVTrainer_Bye
+    Message FightArea_Text_IVPickPokemon
+    CloseMessage
+    FadeScreenOut
+    WaitFadeScreen
+    SelectMoveTutorPokemon
+    GetSelectedPartySlot VAR_0x8000
+    ReturnToField
+    FadeScreenIn
+    WaitFadeScreen
+    GoToIfEq VAR_0x8000, PARTY_SLOT_NONE, FightArea_IVTrainer_Bye
+    GetPartyMonSpecies VAR_0x8000, VAR_0x8001
+    GoToIfEq VAR_0x8001, SPECIES_NONE, FightArea_IVTrainer_NoEggs
+    Message FightArea_Text_IVChoose
+    InitLocalTextListMenu 1, 1, 0, VAR_RESULT
+    AddListMenuEntry FightArea_Text_TypeDark, TYPE_DARK
+    AddListMenuEntry FightArea_Text_TypeFighting, TYPE_FIGHTING
+    AddListMenuEntry FightArea_Text_TypeFlying, TYPE_FLYING
+    AddListMenuEntry FightArea_Text_TypePoison, TYPE_POISON
+    AddListMenuEntry FightArea_Text_TypeGround, TYPE_GROUND
+    AddListMenuEntry FightArea_Text_TypeRock, TYPE_ROCK
+    AddListMenuEntry FightArea_Text_TypeBug, TYPE_BUG
+    AddListMenuEntry FightArea_Text_TypeGhost, TYPE_GHOST
+    AddListMenuEntry FightArea_Text_TypeSteel, TYPE_STEEL
+    AddListMenuEntry FightArea_Text_TypeFire, TYPE_FIRE
+    AddListMenuEntry FightArea_Text_TypeWater, TYPE_WATER
+    AddListMenuEntry FightArea_Text_TypeGrass, TYPE_GRASS
+    AddListMenuEntry FightArea_Text_TypeElectric, TYPE_ELECTRIC
+    AddListMenuEntry FightArea_Text_TypePsychic, TYPE_PSYCHIC
+    AddListMenuEntry FightArea_Text_TypeIce, TYPE_ICE
+    AddListMenuEntry FightArea_Text_TypeDragon, TYPE_DRAGON
+    AddListMenuEntry FightArea_Text_TypeCancel, TYPE_NORMAL
+    ShowListMenu
+    SetVar VAR_0x8001, VAR_RESULT
+    GoToIfEq VAR_0x8001, MENU_CANCEL, FightArea_IVTrainer_Bye
+    GoToIfEq VAR_0x8001, TYPE_NORMAL, FightArea_IVTrainer_Bye
+    BufferPartyMonNickname 0, VAR_0x8000
+    BufferTypeName 1, VAR_0x8001
+    Message FightArea_Text_IVConfirm
+    ShowYesNoMenu VAR_RESULT
+    GoToIfEq VAR_RESULT, MENU_NO, FightArea_IVTrainer_Bye
+    SetPartyMonOptimalIVs VAR_0x8000, VAR_0x8001
+    BufferPartyMonNickname 0, VAR_0x8000
+    Message FightArea_Text_IVDone
+    WaitButton
+    CloseMessage
+    ReleaseAll
+    End
+
+FightArea_IVTrainer_NoEggs:
+    Message FightArea_Text_IVNoEggs
+    WaitButton
+    CloseMessage
+    ReleaseAll
+    End
+
+FightArea_IVTrainer_Bye:
+    Message FightArea_Text_IVBye
+    WaitButton
+    CloseMessage
+    ReleaseAll
     End
 
     .balign 0

@@ -83,6 +83,7 @@ typedef struct {
     BOOL guaranteedFishing;
     BOOL infiniteTMs;
     BOOL levelUpHeldItemEvolutions;
+    BOOL natureAndIVNPCs;
     BOOL instantSpiritomb;
     BOOL regisWithoutEventRegigigas; // Ruins statues skip the event Regigigas party check.
     BOOL gbaSlotAllGames; // Inserts a different GBA game each day; real cartridges still take precedence.

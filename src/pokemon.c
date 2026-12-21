@@ -2789,6 +2789,70 @@ u8 Pokemon_IsPersonalityShiny(u32 monOTID, u32 monPersonality)
     return Pokemon_InlineIsPersonalityShiny(monOTID, monPersonality);
 }
 
+void Pokemon_SetNature(Pokemon *mon, u8 nature)
+{
+    u32 personality = Pokemon_GetValue(mon, MON_DATA_PERSONALITY, NULL);
+
+    if (Pokemon_GetNatureOf(personality) == nature) {
+        return;
+    }
+
+    u32 otID = Pokemon_GetValue(mon, MON_DATA_OT_ID, NULL);
+    u8 isShiny = Pokemon_IsPersonalityShiny(otID, personality);
+    BOOL wurmpleBranch = (personality >> 16) % 10 < 5;
+
+    // The low byte decides gender and ability, so only the upper 24 bits vary.
+    for (u32 offset = 1; offset < (1 << 24); offset++) {
+        u32 candidate = (((personality >> 8) + offset) << 8) | (personality & 0xFF);
+
+        if (Pokemon_GetNatureOf(candidate) == nature
+            && Pokemon_IsPersonalityShiny(otID, candidate) == isShiny
+            && ((candidate >> 16) % 10 < 5) == wurmpleBranch) {
+            sub_020780C4(mon, candidate);
+            Pokemon_CalcStats(mon);
+            return;
+        }
+    }
+
+    GF_ASSERT(FALSE);
+}
+
+// One bit per IV, in MON_DATA order from HP to Sp. Def. A set bit means 31, a
+// clear bit means 30. Both have bit 1 set, which keeps Hidden Power at 70 power.
+static const u8 sHiddenPowerIVMasks[NUM_POKEMON_TYPES] = {
+    [TYPE_FIGHTING] = 0x03,
+    [TYPE_FLYING] = 0x07,
+    [TYPE_POISON] = 0x0B,
+    [TYPE_GROUND] = 0x0F,
+    [TYPE_ROCK] = 0x13,
+    [TYPE_BUG] = 0x17,
+    [TYPE_GHOST] = 0x1D,
+    [TYPE_STEEL] = 0x1F,
+    [TYPE_FIRE] = 0x25,
+    [TYPE_WATER] = 0x27,
+    [TYPE_GRASS] = 0x2D,
+    [TYPE_ELECTRIC] = 0x2F,
+    [TYPE_PSYCHIC] = 0x35,
+    [TYPE_ICE] = 0x37,
+    [TYPE_DRAGON] = 0x3D,
+    [TYPE_DARK] = 0x3F,
+};
+
+void Pokemon_SetOptimalIVs(Pokemon *mon, u8 hiddenPowerType)
+{
+    if (hiddenPowerType >= NUM_POKEMON_TYPES || sHiddenPowerIVMasks[hiddenPowerType] == 0) {
+        GF_ASSERT(FALSE);
+        return;
+    }
+
+    for (int i = 0; i < STAT_MAX; i++) {
+        u32 iv = (sHiddenPowerIVMasks[hiddenPowerType] & (1 << i)) ? 31 : 30;
+        Pokemon_SetValue(mon, MON_DATA_HP_IV + i, &iv);
+    }
+
+    Pokemon_CalcStats(mon);
+}
+
 void Pokemon_ApplyShinyRolls(Pokemon *mon, u32 trainerID)
 {
 #ifdef SDK_PORT

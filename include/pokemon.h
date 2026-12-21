@@ -850,6 +850,24 @@ void Pokemon_CalcAbility(Pokemon *mon);
 
 void sub_020780C4(Pokemon *mon, u32 monPersonality);
 
+/**
+ * @brief Gives a Pokemon a new nature by rewriting its personality value. Gender,
+ * ability, shininess and Wurmple's evolution branch are preserved; Spinda's spots are not.
+ *
+ * @param mon
+ * @param nature
+ */
+void Pokemon_SetNature(Pokemon *mon, u8 nature);
+
+/**
+ * @brief Sets every IV to 30 or 31, using the spread with the most 31s that
+ * gives a 70 power Hidden Power of the given type.
+ *
+ * @param mon
+ * @param hiddenPowerType Any type except Normal and Mystery
+ */
+void Pokemon_SetOptimalIVs(Pokemon *mon, u8 hiddenPowerType);
+
 BOOL Pokemon_IsOnBattleFrontierBanlist(u16 species);
 u16 Pokemon_GetBattleFrontierBanlistEntry(u8 index);
 BOOL Pokemon_IsBannedFromBattleFrontier(Pokemon *mon);

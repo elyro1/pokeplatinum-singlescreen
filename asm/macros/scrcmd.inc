@@ -17,6 +17,7 @@
 #include "generated/mart_specialties_id.h"
 #include "generated/movement_types.h"
 #include "generated/moves.h"
+#include "generated/natures.h"
 #include "generated/mystery_gift_delivery_stages.h"
 #include "generated/object_events_gfx.h"
 #include "generated/player_transitions.h"
@@ -5437,6 +5438,23 @@ _start:
 
     .macro CheckIrisAssets destVarID
     .short SCRCMD_CHECKIRISASSETS
+    .short \destVarID
+    .endm
+
+    .macro SetPartyMonNature partySlot, nature
+    .short SCRCMD_SETPARTYMONNATURE
+    .short \partySlot
+    .short \nature
+    .endm
+
+    .macro SetPartyMonOptimalIVs partySlot, hiddenPowerType
+    .short SCRCMD_SETPARTYMONOPTIMALIVS
+    .short \partySlot
+    .short \hiddenPowerType
+    .endm
+
+    .macro CheckNatureAndIVNPCs destVarID
+    .short SCRCMD_CHECKNATUREANDIVNPCS
     .short \destVarID
     .endm
 

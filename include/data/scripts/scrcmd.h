@@ -875,6 +875,10 @@ ScriptCommand(SCRCMD_GETBPSHOPMON,                                        ScrCmd
 ScriptCommand(SCRCMD_GIVEBPSHOPMON,                                       ScrCmd_GiveBPShopMon)
 ScriptCommand(SCRCMD_POKEMARTFRONTIERBUYLIST,                             ScrCmd_PokeMartFrontierBuyList)
 
+ScriptCommand(SCRCMD_SETPARTYMONNATURE,                                    ScrCmd_SetPartyMonNature)
+ScriptCommand(SCRCMD_SETPARTYMONOPTIMALIVS,                                ScrCmd_SetPartyMonOptimalIVs)
+ScriptCommand(SCRCMD_CHECKNATUREANDIVNPCS,                                 ScrCmd_CheckNatureAndIVNPCs)
+
 // clang-format on
 
 #endif // POKEPLATINUM_DATA_SCRIPTS_SCRCMD_H

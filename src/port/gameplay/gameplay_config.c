@@ -127,6 +127,7 @@ static const ConfigField sConfigFields[] = {
     FIELD(guaranteedFishing, CONFIG_BOOL, 1, NULL, "Guaranteed fishing", "Encounters & events"),
     FIELD(infiniteTMs, CONFIG_BOOL, 1, NULL, "Reusable TMs", "Moves & tutors"),
     FIELD(levelUpHeldItemEvolutions, CONFIG_BOOL, 1, "Any time of day. Uses up the item.", "Held-item evolutions on level-up", "Evolution & eggs"),
+    FIELD(natureAndIVNPCs, CONFIG_BOOL, 1, "Change natures and optimize IVs for a Hidden Power type for free.", "Fight Area nature and IV NPCs", "Encounters & events"),
     FIELD(instantSpiritomb, CONFIG_BOOL, 1, NULL, "Skip Spiritomb conversations", "Encounters & events"),
     FIELD(regisWithoutEventRegigigas, CONFIG_BOOL, 1, "Post-game only. Solve the floor puzzles.", "Regis without event Regigigas", "Encounters & events"),
     FIELD(gbaSlotAllGames, CONFIG_BOOL, 1, "Games rotate daily. Encounters need the National Dex.", "GBA slot: all games", "Encounters & events"),

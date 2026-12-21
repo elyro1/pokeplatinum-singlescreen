@@ -14,6 +14,8 @@ BOOL ScrCmd_SurvivePoison(ScriptContext *ctx);
 BOOL ScrCmd_CountPartyMonsBelowLevelThreshold(ScriptContext *ctx);
 BOOL ScrCmd_GetPartyMonLevel(ScriptContext *ctx);
 BOOL ScrCmd_GetPartyMonNature(ScriptContext *ctx);
+BOOL ScrCmd_SetPartyMonNature(ScriptContext *ctx);
+BOOL ScrCmd_SetPartyMonOptimalIVs(ScriptContext *ctx);
 BOOL ScrCmd_FindPartySlotWithNature(ScriptContext *ctx);
 BOOL ScrCmd_GetPartyMonFriendship(ScriptContext *ctx);
 BOOL ScrCmd_IncreasePartyMonFriendship(ScriptContext *ctx);
