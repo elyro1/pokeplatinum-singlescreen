@@ -44,6 +44,7 @@ static void PartyMenu_SelectPokedex(PartyMenuApplication *application, int *part
 static void PartyMenu_SelectSummary(PartyMenuApplication *application, int *partyMenuState);
 static void PartyMenu_SelectFieldMove(PartyMenuApplication *application, int *partyMenuState);
 static void PartyMenu_SelectHMs(PartyMenuApplication *application, int *partyMenuState);
+static void PartyMenu_SelectPC(PartyMenuApplication *application, int *partyMenuState);
 static void PartyMenu_SelectCut(PartyMenuApplication *application, int *partyMenuState);
 static void PartyMenu_SelectRockSmash(PartyMenuApplication *application, int *partyMenuState);
 static void PartyMenu_SelectStrength(PartyMenuApplication *application, int *partyMenuState);
@@ -128,12 +129,14 @@ enum {
 
     ACTION_HMS = PARTY_MENU_ACTION_HMS,
     ACTION_POKEDEX = PARTY_MENU_ACTION_POKEDEX,
+    ACTION_PC = PARTY_MENU_ACTION_PC,
     ACTION_MAX,
 };
 
 // clang-format off
 static const union PartyMenuActionFunc sPartyMenuActions[ACTION_MAX] = {
     [ACTION_POKEDEX] =     PartyMenu_SelectPokedex,
+    [ACTION_PC] =          PartyMenu_SelectPC,
     [ACTION_HMS] =         PartyMenu_SelectHMs,
     [ACTION_SWITCH] =      PartyMenu_SelectSwitch,
     [ACTION_SUMMARY] =     PartyMenu_SelectSummary,
@@ -893,6 +896,11 @@ static void PartyMenu_SelectSummary(PartyMenuApplication *application, int *part
 static void PartyMenu_SelectPokedex(PartyMenuApplication *application, int *partyMenuState)
 {
     PartyMenu_OpenMonScreen(application, partyMenuState, PARTY_MENU_EXIT_CODE_POKEDEX);
+}
+
+static void PartyMenu_SelectPC(PartyMenuApplication *application, int *partyMenuState)
+{
+    PartyMenu_OpenMonScreen(application, partyMenuState, PARTY_MENU_EXIT_CODE_PC);
 }
 
 static void PartyMenu_SetBallCapsuleAction(PartyMenuApplication *application, int *partyMenuState)

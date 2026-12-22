@@ -3033,6 +3033,106 @@ int BattleSystem_TypeMatchupMultiplier(u8 attackingType, u8 defendingType1, u8 d
     return mul;
 }
 
+#ifdef SDK_PORT
+// The type a move will have when used, as CalcMoveType and Normalize decide it.
+static int PredictMoveType(BattleSystem *battleSys, BattleContext *battleCtx, int attacker, int move)
+{
+    if (Battler_Ability(battleCtx, attacker) == ABILITY_NORMALIZE) {
+        return TYPE_NORMAL;
+    }
+
+    switch (move) {
+    case MOVE_NATURAL_GIFT:
+    case MOVE_JUDGMENT:
+    case MOVE_HIDDEN_POWER:
+        return CalcMoveType(battleSys, battleCtx, attacker, move);
+    case MOVE_WEATHER_BALL:
+        if (NO_CLOUD_NINE && (WEATHER_IS_RAIN || WEATHER_IS_SAND || WEATHER_IS_SUN || WEATHER_IS_HAIL)) {
+            return CalcMoveType(battleSys, battleCtx, attacker, move);
+        }
+        break;
+    }
+
+    return MOVE_DATA(move).type;
+}
+
+int BattleSystem_PredictEffectiveness(BattleSystem *battleSys, BattleContext *battleCtx, int attacker, int defender, int move)
+{
+    if (move == MOVE_NONE || move == MOVE_STRUGGLE || MOVE_DATA(move).power == 0) {
+        return EFFECTIVENESS_UNKNOWN;
+    }
+
+    BOOL fixedDamage = FALSE;
+
+    switch (MOVE_DATA(move).effect) {
+    case BATTLE_EFFECT_BIDE:
+    case BATTLE_EFFECT_HIT_IN_3_TURNS:
+    case BATTLE_EFFECT_BEAT_UP:
+        return EFFECTIVENESS_UNKNOWN; // Their damage has no type
+    case BATTLE_EFFECT_NATURAL_GIFT:
+        if (Battler_NaturalGiftPower(battleCtx, attacker) == 0) {
+            return EFFECTIVENESS_UNKNOWN; // Not holding a berry
+        }
+        break;
+    case BATTLE_EFFECT_ONE_HIT_KO:
+    case BATTLE_EFFECT_HALVE_HP:
+    case BATTLE_EFFECT_20_DAMAGE_FLAT:
+    case BATTLE_EFFECT_40_DAMAGE_FLAT:
+    case BATTLE_EFFECT_LEVEL_DAMAGE_FLAT:
+    case BATTLE_EFFECT_RANDOM_DAMAGE_1_TO_150_LEVEL:
+    case BATTLE_EFFECT_COUNTER:
+    case BATTLE_EFFECT_MIRROR_COAT:
+    case BATTLE_EFFECT_METAL_BURST:
+    case BATTLE_EFFECT_SET_HP_EQUAL_TO_USER:
+        fixedDamage = TRUE;
+        break;
+    }
+
+    int moveType = PredictMoveType(battleSys, battleCtx, attacker, move);
+    int type1 = BattleMon_Get(battleCtx, defender, BATTLEMON_TYPE_1, NULL);
+    int type2 = BattleMon_Get(battleCtx, defender, BATTLEMON_TYPE_2, NULL);
+    int mul = EFFECTIVENESS_NORMAL;
+    BOOL ignoresGhost = (battleCtx->battleMons[defender].statusVolatile & VOLATILE_CONDITION_FORESIGHT)
+        || Battler_Ability(battleCtx, attacker) == ABILITY_SCRAPPY;
+
+    if (moveType == TYPE_GROUND && battleCtx->battleMons[defender].moveEffectsData.magnetRiseTurns
+        && (battleCtx->battleMons[defender].moveEffectsMask & MOVE_EFFECT_INGRAIN) == FALSE
+        && (battleCtx->fieldConditionsMask & FIELD_CONDITION_GRAVITY) == FALSE) {
+        return 0;
+    }
+
+    for (int i = 0; sTypeMatchupMultipliers[i][0] != 0xFF; i++) {
+        if (sTypeMatchupMultipliers[i][0] == 0xFE) {
+            if (ignoresGhost) {
+                break;
+            }
+            continue;
+        }
+
+        int vsType = sTypeMatchupMultipliers[i][1];
+        int entryMul = sTypeMatchupMultipliers[i][2];
+
+        if (sTypeMatchupMultipliers[i][0] != moveType || (vsType != type1 && vsType != type2)) {
+            continue;
+        }
+
+        // The overrides of BasicTypeMulApplies, except the foe's held item, which the player can't see.
+        if (entryMul == TYPE_MULTI_IMMUNE && vsType == TYPE_FLYING
+            && ((battleCtx->battleMons[defender].moveEffectsMask & MOVE_EFFECT_INGRAIN) || (battleCtx->fieldConditionsMask & FIELD_CONDITION_GRAVITY))) {
+            continue;
+        }
+
+        if (entryMul == TYPE_MULTI_IMMUNE && vsType == TYPE_DARK && (battleCtx->battleMons[defender].moveEffectsMask & MOVE_EFFECT_MIRACLE_EYE)) {
+            continue;
+        }
+
+        mul = mul * entryMul / 10;
+    }
+
+    return fixedDamage && mul != 0 ? EFFECTIVENESS_UNKNOWN : mul;
+}
+#endif
+
 BOOL Move_IsInvoker(u16 move)
 {
     // declaring this as a single return didn't match

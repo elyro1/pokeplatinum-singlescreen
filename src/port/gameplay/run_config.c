@@ -11,6 +11,7 @@
 #include "port/gameplay/run_setup.h"
 
 #include "constants/battle.h"
+#include "constants/items.h"
 
 static RunConfig sRun;
 static BOOL sActive; // sRun holds the session's run settings
@@ -191,7 +192,8 @@ static BOOL ParseNumber(const char *text, int base, unsigned long maximum, unsig
 // Unknown keys and bad values are skipped: a damaged line loses only itself.
 static int RunConfig_IniHandler(void *user, const char *section, const char *name, const char *value, int line)
 {
-    NuzlockeRun *run = &((RunConfig *)user)->nuzlocke;
+    RunConfig *config = user;
+    NuzlockeRun *run = &config->nuzlocke;
     (void)line;
 
     if (strcmp(section, "Nuzlocke") == 0) {
@@ -239,6 +241,17 @@ static int RunConfig_IniHandler(void *user, const char *section, const char *nam
             return 1;
         }
         NuzlockeRun_AddDead(run, (u32)personality, (u32)otID, kind);
+    } else if (strcmp(section, "RegisteredItems") == 0) {
+        // The value is only the order; items are written in order.
+        unsigned long item;
+        if (config->registeredItemCount < REGISTERED_ITEMS_EXTRA_MAX && ParseNumber(name, 10, NUM_ITEMS, &item, NULL) && item != 0) {
+            for (int i = 0; i < config->registeredItemCount; i++) {
+                if (config->registeredItems[i] == item) {
+                    return 1;
+                }
+            }
+            config->registeredItems[config->registeredItemCount++] = (u16)item;
+        }
     }
     return 1;
 }
@@ -282,6 +295,11 @@ void RunConfig_Write(SIM_ConfigText *text, const RunConfig *run)
         const RunDeadMon *mon = &nuzlocke->dead[i];
         SIM_ConfigText_Printf(text, "%08lx-%08lx=%s\n", (unsigned long)mon->personality, (unsigned long)mon->otID,
             mon->kind == RUN_DEAD_INELIGIBLE ? "ineligible" : "fainted");
+    }
+    // Item IDs on Y, besides the one the save itself registers.
+    SIM_ConfigText_Printf(text, "\n[RegisteredItems]\n");
+    for (int i = 0; i < run->registeredItemCount; i++) {
+        SIM_ConfigText_Printf(text, "%u=%d\n", (unsigned)run->registeredItems[i], i + 2);
     }
 }
 

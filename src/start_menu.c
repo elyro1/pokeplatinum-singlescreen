@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #endif
 
+#include "applications/pc_boxes/pokemon_storage_session.h"
 #include "constants/field/map_load.h"
 #include "constants/field_base_tiles.h"
 #include "constants/heap.h"
@@ -163,6 +164,8 @@ static void StartMenu_ApplicationRun(FieldTask *fieldTask);
 static BOOL StartMenu_SelectPokedex(FieldTask *fieldTask);
 static BOOL StartMenu_OpenPokedex(FieldTask *fieldTask);
 static BOOL StartMenu_ExitPokedex(FieldTask *fieldTask);
+static void StartMenu_LaunchPC(FieldTask *fieldTask, int partySlot);
+static BOOL StartMenu_ExitPC(FieldTask *fieldTask);
 static BOOL StartMenu_SelectTrainerCase(FieldTask *fieldTask);
 static BOOL StartMenu_TrainerCase(FieldTask *fieldTask);
 static BOOL StartMenu_ExitTrainerCase(FieldTask *fieldTask);
@@ -1215,6 +1218,50 @@ static BOOL StartMenu_ExitPokedex(FieldTask *fieldTask)
     return FALSE;
 }
 
+typedef struct {
+    PokemonStorageSession session;
+    int partySlot;
+} StartMenuPC;
+
+// partyMenuPC: the PC's Move Pokemon mode, which deposits and withdraws as well.
+static void StartMenu_LaunchPC(FieldTask *fieldTask, int partySlot)
+{
+    FieldSystem *fieldSystem = FieldTask_GetFieldSystem(fieldTask);
+    StartMenu *menu = FieldTask_GetEnv(fieldTask);
+    StartMenuPC *pc = Heap_Alloc(HEAP_ID_FIELD2, sizeof(StartMenuPC));
+
+    memset(pc, 0, sizeof(StartMenuPC));
+    pc->session.saveData = fieldSystem->saveData;
+    pc->session.boxMode = PC_MODE_MOVE_MONS;
+    pc->partySlot = partySlot;
+    FieldSystem_OpenPokemonStorage(fieldSystem, &pc->session);
+
+    menu->taskData = pc;
+    StartMenu_SetCallback(menu, StartMenu_ExitPC);
+}
+
+static BOOL StartMenu_ExitPC(FieldTask *fieldTask)
+{
+    FieldSystem *fieldSystem = FieldTask_GetFieldSystem(fieldTask);
+    StartMenu *menu = FieldTask_GetEnv(fieldTask);
+    StartMenuPC *pc = menu->taskData;
+    int partySlot = pc->partySlot;
+    int partyCount = Party_GetCurrentCount(SaveData_GetParty(fieldSystem->saveData));
+
+    Heap_Free(pc);
+
+    if (partySlot >= partyCount) {
+        partySlot = partyCount - 1;
+    }
+
+    // The field move list depends on the party.
+    FieldMoves_SetUsableMoves(fieldSystem, &menu->fieldMoveContext);
+    menu->taskData = FieldSystem_OpenPartyMenu(fieldSystem, &menu->fieldMoveContext, partySlot);
+    StartMenu_SetCallback(menu, StartMenu_ExitPartyMenu);
+
+    return FALSE;
+}
+
 static BOOL StartMenu_SelectPokemon(FieldTask *fieldTask)
 {
     StartMenu *menu = FieldTask_GetEnv(fieldTask);
@@ -1252,6 +1299,9 @@ BOOL StartMenu_ExitPartyMenu(FieldTask *fieldTask)
     switch (partyMenu->menuSelectionResult) {
     case PARTY_MENU_EXIT_CODE_POKEDEX:
         StartMenu_LaunchPokedex(fieldTask, partyMenu->selectedMonSlot);
+        break;
+    case PARTY_MENU_EXIT_CODE_PC:
+        StartMenu_LaunchPC(fieldTask, partyMenu->selectedMonSlot);
         break;
     case PARTY_MENU_EXIT_CODE_SUMMARY:
         summary = Heap_Alloc(HEAP_ID_FIELD2, sizeof(PokemonSummary));

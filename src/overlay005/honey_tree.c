@@ -204,9 +204,29 @@ void HoneyTree_StopShaking(FieldSystem *fieldSystem)
 // Group 0 is no encounter. Group 3 is Munchlax.
 // For munchlax trees the rates are 9/20/70/1.
 // For normal trees the rates are 10/70/20/0.
+// With betterMunchlaxOdds they are 9/20/56/15 and 10/65/20/5.
 static void GetTreeEncounterGroup(const BOOL isMunchlaxTree, u8 *group)
 {
     int roll = LCRNG_RandMod(100);
+
+#ifdef SDK_PORT
+    if (GameplayConfig_Get()->betterMunchlaxOdds) {
+        // Munchlax's extra share comes from each kind of tree's most common group.
+        int munchlaxRate = isMunchlaxTree ? 15 : 5;
+        int noEncounterRate = isMunchlaxTree ? 9 : 10;
+
+        if (roll < munchlaxRate) {
+            *group = TREE_GROUP_C;
+        } else if (roll < munchlaxRate + noEncounterRate) {
+            *group = TREE_GROUP_NO_ENCOUNTER;
+        } else if (roll < munchlaxRate + noEncounterRate + 20) {
+            *group = isMunchlaxTree ? TREE_GROUP_A : TREE_GROUP_B;
+        } else {
+            *group = isMunchlaxTree ? TREE_GROUP_B : TREE_GROUP_A;
+        }
+        return;
+    }
+#endif
 
     if (isMunchlaxTree) {
         if (roll < 1) {

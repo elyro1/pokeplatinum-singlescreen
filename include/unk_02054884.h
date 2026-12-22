@@ -9,7 +9,7 @@ BOOL Pokemon_CanBattle(Pokemon *mon);
 BOOL Pokemon_GiveMonFromScript(enum HeapID heapID, SaveData *saveData, u16 species, u8 level, u16 heldItem, int metLocation, int metTerrain);
 BOOL sub_02054930(int unused, SaveData *saveData, u16 param2, u8 param3, int param4, int param5);
 void Party_ResetMonMoveSlot(Party *party, int partySlot, int moveSlot, u16 moveID);
-// Field use only: known moves, or compatible HMs when unlearnedHMs is enabled.
+// Field use only: known moves, or compatible HMs in the bag when unlearnedHMs is enabled.
 BOOL Pokemon_CanUseFieldMove(Pokemon *mon, u16 moveID);
 int Party_HasMonWithMove(Party *party, u16 moveID);
 int Party_AliveMonsCount(const Party *party);

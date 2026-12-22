@@ -73,13 +73,15 @@ typedef struct {
     u16 bpPricePercent; // Global BP price scale, rounded up; 100 = original, 0 = free.
     u16 rareCandyBPPrice; // Exact price; takes precedence over bpPricePercent. 0 = free.
     BOOL forgettableHMs;
-    BOOL unlearnedHMs; // Compatible non-egg party members can use HMs without learning them.
+    BOOL unlearnedHMs; // Compatible non-egg party members can use an HM in the bag without learning it.
     BOOL freeMoveRelearning;
     BOOL freeMoveTutors;
     BOOL mainStoryMoveTutors;
     BOOL unlimitedGreatMarshSteps;
     BOOL zeroEggCycles; // Eggs start ready to hatch; also applies to existing eggs at the next hatch check.
     BOOL instantHoneyTrees;
+    BOOL betterMunchlaxOdds; // Munchlax on every honey tree, more often on the trainer ID's four (see honey_tree.c).
+    BOOL weekdayEventsAnyDay; // Drifloon, the Survival Area rival, Sunyshore's ribbons and seals (see weekday_events.c).
     BOOL guaranteedFishing;
     BOOL infiniteTMs;
     BOOL levelUpHeldItemEvolutions;
@@ -99,6 +101,10 @@ typedef struct {
     BOOL randomizedTrainers; // Trainers' Pokemon follow the wild species mapping (not leaders, Elite Four, Cynthia).
     BOOL randomizedWildEncounters; // Wild, static and gift species map to others of similar strength (per trainer ID).
     BOOL levelCapExpBoost; // With a cap: more exp below it, as Expansion's B_LEVEL_CAP_EXP_UP.
+    BOOL multipleRegisteredItems; // Y opens a menu when several key items are registered (see registered_items.c).
+    BOOL partyMenuPC; // The party menu opens the PC boxes, except in gyms, the League and Nuzlocke runs.
+    BOOL typeEffectivenessHints; // The battle menus show type matchups against species seen before the battle.
+    BOOL partyExpShare; // Party members that didn't battle get half of a participant's exp.
     BOOL rareCandyRespectsCap; // With a cap: Rare Candy has no effect at or above it.
     u8 expCap; // enum ExpCapMode; the cap follows the badge count (see level_cap.c).
     u8 expMultiplier; // enum ExpMultiplier; scales battle exp before the level cap.

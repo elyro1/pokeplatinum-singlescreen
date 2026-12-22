@@ -18,6 +18,7 @@ extern "C" {
 #define RUN_CONFIG_SUFFIX ".run.ini"
 #define RUN_AREA_COUNT    256 // Location name text IDs (MapHeader_GetMapLabelTextID)
 #define RUN_DEAD_MAX      1024
+#define REGISTERED_ITEMS_EXTRA_MAX 23 // The game has 19 items that can be registered
 
 enum RunAreaState {
     RUN_AREA_OPEN,
@@ -50,6 +51,9 @@ typedef struct {
 typedef struct {
     GameplayConfig gameplay;
     NuzlockeRun nuzlocke;
+    // multipleRegisteredItems: those after the save's own one (registered_items.c)
+    u16 registeredItems[REGISTERED_ITEMS_EXTRA_MAX];
+    u8 registeredItemCount;
 } RunConfig;
 
 void RunConfig_Init(RunConfig *run, const GameplayConfig *gameplay);

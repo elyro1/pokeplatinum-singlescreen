@@ -6,6 +6,7 @@
 #ifdef SDK_PORT
 #include "port/gameplay/gameplay_config.h"
 #include "port/gameplay/nuzlocke.h"
+#include "port/gameplay/registered_items.h"
 #endif
 
 #include "constants/field/dynamic_map_features.h"
@@ -180,6 +181,11 @@ void FieldInput_Update(FieldInput *input, FieldSystem *fieldSystem, u16 pressedK
 
 BOOL FieldInput_Process(const FieldInput *input, FieldSystem *fieldSystem)
 {
+#ifdef SDK_PORT
+    // Taken first, so a script that starts instead drops the choice.
+    u16 pickedItem = RegisteredItems_TakePicked();
+#endif
+
     if (input->dummy5 == FALSE && FieldSystem_RunInitScript(fieldSystem, INIT_SCRIPT_ON_FRAME_TABLE) == TRUE) {
         return TRUE;
     }
@@ -339,6 +345,12 @@ BOOL FieldInput_Process(const FieldInput *input, FieldSystem *fieldSystem)
             return TRUE;
         }
     }
+
+#ifdef SDK_PORT
+    if (RegisteredItem_UsePicked(fieldSystem, pickedItem)) {
+        return TRUE;
+    }
+#endif
 
     if (input->registeredItem && sub_02069238(fieldSystem) == TRUE) {
         return TRUE;
@@ -505,6 +517,10 @@ BOOL FieldInput_Process_UnionRoom(const FieldInput *input, FieldSystem *fieldSys
 
 int FieldInput_Process_BattleTower(const FieldInput *input, FieldSystem *fieldSystem)
 {
+#ifdef SDK_PORT
+    u16 pickedItem = RegisteredItems_TakePicked();
+#endif
+
     if (input->dummy5 == FALSE && FieldSystem_RunInitScript(fieldSystem, INIT_SCRIPT_ON_FRAME_TABLE) == TRUE) {
         return TRUE;
     }
@@ -544,6 +560,12 @@ int FieldInput_Process_BattleTower(const FieldInput *input, FieldSystem *fieldSy
     if (input->mapTransition && Field_CheckMapTransition(fieldSystem, input) == TRUE) {
         return TRUE;
     }
+
+#ifdef SDK_PORT
+    if (RegisteredItem_UsePicked(fieldSystem, pickedItem)) {
+        return TRUE;
+    }
+#endif
 
     if (input->registeredItem && sub_02069238(fieldSystem) == TRUE) {
         return TRUE;

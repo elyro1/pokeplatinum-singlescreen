@@ -1010,6 +1010,10 @@
     {
       "id": "PartyMenu_Text_HMs",
       "en_US": "HMs"
+    },
+    {
+      "id": "PartyMenu_Text_PCBoxes",
+      "en_US": "PC"
     }
   ]
 }

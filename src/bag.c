@@ -285,6 +285,17 @@ u16 Bag_GetItemQuantity(Bag *bag, u16 item, enum HeapID heapID)
     return slot->quantity;
 }
 
+BOOL Bag_HasTMHM(const Bag *bag, u16 item)
+{
+    for (int i = 0; i < TMHM_POCKET_SIZE; i++) {
+        if (bag->tmHms[i].item == item && bag->tmHms[i].quantity != 0) {
+            return TRUE;
+        }
+    }
+
+    return FALSE;
+}
+
 u16 Pocket_GetItemQuantity(BagItem *pocket, u32 pocketSize, u16 item, enum HeapID heapID)
 {
     BagItem *slot = Pocket_FindSlotWithItemQuantity(pocket, pocketSize, item, 1);

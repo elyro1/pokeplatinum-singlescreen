@@ -59,6 +59,9 @@ struct BattleSystem {
     Bag *bag;
     BagCursor *bagCursor;
     Pokedex *pokedex;
+#ifdef SDK_PORT
+    const Pokedex *pokedexBefore; // As it was before this battle
+#endif
     PCBoxes *pcBoxes;
     Party *parties[MAX_BATTLERS];
     ChatotCry *chatotCries[MAX_BATTLERS];

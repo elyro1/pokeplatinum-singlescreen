@@ -56,6 +56,9 @@ static void TestRoundTrip(void)
     assert(NuzlockeRun_CloseArea(&run.nuzlocke, 255, TRUE, 493));
     assert(NuzlockeRun_AddDead(&run.nuzlocke, 0xDEADBEEF, 0x0001E240, RUN_DEAD_FAINTED));
     assert(NuzlockeRun_AddDead(&run.nuzlocke, 0x00000001, 0xFFFFFFFF, RUN_DEAD_INELIGIBLE));
+    run.registeredItemCount = 2;
+    run.registeredItems[0] = 450;
+    run.registeredItems[1] = 428;
 
     SIM_ConfigText text = { 0 };
     RunConfig_Write(&text, &run);
@@ -63,11 +66,13 @@ static void TestRoundTrip(void)
     SIM_ConfigText_Free(&text);
     assert(SameGameplay(&run.gameplay, &parsed.gameplay));
     assert(memcmp(&run.nuzlocke, &parsed.nuzlocke, sizeof(run.nuzlocke)) == 0);
+    assert(parsed.registeredItemCount == 2 && parsed.registeredItems[0] == 450 && parsed.registeredItems[1] == 428);
 
     // Damaged lines lose only themselves; unknown sections and keys are skipped.
     assert(RunConfig_Parse("[Gameplay]\nexpCap=hard\n[Nuzlocke]\nenabled=true\nstate=failed\ndupes=maybe\n"
                            "[Areas]\n20=caught:399\n999=failed\n-1=failed\nx=failed\n21=caught:\n22=open\n"
-                           "[Dead]\nzz-1=fainted\n1-2=gone\n0000000a-0000000b=fainted\n[Future]\nkey=value\n",
+                           "[Dead]\nzz-1=fainted\n1-2=gone\n0000000a-0000000b=fainted\n"
+                           "[RegisteredItems]\n0=2\n9999=3\nbike=4\n450=5\n450=6\n[Future]\nkey=value\n",
         &parsed));
     assert(parsed.gameplay.expCap == EXP_CAP_HARD);
     assert(parsed.nuzlocke.enabled && parsed.nuzlocke.failed && !parsed.nuzlocke.dupes);
@@ -75,6 +80,7 @@ static void TestRoundTrip(void)
     assert(NuzlockeRun_AreaState(&parsed.nuzlocke, 20, &species) == RUN_AREA_CAUGHT && species == 399);
     assert(NuzlockeRun_AreaState(&parsed.nuzlocke, 21, NULL) == RUN_AREA_OPEN);
     assert(parsed.nuzlocke.deadCount == 1 && NuzlockeRun_FindDead(&parsed.nuzlocke, 10, 11, NULL));
+    assert(parsed.registeredItemCount == 1 && parsed.registeredItems[0] == 450);
     // A malformed line (no '=') rejects the whole file.
     assert(!RunConfig_Parse("[Nuzlocke]\nenabled\n", &parsed));
 }

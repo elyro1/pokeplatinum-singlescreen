@@ -1593,6 +1593,13 @@ void BattleSystem_DexFlagSeen(BattleSystem *battleSys, int battler)
     }
 }
 
+#ifdef SDK_PORT
+BOOL BattleSystem_SeenBeforeBattle(BattleSystem *battleSys, u16 species)
+{
+    return Pokedex_HasSeenSpecies(battleSys->pokedexBefore, species);
+}
+#endif
+
 void BattleSystem_DexFlagCaught(BattleSystem *battleSys, int battler)
 {
     int battlerType = BattlerData_GetBattlerType(battleSys->battlers[battler]);

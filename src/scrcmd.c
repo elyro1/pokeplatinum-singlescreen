@@ -235,6 +235,7 @@
 #include "port/visuals/scripted_npc_scene.h"
 #include "port/gameplay/bp_shop_mons.h"
 #include "port/gameplay/gameplay_config.h"
+#include "port/gameplay/weekday_events.h"
 #include "port/gameplay/starter_randomizer.h"
 #include "port/gameplay/wild_randomizer.h"
 #include "port/gameplay/port_options.h"
@@ -5844,6 +5845,9 @@ static BOOL ScrCmd_GetDayOfWeek(ScriptContext *ctx)
 
     GetCurrentDate(&date);
     *weekDay = date.week;
+#ifdef SDK_PORT
+    *weekDay = WeekdayEvents_GetDay(ctx->fieldSystem, date.week);
+#endif
 
     return FALSE;
 }

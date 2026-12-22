@@ -173,6 +173,10 @@ struct BattleContext {
 
     int gainedExp;
     int sharedExp;
+#ifdef SDK_PORT
+    int partySharedExp; // partyExpShare: for each party member that didn't battle
+    u32 partyShareMask; // partyExpShare: those party slots
+#endif
     u32 sideGetExpMask[2];
 
     enum NarcID scriptNarc;

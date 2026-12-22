@@ -65,6 +65,10 @@
 
 #include "res/text/bank/location_names.h"
 
+#ifdef SDK_PORT
+#include "port/gameplay/registered_items.h"
+#endif
+
 typedef struct ItemUseFuncDat {
     ItemMenuUseFunc useItemFromMenuFunc;
     ItemFieldUseFunc useItemInFieldFunc;
@@ -874,7 +878,7 @@ static BOOL UseBagMessageItem(ItemFieldUseContext *usageContext)
     v0->unk_16 = 0;
     v0->unk_10 = String_Init(128, HEAP_ID_FIELD2);
 
-    BagContext_FormatUsageMessage(usageContext->fieldSystem->saveData, v0->unk_10, Bag_GetRegisteredItem(SaveData_GetBag(usageContext->fieldSystem->saveData)), HEAP_ID_FIELD2);
+    BagContext_FormatUsageMessage(usageContext->fieldSystem->saveData, v0->unk_10, usageContext->unk_28, HEAP_ID_FIELD2);
     FieldSystem_CreateTask(usageContext->fieldSystem, PrintRegisteredKeyItemUseMessage, v0);
 
     return FALSE;
@@ -1054,7 +1058,23 @@ static void *OpenPartyMenuForGracidea(void *fieldSystem)
     return FieldSystem_OpenPartyMenu_SelectForItemUsage(fieldSystem, HEAP_ID_FIELD2, ITEM_GRACIDEA);
 }
 
+#ifdef SDK_PORT
+static BOOL UseRegisteredItem(FieldSystem *fieldSystem, u16 pickedItem);
+
 BOOL sub_02069238(FieldSystem *fieldSystem)
+{
+    return UseRegisteredItem(fieldSystem, ITEM_NONE);
+}
+
+BOOL RegisteredItem_UsePicked(FieldSystem *fieldSystem, u16 item)
+{
+    return item != ITEM_NONE && UseRegisteredItem(fieldSystem, item);
+}
+
+static BOOL UseRegisteredItem(FieldSystem *fieldSystem, u16 pickedItem)
+#else
+BOOL sub_02069238(FieldSystem *fieldSystem)
+#endif
 {
     ItemFieldUseContext *usageContext;
     ItemFieldUseFunc useInField;
@@ -1071,7 +1091,18 @@ BOOL sub_02069238(FieldSystem *fieldSystem)
         return FALSE;
     }
 
+#ifdef SDK_PORT
+    if (pickedItem == ITEM_NONE && RegisteredItems_TryOpenMenu(fieldSystem)) {
+        return TRUE;
+    }
+#endif
+
     item = (u16)Bag_GetRegisteredItem(SaveData_GetBag(fieldSystem->saveData));
+#ifdef SDK_PORT
+    if (pickedItem != ITEM_NONE) {
+        item = pickedItem;
+    }
+#endif
     itemUseFuncIdx = (u16)Item_LoadParam(item, ITEM_PARAM_FIELD_USE_FUNC, HEAP_ID_FIELD2);
     checkUse = (ItemCheckUseFunc)ItemUseFunction_Get(ITEM_FUNC_CHECK_CAN_USE, itemUseFuncIdx);
     useInField = (ItemFieldUseFunc)ItemUseFunction_Get(ITEM_FUNC_USE_IN_FIELD, itemUseFuncIdx);

@@ -8488,6 +8488,13 @@
         "The Distortion World’s {STRVAR_1 1, 0, 0}\n",
         "appeared!\r"
       ]
+    },
+    {
+      "id": "BattleStrings_Text_RestOfTeamGainedExpPoints",
+      "en_US": [
+        "The rest of your team gained\n",
+        "Exp. Points, too!\r"
+      ]
     }
   ]
 }

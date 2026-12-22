@@ -22,6 +22,8 @@
 
 #ifdef SDK_PORT
 #include "port/gameplay/gameplay_config.h"
+
+#include "bag.h"
 #endif
 
 BOOL Pokemon_CanBattle(Pokemon *mon)
@@ -105,7 +107,9 @@ BOOL Pokemon_CanUseFieldMove(Pokemon *mon, u16 moveID)
     if (GameplayConfig_Get()->unlearnedHMs) {
         for (int hm = 0; hm < NUM_HMS; hm++) {
             if (Item_MoveForTMHM(ITEM_HM01 + hm) == moveID) {
-                return Pokemon_CanLearnTM(mon, NUM_TMS + hm);
+                // Without the HM the player could pass obstacles before the story allows it.
+                return Bag_HasTMHM(SaveData_GetBag(SaveData_Ptr()), ITEM_HM01 + hm)
+                    && Pokemon_CanLearnTM(mon, NUM_TMS + hm);
             }
         }
     }

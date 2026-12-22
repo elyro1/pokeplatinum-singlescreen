@@ -3,6 +3,7 @@
 
 #ifdef SDK_PORT
 #include "bwbattle/bw_adapter.h"
+#include "port/gameplay/gameplay_config.h"
 #include "port/visuals/frame_rate.h"
 #endif
 
@@ -20,7 +21,9 @@
 #include "struct_defs/battler_data.h"
 #include "struct_defs/struct_020127E8.h"
 
+#include "battle/battle_context.h"
 #include "battle/battle_display.h"
+#include "battle/battle_lib.h"
 #include "battle/battle_system.h"
 #include "battle/cursor_renderer.h"
 #include "battle/indicator.h"
@@ -1990,6 +1993,76 @@ static void BattleSubscreen_CloseMoveInfo(BattleSubscreen *btlSubscreen)
     BattleSubscreen_DrawMainMoveSelectMenu(btlSubscreen);
 }
 
+// typeEffectivenessHints: "×2" etc. for a move against a foe whose species was known before this battle.
+static BOOL BattleSubscreen_FormatEffectiveness(BattleSubscreen *btlSubscreen, int defender, u16 move, String *string)
+{
+    BattleSystem *battleSys = btlSubscreen->battleSys;
+    BattleContext *battleCtx = BattleSystem_GetBattleContext(battleSys);
+
+    if (!GameplayConfig_Get()->typeEffectivenessHints || (BattleSystem_GetBattleType(battleSys) & BATTLE_TYPE_LINK)) {
+        return FALSE;
+    }
+
+    if (!BattleSystem_SeenBeforeBattle(battleSys, battleCtx->battleMons[defender].species)) {
+        return FALSE;
+    }
+
+    int attacker = BattleSystem_GetBattlerOfType(battleSys, btlSubscreen->battlerType);
+    static const charcode_t none[] = { CHAR_MULTIPLY, CHAR_0, CHAR_EOS };
+    static const charcode_t quarter[] = { CHAR_MULTIPLY, CHAR_0, CHAR_PERIOD, CHAR_2, CHAR_5, CHAR_EOS };
+    static const charcode_t half[] = { CHAR_MULTIPLY, CHAR_0, CHAR_PERIOD, CHAR_5, CHAR_EOS };
+    static const charcode_t normal[] = { CHAR_MULTIPLY, CHAR_1, CHAR_EOS };
+    static const charcode_t twice[] = { CHAR_MULTIPLY, CHAR_2, CHAR_EOS };
+    static const charcode_t fourTimes[] = { CHAR_MULTIPLY, CHAR_4, CHAR_EOS };
+    const charcode_t *text;
+
+    switch (BattleSystem_PredictEffectiveness(battleSys, battleCtx, attacker, defender, move)) {
+    case 0:
+        text = none;
+        break;
+    case 1:
+        text = quarter;
+        break;
+    case 2:
+        text = half;
+        break;
+    case 4:
+        text = normal;
+        break;
+    case 8:
+        text = twice;
+        break;
+    case 16:
+        text = fourTimes;
+        break;
+    default:
+        return FALSE;
+    }
+
+    String_CopyChars(string, text);
+    return TRUE;
+}
+
+// The only foe left, or BATTLER_NONE: with two, the target prompt shows the matchups.
+static int BattleSubscreen_GetSingleFoe(BattleSubscreen *btlSubscreen)
+{
+    BattleSystem *battleSys = btlSubscreen->battleSys;
+    BattleContext *battleCtx = BattleSystem_GetBattleContext(battleSys);
+    int foe = BATTLER_NONE;
+
+    for (int i = 0; i < BattleSystem_GetMaxBattlers(battleSys); i++) {
+        if (BattleSystem_GetBattlerSide(battleSys, i) == BATTLE_SIDE_PLAYER || battleCtx->battleMons[i].curHP == 0) {
+            continue;
+        }
+        if (foe != BATTLER_NONE) {
+            return BATTLER_NONE;
+        }
+        foe = i;
+    }
+
+    return foe;
+}
+
 static void BattleSubscreen_DrawMainMoveSelectMenu(BattleSubscreen *btlSubscreen)
 {
     BattleSystem *battleSys = btlSubscreen->battleSys;
@@ -2028,7 +2101,14 @@ static void BattleSubscreen_DrawMainMoveSelectMenu(BattleSubscreen *btlSubscreen
     Text_AddPrinterWithParamsColorAndSpacing(&window, FONT_SYSTEM, ppCount, ppCountX, 0, TEXT_SPEED_NO_TRANSFER, ppColor, 0, 0, NULL);
 
     int moveType = MoveTable_LoadParam(moveData->moveIDs[selectedMove], MOVEATTRIBUTE_TYPE);
-    BattleSubscreen_DrawMainMenuTypeIcon(btlSubscreen, &window, moveType, 168, 16);
+    int typeIconX = 168;
+    int foe = BattleSubscreen_GetSingleFoe(btlSubscreen);
+    btlSubscreen->selectedMove = moveData->moveIDs[selectedMove];
+    if (foe != BATTLER_NONE && BattleSubscreen_FormatEffectiveness(btlSubscreen, foe, moveData->moveIDs[selectedMove], ppCount)) {
+        typeIconX = 150;
+        BattleSubscreen_DrawMainMenuText(&window, ppCount, 185, 16, 31, TEXT_COLOR(1, 2, 15));
+    }
+    BattleSubscreen_DrawMainMenuTypeIcon(btlSubscreen, &window, moveType, typeIconX, 16);
     Window_FillRectWithColor(&window, 2, 144, 0, 1, 32);
 
     BattleSubscreen_TransferMainMenuWindow(btlSubscreen, &window);
@@ -2309,7 +2389,17 @@ static void BattleSubscreen_DrawMainTargetPrompt(BattleSubscreen *btlSubscreen)
         }
         Pokemon *pokemon = BattleSystem_GetPartyPokemon(btlSubscreen->battleSys, battler, mon->partySlot);
         Pokemon_GetValue(pokemon, MON_DATA_NICKNAME_STRING, text);
-        BattleSubscreen_DrawMainMenuText(&window, text, x, 0, 216 / count - 4, TEXT_COLOR(1, 2, 15));
+        int width = 216 / count - 4;
+        String *effectiveness = String_Init(8, HEAP_ID_BATTLE);
+        if (BattleSystem_GetBattlerSide(btlSubscreen->battleSys, battler) != BATTLE_SIDE_PLAYER
+            && BattleSubscreen_FormatEffectiveness(btlSubscreen, battler, btlSubscreen->selectedMove, effectiveness)) {
+            int effectivenessWidth = Font_CalcStringWidth(FONT_SYSTEM, effectiveness, 0);
+            width -= effectivenessWidth + 4;
+            int nameWidth = Font_CalcStringWidth(FONT_SYSTEM, text, 0);
+            BattleSubscreen_DrawMainMenuText(&window, effectiveness, x + (nameWidth < width ? nameWidth : width) + 4, 0, effectivenessWidth, TEXT_COLOR(1, 2, 15));
+        }
+        String_Free(effectiveness);
+        BattleSubscreen_DrawMainMenuText(&window, text, x, 0, width, TEXT_COLOR(1, 2, 15));
         x += 216 / count;
     }
     BattleSubscreen_TransferMainMenuWindow(btlSubscreen, &window);

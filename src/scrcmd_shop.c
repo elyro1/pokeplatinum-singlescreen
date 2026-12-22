@@ -18,6 +18,10 @@
 #include "trainer_info.h"
 #include "unk_0203D1B8.h"
 
+#ifdef SDK_PORT
+#include "port/gameplay/weekday_events.h"
+#endif
+
 BOOL ScrCmd_PokeMartCommon(ScriptContext *ctx)
 {
     u16 shopItems[64];
@@ -116,7 +120,17 @@ BOOL ScrCmd_PokeMartSeal(ScriptContext *ctx)
 {
     u16 martID = ScriptContext_GetVar(ctx);
 
-    Shop_Start(ctx->task, ctx->fieldSystem, (u16 *)SunyshoreMarketDailyStocks[martID], MART_TYPE_SEAL, FALSE);
+    const u16 *stock = SunyshoreMarketDailyStocks[martID];
+
+#ifdef SDK_PORT
+    const u16 *weekStock = WeekdayEvents_GetSealStock(SunyshoreMarketDailyStocks, NELEMS(SunyshoreMarketDailyStocks));
+
+    if (weekStock != NULL) {
+        stock = weekStock;
+    }
+#endif
+
+    Shop_Start(ctx->task, ctx->fieldSystem, (u16 *)stock, MART_TYPE_SEAL, FALSE);
     return TRUE;
 }
 

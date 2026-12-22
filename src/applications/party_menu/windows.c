@@ -739,6 +739,7 @@ void PartyMenu_LoadContextMenuStrings(PartyMenuApplication *application)
     MessageBank_GetStringFromNARC(NARC_INDEX_MSGDATA__PL_MSG, TEXT_BANK_START_MENU, StartMenu_Text_Pokedex,
         HEAP_ID_PARTY_MENU, application->menuStrings[PARTY_MENU_STR_POKEDEX]);
     LoadMenuString(PartyMenu_Text_HMs, PARTY_MENU_STR_HMS);
+    LoadMenuString(PartyMenu_Text_PCBoxes, PARTY_MENU_STR_PC);
     LoadMenuString(PartyMenu_Text_Switch, PARTY_MENU_STR_SWITCH);
     LoadMenuString(PartyMenu_Text_Summary, PARTY_MENU_STR_SUMMARY);
     LoadMenuString(PartyMenu_Text_Item, PARTY_MENU_STR_ITEM);
@@ -786,6 +787,9 @@ void PartyMenu_DrawContextMenu(PartyMenuApplication *application, const u8 *entr
         if (entries[i] == PARTY_MENU_ACTION_POKEDEX) {
             StringList_AddFromString(application->contextMenuChoices,
                 application->menuStrings[PARTY_MENU_STR_POKEDEX], PartyMenu_GetAction(entries[i]));
+        } else if (entries[i] == PARTY_MENU_ACTION_PC) {
+            StringList_AddFromString(application->contextMenuChoices,
+                application->menuStrings[PARTY_MENU_STR_PC], PartyMenu_GetAction(entries[i]));
         } else if (entries[i] == PARTY_MENU_ACTION_HMS) {
             StringList_AddFromString(application->contextMenuChoices,
                 application->menuStrings[PARTY_MENU_STR_HMS], PartyMenu_GetAction(entries[i]));

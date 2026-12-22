@@ -1252,6 +1252,9 @@ static void BattleSys_New(BattleSystem *battleSys, FieldBattleDTO *dto)
     Bag_Copy(dto->bag, battleSys->bag);
     battleSys->pokedex = Pokedex_New(HEAP_ID_BATTLE);
     Pokedex_Copy(dto->pokedex, battleSys->pokedex);
+#ifdef SDK_PORT
+    battleSys->pokedexBefore = dto->pokedex;
+#endif
 
     battleSys->pcBoxes = dto->pcBoxes;
     battleSys->options = dto->options;

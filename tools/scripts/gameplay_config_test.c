@@ -29,12 +29,13 @@ static void AssertDefaults(void)
     assert(config->instantSpiritomb && config->regisWithoutEventRegigigas && config->gbaSlotAllGames && config->raisedRareEncounterRates && config->missingWildSpecies && config->unlimitedVitaminEVs);
     assert(config->bpShopStarters && config->bpShopLegendaries && config->bpShopMythicals);
     assert(config->freeMoveRelearning && config->freeMoveTutors && config->mainStoryMoveTutors);
-    assert(!config->natureAndIVNPCs);
-    assert(!config->unlearnedHMs && !config->prohibitBattleItems);
-    assert(config->tradeEvolutionLevel == 40 && config->eggHatchSpeedMultiplier == 5);
+    assert(config->natureAndIVNPCs && config->unlearnedHMs && config->unlimitedGreatMarshSteps && config->disableOverworldPoisonDamage);
+    assert(config->betterMunchlaxOdds && config->weekdayEventsAnyDay && config->multipleRegisteredItems);
+    assert(!config->partyMenuPC && !config->typeEffectivenessHints && !config->partyExpShare && !config->prohibitBattleItems);
+    assert(config->tradeEvolutionLevel == 36 && config->eggHatchSpeedMultiplier == 5);
     assert(config->shinyRolls == 16 && config->rareCandyBPPrice == 1 && config->bpPricePercent == 25);
-    assert(config->friendshipGainMultiplier == 1 && config->catchRateMultiplier == 1);
-    assert(config->expCap == EXP_CAP_NONE && !config->levelCapExpBoost && config->rareCandyRespectsCap);
+    assert(config->friendshipGainMultiplier == 2 && config->catchRateMultiplier == 1);
+    assert(config->expCap == EXP_CAP_NONE && config->levelCapExpBoost && config->rareCandyRespectsCap);
     assert(config->expMultiplier == EXP_MULTIPLIER_1);
     assert(config->berryGrowthSpeed == BERRY_GROWTH_SPEED_4 && config->berryYieldMultiplier == BERRY_YIELD_MULTIPLIER_3);
     assert(config->feebasSpots == FEEBAS_SPOTS_64 && config->battleBerries == BATTLE_BERRIES_REFILL);
@@ -146,9 +147,9 @@ static void TestParse(void)
     assert(config->freeMoveRelearning == TRUE);
     assert(config->bpPricePercent == 25);
     assert(config->rareCandyBPPrice == 1);
-    assert(config->tradeEvolutionLevel == 40);
+    assert(config->tradeEvolutionLevel == 36);
     assert(config->shinyRolls == 16);
-    assert(config->friendshipGainMultiplier == 1);
+    assert(config->friendshipGainMultiplier == 2);
     assert(config->eggHatchSpeedMultiplier == 5);
     assert(config->catchRateMultiplier == 1);
     assert(config->expCap == EXP_CAP_HARD); // only names are accepted
@@ -263,7 +264,7 @@ static void TestActive(void)
 
 static void TestOptions(void)
 {
-    assert(GameplayConfig_OptionCount() == 44);
+    assert(GameplayConfig_OptionCount() == 50);
     GameplayConfig values;
     GameplayConfig_LoadDefaults(&values);
     unsigned int fixed = 0;
@@ -293,6 +294,8 @@ static void TestOptions(void)
 
     GameplayConfig preset;
     GameplayConfig_LoadPreset(&preset, GAMEPLAY_PRESET_CLASSIC);
+    assert(!preset.betterMunchlaxOdds && !preset.weekdayEventsAnyDay && !preset.multipleRegisteredItems);
+    assert(!preset.partyMenuPC && !preset.typeEffectivenessHints && !preset.partyExpShare);
     assert(!preset.infiniteTMs && preset.bpPricePercent == 100 && preset.rareCandyBPPrice == 48);
     assert(preset.shinyRolls == 1 && preset.eggHatchSpeedMultiplier == 1 && preset.tradeEvolutionLevel == 0);
 }

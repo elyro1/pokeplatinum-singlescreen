@@ -17,6 +17,7 @@
 #include "bag.h"
 #include "bag_context.h"
 #include "port/debug/autoplay_test.h"
+#include "port/gameplay/registered_items.h"
 #include "bg_window.h"
 #include "font.h"
 #include "font_special_chars.h"
@@ -1276,7 +1277,7 @@ static void PrintItemEntryExtras(BagController *controller, menu_selection_t ind
 
     if (pocket->pocketType == POCKET_KEY_ITEMS) {
         if (index != ITEM_LIST_EMPTY_ENTRY && index != MENU_CANCEL) {
-            if (Bag_GetRegisteredItem(controller->bag) == pocket->items[index].item) {
+            if (RegisteredItems_Contains(controller->bag, pocket->items[index].item)) {
                 BagUI_DrawRegisteredIcon(controller, yOffset);
             }
         }
@@ -2175,7 +2176,7 @@ static void MakeItemActionsMenu(BagController *controller)
             }
         }
         if (Item_Get(itemData, ITEM_PARAM_CAN_REGISTER)) {
-            if (Bag_GetRegisteredItem(controller->bag) == controller->bagCtx->selectedItem) {
+            if (RegisteredItems_Contains(controller->bag, controller->bagCtx->selectedItem)) {
                 itemActions[itemActionsIdx] = ITEM_ACTION_DESELECT;
             } else {
                 itemActions[itemActionsIdx] = ITEM_ACTION_REGISTER;
@@ -2715,7 +2716,7 @@ static void RedrawItemList(BagController *controller)
 
 static int ItemActionFunc_Register(BagController *controller)
 {
-    Bag_RegisterItem(controller->bag, controller->bagCtx->selectedItem);
+    RegisteredItems_Add(controller->bag, controller->bagCtx->selectedItem);
     RedrawItemList(controller);
     BagUI_CloseItemActionsMenu(controller);
     Window_ScheduleCopyToVRAM(&controller->windows[BAG_UI_WINDOW_ITEM_DESCRIPTION]);
@@ -2726,7 +2727,7 @@ static int ItemActionFunc_Register(BagController *controller)
 
 static int ItemActionFunc_Deselect(BagController *controller)
 {
-    Bag_RegisterItem(controller->bag, ITEM_NONE);
+    RegisteredItems_Remove(controller->bag, controller->bagCtx->selectedItem);
     RedrawItemList(controller);
     BagUI_CloseItemActionsMenu(controller);
     Window_ScheduleCopyToVRAM(&controller->windows[BAG_UI_WINDOW_ITEM_DESCRIPTION]);

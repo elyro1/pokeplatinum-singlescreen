@@ -28,6 +28,7 @@ stays DS-compatible. The run file holds:
 - `[Nuzlocke]`: `enabled`, `dupes`, `state` (`active` or `failed`) and `ballsObtained`.
 - `[Areas]`: one line per used area, by location name ID: `20=caught:399` or `50=failed`.
 - `[Dead]`: `personality-OT ID` (both hex) of each Pokémon that fainted (`fainted`) or was an ineligible gift (`ineligible`).
+- `[RegisteredItems]`: item IDs on Y besides the one in the save, in order ([`multipleRegisteredItems`](gameplay_config.md#boolean-options)).
 
 The game writes the run file whenever it writes the save, and only then: quitting without saving rolls both back
 together. Autosave archives get their own run file (`autosave/save1.bin.<time>.bak.run.ini`). Copy it along when

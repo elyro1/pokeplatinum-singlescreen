@@ -8,6 +8,7 @@
 #include <simulator/sim.h>
 
 #include "port/debug/autoplay_test.h"
+#include "port/gameplay/registered_items.h"
 #include "port/visuals/widescreen.h"
 #endif
 
@@ -1003,7 +1004,7 @@ static void DrawIcons(BagController *controller)
 
         switch (pocket->pocketType) {
         case POCKET_KEY_ITEMS:
-            if (Bag_GetRegisteredItem(controller->bag) == bagItem->item) {
+            if (RegisteredItems_Contains(controller->bag, bagItem->item)) {
                 DrawOutlined(sRegisteredMark, REGISTERED_MARK_SIZE, x + ICON_SIZE - REGISTERED_MARK_SIZE, y + ICON_SIZE - REGISTERED_MARK_SIZE - 1, blue, dark);
             }
             break;

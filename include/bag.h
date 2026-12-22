@@ -76,6 +76,7 @@ BOOL Bag_TryRemoveItem(Bag *bag, u16 item, u16 count, enum HeapID heapID);
 BOOL Pocket_TryRemoveItem(BagItem *pocket, u32 pocketSize, u16 item, u16 count, enum HeapID heapID);
 BOOL Bag_CanRemoveItem(Bag *bag, u16 item, u16 count, enum HeapID heapID);
 BOOL Bag_HasItemsInPocket(Bag *bag, u32 pocketID);
+BOOL Bag_HasTMHM(const Bag *bag, u16 item); // Reads no item data, so it's cheap enough to call every frame
 u16 Bag_GetItemQuantity(Bag *bag, u16 item, enum HeapID heapID);
 u16 Pocket_GetItemQuantity(BagItem *pocket, u32 pocketSize, u16 item, enum HeapID heapID);
 void Pocket_SortEmpty(BagItem *pocket, const u32 size); // Moves empty slots to the end of the pocket

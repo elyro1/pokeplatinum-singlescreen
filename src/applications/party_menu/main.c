@@ -83,6 +83,7 @@
 
 #ifdef SDK_PORT
 #include "port/gameplay/gameplay_config.h"
+#include "port/gameplay/party_pc.h"
 #endif
 
 FS_EXTERN_OVERLAY(party_menu_form_change);
@@ -1780,8 +1781,8 @@ static void sub_0207FFC8(PartyMenuApplication *application)
     u8 v1;
 
     Window_EraseMessageBox(&application->windows[32], 1);
-    // Summary, four field moves, Switch, Item/Mail, HMs, Pokédex and Back.
-    v0 = Heap_Alloc(HEAP_ID_PARTY_MENU, 10);
+    // Summary, four field moves, Switch, Item/Mail, HMs, Pokédex, PC and Back.
+    v0 = Heap_Alloc(HEAP_ID_PARTY_MENU, 11);
 
     switch (application->partyMenu->mode) {
     case PARTY_MENU_MODE_FIELD:
@@ -1878,6 +1879,12 @@ static u8 GetContextMenuEntriesForPartyMon(PartyMenuApplication *application, u8
             menuEntriesBuffer[count] = 0;
             count++;
         }
+
+#ifdef SDK_PORT
+        if (PartyPC_IsAvailable(application->partyMenu->fieldSystem)) {
+            menuEntriesBuffer[count++] = PARTY_MENU_ACTION_PC;
+        }
+#endif
     }
 
     menuEntriesBuffer[count] = 9;

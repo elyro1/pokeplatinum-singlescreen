@@ -579,6 +579,14 @@ BOOL BattleSystem_TypeMatchup(BattleSystem *battleSys, int idx, u8 *moveType, u8
  * @return The total multiplier of the attacking type against a defender with
  * the pair of types.
  */
+#ifdef SDK_PORT
+#define EFFECTIVENESS_UNKNOWN (-1)
+#define EFFECTIVENESS_NORMAL  4 // In quarters: 0, 1, 2, 4, 8 or 16
+
+// For the move menus: the type matchup of a damaging move, from what the player can know. It doesn't
+// reveal the foe's ability or held item. EFFECTIVENESS_UNKNOWN when the type doesn't scale the damage.
+int BattleSystem_PredictEffectiveness(BattleSystem *battleSys, BattleContext *battleCtx, int attacker, int defender, int move);
+#endif
 int BattleSystem_TypeMatchupMultiplier(u8 attackingType, u8 defendingType1, u8 defendingType2);
 
 /**

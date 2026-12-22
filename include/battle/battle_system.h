@@ -284,6 +284,9 @@ void BattleSystem_SetHealthboxPriority(BattleSystem *battleSys, int priority);
  */
 u32 BattleSystem_CalcMoneyPenalty(Party *party, TrainerInfo *trainerInfo);
 void BattleSystem_DexFlagSeen(BattleSystem *battleSys, int battler);
+#ifdef SDK_PORT
+BOOL BattleSystem_SeenBeforeBattle(BattleSystem *battleSys, u16 species);
+#endif
 void BattleSystem_DexFlagCaught(BattleSystem *battleSys, int battler);
 
 /**

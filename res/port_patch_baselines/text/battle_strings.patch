@@ -16,3 +16,11 @@
 @@ -8013 +8013 @@
 -        "learning this new move?"
 +        "learning this new move?{YESNO 0}"
+@@ -8490,7 +8489,0 @@
+-      ]
+-    },
+-    {
+-      "id": "BattleStrings_Text_RestOfTeamGainedExpPoints",
+-      "en_US": [
+-        "The rest of your team gained\n",
+-        "Exp. Points, too!\r"

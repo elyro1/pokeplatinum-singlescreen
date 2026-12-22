@@ -174,6 +174,7 @@ typedef struct MoveDisplayData {
 } MoveDisplayData;
 
 typedef struct BattleSubscreen {
+    u16 selectedMove; // For the target prompt's type matchups
     BattleSystem *battleSys;
     u8 *suppressActivationSfxPtr;
     SysTask *animatePartyBallsTask;

@@ -4,8 +4,10 @@
 
 #include "constants/items.h"
 #include "generated/moves.h"
+#include "bag.h"
 #include "item.h"
 #include "port/gameplay/gameplay_config.h"
+#include "savedata.h"
 #include "unk_02054884.h"
 
 // Isolate field eligibility from encrypted Pokemon storage and species resource I/O.
@@ -13,6 +15,22 @@ static Party sParty;
 static BOOL sEggs[MAX_PARTY_SIZE];
 static u16 sMoves[MAX_PARTY_SIZE][LEARNED_MOVES_MAX];
 static BOOL sCompatibility[MAX_PARTY_SIZE][NUM_HMS];
+static u16 sOwnedHM;
+
+SaveData *SaveData_Ptr(void)
+{
+    return NULL;
+}
+
+Bag *SaveData_GetBag(SaveData *saveData)
+{
+    return NULL;
+}
+
+BOOL Bag_HasTMHM(const Bag *bag, u16 item)
+{
+    return item == sOwnedHM;
+}
 
 u32 Pokemon_GetValue(Pokemon *mon, enum PokemonDataParam param, void *dest)
 {
@@ -58,6 +76,10 @@ int main(void)
         sMoves[4][3] = move;
         assert(Party_HasMonWithMove(&sParty, move) == 4);
         GameplayConfig_Get()->unlearnedHMs = TRUE;
+        // Without the HM itself only learned moves count.
+        sOwnedHM = ITEM_HM01 + (hm + 1) % NUM_HMS;
+        assert(Party_HasMonWithMove(&sParty, move) == 4);
+        sOwnedHM = ITEM_HM01 + hm;
         assert(Party_HasMonWithMove(&sParty, move) == 2);
         sEggs[2] = TRUE;
         assert(Party_HasMonWithMove(&sParty, move) == 4);
@@ -76,6 +98,6 @@ int main(void)
     assert(Party_HasMonWithMove(&sParty, MOVE_FLASH) == 1);
     sParty.currentCount = 0;
     assert(Party_HasMonWithMove(&sParty, MOVE_SURF) == PARTY_SLOT_NONE);
-    puts("All eight HM compatibility, learned-move, egg, party, and disabled-option checks passed.");
+    puts("All eight HM ownership, compatibility, learned-move, egg, party, and disabled-option checks passed.");
     return 0;
 }

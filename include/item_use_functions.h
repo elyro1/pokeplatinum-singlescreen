@@ -77,5 +77,9 @@ u64 ItemUseFunction_Get(u16 funcType, u16 functionIdx);
 void ItemUseContext_Init(FieldSystem *fieldSystem, ItemUseContext *param1);
 BOOL BerryPatch_IsEmpty(const ItemUseContext *usageContext);
 BOOL sub_02069238(FieldSystem *fieldSystem);
+#ifdef SDK_PORT
+// An item picked in the registered item menu.
+BOOL RegisteredItem_UsePicked(FieldSystem *fieldSystem, u16 item);
+#endif
 
 #endif // POKEPLATINUM_ITEM_USE_FUNCTIONS_H

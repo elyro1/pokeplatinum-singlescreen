@@ -49,13 +49,18 @@ void GameplayConfig_LoadPreset(GameplayConfig *config, enum GameplayPreset prese
     config->bpPricePercent = 25;
     config->rareCandyBPPrice = 1;
     config->forgettableHMs = TRUE;
+    config->unlearnedHMs = TRUE;
     config->freeMoveRelearning = TRUE;
     config->freeMoveTutors = TRUE;
     config->mainStoryMoveTutors = TRUE;
+    config->unlimitedGreatMarshSteps = TRUE;
     config->instantHoneyTrees = TRUE;
+    config->betterMunchlaxOdds = TRUE;
+    config->weekdayEventsAnyDay = TRUE;
     config->guaranteedFishing = TRUE;
     config->infiniteTMs = TRUE;
     config->levelUpHeldItemEvolutions = TRUE;
+    config->natureAndIVNPCs = TRUE;
     config->instantSpiritomb = TRUE;
     config->regisWithoutEventRegigigas = TRUE;
     config->gbaSlotAllGames = TRUE;
@@ -65,9 +70,13 @@ void GameplayConfig_LoadPreset(GameplayConfig *config, enum GameplayPreset prese
     config->bpShopStarters = TRUE;
     config->bpShopLegendaries = TRUE;
     config->bpShopMythicals = TRUE;
+    config->disableOverworldPoisonDamage = TRUE;
+    config->levelCapExpBoost = TRUE;
     config->rareCandyRespectsCap = TRUE;
-    config->tradeEvolutionLevel = 40;
+    config->multipleRegisteredItems = TRUE;
+    config->tradeEvolutionLevel = 36;
     config->shinyRolls = 16;
+    config->friendshipGainMultiplier = 2;
     config->eggHatchSpeedMultiplier = 5;
     config->berryGrowthSpeed = BERRY_GROWTH_SPEED_4;
     config->berryYieldMultiplier = BERRY_YIELD_MULTIPLIER_3;
@@ -113,17 +122,20 @@ static const char *const sBattleBerriesNames[BATTLE_BERRIES_COUNT] = { "default"
 static const ConfigField sConfigFields[] = {
     FIELD(prohibitBattleItems, CONFIG_BOOL, 1, "Poke Balls and held items still work.", "Block player battle items", "Battle rules"),
     FIELD(forceSetBattleStyle, CONFIG_BOOL, 1, "No free switch after a KO.", "Always use Set battle style", "Battle rules"),
+    FIELD(typeEffectivenessHints, CONFIG_BOOL, 1, "Only for species you had seen before the battle.", "Show type effectiveness", "Battle rules"),
     FIELD(unlimitedVitaminEVs, CONFIG_BOOL, 1, NULL, "Vitamins past 100 EVs", "Progression & prices"),
     FIELD(bpPricePercent, CONFIG_U16, 200, NULL, "BP price percentage", "Progression & prices"),
     FIELD(rareCandyBPPrice, CONFIG_U16, 100, "Ignores the BP percentage.", "Rare Candy BP price", "Progression & prices"),
     FIELD(forgettableHMs, CONFIG_BOOL, 1, NULL, "Allow replacing HM moves", "Moves & tutors"),
-    FIELD(unlearnedHMs, CONFIG_BOOL, 1, "Still requires badges and a compatible Pokemon.", "Use HMs without teaching them", "Moves & tutors"),
+    FIELD(unlearnedHMs, CONFIG_BOOL, 1, "Needs the HM, its badge and a compatible Pokemon.", "Use HMs without teaching them", "Moves & tutors"),
     FIELD(freeMoveRelearning, CONFIG_BOOL, 1, NULL, "Free move relearning", "Moves & tutors"),
     FIELD(freeMoveTutors, CONFIG_BOOL, 1, NULL, "Free shard move tutors", "Moves & tutors"),
     FIELD(mainStoryMoveTutors, CONFIG_BOOL, 1, NULL, "All tutor moves on Route 212", "Moves & tutors"),
     FIELD(unlimitedGreatMarshSteps, CONFIG_BOOL, 1, NULL, "Unlimited Great Marsh steps", "Encounters & events"),
     FIELD(zeroEggCycles, CONFIG_BOOL, 1, NULL, "Eggs ready at next hatch check", "Evolution & eggs"),
     FIELD(instantHoneyTrees, CONFIG_BOOL, 1, NULL, "Instant Honey Tree encounters", "Encounters & events"),
+    FIELD(betterMunchlaxOdds, CONFIG_BOOL, 1, "15% on your four Munchlax trees, 5% on the rest.", "Better Munchlax odds", "Encounters & events"),
+    FIELD(weekdayEventsAnyDay, CONFIG_BOOL, 1, "Drifloon, the Survival Area rival, Sunyshore ribbons and seals.", "Weekday events on any day", "Encounters & events"),
     FIELD(guaranteedFishing, CONFIG_BOOL, 1, NULL, "Guaranteed fishing", "Encounters & events"),
     FIELD(infiniteTMs, CONFIG_BOOL, 1, NULL, "Reusable TMs", "Moves & tutors"),
     FIELD(levelUpHeldItemEvolutions, CONFIG_BOOL, 1, "Any time of day. Uses up the item.", "Held-item evolutions on level-up", "Evolution & eggs"),
@@ -142,6 +154,9 @@ static const ConfigField sConfigFields[] = {
     ENUM_FIELD(expCap, sExpCapNames, EXP_CAP_COUNT, "Next leader's or Cynthia's highest level. Hard stops exp at the cap. Soft cuts exp above it.", "Level cap", "Progression & prices"),
     FIELD(levelCapExpBoost, CONFIG_BOOL, 1, NULL, "More exp below the level cap", "Progression & prices"),
     FIELD(rareCandyRespectsCap, CONFIG_BOOL, 1, NULL, "Rare Candy respects the level cap", "Progression & prices"),
+    FIELD(partyExpShare, CONFIG_BOOL, 1, "Pokemon that didn't battle get half the exp.", "Party-wide Exp. Share", "Progression & prices"),
+    FIELD(multipleRegisteredItems, CONFIG_BOOL, 1, "Y opens a menu when more than one is registered.", "Register several key items", "Progression & prices"),
+    FIELD(partyMenuPC, CONFIG_BOOL, 1, "Not in gyms, the League or a Nuzlocke run.", "PC boxes in the party menu", "Progression & prices"),
     FIELD(bpShopStarters, CONFIG_BOOL, 1, "Frontier shop. Base price 32 BP.", "Sell starters for BP", "Progression & prices"),
     FIELD(bpShopLegendaries, CONFIG_BOOL, 1, "Frontier shop. Base price 100 BP.", "Sell legendaries for BP", "Progression & prices"),
     FIELD(bpShopMythicals, CONFIG_BOOL, 1, "Frontier shop. Base price 150 BP.", "Sell mythicals for BP", "Progression & prices"),

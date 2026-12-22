@@ -2200,6 +2200,35 @@ static BOOL BtlCmd_CalcCrit(BattleSystem *battleSys, BattleContext *battleCtx)
     return FALSE;
 }
 
+#ifdef SDK_PORT
+// partyExpShare: everyone who didn't battle gets half of what a participant got. Exp. Share holders keep their own share.
+static void CalcPartyExpShare(BattleSystem *battleSys, BattleContext *battleCtx, int participantExp)
+{
+    u32 participants = battleCtx->sideGetExpMask[(battleCtx->faintedMon >> 1) & 1];
+
+    battleCtx->partyShareMask = 0;
+
+    if (GameplayConfig_Get()->partyExpShare == FALSE) {
+        return;
+    }
+
+    battleCtx->partySharedExp = max(participantExp / 2, 1);
+
+    for (int i = 0; i < Party_GetCurrentCount(BattleSystem_GetParty(battleSys, BATTLER_US)); i++) {
+        Pokemon *mon = BattleSystem_GetPartyPokemon(battleSys, BATTLER_US, i);
+        u16 item = Pokemon_GetValue(mon, MON_DATA_HELD_ITEM, NULL);
+
+        if ((participants & FlagIndex(i)) == FALSE
+            && Pokemon_GetValue(mon, MON_DATA_IS_EGG, NULL) == FALSE
+            && Pokemon_GetValue(mon, MON_DATA_HP, NULL)
+            && Pokemon_GetValue(mon, MON_DATA_LEVEL, NULL) != MAX_POKEMON_LEVEL
+            && BattleSystem_GetItemData(battleCtx, item, ITEM_PARAM_HOLD_EFFECT) != HOLD_EFFECT_EXP_SHARE) {
+            battleCtx->partyShareMask |= FlagIndex(i);
+        }
+    }
+}
+#endif
+
 /**
  * @brief Calculate the amount of experience to be given to each participating
  * battler.
@@ -2252,7 +2281,9 @@ static BOOL BtlCmd_CalcExpGain(BattleSystem *battleSys, BattleContext *battleCtx
 
         #ifdef SDK_PORT
         if(totalMonsGainingExp == 0) {
-            // Fix divide by 0 error
+            // Every participant fainted along with the foe; also avoids dividing by 0.
+            battleCtx->sharedExp = totalMonsWithExpShare ? max(exp / 2 / totalMonsWithExpShare, 1) : 0;
+            CalcPartyExpShare(battleSys, battleCtx, exp);
             return FALSE;
         }
         #endif
@@ -2278,6 +2309,10 @@ static BOOL BtlCmd_CalcExpGain(BattleSystem *battleSys, BattleContext *battleCtx
 
             battleCtx->sharedExp = 0;
         }
+
+#ifdef SDK_PORT
+        CalcPartyExpShare(battleSys, battleCtx, battleCtx->gainedExp);
+#endif
     } else {
         BattleScript_Iter(battleCtx, jump);
     }
@@ -2338,7 +2373,8 @@ enum GetExpTaskDataIndex {
     GET_EXP_NEW_EXP,
     GET_EXP_MOVE,
     GET_EXP_MOVE_SLOT,
-    GET_EXP_PARTY_SLOT
+    GET_EXP_PARTY_SLOT,
+    GET_EXP_PARTY_SHARE_ANNOUNCED,
 };
 
 /**
@@ -2362,6 +2398,7 @@ static BOOL BtlCmd_StartGetExpTask(BattleSystem *battleSys, BattleContext *battl
     battleCtx->taskData->battleCtx = battleCtx;
     battleCtx->taskData->seqNum = SEQ_GET_EXP_START;
     battleCtx->taskData->tmpData[GET_EXP_PARTY_SLOT] = 0;
+    battleCtx->taskData->tmpData[GET_EXP_PARTY_SHARE_ANNOUNCED] = FALSE;
 
     SysTask_Start(BattleScript_GetExpTask, battleCtx->taskData, 0);
 
@@ -9836,6 +9873,20 @@ static void BattleScript_GetExpTask(SysTask *task, void *inData)
         }
     }
 
+#ifdef SDK_PORT
+    BOOL isPartyShare = FALSE;
+
+    // After the participants, the rest of the party in a second pass.
+    if (slot == BattleSystem_GetPartyCount(data->battleSys, expBattler) && data->battleCtx->partyShareMask) {
+        isPartyShare = TRUE;
+
+        for (slot = 0; (data->battleCtx->partyShareMask & FlagIndex(slot)) == FALSE; slot++) {
+        }
+
+        mon = BattleSystem_GetPartyPokemon(data->battleSys, expBattler, slot);
+    }
+#endif
+
     if (slot == BattleSystem_GetPartyCount(data->battleSys, expBattler)) {
         data->seqNum = SEQ_GET_EXP_DONE;
     } else if ((battleType & BATTLE_TYPE_DOUBLES)
@@ -9870,6 +9921,12 @@ static void BattleScript_GetExpTask(SysTask *task, void *inData)
             if (itemEffect == HOLD_EFFECT_EXP_SHARE) {
                 totalExp += data->battleCtx->sharedExp;
             }
+
+#ifdef SDK_PORT
+            if (isPartyShare) {
+                totalExp = data->battleCtx->partySharedExp;
+            }
+#endif
 
             if (itemEffect == HOLD_EFFECT_EXP_UP) {
                 totalExp = totalExp * 150 / 100;
@@ -9908,6 +9965,24 @@ static void BattleScript_GetExpTask(SysTask *task, void *inData)
                 data->battleCtx->battleMons[data->battleCtx->faintedMon].species,
                 data->battleCtx->battleMons[data->battleCtx->faintedMon].formNum);
         }
+
+#ifdef SDK_PORT
+        // One message for the whole bench; only level-ups are announced one by one.
+        if (totalExp && isPartyShare) {
+            if (data->tmpData[GET_EXP_PARTY_SHARE_ANNOUNCED]) {
+                data->seqNum = SEQ_GET_EXP_CHECK_LEVEL_UP;
+                break;
+            }
+
+            data->tmpData[GET_EXP_PARTY_SHARE_ANNOUNCED] = TRUE;
+            msg.id = BattleStrings_Text_RestOfTeamGainedExpPoints; // "The rest of your team gained Exp. Points, too!"
+            msg.tags = TAG_NONE;
+            data->tmpData[GET_EXP_MSG_INDEX] = BattleMessage_Print(data->battleSys, msgLoader, &msg, BattleSystem_GetTextSpeed(data->battleSys));
+            data->tmpData[GET_EXP_MSG_DELAY] = BattleTiming_PresentationDelay(30 / 4);
+            data->seqNum++;
+            break;
+        }
+#endif
 
         if (totalExp) {
             msg.tags = TAG_NICKNAME_NUM;
@@ -10319,6 +10394,13 @@ static void BattleScript_GetExpTask(SysTask *task, void *inData)
 
     case SEQ_GET_EXP_CHECK_DONE:
         data->battleCtx->sideGetExpMask[battler] &= (FlagIndex(slot) ^ 0xFFFFFFFF); // this mon is done
+#ifdef SDK_PORT
+        if (isPartyShare) {
+            data->battleCtx->partyShareMask &= ~FlagIndex(slot);
+            data->seqNum = SEQ_GET_EXP_START;
+            break;
+        }
+#endif
         data->tmpData[GET_EXP_PARTY_SLOT] = slot + 1;
         data->seqNum = SEQ_GET_EXP_START; // go back to the top and get the next mon
         break;
