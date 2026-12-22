@@ -11,6 +11,8 @@
 
 #include "field/field_system.h"
 #include "port/visuals/field_dust.h"
+#include "port/visuals/field_fireflies.h"
+#include "port/visuals/field_leaves.h"
 #include "port/visuals/field_rain.h"
 #include "port/visuals/field_snow.h"
 #include "port/visuals/field_lights.h"
@@ -963,10 +965,19 @@ static void DrawParticles(FieldSystem *field)
     BOOL meadow = sEffects.map == MAP_HEADER_FLOAROMA_MEADOW;
     if (!rain && (region == FIELD_ATMOSPHERE_COAST || region == FIELD_ATMOSPHERE_PLAIN))
         DrawSandStep(field);
+    BOOL forest = region == FIELD_ATMOSPHERE_FOREST;
+    // Fireflies come out during dusk, from 19:00, and are gone by 6:00.
+    float dark = (sEffects.night.emissionActivation - 0.5f) * 2;
+    if (!rain && !meadow && forest && dark > 0) {
+        sEffects.particlesDrawn += FieldFireflies_Draw(field, sEffects.time, dark);
+        return;
+    }
+    if (!rain && !meadow && region != FIELD_ATMOSPHERE_SNOW) {
+        sEffects.particlesDrawn += FieldLeaves_Draw(field, sEffects.time, forest);
+        return;
+    }
     const VecFx32 *player = PlayerAvatar_GetPos(field->playerAvatar);
     int cellX = (int)floorf(player->x / (64.0f *FX32_ONE)), cellZ = (int)floorf(player->z / (64.0f *FX32_ONE));
-    int hour = FieldVisuals_GetTime(GetSecondsSinceMidnight()) / 3600;
-    BOOL fireflies = region == FIELD_ATMOSPHERE_FOREST && (hour < 5 || hour >= 19);
     for (int z = cellZ - 2; z <= cellZ + 2; z++) {
         for (int x = cellX - 2; x <= cellX + 2; x++) {
             u32 hash = Hash(x, z);
@@ -979,17 +990,9 @@ static void DrawParticles(FieldSystem *field)
             u8 behavior = TerrainCollisionManager_GetTileBehavior(field, tileX, tileZ);
             if (behavior == 255)
                 continue;
-            BOOL grass = TileBehavior_IsTallGrass(behavior) || TileBehavior_IsVeryTallGrass(behavior);
-            if (!rain && !meadow && !grass && (region == FIELD_ATMOSPHERE_PLAIN || region == FIELD_ATMOSPHERE_COAST))
-                continue;
-            if (!rain && region == FIELD_ATMOSPHERE_FOREST && !grass
-                && !TerrainCollisionManager_CheckCollision(field, tileX, tileZ)) {
-                continue;
-            }
             if (!Ground(field, &position)) {
                 continue;
             }
-            int mode = 4;
             float halfX = 0.40f, halfY = 0.40f;
             GXRgb color = GX_RGB(24, 23, 19);
             if (rain) {
@@ -1006,28 +1009,8 @@ static void DrawParticles(FieldSystem *field)
                 position.y += Fixed(4 + phase * 11);
                 color = GX_RGB(31, 28, 12);
                 halfX = halfY = 0.65f;
-            } else if (fireflies) {
-                position.y += Fixed(5 + 4 * sinf(sEffects.time + hash % 23));
-                mode = 6;
-                halfX = halfY = 1.0f;
-                color = GX_RGB(31, 28, 10);
-            } else if (region == FIELD_ATMOSPHERE_FOREST) {
-                position.y += Fixed(18 * (1 - phase));
-                mode = 5;
-                halfX = 1.25f;
-                halfY = 0.65f;
-                color = GX_RGB(21, 27, 9);
-            } else {
-                // A windblown blade just over the grass tips.
-                float gust = sinf(sEffects.time * 2 + tileX * 0.35f + tileZ * 0.18f);
-                position.x += Fixed(2 * gust);
-                position.y += Fixed(5 + gust);
-                mode = 5;
-                halfX = 1.6f;
-                halfY = 0.7f;
-                color = GX_RGB(22, 30, 10);
             }
-            BillboardPatch(field, &position, halfX, halfY, mode, phase, color, 50 + hash % 13);
+            BillboardPatch(field, &position, halfX, halfY, 4, phase, color, 50 + hash % 13);
             sEffects.particlesDrawn++;
         }
     }

@@ -81,8 +81,11 @@ The existing `EnvironmentalParticles` key controls the whole effect. Older setti
 - Clear daylight brings moving cloud shadows to plains and coasts when the weather mist layer is free.
   Shadows keep drifting across route borders. When the region or weather changes, the tint, haze and shade
   blend over **1.5 s**, even if you turn back midway.
-  Walking on sand kicks up dust. Tall grass catches wind and Floaroma Meadow has drifting pollen.
-- Forests have daytime leaves and nighttime fireflies. Snowflakes and rain splashes follow the weather.
+  Walking on sand kicks up dust. Floaroma Meadow has drifting pollen.
+- Gusts roll across the plains and coasts and lift leaves out of the tall grass. They tumble downwind, some looping
+  once, then land and fade. The art is Razor Leaf's, read from the ROM and recolored to show against the grass.
+- In forests the leaves drop from the trees by day, swinging down to the forest floor. Fireflies come out at dusk,
+  most of them over tall grass. They flash as they wander, light the ground below and feed the bloom. Snowflakes and rain splashes follow the weather.
 - Effects use world coordinates and a separate visual clock. They consume no gameplay randomness.
 
 ### Soft character shadows

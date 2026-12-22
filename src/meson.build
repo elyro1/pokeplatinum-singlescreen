@@ -1078,6 +1078,8 @@ port_c += files(
     'port/visuals/field_lights.c',
     'port/visuals/field_visuals.c',
     'port/visuals/field_dust.c',
+    'port/visuals/field_fireflies.c',
+    'port/visuals/field_leaves.c',
     'port/visuals/field_rain.c',
     'port/visuals/field_snow.c',
     'port/visuals/field_visual_effects.c',
