@@ -11319,6 +11319,13 @@ static int BattleScript_CalcCatchShakes(BattleSystem *battleSys, BattleContext *
         return BALL_3_SHAKES_SUCCESS;
     }
 
+#ifdef SDK_PORT
+    // The formula reads sBasicBallMod[-1] for it, and dividing by the result may trap
+    if (battleCtx->msgItemTemp == ITEM_MASTER_BALL) {
+        return BALL_3_SHAKES_SUCCESS;
+    }
+#endif
+
     u32 speciesMod;
     if (battleCtx->msgItemTemp == ITEM_SAFARI_BALL) {
         speciesMod = SpeciesData_GetSpeciesValue(battleCtx->battleMons[battleCtx->defender].species, SPECIES_DATA_CATCH_RATE);
