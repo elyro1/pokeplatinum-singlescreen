@@ -69,6 +69,9 @@ void MessageBank_Get(const MessageBank *bank, u32 entryID, charcode_t *dst)
     }
 
     GF_ASSERT(FALSE);
+#ifdef SDK_PORT
+    dst[0] = CHAR_EOS;
+#endif
 }
 
 void MessageBank_GetFromNARC(enum NarcID narcID, u32 bankID, u32 entryID, u32 heapID, charcode_t *dst)
@@ -78,6 +81,16 @@ void MessageBank_GetFromNARC(enum NarcID narcID, u32 bankID, u32 entryID, u32 he
     if (narc) {
         MessageBank bank;
         NARC_ReadFromMember(narc, bankID, 0, sizeof(MessageBank), &bank);
+
+#ifdef SDK_PORT
+        // The ID can come from another game's data; a garbage entry would overrun dst.
+        if (entryID >= bank.count) {
+            GF_ASSERT(FALSE);
+            dst[0] = CHAR_EOS;
+            NARC_dtor(narc);
+            return;
+        }
+#endif
 
         MessageBankEntry entry;
         NARC_ReadFromMember(narc, bankID, EntryOffset(entryID), sizeof(MessageBankEntry), &entry);

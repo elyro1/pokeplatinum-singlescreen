@@ -138,7 +138,8 @@ void CrashContext_Update(const ApplicationManager *application)
     if (fieldSystem != NULL && fieldSystem->location != NULL) {
         sMapHeader = fieldSystem->location->mapHeaderID;
         sFieldRunning = fieldSystem->runningFieldMap;
-        if (fieldSystem->playerAvatar != NULL) {
+        // Changing maps frees the avatar but keeps the pointer; leaving the field stores its tile in location.
+        if (sFieldRunning && fieldSystem->playerAvatar != NULL) {
             sPlayerX = PlayerAvatar_GetXPos(fieldSystem->playerAvatar);
             sPlayerZ = PlayerAvatar_GetZPos(fieldSystem->playerAvatar);
         } else {

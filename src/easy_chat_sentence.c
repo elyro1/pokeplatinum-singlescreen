@@ -32,6 +32,17 @@ static const u16 sTextBanksByType[] = {
     [EASY_CHAT_SENTENCE_TYPE_UNION_ROOM] = TEXT_BANK_UNION_ROOM_SENTENCES
 };
 
+// Sentences from other players can name any type.
+static u32 TextBankForType(u32 type)
+{
+#ifdef SDK_PORT
+    if (type >= NELEMS(sTextBanksByType)) {
+        type = EASY_CHAT_SENTENCE_TYPE_GENERAL;
+    }
+#endif
+    return sTextBanksByType[type];
+}
+
 void EasyChatSentence_Init(EasyChatSentence *sentence)
 {
     sentence->type = EASY_CHAT_SENTENCE_TYPE_NONE;
@@ -101,7 +112,7 @@ String *EasyChatSentence_ToString(const EasyChatSentence *sentence, enum HeapID 
         }
     }
 
-    MessageLoader *loader = MessageLoader_Init(MSG_LOADER_LOAD_ON_DEMAND, NARC_INDEX_MSGDATA__PL_MSG, sTextBanksByType[sentence->type], heapID);
+    MessageLoader *loader = MessageLoader_Init(MSG_LOADER_LOAD_ON_DEMAND, NARC_INDEX_MSGDATA__PL_MSG, TextBankForType(sentence->type), heapID);
     String *string = MessageUtil_ExpandedString(template, loader, sentence->id, heapID);
 
     MessageLoader_Free(loader);
@@ -112,7 +123,7 @@ String *EasyChatSentence_ToString(const EasyChatSentence *sentence, enum HeapID 
 
 String *EasyChatSentence_GetTemplateString(const EasyChatSentence *sentence, enum HeapID heapID)
 {
-    return MessageBank_GetNewStringFromNARC(NARC_INDEX_MSGDATA__PL_MSG, sTextBanksByType[sentence->type], sentence->id, heapID);
+    return MessageBank_GetNewStringFromNARC(NARC_INDEX_MSGDATA__PL_MSG, TextBankForType(sentence->type), sentence->id, heapID);
 }
 
 BOOL EasyChatSentence_IsValid(const EasyChatSentence *sentence)
@@ -138,7 +149,7 @@ static u32 EasyChatSentence_CountSelectableWords(u32 type, u32 id)
     GF_ASSERT(type < EASY_CHAT_SENTENCE_TYPE_COUNT);
     GF_ASSERT(id < EasyChatSentence_GetBankEntryCountForType(type));
 
-    String *string = MessageBank_GetNewStringFromNARC(NARC_INDEX_MSGDATA__PL_MSG, sTextBanksByType[type], id, HEAP_ID_SYSTEM);
+    String *string = MessageBank_GetNewStringFromNARC(NARC_INDEX_MSGDATA__PL_MSG, TextBankForType(type), id, HEAP_ID_SYSTEM);
     const charcode_t *iter = String_GetData(string);
     u32 count = 0;
 

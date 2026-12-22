@@ -24,6 +24,8 @@
 #include "pal_pad.h"
 #include "party.h"
 #ifdef SDK_PORT
+#include "port/gameplay/battle_link_checks.h"
+#include "port/gameplay/link_checks.h"
 #include "port/gameplay/local_link.h"
 #endif
 #include "sys_task.h"
@@ -94,6 +96,19 @@ static const CommCmdTable Unk_020F099C[] = {
     { sub_0207AE34, sub_0207AE64, sub_0207A814 }
 };
 
+#ifdef SDK_PORT
+// Commands 22 and 23 take a BattleSystem, those after them the setup screen's LinkBattleCommState.
+static BOOL IsBattleCommand(int cmd, void *context)
+{
+    return context && cmd <= 23;
+}
+
+static BOOL IsSetupCommand(int cmd, void *context)
+{
+    return context && cmd > 23;
+}
+#endif
+
 void sub_0207A6DC(void *param0)
 {
     int v0 = sizeof(Unk_020F099C) / sizeof(CommCmdTable);
@@ -111,6 +126,9 @@ void sub_0207A6DC(void *param0)
     v3 = (UnkStruct_0207AD40 *)Heap_Alloc(HEAP_ID_BATTLE, sizeof(UnkStruct_0207AD40));
 
     CommCmd_Init(Unk_020F099C, v0, param0);
+#ifdef SDK_PORT
+    CommCmd_SetFilter(IsBattleCommand);
+#endif
 
     v2->battleSys = battleSys;
     v2->unk_04 = 0;
@@ -128,6 +146,9 @@ void sub_0207A744(void *param0)
 {
     int v0 = sizeof(Unk_020F099C) / sizeof(CommCmdTable);
     CommCmd_Init(Unk_020F099C, v0, param0);
+#ifdef SDK_PORT
+    CommCmd_SetFilter(IsSetupCommand);
+#endif
 }
 
 #ifdef SDK_PORT
@@ -316,6 +337,17 @@ static void sub_0207A8A8(int param0, int param1, void *param2, void *param3)
     u16 *v4 = BattleSystem_GetClientWriteIndex(battleSys);
     u16 *v5 = BattleSystem_GetClientEndIndex(battleSys);
 
+#ifdef SDK_PORT
+    // The write position must not catch up with messages that wait to be read.
+    int readIndex = *BattleSystem_GetClientReadIndex(battleSys);
+    BOOL isWrapped = v4[0] < readIndex;
+    BOOL willWrap = v4[0] + param1 + 1 > 0x1000;
+    int end = willWrap ? param1 : v4[0] + param1;
+
+    LINK_REJECT_UNLESS(BattleLink_IsValidMessage(battleSys, v2, param1));
+    LINK_REJECT_UNLESS(isWrapped ? !willWrap && end < readIndex : !willWrap || end < readIndex);
+#endif
+
     if (v4[0] + param1 + 1 > 0x1000) {
         v5[0] = v4[0];
         v4[0] = 0;
@@ -387,6 +419,9 @@ BOOL sub_0207A988(LinkBattleCommState *linkBattleCommState)
 static void sub_0207A9BC(int param0, int param1, void *param2, void *commState)
 {
     LinkBattleCommState *linkBattleCommState = (LinkBattleCommState *)commState;
+#ifdef SDK_PORT
+    LinkCheck_FixTrainerInfo(param2);
+#endif
     linkBattleCommState->recvCount++;
 }
 
@@ -656,6 +691,9 @@ void sub_0207ACB4(SysTask *param0, void *param1)
         break;
     default:
     case 255:
+#ifdef SDK_PORT
+        BattleSystem_SetLinkServerSenderStates(v0->battleSys, NULL);
+#endif
         Heap_Free(param1);
         SysTask_Done(param0);
         break;
@@ -694,6 +732,9 @@ void sub_0207AD40(SysTask *param0, void *param1)
         break;
     default:
     case 255:
+#ifdef SDK_PORT
+        BattleSystem_SetLinkClientReceiverStates(v0->battleSys, NULL);
+#endif
         Heap_Free(param1);
         SysTask_Done(param0);
         break;
@@ -704,6 +745,10 @@ static void sub_0207ADB4(int param0, int param1, void *param2, void *param3)
 {
     BattleSystem *battleSys = (BattleSystem *)param3;
 
+#ifdef SDK_PORT
+    // The battle ends after everyone has reported the end of the fade. Before that, its tasks still use what this frees.
+    LINK_REJECT_UNLESS(BattleLink_HasFadedOut());
+#endif
     BattleSystem_SetLinkServerSenderState(battleSys, 255);
     BattleSystem_SetLinkClientReceiverState(battleSys, 255);
     BattleSystem_SetCommandIsEndWait(battleSys, 1);

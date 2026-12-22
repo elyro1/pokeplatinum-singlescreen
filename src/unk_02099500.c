@@ -5,6 +5,8 @@
 
 #include "struct_defs/comm_cmd_table.h"
 
+#include "field/field_system.h"
+
 #include "underground/manager.h"
 #include "underground/mining.h"
 #include "underground/pc.h"
@@ -166,10 +168,64 @@ void sub_02099510(int param0, int param1, void *param2, void *param3)
     return;
 }
 
+#ifdef SDK_PORT
+// The only command allowed to use the context, which is then a species check. 0: the context is the field system.
+static int sSpeciesCheckCmd;
+
+// The commands below need parts of the game that aren't always there.
+static BOOL CommFieldCmd_IsAllowed(int cmd, void *context)
+{
+    FieldSystem *fieldSystem = sSpeciesCheckCmd == 0 ? context : NULL;
+
+    switch (cmd) {
+    case 22:
+    case 23:
+    case 52:
+    case 94:
+        return CommPlayerMan_Get() != NULL;
+    case 62:
+        return TRUE;
+    case 88:
+    case 95:
+        return FieldCommManager_Get() != NULL;
+    case 98:
+    case 99:
+    case 100:
+    case 101:
+    case 102:
+    case 103:
+    case 104:
+    case 105:
+        return fieldSystem != NULL && fieldSystem->unk_7C != NULL;
+    case 106:
+    case 107:
+        return fieldSystem != NULL && sub_0205A0D8_IsRunning(fieldSystem);
+    case 132:
+    case 133:
+    case 134:
+        return cmd == sSpeciesCheckCmd && context != NULL;
+    default:
+        return UndergroundMan_IsReady();
+    }
+}
+#endif
+
 void CommFieldCmd_Init(void *param0)
 {
     int v0 = sizeof(Unk_020F68A4) / sizeof(CommCmdTable);
     CommCmd_Init(Unk_020F68A4, v0, param0);
+#ifdef SDK_PORT
+    sSpeciesCheckCmd = 0;
+    CommCmd_SetFilter(CommFieldCmd_IsAllowed);
+#endif
+}
+
+void CommFieldCmd_InitSpeciesCheck(void *speciesCheck, int cmd)
+{
+    CommFieldCmd_Init(speciesCheck);
+#ifdef SDK_PORT
+    sSpeciesCheckCmd = cmd;
+#endif
 }
 
 static int CommPacketSizeOf_TrainerCase(void)

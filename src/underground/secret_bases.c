@@ -26,6 +26,8 @@
 #include "underground/top_screen.h"
 #include "underground/traps.h"
 
+#include "port/gameplay/link_checks.h"
+
 #include "bg_window.h"
 #include "comm_manager.h"
 #include "comm_player_manager.h"
@@ -657,6 +659,8 @@ void SecretBases_ProcessBaseTransitionPromptEvent(int unused0, int unused1, void
 {
     BaseTransitionPromptEvent *event = data;
 
+    LINK_REJECT_UNLESS(event->baseOwnerNetID < SECRET_BASE_COUNT && event->dir < 4);
+
     if (event->netID != CommSys_CurNetId()) {
         return;
     }
@@ -664,6 +668,8 @@ void SecretBases_ProcessBaseTransitionPromptEvent(int unused0, int unused1, void
     if (secretBasesEnv->baseEntranceGraphicsDisabled) {
         return;
     }
+
+    LINK_IGNORE_UNLESS(UndergroundMan_CanStartSysTask());
 
     if (event->entering) {
         SecretBases_StartEnterBasePromptTask(secretBasesEnv->fieldSystem, event->x, event->z, DIR_NORTH, event->netID, event->baseOwnerNetID);
@@ -693,6 +699,8 @@ void SecretBases_ProcessBaseTransitionEvent(int netID, int unused1, void *data, 
 {
     BaseTransitionEvent *event = data;
     u8 buffer = netID;
+
+    LINK_REJECT_UNLESS(event->baseOwnerNetID < SECRET_BASE_COUNT);
 
     if (CommSys_CurNetId() != 0) {
         GF_ASSERT(FALSE);
@@ -1273,6 +1281,9 @@ void SecretBases_ProcessBaseExitEvent(int unused0, int unused1, void *data, void
 {
     BaseExitEvent *event = data;
 
+    LINK_REJECT_UNLESS(event->netID < MAX_CONNECTED_PLAYERS && event->dir < 4);
+    LINK_IGNORE_UNLESS(event->netID != CommSys_CurNetId() || UndergroundMan_IsFieldFree());
+
     secretBasesEnv->occupiedBaseOwnerIDs[event->netID] = NETID_NONE;
 
     if (CommSys_CurNetId() == event->netID) {
@@ -1340,6 +1351,19 @@ void SecretBases_SendEnteredBase(int baseOwnerNetID)
     CommSys_WriteToQueueServer(54, &secretBasesEnv->baseInfo[baseOwnerNetID], sizeof(SecretBaseInfo));
 }
 
+#ifdef SDK_PORT
+static BOOL SecretBases_IsValidBase(const SecretBase *secretBase)
+{
+    for (int i = 0; i < MAX_PLACED_GOODS; i++) {
+        if (secretBase->placedGoods[i].goodID >= UG_GOOD_MAX) {
+            return FALSE;
+        }
+    }
+
+    return secretBase->entranceDir < 4;
+}
+#endif
+
 void SecretBases_ProcessBaseEnter(int unused0, int unused1, void *data, void *unused3)
 {
     SecretBaseInfo *baseInfo = data;
@@ -1347,6 +1371,11 @@ void SecretBases_ProcessBaseEnter(int unused0, int unused1, void *data, void *un
     if (!secretBasesEnv) {
         return;
     }
+
+    LINK_REJECT_UNLESS(baseInfo->ownerNetID < SECRET_BASE_COUNT && baseInfo->visitorNetID < MAX_CONNECTED_PLAYERS);
+    LINK_REJECT_UNLESS(SecretBases_IsValidBase((SecretBase *)baseInfo->secretBase));
+
+    LINK_IGNORE_UNLESS(baseInfo->visitorNetID != CommSys_CurNetId() || UndergroundMan_IsFieldFree());
 
     if (CommSys_CurNetId() == baseInfo->visitorNetID && secretBasesEnv->moveStatus == MOVE_STATUS_ERROR_WHILE_ENTERING) {
         secretBasesEnv->moveStatus = MOVE_STATUS_NONE;
@@ -1399,6 +1428,8 @@ void SecretBases_ProcessBaseInfo(int netID, int unused1, void *data, void *unuse
     if (!secretBasesEnv) {
         return;
     }
+
+    LINK_REJECT_UNLESS(SecretBases_IsValidBase((SecretBase *)((SecretBaseInfo *)data)->secretBase));
 
     SecretBaseInfo *baseInfo = &secretBasesEnv->baseInfo[netID];
     MI_CpuCopy8(info, baseInfo, sizeof(SecretBaseInfo));
@@ -1482,6 +1513,7 @@ void SecretBases_ProcessBaseEntrancesBuffer(int unused0, int unused1, void *data
         index++;
 
         if (tempPtr->x != ENTRANCE_LOCATION_NONE && tempPtr->z != ENTRANCE_LOCATION_NONE) {
+            LINK_REJECT_UNLESS(tempPtr->dir >= 0 && tempPtr->dir < 4);
             MI_CpuCopy8(tempPtr, baseEntrance, sizeof(BaseEntrance));
             SecretBases_SetBaseEntrancePropLocation(tempPtr->x, tempPtr->z, tempPtr->dir, netID);
         }
@@ -1555,7 +1587,11 @@ static void SecretBases_DrawBaseEntrancesTask(SysTask *unused, void *unused1)
 static void SecretBases_ClearBaseEntranceProp(int netID)
 {
     if (secretBasesEnv->baseEntrancePropIdxs[netID] != (u8)PROP_NONE) {
-        MapPropManager_ClearOne(secretBasesEnv->baseEntrancePropIdxs[netID], secretBasesEnv->fieldSystem->mapPropManager);
+#ifdef SDK_PORT
+        // The props are already gone when the map closes.
+        if (secretBasesEnv->fieldSystem->mapPropManager != NULL)
+#endif
+            MapPropManager_ClearOne(secretBasesEnv->baseEntrancePropIdxs[netID], secretBasesEnv->fieldSystem->mapPropManager);
 
         secretBasesEnv->baseEntrancePropIdxs[netID] = (u8)PROP_NONE;
         secretBasesEnv->baseEntrancePropDirs[netID] = DIR_NONE;
@@ -2036,6 +2072,8 @@ void SecretBases_ProcessBaseCreateEvent(int unused0, int unused1, void *data, vo
         return;
     }
 
+    LINK_IGNORE_UNLESS(event->type != BASE_CREATE_EVENT_USE_DRILL || UndergroundMan_CanStartSysTask());
+
     if (event->type == BASE_CREATE_EVENT_CANT_DRILL) {
         CommPlayerMan_PauseFieldSystem();
         UndergroundTextPrinter_PrintText(UndergroundMan_GetCommonTextPrinter(), UndergroundCommon_Text_CantBeUsedHere, TRUE, SecretBases_ResumeFieldSystem);
@@ -2341,6 +2379,7 @@ BOOL SecretBases_CheckForInteractableGood(int netID, CoordinatesU16 *coordinates
 void SecretBases_ProcessGoodInteractionEvent(int unused0, int unused1, void *data, void *unused3)
 {
     GoodInteractionEvent *event = data;
+    LINK_IGNORE_UNLESS(secretBasesEnv->currentOccupiedBaseInfo != NULL);
     SecretBase *secretBase = (SecretBase *)secretBasesEnv->currentOccupiedBaseInfo->secretBase;
     UndergroundRecord *undergroundRecord = SecretBase_GetUndergroundRecord(secretBase);
 
@@ -2436,6 +2475,8 @@ void SecretBases_ProcessFlagRankUp(int netID, int unused1, void *data, void *unu
 {
     u8 *prevFlagRank = data;
 
+    LINK_REJECT_UNLESS(*prevFlagRank < BASE_FLAG_PLATINUM);
+
     FlagRankUpEvent event = {
         .netID = netID,
         .prevFlagRank = *prevFlagRank,
@@ -2448,7 +2489,11 @@ void SecretBases_ProcessFlagRankUpEvent(int unused0, int unused1, void *data, vo
 {
     FlagRankUpEvent *event = data;
 
+    LINK_REJECT_UNLESS(event->prevFlagRank < BASE_FLAG_PLATINUM);
+
     if (event->netID == CommSys_CurNetId()) {
+        LINK_IGNORE_UNLESS(UndergroundMan_CanStartSysTask());
+
         FlagRankUpContext *ctx = Heap_Alloc(HEAP_ID_FIELD2, sizeof(FlagRankUpContext));
 
         MI_CpuClear8(ctx, sizeof(ctx));

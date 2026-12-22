@@ -52,6 +52,7 @@
 #include "unk_02012744.h"
 #include "unk_0202419C.h"
 #include "unk_020363E8.h"
+#include "unk_02032798.h"
 #include "vram_transfer.h"
 
 static void ov117_02260DA0(void *param0);
@@ -470,6 +471,9 @@ int ov117_02260C10(ApplicationManager *appMan, int *param1)
 
     ov117_02260EB8(v0->unk_98);
     DisableTouchPad();
+#ifdef SDK_PORT
+    CommCmd_ClearContext(v0);
+#endif
     ApplicationManager_FreeData(appMan);
     RenderControlFlags_SetCanABSpeedUpPrint(FALSE);
     RenderControlFlags_SetAutoScrollFlags(AUTO_SCROLL_DISABLED);

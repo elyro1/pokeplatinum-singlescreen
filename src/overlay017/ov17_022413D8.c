@@ -18,6 +18,8 @@
 #include "overlay017/struct_ov17_02246F24.h"
 #include "overlay017/struct_ov17_022472F8.h"
 
+#include "port/gameplay/link_checks.h"
+
 #include "assert.h"
 #include "bg_window.h"
 #include "contest.h"
@@ -933,6 +935,12 @@ void ov17_02241F34(UnkStruct_ov17_0223F88C *param0, int param1, int param2, int 
         v0 = 6 * 4;
     }
 
+#ifdef SDK_PORT
+    if (v0 < 0) {
+        v0 = 0;
+    }
+#endif
+
     for (v1 = v0; v1 < 6; v1++) {
         inline_ov17_02241EC4(param0, param1, v1);
     }
@@ -1162,6 +1170,7 @@ void ov17_022424D4(UnkStruct_ov17_0223F88C *param0, int param1, int param2)
 
     v0 = param2 / 10;
     GF_ASSERT(v0 <= 5);
+    LINK_IGNORE_UNLESS(v0 <= 5);
 
     for (v1 = 0; v1 < v0; v1++) {
         if (param0->unk_124[param1][v1] == NULL) {
@@ -1460,6 +1469,8 @@ static void ov17_0224290C(UnkStruct_ov17_02246F24 *param0, int param1, const Unk
         const UnkStruct_ov17_0224290C *v0 = param3;
         int v1;
 
+        LINK_IGNORE_UNLESS(v0 != NULL);
+
         StringTemplate_SetContestJudgeName(param0->unk_0C.unk_48, 0, param0->unk_0C.unk_00->unk_C0[v0->unk_00].judgeNameMessageID);
 
         for (v1 = 0; v1 < 4; v1++) {
@@ -1520,6 +1531,7 @@ static void ov17_02242DC0(UnkStruct_ov17_02246F24 *param0, MessageLoader *messag
 void ov17_02242E5C(UnkStruct_ov17_02246F24 *param0, enum ActingCompetitionMessagesID actingMessagesID, const UnkStruct_ov17_022449B8 *param2, const void *param3)
 {
     GF_ASSERT(actingMessagesID < NELEMS(sActingCompetitionMessages));
+    LINK_IGNORE_UNLESS(actingMessagesID < NELEMS(sActingCompetitionMessages));
 
     u32 messageID = sActingCompetitionMessages[actingMessagesID].messageID;
     u32 v1 = sActingCompetitionMessages[actingMessagesID].unk_02;
@@ -1532,7 +1544,9 @@ void ov17_02242E9C(UnkStruct_ov17_02246F24 *param0, int contestMoveEffect, int p
 {
     u32 messageID, v1;
 
+    LINK_IGNORE_UNLESS(contestMoveEffect < CONTEST_EFFECT_MAX);
     sub_02095790(contestMoveEffect, param2, &messageID, &v1);
+    LINK_IGNORE_UNLESS(messageID != 0xffff);
     ov17_02242DC0(param0, param0->unk_0C.contestActingCompetitionMessages, messageID, v1, param3, param4, FALSE);
 }
 

@@ -16,6 +16,8 @@
 #include "overlay104/battle_factory_helpers.h"
 #include "overlay104/frontier_opponents.h"
 
+#include "port/gameplay/link_checks.h"
+
 #include "bg_window.h"
 #include "communication_information.h"
 #include "communication_system.h"
@@ -51,6 +53,7 @@
 #include "system.h"
 #include "text.h"
 #include "trainer_info.h"
+#include "unk_02032798.h"
 #include "unk_020363E8.h"
 #include "unk_0209BA80.h"
 #include "vram_transfer.h"
@@ -410,7 +413,7 @@ int BattleFactoryApp_Init(ApplicationManager *appMan, int *state)
     LoadAssets(app);
 
     if (BattleFactory_IsMultiplayerChallenge(app->challengeType) == TRUE) {
-        sub_0209BA80(app);
+        FrontierLink_Init(app, FRONTIER_LINK_FACTORY_APP);
     }
 
     *state = 0;
@@ -602,6 +605,7 @@ int BattleFactoryApp_Exit(ApplicationManager *appMan, int *state)
 
     FreeAssets(app);
 
+    CommCmd_ClearContext(app);
     ApplicationManager_FreeData(appMan);
     SetVBlankCallback(NULL, NULL);
     Heap_Destroy(HEAP_ID_BATTLE_FACTORY_APP);
@@ -2889,6 +2893,8 @@ void BattleFactoryApp_HandleSelectionUpdateCmd(int netID, int unused, void *data
         return;
     }
 
+    LINK_REJECT_UNLESS(payload[0] <= NELEMS(app->partnerMonSpecies));
+
     app->partnersNumSelectedMons = payload[0];
     offset += 1;
 
@@ -2955,6 +2961,8 @@ void BattleFactoryApp_HandleTradeResultCmd(int netID, int unused, void *data, vo
     if (CommSys_CurNetId() == netID) {
         return;
     }
+
+    LINK_REJECT_UNLESS((u8)payload[1] != TRUE || ((u8)payload[2] < FACTORY_PARTY_SIZE_MULTI && (u8)payload[3] < Party_GetCurrentCount(app->receivableParty)));
 
     app->partnerTradedMon = (u8)payload[1];
 

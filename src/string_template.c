@@ -145,6 +145,14 @@ void StringTemplate_SetString(StringTemplate *template, u32 idx, const String *a
 
 void StringTemplate_SetPlayerName(StringTemplate *template, u32 idx, const TrainerInfo *playerInfo)
 {
+#ifdef SDK_PORT
+    // A linked player can leave before the message about them is shown.
+    if (playerInfo == NULL) {
+        String_Clear(template->templateBuf);
+        SetStringTemplateArg(template, idx, template->templateBuf, NULL);
+        return;
+    }
+#endif
     String_CopyChars(template->templateBuf, TrainerInfo_Name(playerInfo));
     SetStringTemplateArg(template, idx, template->templateBuf, NULL);
 }

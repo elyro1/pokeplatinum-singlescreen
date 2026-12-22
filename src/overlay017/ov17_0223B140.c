@@ -365,6 +365,7 @@ int ActingCompetition_Exit(ApplicationManager *appMan, int *param1)
     ov17_0223F1E0(v0->unk_08);
 
     DisableTouchPad();
+    v0->unk_00->unk_150 = NULL;
     ApplicationManager_FreeData(appMan);
     SetVBlankCallback(NULL, NULL);
     DisableHBlank();

@@ -320,6 +320,7 @@ int ContestFinalScoring_Exit(ApplicationManager *appMan, int *param1)
     ov17_0223F1E0(v0->unk_0C);
 
     DisableTouchPad();
+    v0->unk_00->unk_150 = NULL;
     ApplicationManager_FreeData(appMan);
 
     GX_SetVisibleWnd(GX_WNDMASK_NONE);

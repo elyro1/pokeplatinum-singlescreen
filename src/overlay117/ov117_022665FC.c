@@ -9,6 +9,8 @@
 #include "overlay117/struct_ov117_02261280.h"
 #include "overlay117/struct_ov117_022621D4.h"
 
+#include "port/gameplay/link_checks.h"
+
 #include "communication_system.h"
 #include "unk_02032798.h"
 
@@ -43,9 +45,40 @@ static int ov117_02266614(void)
     return sizeof(u32);
 }
 
+#ifdef SDK_PORT
+static BOOL IsPlayer(const UnkStruct_ov117_02261280 *game, int netId)
+{
+    for (int i = 0; i < game->unk_00->unk_30; i++) {
+        if (game->unk_00->unk_2C[i] == netId) {
+            return TRUE;
+        }
+    }
+
+    return FALSE;
+}
+
+static BOOL ov117_IsValidCommand(const UnkStruct_ov117_02261280 *game, int netId, const UnkStruct_ov117_022621D4 *cmd)
+{
+    if (netId >= NELEMS(game->unk_1C1C)) {
+        return FALSE;
+    }
+
+    switch (cmd->unk_00) {
+    case 1: // a player pumped air, with one of the four strengths
+        return IsPlayer(game, cmd->unk_04_val4.unk_00) && cmd->unk_04_val4.unk_01 < 4;
+    case 3: // the next balloon, in one of three sizes
+        return cmd->unk_04_val6.unk_02 < 3;
+    default:
+        return cmd->unk_00 >= 0 && cmd->unk_00 < 8;
+    }
+}
+#endif
+
 static void ov117_02266618(int param0, int param1, void *param2, void *param3)
 {
     UnkStruct_ov117_02261280 *v0 = param3;
+
+    LINK_REJECT_UNLESS(ov117_IsValidCommand(v0, param0, param2));
     ov117_02262044(v0, param0, param2);
 }
 
@@ -90,6 +123,7 @@ static void ov117_02266660(int param0, int param1, void *param2, void *param3)
     }
 
     GF_ASSERT(v3 < v0->unk_00->unk_30);
+    LINK_IGNORE_UNLESS(v3 < v0->unk_00->unk_30);
     v0->unk_08++;
 }
 

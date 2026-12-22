@@ -12,6 +12,8 @@
 #include "overlay104/frontier_opponents.h"
 
 #include "battle_hall_save.h"
+#include "port/gameplay/link_checks.h"
+
 #include "bg_window.h"
 #include "communication_system.h"
 #include "dexmode_checker.h"
@@ -44,6 +46,7 @@
 #include "system.h"
 #include "text.h"
 #include "trainer_info.h"
+#include "unk_02032798.h"
 #include "unk_020363E8.h"
 #include "unk_0209BA80.h"
 #include "vram_transfer.h"
@@ -265,7 +268,7 @@ BOOL BattleHallApp_Init(ApplicationManager *appMan, int *state)
     LoadAssets(app);
 
     if (BattleHall_IsMultiPlayerChallenge(app->challengeType) == TRUE) {
-        sub_0209BA80(app);
+        FrontierLink_Init(app, FRONTIER_LINK_HALL_APP);
     }
 
     *state = 0;
@@ -349,6 +352,7 @@ BOOL BattleHallApp_Exit(ApplicationManager *appMan, int *state)
 
     FreeAssets(app);
 
+    CommCmd_ClearContext(app);
     ApplicationManager_FreeData(appMan);
     SetVBlankCallback(NULL, NULL);
     Heap_Destroy(HEAP_ID_BATTLE_HALL_APP);
@@ -1455,6 +1459,8 @@ void BattleHall_HandleTypeSelectionMsg(int netID, int unused, void *data, void *
     if (CommSys_CurNetId() == netID) {
         return;
     }
+
+    LINK_REJECT_UNLESS(payload[1] < GRID_TOTAL_CELLS && payload[3] >= 1 && payload[3] <= MAX_POKEMON_LEVEL);
 
     app->partnersSelectedCell = payload[1];
 

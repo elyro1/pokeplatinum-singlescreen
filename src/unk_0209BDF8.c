@@ -15,6 +15,9 @@
 #include "overlay109/struct_ov109_021D1048.h"
 #include "overlay109/struct_ov109_021D17EC.h"
 
+#include "port/gameplay/link_checks.h"
+#include "port/gameplay/local_link.h"
+
 #include "comm_manager.h"
 #include "communication_information.h"
 #include "communication_system.h"
@@ -31,6 +34,8 @@ typedef struct {
 } UnkStruct_0209BE84;
 
 static BOOL sub_0209BE84(UnkStruct_0209BDF8 *param0, u32 param1, const void *param2, u32 param3);
+
+#define SPIN_TRADE_MAX_PLAYERS 5
 
 static const CommCmdTable Unk_020F8EA8[135];
 static const UnkFuncPtr_020F8E60 Unk_020F8E60[18];
@@ -50,6 +55,9 @@ UnkStruct_0209BDF8 *sub_0209BDF8(UnkStruct_0209C194 *param0, enum HeapID heapID)
 
 void sub_0209BE38(UnkStruct_0209BDF8 *param0)
 {
+#ifdef SDK_PORT
+    CommCmd_ClearContext(param0);
+#endif
     Heap_Free(param0->unk_4C);
     Heap_Free(param0->unk_50);
     Heap_Free(param0);
@@ -100,9 +108,11 @@ static void sub_0209BED0(int param0, int param1, void *param2, void *param3)
 
     if (v0->unk_00 >= 18) {
         GF_ASSERT(FALSE);
+        LINK_REJECT_UNLESS(FALSE);
         return;
     }
 
+    LINK_REJECT_UNLESS(param0 < SPIN_TRADE_MAX_PLAYERS);
     Unk_020F8E60[v0->unk_00](param0, param1, v0->unk_04, param3);
 }
 
@@ -110,6 +120,8 @@ static void sub_0209BEF0(int param0, int param1, void *param2, void *param3)
 {
     void *v0;
     UnkStruct_0209BDF8 *v1 = param3;
+
+    LINK_REJECT_UNLESS(param0 < SPIN_TRADE_MAX_PLAYERS && param1 == sizeof(Party) && LocalLink_IsValidParty(param2, 1));
 
     v1->unk_46 |= 1 << param0;
     v0 = sub_0209C188(v1, param0);
@@ -145,6 +157,7 @@ static void sub_0209BF2C(int param0, int param1, void *param2, void *param3)
         v0->unk_20 = 0;
         v0->unk_24 = 1;
 
+        LINK_IGNORE_UNLESS(v0->unk_00->unk_3C != NULL);
         ov109_021D5140(v0->unk_00->unk_3C, 31, param0);
     }
 }
@@ -152,6 +165,8 @@ static void sub_0209BF2C(int param0, int param1, void *param2, void *param3)
 static void sub_0209BF54(int param0, int param1, void *param2, void *param3)
 {
     UnkStruct_0209BDF8 *v0 = param3;
+
+    LINK_IGNORE_UNLESS(v0->unk_00->unk_3C != NULL);
     ov109_021D5140(v0->unk_00->unk_3C, 2, 0);
 }
 
@@ -185,6 +200,8 @@ static void sub_0209BF64(int param0, int param1, void *param2, void *param3)
             sub_0209BEBC(v0, 2, &v1, sizeof(UnkStruct_0209BF64));
         }
     } else {
+        LINK_IGNORE_UNLESS(v0->unk_00->unk_3C != NULL);
+
         switch (v2->unk_02) {
         case 0:
             if (v2->unk_00 == CommSys_CurNetId()) {
@@ -209,6 +226,8 @@ static void sub_0209C040(int param0, int param1, void *param2, void *param3)
 {
     UnkStruct_0209BDF8 *v0 = param3;
     u8 v1 = *(u8 *)param2;
+
+    LINK_IGNORE_UNLESS(v0->unk_00->unk_3C != NULL);
     ov109_021D5258(v0->unk_00->unk_3C, 1, v1);
 
     if (CommSys_CurNetId() == 0) {
@@ -221,6 +240,7 @@ static void sub_0209C060(int param0, int param1, void *param2, void *param3)
     UnkStruct_0209BDF8 *v0 = param3;
 
     if (CommSys_CurNetId() != 0) {
+        LINK_IGNORE_UNLESS(v0->unk_00->unk_3C != NULL);
         ov109_021D5140(v0->unk_00->unk_3C, 13, 0);
     }
 }
@@ -255,6 +275,8 @@ static void sub_0209C0C0(int param0, int param1, void *param2, void *param3)
     UnkStruct_0209BDF8 *v0 = param3;
     UnkStruct_ov109_021D1048 *v1 = param2;
 
+    LINK_IGNORE_UNLESS(v0->unk_00->unk_38 != NULL);
+    LINK_REJECT_UNLESS(v1->unk_00 < SPIN_TRADE_MAX_PLAYERS && v1->unk_02 < SPIN_TRADE_MAX_PLAYERS);
     ov109_021D3B24(v0->unk_00->unk_38, v1);
 }
 
@@ -263,6 +285,8 @@ static void sub_0209C0D0(int param0, int param1, void *param2, void *param3)
     int v0 = *(int *)param2;
     UnkStruct_0209BDF8 *v1 = param3;
 
+    LINK_IGNORE_UNLESS(v1->unk_00->unk_38 != NULL);
+    LINK_REJECT_UNLESS(v0 >= 2 && v0 <= SPIN_TRADE_MAX_PLAYERS);
     ov109_021D3B50(v1->unk_00->unk_38, v0);
 }
 
@@ -271,6 +295,7 @@ static void sub_0209C0E0(int param0, int param1, void *param2, void *param3)
     u8 v0 = *(u8 *)param2;
     UnkStruct_0209BDF8 *v1 = param3;
 
+    LINK_IGNORE_UNLESS(v1->unk_00->unk_38 != NULL);
     ov109_021D3A68(v1->unk_00->unk_38, v0);
 }
 
@@ -280,6 +305,8 @@ static void sub_0209C0F0(int param0, int param1, void *param2, void *param3)
         UnkStruct_0209BDF8 *v0 = param3;
         UnkStruct_0209C0F0 *v1 = param2;
 
+        LINK_IGNORE_UNLESS(v0->unk_00->unk_38 != NULL);
+        LINK_REJECT_UNLESS(v1->unk_06 < 360);
         ov109_021D3A70(v0->unk_00->unk_38, v1);
     }
 }
@@ -289,6 +316,8 @@ static void sub_0209C10C(int param0, int param1, void *param2, void *param3)
     int v0 = *(int *)param2;
     UnkStruct_0209BDF8 *v1 = param3;
 
+    LINK_IGNORE_UNLESS(v1->unk_00->unk_38 != NULL);
+    LINK_REJECT_UNLESS(v0 >= 0 && v0 < MAX_PARTY_SIZE);
     ov109_021D3BE4(v1->unk_00->unk_38, param0, v0);
 }
 
@@ -297,6 +326,8 @@ static void sub_0209C11C(int param0, int param1, void *param2, void *param3)
     UnkStruct_0209BDF8 *v0 = param3;
     UnkStruct_ov109_021D17EC *v1 = param2;
 
+    LINK_IGNORE_UNLESS(v0->unk_00->unk_38 != NULL);
+    LINK_REJECT_UNLESS(v1->unk_00 < 360);
     ov109_021D3BEC(v0->unk_00->unk_38, v1);
 }
 
@@ -328,12 +359,10 @@ static int sub_0209C158(void)
 
 static u8 *sub_0209C160(int param0, void *param1, int param2)
 {
-    u32 v0;
     UnkStruct_0209BDF8 *v1 = param1;
 
-    v0 = (u32)(v1->unk_4C);
-    v0 += param0 * (236 * 6 + 4 * 2);
-    return (u8 *)v0;
+    LINK_REJECT_UNLESS_RET(param0 < SPIN_TRADE_MAX_PLAYERS && param2 <= 236 * 6 + 4 * 2, NULL);
+    return v1->unk_4C + param0 * (236 * 6 + 4 * 2);
 }
 
 int sub_0209C16C(void)

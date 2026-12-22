@@ -10,6 +10,8 @@
 #include "overlay017/struct_ov17_022507C4.h"
 #include "overlay017/struct_ov17_022508E4.h"
 
+#include "port/gameplay/link_checks.h"
+
 #include "assert.h"
 #include "bg_window.h"
 #include "contest.h"
@@ -272,6 +274,7 @@ void ov17_02250968(UnkStruct_ov17_0224FCA0 *param0, u32 announcerMessagesID, con
     u32 messageID, messageFormatting;
 
     GF_ASSERT(announcerMessagesID < NELEMS(sContestAnnouncerMessages));
+    LINK_IGNORE_UNLESS(announcerMessagesID < NELEMS(sContestAnnouncerMessages));
 
     messageID = sContestAnnouncerMessages[announcerMessagesID].contestResultMessageID;
     messageFormatting = sContestAnnouncerMessages[announcerMessagesID].messageFormatting;
@@ -668,6 +671,7 @@ void ov17_022513F4(UnkStruct_ov17_0224FCA0 *param0, int param1, int param2, int 
     }
 
     GF_ASSERT(v5 <= ((24 * 8) / 16));
+    LINK_IGNORE_UNLESS(v5 <= ((24 * 8) / 16));
 
     for (v6 = 0; v6 < v5; v6++) {
         if (v1[v6] == NULL) {

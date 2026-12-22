@@ -22,6 +22,8 @@
 #include "text.h"
 
 #ifdef SDK_PORT
+#include "port/debug/autoplay_test.h"
+
 #include <simulator/sim.h>
 #include <simulator/sim_net.h>
 #endif
@@ -97,6 +99,9 @@ void ErrorMessageReset_PrintErrorAndReset(void)
     }
 
     sErrorMessagePrinterLock = TRUE;
+#ifdef SDK_PORT
+    (void)LinkFuzz_ErrorScreen("game error");
+#endif
 
     OS_InitArenaHiAndLo(OS_ARENA_MAIN);
     Heap_InitSystem(sErrorMessageHeapParams, NELEMS(sErrorMessageHeapParams), NELEMS(sErrorMessageHeapParams), 0);

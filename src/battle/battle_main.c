@@ -94,6 +94,7 @@
 #include "unk_02033200.h"
 #include "unk_020363E8.h"
 #include "unk_02038F8C.h"
+#include "unk_02032798.h"
 #include "unk_0207A6DC.h"
 #include "unk_0208C098.h"
 #include "vram_transfer.h"
@@ -101,6 +102,7 @@
 #include "res/text/bank/battle_strings.h"
 
 #ifdef SDK_PORT
+#include "port/gameplay/battle_link_checks.h"
 #include "port/gameplay/port_options.h"
 #include "port/visuals/frame_rate.h"
 #include "port/visuals/widescreen.h"
@@ -997,6 +999,7 @@ static void BattleMain_CopyBattleSysToDTOAndFree(ApplicationManager *appMan)
         BattleSystem_EndStopRecordingTask(battleSys->playbackStopButton);
     }
 
+    CommCmd_ClearContext(battleSys);
     Heap_Free(battleSys);
     Overlay_UnloadByID(FS_OVERLAY_ID(overlay11));
     Overlay_UnloadByID(FS_OVERLAY_ID(battle_anim));
@@ -1291,6 +1294,10 @@ static void BattleSys_New(BattleSystem *battleSys, FieldBattleDTO *dto)
             Pokemon_SetValue(mon, MON_DATA_GENDER, &gender);
         }
     }
+
+#ifdef SDK_PORT
+    BattleLink_ResetCommands();
+#endif
 
     if (battleSys->battleType & BATTLE_TYPE_LINK) {
         sub_0207A6DC(battleSys);
@@ -1869,6 +1876,9 @@ static void BattleMain_InitLinkCommScreen(ApplicationManager *appMan, FieldBattl
     linkBattleCommState->recvCount = 0;
     linkBattleCommState->handshakeStep = 0;
     linkBattleCommState->syncTimer = 0;
+#ifdef SDK_PORT
+    memset(linkBattleCommState->palPad, 0, sizeof(linkBattleCommState->palPad)); // Allocated later: until then there's nowhere to receive to.
+#endif
     linkBattleCommState->paletteData = PaletteData_New(HEAP_ID_BATTLE);
 
     PaletteData_SetAutoTransparent(linkBattleCommState->paletteData, TRUE);
@@ -2155,6 +2165,9 @@ static BOOL BattleMain_HandleLinkCommHandshake(ApplicationManager *appMan)
 
                 for (i = 0; i < 4; i++) {
                     Heap_Free(linkBattleCommState->palPad[i]);
+#ifdef SDK_PORT
+                    linkBattleCommState->palPad[i] = NULL;
+#endif
                 }
             }
 
@@ -2176,7 +2189,7 @@ static BOOL BattleMain_HandleLinkCommHandshake(ApplicationManager *appMan)
     case 33:
         if (PaletteData_GetSelectedBuffersMask(linkBattleCommState->paletteData) == 0) {
             result = 1;
-            DestroyWaitDial(linkBattleCommState->waitDial);
+            DestroyWaitDialTaskOnly(linkBattleCommState->waitDial); // BUG on DS: also cleared the dial, a frame after its window was freed
             sub_02036378(0);
         }
         break;

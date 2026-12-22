@@ -20,6 +20,7 @@
 #include "ribbon_save_data.h"
 #include "save_player.h"
 #include "savedata.h"
+#include "unk_02032798.h"
 #include "unk_0209BA80.h"
 
 #include "constdata/const_020F410C.h"
@@ -46,6 +47,7 @@ void WFCFacilitySelector_Free(WFCFacilitySelector *selector)
         return;
     }
 
+    CommCmd_ClearContext(selector);
     Heap_Free(selector);
     selector = NULL;
 }

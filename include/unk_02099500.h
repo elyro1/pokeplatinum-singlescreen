@@ -3,6 +3,7 @@
 
 void sub_02099510(int param0, int param1, void *param2, void *param3);
 void CommFieldCmd_Init(void *param0);
+void CommFieldCmd_InitSpeciesCheck(void *speciesCheck, int cmd);
 int sub_02099530(void);
 int sub_02099538(void);
 int sub_02099540(void);

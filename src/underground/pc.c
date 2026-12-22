@@ -20,6 +20,8 @@
 #include "underground/traps.h"
 #include "underground/vendors.h"
 
+#include "port/gameplay/link_checks.h"
+
 #include "bg_window.h"
 #include "brightness_controller.h"
 #include "camera.h"
@@ -181,7 +183,8 @@ BOOL UndergroundPC_TryUsePC(int netID, CoordinatesU16 *coordinates)
 {
     int pcNetID = UndergroundPC_GetPCOwnerNetIDAtCoordinates(coordinates, CommPlayer_DirServer(netID));
 
-    if (CommPlayer_Dir(pcNetID) == DIR_NONE) {
+    // BUG on DS: without a player's PC there, this read past the end of the player list.
+    if (pcNetID >= MAX_CONNECTED_PLAYERS || CommPlayer_Dir(pcNetID) == DIR_NONE) {
         pcNetID = NETID_NONE;
     }
 
@@ -220,6 +223,7 @@ static void UndergroundPC_ResumeFieldSystem(int unused)
 void UndergroundPC_ProcessPCInteraction(int unused0, int unused1, void *data, void *data2)
 {
     PCInteraction *pcInteraction = data;
+    LINK_REJECT_UNLESS(pcInteraction->playerNetID < MAX_CONNECTED_PLAYERS && pcInteraction->pcNetID < MAX_CONNECTED_PLAYERS);
     FieldSystem *fieldSystem = data2;
 
     if (!CommSys_IsSendingMovementData()) {
@@ -227,6 +231,8 @@ void UndergroundPC_ProcessPCInteraction(int unused0, int unused1, void *data, vo
     }
 
     if (pcInteraction->playerNetID == CommSys_CurNetId()) {
+        LINK_IGNORE_UNLESS(UndergroundMan_CanStartSysTask());
+
         if (pcInteraction->pcNetID == CommSys_CurNetId()) {
             Sound_PlayEffect(SEQ_SE_DP_PC_ON_sseq);
             CommPlayerMan_PauseFieldSystem();
@@ -948,6 +954,7 @@ static void UndergroundPC_StartTakeFlagPromptTask(FieldSystem *fieldSystem, PCIn
 void UndergroundPC_ProcessTakeFlagAttempt(int unused0, int unused1, void *data, void *unused3)
 {
     PCInteraction *pcInteraction = data;
+    LINK_REJECT_UNLESS(pcInteraction->playerNetID < MAX_CONNECTED_PLAYERS && pcInteraction->pcNetID < MAX_CONNECTED_PLAYERS);
 
     if (UndergroundPlayer_TryTakeFlagFromBase(pcInteraction->playerNetID, pcInteraction->pcNetID)) {
         CommSys_SendDataFixedSizeServer(90, pcInteraction);
@@ -957,6 +964,7 @@ void UndergroundPC_ProcessTakeFlagAttempt(int unused0, int unused1, void *data, 
 void UndergroundPC_ProcessTakenFlag(int unused0, int unused1, void *data, void *unused3)
 {
     PCInteraction *pcInteraction = data;
+    LINK_REJECT_UNLESS(pcInteraction->playerNetID < MAX_CONNECTED_PLAYERS && pcInteraction->pcNetID < MAX_CONNECTED_PLAYERS);
 
     if (CommSys_CurNetId() == pcInteraction->playerNetID) {
         UndergroundTextPrinter_SetPlayerNameIndex0(UndergroundMan_GetCaptureFlagTextPrinter(), CommInfo_TrainerInfo(pcInteraction->pcNetID));

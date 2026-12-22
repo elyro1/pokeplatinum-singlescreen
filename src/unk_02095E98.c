@@ -11,6 +11,8 @@
 #include "overlay058/ov58_021D0D80.h"
 #include "overlay058/struct_ov58_021D2820.h"
 
+#include "port/gameplay/link_checks.h"
+
 #include "bg_window.h"
 #include "comm_manager.h"
 #include "communication_system.h"
@@ -139,10 +141,27 @@ static const CommCmdTable Unk_020F5A40[] = {
     { sub_02099510, CommPacketSizeOf_NetId, NULL }
 };
 
+#ifdef SDK_PORT
+// Packets can arrive while the drawing screen isn't open.
+static BOOL HasScreen(int cmd, void *context)
+{
+    return context != NULL;
+}
+
+static BOOL IsValidStroke(const UnkStruct_ov58_021D2820 *stroke)
+{
+    // The pen size is only used when there are points to draw.
+    return stroke->unk_08_3 == 0 || (stroke->unk_08_3 <= NELEMS(stroke->unk_00) && stroke->unk_08_6 < 3);
+}
+#endif
+
 void sub_02095E98(void *param0)
 {
     int v0 = sizeof(Unk_020F5A40) / sizeof(CommCmdTable);
     CommCmd_Init(Unk_020F5A40, v0, param0);
+#ifdef SDK_PORT
+    CommCmd_SetFilter(HasScreen);
+#endif
 }
 
 void sub_02095EAC(int param0, int param1, void *param2, void *param3)
@@ -152,11 +171,21 @@ void sub_02095EAC(int param0, int param1, void *param2, void *param3)
     if (CommSys_CurNetId() != 0) {
         UnkStruct_02095EAC_sub1 *v1 = (UnkStruct_02095EAC_sub1 *)param2;
 
+#ifdef SDK_PORT
+        // The last parts only fit partly, or not at all.
+        LINK_REJECT_UNLESS(v1->unk_3EC <= 30 * 15 * 32 / 1000 + 1);
+        int offset = v1->unk_3EC * 1000;
+
+        if (offset < 30 * 15 * 32) {
+            MI_CpuCopyFast(v1->unk_00, &v0->unk_4434[offset], offset + 1000 > 30 * 15 * 32 ? (30 * 15 * 32) % 1000 : 1000);
+        }
+#else
         if (v1->unk_3EC * 1000 > 30 * 15 * 32) {
             MI_CpuCopyFast(v1->unk_00, &v0->unk_4434[v1->unk_3EC * 1000], (30 * 15 * 32) % 1000);
         } else {
             MI_CpuCopyFast(v1->unk_00, &v0->unk_4434[v1->unk_3EC * 1000], 1000);
         }
+#endif
 
         MI_CpuCopyFast(v0->unk_4434, v0->unk_32C.pixels, 30 * 15 * 32);
         Window_CopyToVRAM(&v0->unk_32C);
@@ -178,6 +207,7 @@ void sub_02095F40(int param0, int param1, void *param2, void *param3)
     UnkStruct_ov58_021D2820 *v1 = (UnkStruct_ov58_021D2820 *)param2;
 
     if (param0 != 0) {
+        LINK_REJECT_UNLESS(param0 < NELEMS(v0->unk_9421) && IsValidStroke(v1));
         v0->unk_9421[param0] = *v1;
     }
 }
@@ -193,6 +223,12 @@ void sub_02095F68(int param0, int param1, void *param2, void *param3)
 
     if (param0 == 0) {
         int v2;
+
+#ifdef SDK_PORT
+        for (v2 = 0; v2 < 5; v2++) {
+            LINK_REJECT_UNLESS(IsValidStroke(&v1[v2]));
+        }
+#endif
 
         for (v2 = 0; v2 < 5; v2++) {
             v0->unk_43E6[v2] = v1[v2];
@@ -331,7 +367,17 @@ static void sub_0209617C(UnkStruct_02095EAC *param0, int param1)
 {
     u8 *v0 = (u8 *)param0->unk_32C.pixels;
 
+#ifdef SDK_PORT
+    // Don't read past the picture for the last parts.
+    int offset = param1 * 1000;
+    MI_CpuClearFast(param0->unk_7C74.unk_00, 1000);
+
+    if (offset < 30 * 15 * 32) {
+        MI_CpuCopyFast(&v0[offset], param0->unk_7C74.unk_00, offset + 1000 > 30 * 15 * 32 ? (30 * 15 * 32) % 1000 : 1000);
+    }
+#else
     MI_CpuCopyFast(&v0[param1 * 1000], param0->unk_7C74.unk_00, 1000);
+#endif
 
     {
         int v1;
@@ -354,6 +400,8 @@ static void sub_0209617C(UnkStruct_02095EAC *param0, int param1)
 static u8 *sub_020961D0(int param0, void *param1, int param2)
 {
     UnkStruct_02095EAC *v0 = (UnkStruct_02095EAC *)param1;
+    LINK_REJECT_UNLESS_RET(param0 < NELEMS(v0->unk_8064) && param2 <= sizeof(v0->unk_8064[0]), NULL);
+
     return (u8 *)&v0->unk_8064[param0];
 }
 

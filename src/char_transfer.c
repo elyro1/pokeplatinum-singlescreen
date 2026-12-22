@@ -124,10 +124,10 @@ void CharTransfer_InitWithVramModes(const CharTransferTemplate *template, GXOBJV
 void CharTransfer_Free(void)
 {
     if (sTaskManager != NULL) {
+        CharTransfer_ResetAllTasks(); // BUG on DS: ran after the frees, but clears the tasks' ranges in these buffers
+
         FreeBlockTransferBuffer(sTaskManager->bufMain);
         FreeBlockTransferBuffer(sTaskManager->bufSub);
-
-        CharTransfer_ResetAllTasks();
 
         Heap_Free(sTaskManager->tasks);
         Heap_Free(sTaskManager);

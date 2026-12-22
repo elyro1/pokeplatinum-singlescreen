@@ -7,6 +7,8 @@
 #include "overlay017/struct_ov17_0224792C.h"
 #include "overlay017/struct_ov17_02247A48.h"
 
+#include "port/gameplay/link_checks.h"
+
 #include "bg_window.h"
 #include "game_options.h"
 #include "heap.h"
@@ -230,6 +232,7 @@ static void ov17_02247990(UnkStruct_ov17_02247A48 *param0, MessageLoader *param1
 void ov17_02247A08(UnkStruct_ov17_02247A48 *param0, u32 param1, const UnkStruct_ov17_0224792C *param2)
 {
     GF_ASSERT(param1 < NELEMS(Unk_ov17_0225442C));
+    LINK_IGNORE_UNLESS(param1 < NELEMS(Unk_ov17_0225442C));
 
     u32 messageID = Unk_ov17_0225442C[param1].messageID;
     enum VisualContestMessageFormatting stringTemplateFormatting = Unk_ov17_0225442C[param1].stringTemplateFormatting;

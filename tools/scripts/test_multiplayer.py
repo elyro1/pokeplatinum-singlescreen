@@ -26,6 +26,8 @@ EXPECTED = {1: [(396, 700), (400, 601)], 2: [(65, 600), (400, 701)]}
 
 
 class Game:
+    choice = 'TRADE'  # Activity to pick when talking to the other player
+
     def __init__(self, stack, run, env, names, slot):
         self.slot = slot
         self.names = names
@@ -154,7 +156,7 @@ class Game:
             # The activity menu accepts A one frame before its first cursor snapshot.
             return ''
         choices = [choice.upper() for choice in menu['choices']] if menu else []
-        if 'TRADE' in choices and menu['cursor'] != choices.index('TRADE'):
+        if self.choice in choices and menu['cursor'] != choices.index(self.choice):
             return 'down'
         return 'a'
 

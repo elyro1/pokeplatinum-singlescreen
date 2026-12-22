@@ -10,6 +10,8 @@
 #include "overlay059/ov59_021D0D80.h"
 #include "overlay059/struct_ov59_021D30E0.h"
 
+#include "port/gameplay/link_checks.h"
+
 #include "comm_manager.h"
 #include "communication_system.h"
 #include "math_util.h"
@@ -141,6 +143,14 @@ static const CommCmdTable Unk_020F5F68[] = {
     { sub_02099510, sub_02096400, NULL }
 };
 
+#ifdef SDK_PORT
+// Packets can arrive after the record mixing screen was closed.
+static BOOL HasScreen(int cmd, void *context)
+{
+    return context != NULL;
+}
+#endif
+
 void sub_020961E8(void *param0)
 {
     UnkStruct_020961E8 *v0 = (UnkStruct_020961E8 *)param0;
@@ -148,6 +158,9 @@ void sub_020961E8(void *param0)
     int v2 = sizeof(Unk_020F5F68) / sizeof(CommCmdTable);
 
     CommCmd_Init(Unk_020F5F68, v2, param0);
+#ifdef SDK_PORT
+    CommCmd_SetFilter(HasScreen);
+#endif
 
     for (v1 = 0; v1 < 5; v1++) {
         (void)0;
@@ -322,5 +335,7 @@ static int sub_02096408(void)
 static u8 *sub_0209640C(int param0, void *param1, int param2)
 {
     UnkStruct_020961E8 *v0 = (UnkStruct_020961E8 *)param1;
+    LINK_REJECT_UNLESS_RET(param0 < NELEMS(v0->unk_FD8) && param2 <= sizeof(v0->unk_FD8[0]), NULL);
+
     return (u8 *)&v0->unk_FD8[param0];
 }

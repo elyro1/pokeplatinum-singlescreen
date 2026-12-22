@@ -36,6 +36,8 @@ extern int fileno(FILE *stream);
 #include "port/gameplay/run_config.h"
 #include "savedata/save_table.h"
 
+#include "overlay005/daycare.h"
+
 #include "bag.h"
 #include "dynamic_map_features.h"
 #include "encounter.h"
@@ -294,6 +296,24 @@ static void InstallFixture(FieldSystem *field)
     fprintf(stderr, "[story-test] installed Mew/Bibarel/Tropius fixture\n");
 }
 
+// What the link activities ask for before they start
+static void InstallLinkSupplies(FieldSystem *field)
+{
+    const BagItem supplies[] = { { ITEM_POFFIN_CASE, 1 }, { ITEM_CHERI_BERRY, 20 }, { ITEM_ORAN_BERRY, 20 } };
+
+    if (!field || !field->runningFieldMap || !getenv("PLATINUM_LINK_FUZZ")) {
+        Fail("link supplies require a disposable link run");
+    }
+
+    Bag *bag = SaveData_GetBag(field->saveData);
+
+    for (int i = 0; i < NELEMS(supplies); i++) {
+        if (Bag_GetItemQuantity(bag, supplies[i].item, HEAP_ID_FIELD2) == 0) {
+            Bag_TryAddItem(bag, supplies[i].item, supplies[i].quantity, HEAP_ID_FIELD2);
+        }
+    }
+}
+
 static void InstallTradeFixture(FieldSystem *field, int fixture)
 {
     if (sFixture || !field || !field->runningFieldMap || FieldSystem_IsRunningTask(field)
@@ -309,6 +329,11 @@ static void InstallTradeFixture(FieldSystem *field, int fixture)
         Pokemon_InitWith(&mon, species, 20, 31, TRUE, 100 * fixture + i, OTID_SET, TrainerInfo_ID(trainer));
         Pokemon_SetValue(&mon, MON_DATA_OT_NAME, TrainerInfo_Name(trainer));
         Party_AddPokemon(party, &mon);
+    }
+    if (strcmp(getenv("PLATINUM_TRADE_TRIAL"), "egg") == 0) { // For a Spin Trade
+        Pokemon egg;
+        Egg_CreateEgg(&egg, fixture == 6 ? SPECIES_HAPPINY : SPECIES_RIOLU, 1, trainer, 3, 2);
+        Party_AddPokemon(party, &egg);
     }
     sFixture = fixture;
 }
@@ -495,6 +520,7 @@ static void Snapshot(void)
     fprintf(sWrite, ",\"watch\":%s", sWatchFrame + 1 >= sFrame && sWatch[0] ? sWatch : "null");
     // Also before the field exists, for the new-game setup screen
     fprintf(sWrite, ",\"ui\":%s", sUIFrame + 1 >= sFrame && sUI[0] ? sUI : "null");
+    LinkFuzz_Snapshot(sWrite);
     if (f != NULL && f->saveData != NULL) {
         fprintf(sWrite, ",\"battle_order\":%s", sPartyOrderFrame + 1 >= sFrame && sPartyOrder[0] ? sPartyOrder : "null");
         fprintf(sWrite, ",\"battle_items_prohibited\":%d", GameplayConfig_Get()->prohibitBattleItems);
@@ -716,10 +742,19 @@ u32 AutoplayTest_ReadPad(u32 physicalPad)
     if (!fgets(line, sizeof(line), sRead)
         || sscanf(line, "%u %d %d %d %d %c", &pad, &sTouchX, &sTouchY, &fixture, &shot, &extra) != 5
         || pad > 0xfff || sTouchX < -1 || sTouchX > 255 || sTouchY < -1 || sTouchY > 191
-        || (fixture < 0 || fixture > 7) || (shot != 0 && shot != 1)) {
+        || (fixture < 0 || fixture > 10) || (shot != 0 && shot != 1)) {
         Fail("invalid controller command");
     }
-    if (fixture >= 6) {
+    if (fixture == 10) {
+        InstallLinkSupplies(DEBUG_GetFieldSystem());
+    } else if (fixture == 8) {
+        // PLATINUM_LINK_FUZZ=SEED:PACKETS_PER_FRAME
+        unsigned seed = 1, perFrame = 1;
+        sscanf(getenv("PLATINUM_LINK_FUZZ") ? getenv("PLATINUM_LINK_FUZZ") : "", "%u:%u", &seed, &perFrame);
+        LinkFuzz_Start(seed, perFrame);
+    } else if (fixture == 9) {
+        LinkFuzz_Stop();
+    } else if (fixture >= 6) {
         InstallTradeFixture(DEBUG_GetFieldSystem(), fixture);
     } else if (fixture >= 3) {
         StartInteractionEncounter(DEBUG_GetFieldSystem(), fixture);
@@ -728,6 +763,7 @@ u32 AutoplayTest_ReadPad(u32 physicalPad)
     } else if (fixture == 1) {
         InstallFixture(DEBUG_GetFieldSystem());
     }
+    LinkFuzz_Frame();
     if (shot) {
         SIM_Autopilot_RequestShot("story-test.ppm");
     }

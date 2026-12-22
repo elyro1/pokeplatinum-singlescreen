@@ -41,6 +41,10 @@ const ListMenuTemplate *UndergroundTextPrinter_GetListMenuTemplate(void);
 UndergroundTextPrinter *UndergroundTextPrinter_New(int bankID, enum HeapID heapID, BgConfig *bgConfig, int renderDelay, int stringSize);
 void UndergroundTextPrinter_Free(UndergroundTextPrinter *textPrinter);
 void UndergroundTextPrinter_ChangeMessageLoaderBank(UndergroundTextPrinter *textPrinter, int bankID, enum MessageLoaderMode loaderMode);
+#ifdef SDK_PORT
+// NULL while there is no screen to print on
+void UndergroundTextPrinter_SetBgConfig(UndergroundTextPrinter *textPrinter, BgConfig *bgConfig);
+#endif
 void UndergroundTextPrinter_SetBackground(UndergroundTextPrinter *textPrinter, BgConfig *bgConfig, u16 messageBoxBaseTile, u16 windowBaseTile);
 MessageLoader *UndergroundTextPrinter_GetMessageLoader(UndergroundTextPrinter *textPrinter);
 int UndergroundTextPrinter_PrintText(UndergroundTextPrinter *textPrinter, int entryID, BOOL sysTaskManaged, UndergroundTextPrinterCallback callback);

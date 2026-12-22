@@ -50,6 +50,7 @@
 #include "system.h"
 #include "text.h"
 #include "trainer_info.h"
+#include "unk_02032798.h"
 #include "unk_020363E8.h"
 #include "unk_02038ED4.h"
 #include "unk_0205B33C.h"
@@ -195,7 +196,7 @@ int ov59_021D0D80(ApplicationManager *appMan, int *param1)
         StartScreenFade(FADE_BOTH_SCREENS, FADE_TYPE_CIRCLE_IN, FADE_TYPE_CIRCLE_IN, COLOR_BLACK, 16, 1, HEAP_ID_51);
 
         ov59_021D1388(v0, v1);
-        SetVBlankCallback(ov59_021D1100, v0);
+        SetVBlankCallback(ov59_021D1100, v0->unk_00); // BUG on DS: passed v0, which only cleared unk_04 there
 
         ov59_021D1250(v0, v1);
         ov59_021D1474();
@@ -313,6 +314,9 @@ int ov59_021D0FF4(ApplicationManager *appMan, int *unused)
     StringTemplate_Free(v0->unk_24);
 
     ov59_021D131C(v0);
+#ifdef SDK_PORT
+    CommCmd_ClearContext(v0);
+#endif
     ApplicationManager_FreeData(appMan);
 
     GX_SetDispSelect(GX_DISP_SELECT_MAIN_SUB);

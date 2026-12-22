@@ -120,6 +120,10 @@ typedef struct {
     u8 unk_6B5;
 } CommunicationSystem;
 
+#ifdef SDK_PORT
+#include "port/debug/autoplay_test.h"
+#endif
+
 static void sub_0203463C(void);
 static void sub_0203498C(SysTask *param0, void *param1);
 static void sub_02034B50(void);
@@ -1490,14 +1494,18 @@ static void CommSys_RecvDataSingle(CommRing *ring, int netId, u8 *buffer, CommRe
         }
 
         if (sub_020328D0(cmd)) {
+#ifdef SDK_PORT
+            // Ask again for every part: the buffer may have been freed since the last one.
+            param3->unk_04 = sub_0203290C(cmd, netId, param3->unk_08);
+
+            if (sCommunicationSystem->unk_6B1) {
+                return;
+            }
+#else
             if (param3->unk_04 == NULL) {
                 param3->unk_04 = sub_0203290C(cmd, netId, param3->unk_08);
-#ifdef SDK_PORT
-                if (sCommunicationSystem->unk_6B1) {
-                    return;
-                }
-#endif
             }
+#endif
 
 #ifdef SDK_PORT
             // The ring holds twice as much as the buffer; the loop fetches the rest.
@@ -1541,6 +1549,43 @@ static void CommSys_RecvDataSingle(CommRing *ring, int netId, u8 *buffer, CommRe
         }
     }
 }
+
+#ifdef PLATINUM_AUTOPLAY_TEST
+BOOL CommSys_InjectPacket(int slot, int netId, const u8 *data, int size, BOOL isStart)
+{
+    static CommRecvPackage packages[2];
+    static u8 ringBuffer[0x1000];
+    CommRecvPackage *package = &packages[slot];
+    CommRing ring;
+    u8 wasRejected = sCommunicationSystem->unk_6B1;
+
+    if (isStart) {
+        *package = (CommRecvPackage) { .unk_08 = 0xffff, .unk_0A = 0xee };
+    }
+
+    CommRing_Init(&ring, ringBuffer, sizeof(ringBuffer));
+    sCommunicationSystem->unk_6B1 = 0;
+
+    while (size > 0 && !sCommunicationSystem->unk_6B1) {
+        int part = CommRing_RemainingSize(&ring) - 1;
+        part = part < size ? part : size;
+
+        if (part <= 0) {
+            break; // larger than any packet that must come in one piece
+        }
+
+        CommRring_Write(&ring, (u8 *)data, part, 0);
+        CommRing_UpdateEndPos(&ring);
+        CommSys_RecvDataSingle(&ring, netId, sCommunicationSystem->tempBuffer, package);
+        data += part;
+        size -= part;
+    }
+
+    BOOL rejected = sCommunicationSystem->unk_6B1;
+    sCommunicationSystem->unk_6B1 = wasRejected;
+    return rejected;
+}
+#endif
 
 static void CommSys_RecvData(void)
 {
@@ -1993,6 +2038,11 @@ void CommSys_RejectPacket(void)
 
 void sub_020363BC(void)
 {
+#ifdef SDK_PORT
+    if (LinkFuzz_ErrorScreen("communication error")) {
+        return;
+    }
+#endif
     sCommunicationSystem->unk_6B1 = 1;
 }
 

@@ -119,10 +119,11 @@ static BOOL sub_0209C2C0(UnkStruct_0209C1EC *param0)
 {
     if (FieldSystem_IsRunningApplication(param0->fieldSystem) == 0) {
         int v0 = param0->partyMenu->selectedMonSlot;
+        int menuSelectionResult = param0->partyMenu->menuSelectionResult; // BUG on DS: was read after the free
 
         Heap_Free(param0->partyMenu);
 
-        if (param0->partyMenu->menuSelectionResult == 1) {
+        if (menuSelectionResult == 1) {
             param0->monSummary = sub_0203D670(param0->fieldSystem, HEAP_ID_APPLICATION, SUMMARY_MODE_NORMAL);
             param0->unk_04 = v0;
             param0->monSummary->monIndex = v0;

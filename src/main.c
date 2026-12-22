@@ -24,6 +24,7 @@
 #include "screen_fade.h"
 #include "sound_system.h"
 #include "sys_task_manager.h"
+#include "port/debug/autoplay_test.h"
 #include "port/gameplay/battle_timing.h"
 #include "system.h"
 #include "timer.h"
@@ -327,6 +328,9 @@ static void CheckHeapCanary(void)
 
 static void SoftReset(enum OSResetParameter resetParam)
 {
+#ifdef SDK_PORT
+    (void)LinkFuzz_ErrorScreen("restart");
+#endif
     SetScreenColorBrightness(DS_SCREEN_MAIN, COLOR_WHITE);
     SetScreenColorBrightness(DS_SCREEN_SUB, COLOR_WHITE);
 

@@ -6,6 +6,7 @@
 #include "constants/pokemon.h"
 #include "constants/string.h"
 #include "party.h"
+#include "pokemon.h"
 #include "save_player.h"
 #include "trainer_info.h"
 
@@ -27,7 +28,17 @@ static inline void LocalLink_TrainerName(SaveData *saveData, char *out)
 static inline BOOL LocalLink_IsValidParty(const Party *party, int minimum)
 {
     // Battle Frontier parties are created with a smaller capacity.
-    return party->capacity <= MAX_PARTY_SIZE && party->currentCount >= minimum && party->currentCount <= party->capacity;
+    if (party->capacity > MAX_PARTY_SIZE || party->currentCount < minimum || party->currentCount > party->capacity) {
+        return FALSE;
+    }
+
+    for (int i = 0; i < party->currentCount; i++) {
+        if (!Pokemon_IsValidFromLink(&party->pokemon[i])) {
+            return FALSE;
+        }
+    }
+
+    return TRUE;
 }
 
 #endif

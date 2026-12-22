@@ -130,6 +130,9 @@ void PokemonAnimManager_InitAnim(PokemonAnimManager *monAnimMan, PokemonSprite *
     GF_ASSERT(index < monAnimMan->animCount);
     GF_ASSERT(monAnimMan->anims[index].active == FALSE);
 
+#ifdef SDK_PORT
+    PokemonAnimManager_DeleteAnim(monAnimMan, index); // One that still runs would share this slot.
+#endif
     MI_CpuClear8(&monAnimMan->anims[index], sizeof(PokemonAnim));
 
     monAnimMan->anims[index].active = TRUE;

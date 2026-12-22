@@ -307,7 +307,7 @@ BOOL FrontierScrCmd_CallBattleCastleFunction(FrontierScriptContext *ctx)
         BattleCastle_PrepForNextBattle(battleCastle);
         break;
     case BC_FUNC_INIT_COMM_MANAGER:
-        sub_0209BA80(battleCastle);
+        FrontierLink_Init(battleCastle, FRONTIER_LINK_CASTLE);
         break;
     case BC_FUNC_UNK_30:
         if (battleCastle->unk_A1B >= 6) {

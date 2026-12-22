@@ -4,6 +4,7 @@
 #include <nitro.h>
 #include <string.h>
 
+#include "port/debug/autoplay_test.h"
 #include "constants/communication/comm_available_connections.h"
 #include "constants/communication/comm_error.h"
 #include "constants/communication/comm_type.h"
@@ -1880,6 +1881,11 @@ void CommManager_SetMaxNumConnections(int maxNumConnection)
 {
     if (sCommMan) {
         sCommMan->maxNumConnection = maxNumConnection;
+#ifdef SDK_PORT
+        if (!sub_020332D0()) { // The wireless manager is freed, or not yet there.
+            return;
+        }
+#endif
         WirelessManager_SetMaxNumConnections(maxNumConnection);
     }
 }
@@ -3054,6 +3060,11 @@ BOOL CommManager_IsConnectedToWifi(void)
  */
 void CommManager_SetResetType(u8 resetType)
 {
+#ifdef SDK_PORT
+    if (LinkFuzz_ErrorScreen("session error")) {
+        return;
+    }
+#endif
     if (sCommMan) {
         sCommMan->resetType = resetType;
     }

@@ -291,6 +291,39 @@ int sub_02029C64(void)
     return sizeof(UnkStruct_02029C88);
 }
 
+BOOL DressUp_IsValidFromLink(const UnkStruct_02029C88 *dressUp)
+{
+    if (!inline_02029CD0(dressUp) || (dressUp->photoMon.species > NATIONAL_DEX_COUNT && dressUp->photoMon.species != SPECIES_HYDREIGON)) {
+        return FALSE;
+    }
+
+    for (int i = 0; i < NELEMS(dressUp->accessories); i++) {
+        if ((dressUp->unk_40 & (1 << i)) != 0 && dressUp->accessories[i].unk_00 >= ACCESSORY_COUNT) {
+            return FALSE;
+        }
+    }
+
+    return TRUE;
+}
+
+#ifdef SDK_PORT
+// Photos from other players are kept in the save and drawn by the photo viewer.
+static BOOL DressUpPhoto_IsUsableFromLink(const DressUpPhoto *photo)
+{
+    if (!DressUpPhoto_IsValid(photo) || photo->unk_70 >= BACKDROP_COUNT || (photo->photoMon.species > NATIONAL_DEX_COUNT && photo->photoMon.species != SPECIES_HYDREIGON)) {
+        return FALSE;
+    }
+
+    for (int i = 0; i < PHOTO_ACCESSORY_COUNT; i++) {
+        if ((photo->unk_3C & (1 << i)) != 0 && photo->accessories[i].unk_00 >= ACCESSORY_COUNT) {
+            return FALSE;
+        }
+    }
+
+    return TRUE;
+}
+#endif
+
 DressUpPhoto *DressUpPhoto_New(u32 heapID)
 {
     DressUpPhoto *photo = Heap_Alloc(heapID, sizeof(DressUpPhoto));
@@ -847,6 +880,12 @@ static BOOL sub_0202A638(ImageClips *imageClips, const DressUpPhoto *photo)
     u32 v2, v3;
     MATHCRC32Table v4;
     BOOL v5 = 1;
+
+#ifdef SDK_PORT
+    if (!DressUpPhoto_IsUsableFromLink(photo)) {
+        return FALSE;
+    }
+#endif
 
     if (DressUpPhoto_HasData(photo) == TRUE) {
         MATH_CRC32InitTable(&v4);

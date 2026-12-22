@@ -1033,7 +1033,7 @@ pokeplatinum_c = files(
 port_c = []
 port_generated = []
 if get_option('autoplay_tests')
-port_c += files('port/debug/autoplay_test.c')
+port_c += files('port/debug/autoplay_test.c', 'port/debug/link_fuzz.c')
 endif
 port_c += files(
     'port/config/sim_config_prj.c',
@@ -1041,6 +1041,8 @@ port_c += files(
     'port/gameplay/gameplay_config.c',
     'port/gameplay/autosave.c',
     'port/gameplay/battle_timing.c',
+    'port/gameplay/battle_link_checks.c',
+    'port/gameplay/contest_link_checks.c',
     'port/gameplay/starter_randomizer.c',
     'port/gameplay/level_cap.c',
     'port/gameplay/wild_species_patch.c',

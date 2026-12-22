@@ -12,6 +12,8 @@
 #include "underground/records.h"
 #include "underground/text_printer.h"
 
+#include "port/gameplay/link_checks.h"
+
 #include "bg_window.h"
 #include "comm_player_manager.h"
 #include "communication_information.h"
@@ -687,7 +689,7 @@ static void UndergroundTalk_Main(SysTask *sysTask, void *data)
     case TALK_MENU_STATE_EXIT:
         UndergroundTextPrinter_EraseMessageBoxWindow(UndergroundMan_GetCommonTextPrinter());
         UndergroundTalk_Exit(sysTask, menu);
-        break;
+        return; // menu is freed
     case TALK_MENU_STATE_CASE_EXCHANGE_OFFERED:
         if (!UndergroundTextPrinter_IsPrinterActive(UndergroundMan_GetCommonTextPrinter())) {
             if (menu->linkRequestedState == TALK_MENU_STATE_START_CASE_EXCHANGE) {
@@ -1168,7 +1170,7 @@ static void UndergroundTalkResponse_Main(SysTask *sysTask, void *data)
     case RESPONSE_MENU_STATE_EXIT:
         UndergroundTextPrinter_EraseMessageBoxWindow(UndergroundMan_GetCommonTextPrinter());
         UndergroundTalkResponse_Exit(sysTask, menu);
-        break;
+        return; // menu is freed
     case RESPONSE_MENU_STATE_MAIN:
         menu->linkQuestionIndex = MAX_QUESTION;
 
@@ -1429,6 +1431,9 @@ void UndergroundTalkResponse_ReceiveGiftOffer(int unused0, int unused1, void *da
         return;
     }
 
+    LINK_REJECT_UNLESS(gift->goodID < UG_GOOD_MAX);
+    LINK_IGNORE_UNLESS(menu != NULL);
+
     GF_ASSERT(sCurrentResponseMenu != NULL);
 
     if (menu->state != RESPONSE_MENU_STATE_MAIN) {
@@ -1463,6 +1468,9 @@ void UndergroundTalk_ReceiveTalkMessage(int unused0, int unused1, void *data, vo
     TalkMessage *message = data;
 
     if (message->recipientNetID == CommSys_CurNetId()) {
+        LINK_IGNORE_UNLESS(message->type == MESSAGE_TYPE_RESPONSE_ANSWER ? talkMenu != NULL : responseMenu != NULL);
+        LINK_REJECT_UNLESS(message->type == MESSAGE_TYPE_QUESTION ? message->index < MAX_QUESTION : message->index < MAX_QUESTION * ANSWERS_PER_QUESTION || message->index == ANSWER_INDEX_CANCEL);
+
         switch (message->type) {
         case MESSAGE_TYPE_QUESTION:
             responseMenu->linkQuestionIndex = message->index;

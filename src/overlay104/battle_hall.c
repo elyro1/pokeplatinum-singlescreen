@@ -22,6 +22,7 @@
 #include "pokemon.h"
 #include "savedata.h"
 #include "system_vars.h"
+#include "unk_02032798.h"
 #include "vars_flags.h"
 
 static void SetupNextOpponent(BattleHall *battleHall);
@@ -175,6 +176,7 @@ void BattleHall_Free(BattleHall *battleHall)
 
     MI_CpuClear8(battleHall, sizeof(BattleHall));
 
+    CommCmd_ClearContext(battleHall);
     Heap_Free(battleHall);
     battleHall = NULL;
 }

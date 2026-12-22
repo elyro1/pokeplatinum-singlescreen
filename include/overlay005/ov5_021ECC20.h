@@ -11,6 +11,7 @@
 void ov5_021ECC20(MapObjectManager *param0, int param1, int param2, const int *param3, int param4);
 void ov5_021ECC78(MapObjectManager *param0);
 void MapObject_Draw(MapObject *param0);
+BOOL ObjectEventGfx_Exists(int graphicsID);
 const ObjectEventGfxRenderDetailsEntry *ov5_021ECD04(const MapObject *param0);
 int ov5_021ECD38(const MapObject *param0);
 void *ov5_021ECD68(const MapObjectManager *param0, u32 param1, int param2);

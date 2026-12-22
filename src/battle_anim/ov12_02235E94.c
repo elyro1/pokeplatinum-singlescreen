@@ -2137,8 +2137,8 @@ void ov12_0223783C(BallRotation *param0)
 
     GF_ASSERT(param0 != NULL);
 
+    Sprite_DeleteAndFreeResources(param0->unk_30); // BUG on DS: ran after the manager had freed the sprite
     SpriteSystem_FreeResourcesAndManager(param0->unk_90.cellActorSys, param0->unk_2C);
-    Sprite_DeleteAndFreeResources(param0->unk_30);
     SysTask_Done(param0->unk_CC);
     Heap_Free(param0);
 }

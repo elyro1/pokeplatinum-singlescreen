@@ -197,7 +197,7 @@ int ov109_021D3D50(ApplicationManager *appMan, int *param1)
         ov109_021D40F0(v0->unk_14);
         StartScreenFade(FADE_BOTH_SCREENS, FADE_TYPE_CIRCLE_IN, FADE_TYPE_CIRCLE_IN, COLOR_BLACK, 16, 1, HEAP_ID_95);
         ov109_021D4300(v0, v1);
-        SetVBlankCallback(ov109_021D40A8, v0);
+        SetVBlankCallback(ov109_021D40A8, v0->unk_14); // BUG on DS: passed v0
         ov109_021D41F8(v0, v1);
         ov109_021D43EC();
         ov109_021D441C(v0, v1);
@@ -319,6 +319,9 @@ int ov109_021D3F9C(ApplicationManager *appMan, int *param1)
     v1->unk_0C->unk_0C = ov109_021D54A8();
 
     ov109_021D4294(v1);
+#ifdef SDK_PORT
+    v1->unk_0C->unk_3C = NULL; // late packets
+#endif
     ApplicationManager_FreeData(appMan);
     Heap_Destroy(HEAP_ID_95);
 

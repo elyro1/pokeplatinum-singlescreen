@@ -98,6 +98,13 @@ void Text_ResetAllPrinters()
 
 u8 Text_IsPrinterActive(u8 printerID)
 {
+#ifdef SDK_PORT
+    // MAX_TEXT_PRINTERS stands for no printer.
+    if (printerID >= MAX_TEXT_PRINTERS) {
+        return FALSE;
+    }
+#endif
+
     return Text_IsPrinterTaskActive(printerID);
 }
 

@@ -35,6 +35,7 @@
 #include "script_manager.h"
 #include "string_template.h"
 #include "unk_0205DFC4.h"
+#include "unk_02032798.h"
 #include "unk_02099500.h"
 #include "wifi_battle_tower_save.h"
 
@@ -214,7 +215,7 @@ static void CheckPartnerUsesDifferentSpecies(FieldTask *task, u16 species, u16 *
     taskEnv->species = species;
     taskEnv->speciesAreDifferent = speciesAreDifferent;
 
-    CommFieldCmd_Init(taskEnv);
+    CommFieldCmd_InitSpeciesCheck(taskEnv, 132);
 
     FieldTask_InitCall(task, CheckPartnerUsesDifferentSpeciesTask, taskEnv);
     return;
@@ -244,6 +245,7 @@ static BOOL CheckPartnerUsesDifferentSpeciesTask(FieldTask *task)
         break;
 
     case 2:
+        CommCmd_ClearContext(data);
         Heap_Free(data);
         return TRUE;
     };

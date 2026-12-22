@@ -436,6 +436,12 @@ void sub_0202F868(int param0, int param1, u8 param2)
         return;
     }
 
+#ifdef SDK_PORT
+    // BUG on DS: a long link battle wrote past the end.
+    if (param1 >= NELEMS(gBattleRecording->unk_E8.unk_150.unk_00[0])) {
+        return;
+    }
+#endif
     gBattleRecording->unk_E8.unk_150.unk_00[param0][param1] = param2;
 }
 

@@ -32,6 +32,8 @@
 #include "overlay022/struct_ov22_0225AF8C.h"
 #include "overlay022/struct_ov22_0225B1BC_decl.h"
 
+#include "port/gameplay/link_checks.h"
+
 #include "assert.h"
 #include "bg_window.h"
 #include "contest.h"
@@ -568,6 +570,14 @@ static int ov17_0224A46C(UnkStruct_ov17_0224A1EC *param0, SpriteSystem *param1, 
         v2.plttIdx = 2;
         break;
     }
+
+#ifdef SDK_PORT
+    for (v1 = 0; param0->unk_D8[v1] != NULL; v1++) {
+        if (v1 == (((16 * 2) / 2) * 4 + 4) - 1) {
+            return 0; // another player sent more moves than fit
+        }
+    }
+#endif
 
     v0 = SpriteSystem_NewSprite(param1, param2, &v2);
 
@@ -1939,6 +1949,7 @@ void ov17_0224C2CC(UnkStruct_ov17_0224DF54 *param0, u32 param1, const UnkStruct_
     u32 messageID, v1;
 
     GF_ASSERT(param1 < NELEMS(Unk_ov17_0225470C));
+    LINK_IGNORE_UNLESS(param1 < NELEMS(Unk_ov17_0225470C));
 
     messageID = Unk_ov17_0225470C[param1].danceMessageID;
     v1 = Unk_ov17_0225470C[param1].unk_02;
@@ -2381,6 +2392,8 @@ static void ov17_0224CAC0(SPLEmitter *param0)
 
 static void ov17_0224CB00(UnkStruct_ov17_0224DF54 *param0, int param1, int param2)
 {
+    LINK_IGNORE_UNLESS(param1 < (param0->unk_A3C.unk_2F == 0 ? NELEMS(Unk_ov17_02254938) : NELEMS(Unk_ov17_022548D4)));
+
     s32 v0 = Unk_ov17_022546C4[param0->unk_A3C.unk_2F][param1];
 
     if (param2 == 0) {

@@ -9,6 +9,8 @@
 #include "underground/manager.h"
 #include "underground/text_printer.h"
 
+#include "port/gameplay/link_checks.h"
+
 #include "bg_window.h"
 #include "comm_player_manager.h"
 #include "communication_system.h"
@@ -266,12 +268,15 @@ void UndergroundRecords_RetrieveTrainerScore(void)
 
 void UndergroundRecords_SendRecordServer(int unused0, int size, void *data, void *unused3)
 {
+    LINK_REJECT_UNLESS(size == sizeof(RecordBuffer));
     CommSys_SendDataServer(82, data, size);
 }
 
 void UndergroundRecords_ProcessLinkRecord(int unused0, int size, void *data, void *unused3)
 {
     RecordBuffer *buffer = data;
+
+    LINK_REJECT_UNLESS(size == sizeof(RecordBuffer));
 
     if (buffer->netID == CommSys_CurNetId()) {
         MI_CpuCopy8(&buffer->undergroundRecord, recordsEnv->linkRecord, size - 1);
@@ -296,6 +301,8 @@ static void UndergroundRecords_ResumeFieldSystem(int unused)
 
 void UndergroundRecords_PrintEntryForDecoration(UndergroundRecord *undergroundRecord, int bankEntry)
 {
+    LINK_REJECT_UNLESS(bankEntry >= DECORATION_MESSAGES_START && bankEntry <= DECORATION_MESSAGES_MAX);
+
     GetRecordEntryFunc getEntry = sGetRecordEntryFuncs[bankEntry - DECORATION_MESSAGES_START];
 
     GF_ASSERT(bankEntry >= DECORATION_MESSAGES_START);

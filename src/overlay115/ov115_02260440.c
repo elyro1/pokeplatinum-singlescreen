@@ -21,6 +21,8 @@
 #include "overlay115/struct_ov115_02265AD0.h"
 #include "overlay115/struct_ov115_02265AD4.h"
 
+#include "port/gameplay/link_checks.h"
+
 #include "comm_manager.h"
 #include "communication_information.h"
 #include "communication_system.h"
@@ -32,6 +34,7 @@
 #include "screen_fade.h"
 #include "system.h"
 #include "unk_020363E8.h"
+#include "unk_02032798.h"
 #include "vram_transfer.h"
 
 typedef struct UnkStruct_ov115_0226095C_t {
@@ -183,6 +186,9 @@ int ov115_0226048C(ApplicationManager *appMan, int *param1)
                 break;
             default:
                 GF_ASSERT(FALSE);
+                // The host picks the mode; treat an unknown one as the first.
+                v4.unk_00 = 0;
+                v4.unk_01 = 0;
                 break;
             }
 
@@ -377,6 +383,9 @@ int ov115_022608E4(ApplicationManager *appMan, int *param1)
 
         ov115_02260B30(v0);
 
+#ifdef SDK_PORT
+        CommCmd_ClearContext(v0);
+#endif
         ApplicationManager_FreeData(appMan);
         Heap_Destroy(HEAP_ID_99);
         CommManager_SetErrorHandling(0, 1);
@@ -413,17 +422,22 @@ void ov115_02260964(UnkStruct_ov115_0226095C *param0)
 void ov115_0226096C(UnkStruct_ov115_0226095C *param0, const UnkStruct_ov115_02265AD0 *param1, u32 param2)
 {
     u32 v0 = ov114_0225C76C(&param0->unk_08, param2);
+    LINK_IGNORE_UNLESS(param0->unk_30 != NULL);
     ov115_02260C6C(param0->unk_30, param1, v0);
 }
 
 void ov115_02260988(UnkStruct_ov115_0226095C *param0, const UnkStruct_ov115_02265AD0 *param1, u32 param2)
 {
+    LINK_IGNORE_UNLESS(param0->unk_34 != NULL);
+    LINK_REJECT_UNLESS(param1->unk_00 < param0->unk_74);
     ov115_022611E4(param0->unk_34, param1);
 }
 
 void ov115_02260994(UnkStruct_ov115_0226095C *param0, u32 param1, u32 param2)
 {
     u32 v0 = ov114_0225C76C(&param0->unk_08, param2);
+
+    LINK_REJECT_UNLESS(v0 < 4);
 
     if (param0->unk_30 != NULL) {
         ov115_02260C7C(param0->unk_30, param1, v0);
@@ -432,6 +446,7 @@ void ov115_02260994(UnkStruct_ov115_0226095C *param0, u32 param1, u32 param2)
 
 void ov115_022609B4(UnkStruct_ov115_0226095C *param0, const UnkStruct_ov115_02265AD4 *param1, u32 param2)
 {
+    LINK_IGNORE_UNLESS(param0->unk_34 != NULL);
     ov115_02261260(param0->unk_34, param1);
     param0->unk_40 = 1;
 
@@ -446,6 +461,8 @@ void ov115_022609B4(UnkStruct_ov115_0226095C *param0, const UnkStruct_ov115_0226
 
 void ov115_022609D8(UnkStruct_ov115_0226095C *param0, u32 param1)
 {
+    LINK_IGNORE_UNLESS(param0->unk_34 != NULL);
+    LINK_REJECT_UNLESS(param1 < param0->unk_48.unk_00);
     ov115_02261278(param0->unk_34, param1);
 }
 
@@ -455,6 +472,8 @@ void ov115_022609E4(UnkStruct_ov115_0226095C *param0, u32 param1, u32 param2)
     int v1;
 
     v0 = ov114_0225C76C(&param0->unk_08, param2);
+    LINK_IGNORE_UNLESS(param0->unk_34 != NULL);
+    LINK_REJECT_UNLESS(v0 < NELEMS(param0->unk_84));
     ov115_022612AC(param0->unk_34, param1, v0);
 
     param0->unk_84[v0]++;

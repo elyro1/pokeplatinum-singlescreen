@@ -170,7 +170,7 @@ BOOL FrontierScrCmd_CallWFCFacilitySelectorFunction(FrontierScriptContext *ctx)
 
     switch (command) {
     case WFCFS_FUNC_INIT_COMM_MANAGER:
-        sub_0209BA80(selector);
+        FrontierLink_Init(selector, FRONTIER_LINK_SELECTOR);
         break;
     case WFCFS_FUNC_GET_PARTNERS_FIRST_PICK:
         *returnVar = selector->partnersSelectedSpecies[0];
@@ -316,7 +316,7 @@ BOOL FrontierScrCmd_InitBattleTower(FrontierScriptContext *ctx)
     }
 
     Party_HealAllMembers(SaveData_GetParty(fieldData->saveData));
-    sub_0209BA80(battleTower);
+    FrontierLink_Init(battleTower, FRONTIER_LINK_TOWER);
 
     battleTower->msgsReceived = 0;
 

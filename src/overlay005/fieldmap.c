@@ -53,6 +53,7 @@
 #include "overlay005/struct_ov5_021ED0A4.h"
 #include "overlay005/texture_resource_manager.h"
 #include "overlay009/ov9_02249960.h"
+#include "underground/manager.h"
 
 #include "berry_patch_manager.h"
 #include "bg_window.h"
@@ -223,6 +224,9 @@ static BOOL FieldMap_Init(ApplicationManager *appMan, int *state)
         GXLayers_SwapDisplay();
         fieldSystem->bgConfig = BgConfig_New(HEAP_ID_FIELD1);
         BgConfig_Init(fieldSystem->bgConfig);
+#ifdef SDK_PORT
+        UndergroundMan_SetFieldBgConfig(fieldSystem->bgConfig);
+#endif
         FieldMessage_LoadTextPalettes(PAL_LOAD_MAIN_BG, TRUE);
         FieldSystem_RunInitScript(fieldSystem, INIT_SCRIPT_ON_LOAD);
         break;
@@ -297,10 +301,19 @@ static BOOL FieldMap_Main(ApplicationManager *appMan, int *param1)
 static BOOL FieldMap_Exit(ApplicationManager *appMan, int *param1)
 {
     FieldSystem *fieldSystem = ApplicationManager_Args(appMan);
-    LandDataManager_Tick(fieldSystem, fieldSystem->landDataMan);
+#ifdef SDK_PORT
+    // Step 1 frees it. The DS went on reading the freed memory.
+    if (*param1 < 2)
+#endif
+    {
+        LandDataManager_Tick(fieldSystem, fieldSystem->landDataMan);
+    }
 
     switch (*param1) {
     case 0:
+#ifdef SDK_PORT
+        UndergroundMan_CloseFieldScreens();
+#endif
         OverworldPokemon_OnFieldExit(fieldSystem);
         OverworldEncounters_Clear(fieldSystem);
 #ifdef SDK_PORT
@@ -337,6 +350,9 @@ static BOOL FieldMap_Exit(ApplicationManager *appMan, int *param1)
         MapObjectsToPreload_Free(fieldSystem->mapObjectsToPreload);
         fieldSystem->mapObjectsToPreload = NULL;
         MapPropManager_Free(fieldSystem->mapPropManager);
+#ifdef SDK_PORT
+        fieldSystem->mapPropManager = NULL;
+#endif
 
         (*param1)++;
         break;
@@ -373,6 +389,9 @@ static BOOL FieldMap_Exit(ApplicationManager *appMan, int *param1)
             Easy3D_Shutdown();
             ov5_021D1AE4(fieldSystem->unk_04->unk_04);
             SetVBlankCallback(NULL, NULL);
+#ifdef SDK_PORT
+            UndergroundMan_SetFieldBgConfig(NULL);
+#endif
             Heap_Free(fieldSystem->bgConfig);
             Heap_Free(fieldSystem->unk_04);
 
@@ -997,6 +1016,7 @@ static void FieldSystem_InitLandManager(FieldSystem *fieldSystem)
     }
 
     LandDataManager_InitialLoad(fieldSystem->landDataMan, fieldSystem->location->x, fieldSystem->location->z);
+    fieldSystem->camera = NULL; // Freed with the last map; the new one comes later (ov5_021D1968)
     LandDataManager_PrepareInitialView(fieldSystem, fieldSystem->landDataMan);
 }
 

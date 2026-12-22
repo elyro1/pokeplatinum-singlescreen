@@ -30,6 +30,7 @@
 #include "savedata.h"
 #include "sprite.h"
 #include "system_vars.h"
+#include "unk_02032798.h"
 #include "vars_flags.h"
 
 #include "res/graphics/frontier/backgrounds/frontier_backgrounds.naix"
@@ -412,6 +413,7 @@ void BattleArcade_Free(BattleArcade *arcade)
     }
 
     MI_CpuClear8(arcade, sizeof(BattleArcade));
+    CommCmd_ClearContext(arcade);
     Heap_Free(arcade);
 
     arcade = NULL;

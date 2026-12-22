@@ -27,6 +27,9 @@
 #include "pokemon.h"
 #include "unk_0202F1D4.h"
 #include "unk_0207A6DC.h"
+#ifdef SDK_PORT
+#include "port/gameplay/battle_link_checks.h"
+#endif
 
 static void BattleController_SendLocalMessage(BattleSystem *battleSys, int recipient, int battler, void *message, u8 size);
 static void SendMessage(BattleSystem *battleSys, int recipient, int battler, void *message, u8 size);
@@ -2001,6 +2004,9 @@ void BattleController_EmitClearCommand(BattleSystem *battleSys, int battler, int
 
     message.command = command;
     message.netID = CommSys_CurNetId();
+#ifdef SDK_PORT
+    BattleLink_FinishCommand(battler, command);
+#endif
 
     SendMessage(battleSys, COMM_RECIPIENT_QUEUE, battler, &message, sizeof(CommandClearMsg));
 }

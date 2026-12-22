@@ -21,6 +21,8 @@
 #include "underground/top_screen.h"
 #include "underground/traps.h"
 
+#include "port/gameplay/link_checks.h"
+
 #include "bg_window.h"
 #include "brightness_controller.h"
 #include "char_transfer.h"
@@ -1114,6 +1116,8 @@ void Mining_ProcessMiningSpotInteract(int unused0, int unused1, void *data, void
     u8 *netID = data;
 
     if (*netID == CommSys_CurNetId() && CommSys_IsSendingMovementData()) {
+        LINK_IGNORE_UNLESS(UndergroundMan_CanStartSysTask());
+
         sMiningEnv->printerID = UndergroundTextPrinter_PrintText(UndergroundMan_GetCommonTextPrinter(), UndergroundCommon_Text_WallIsBulging, FALSE, NULL);
         sMiningEnv->confirmStartMiningTask = SysTask_Start(Mining_ConfirmStartMiningTask, sMiningEnv, 0);
 
@@ -1187,7 +1191,11 @@ void Mining_ProcessStartMiningConfirm(int unused0, int unused1, void *data, void
 {
     u8 *netID = data;
 
+    LINK_REJECT_UNLESS(*netID < MAX_CONNECTED_PLAYERS);
+
     if (*netID == CommSys_CurNetId()) {
+        LINK_IGNORE_UNLESS(UndergroundMan_IsFieldFree());
+
         CommPlayerMan_PauseFieldSystem();
         Mining_StartGameTask(sMiningEnv->fieldSystem);
     }
@@ -1221,6 +1229,8 @@ int CommPacketSizeOf_MiningLinkInput(void)
 void Mining_ProcessLinkInputServer(int unused0, int unused1, void *data, void *unused3)
 {
     MiningLinkInputWithNetID *linkInput = data;
+
+    LINK_REJECT_UNLESS(linkInput->netID < MAX_CONNECTED_PLAYERS);
 
     if (linkInput->netID == CommSys_CurNetId()) {
         return;
@@ -1484,7 +1494,8 @@ static void Mining_FreeGameResources(MiningGameContext *ctx)
     Heap_Destroy(HEAP_ID_MINING);
     gSystem.whichScreenIs3D = ctx->previousScreen;
     GXLayers_SwapDisplay();
-    UndergroundTextPrinter_SetBackground(UndergroundMan_GetCommonTextPrinter(), sMiningEnv->fieldSystem->bgConfig, BASE_TILE_SCROLLING_MESSAGE_BOX, UG_TEXT_BASE_TILE_MESSAGE_WINDOW);
+    // The map's screen comes back later (FieldMap_Init).
+    UndergroundTextPrinter_SetBackground(UndergroundMan_GetCommonTextPrinter(), NULL, BASE_TILE_SCROLLING_MESSAGE_BOX, UG_TEXT_BASE_TILE_MESSAGE_WINDOW);
 }
 
 static void Mining_GameTask(SysTask *sysTask, void *data)
@@ -3088,6 +3099,14 @@ static void Mining_SendTreasureRadarResults(void)
         int index = sMiningEnv->treasureRadarIndex[netID] - 1;
 
         if (sMiningEnv->treasureRadarIndex[netID]) {
+#ifdef SDK_PORT
+            // See the bug below: the last search can have ended past the last spot.
+            if (index >= MAX_MINING_SPOTS) {
+                sMiningEnv->treasureRadarIndex[netID] = 0;
+                continue;
+            }
+#endif
+
             while (TRUE) {
                 MiningSpot *miningSpot = &sMiningEnv->miningSpots[index];
 

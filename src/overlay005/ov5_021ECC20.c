@@ -84,6 +84,23 @@ const ObjectEventGfxRenderDetailsEntry *ov5_021ECD04(const MapObject *param0)
     return v1;
 }
 
+BOOL ObjectEventGfx_Exists(int graphicsID)
+{
+    if (OverworldPokemonAssets_IsGraphicsID(graphicsID)) {
+        return TRUE;
+    }
+
+    const ObjectEventGfxRenderDetailsEntry *entry = gObjectEventGfxRenderDetailsTable + OVERWORLD_POKEMON_VARIANTS * 2;
+
+    for (; entry->graphicsID != 0xffff; entry++) {
+        if (entry->graphicsID == graphicsID) {
+            return TRUE;
+        }
+    }
+
+    return FALSE;
+}
+
 static const ObjectEventGfxRenderDetailsEntry *ov5_021ECD10(int param0)
 {
     const ObjectEventGfxRenderDetailsEntry *v0 = gObjectEventGfxRenderDetailsTable;

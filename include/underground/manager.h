@@ -102,6 +102,16 @@ void UndergroundMan_InitAllResources(FieldSystem *fieldSystem);
 void UndergroundMan_PauseResources(void);
 void UndergroundMan_UnpauseResources(void);
 void UndergroundMan_FreeAllResources(void);
+#ifdef SDK_PORT
+BOOL UndergroundMan_IsReady(void);
+// Checks for packets that open something for the local player. Other players only do that while the player walks around
+// the map, but a broken packet can come at any time.
+BOOL UndergroundMan_IsFieldFree(void);
+BOOL UndergroundMan_CanStartSysTask(void);
+void UndergroundMan_CloseFieldScreens(void);
+// The map's screen, or NULL when it is closed
+void UndergroundMan_SetFieldBgConfig(BgConfig *bgConfig);
+#endif
 void UndergroundMan_ResetResources(FieldSystem *fieldSystem);
 BOOL UndergroundMan_GetQueuedMessage(String *dest);
 SecretBase *UndergroundMan_GetCurrentOccupiedSecretBase(SaveData *saveData);

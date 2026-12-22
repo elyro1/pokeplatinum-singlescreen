@@ -24,7 +24,7 @@ static void CharacterSprite_CopyTileFromUntiledArray(const u8 *src, u8 *dest, in
     }
 }
 
-static void CharacterSprite_LoadSpriteData(enum NarcID narcID, int narcIdx, enum HeapID heapID, NNSG2dCharacterData **charData)
+static void *CharacterSprite_LoadSpriteData(enum NarcID narcID, int narcIdx, enum HeapID heapID, NNSG2dCharacterData **charData)
 {
     BOOL success;
 
@@ -35,7 +35,7 @@ static void CharacterSprite_LoadSpriteData(enum NarcID narcID, int narcIdx, enum
     GF_ASSERT(charData != NULL);
     GF_ASSERT(success != FALSE);
 
-    Heap_Free(ngcrFile);
+    return ngcrFile; // BUG on DS: was freed here, before the character data in it was used
 }
 
 static void CharacterSprite_TileUntiledPokemonSprite(int x, int y, int width, int height, NNSG2dCharacterData *monSpriteData, void *dest)
@@ -91,7 +91,7 @@ static void CharacterSprite_LoadTiledPokemonSprite(enum NarcID narcID, int narcI
     BOOL speciesIsSpinda;
     NNSG2dCharacterData *monSpriteData = NULL;
 
-    CharacterSprite_LoadSpriteData(narcID, narcIdx, heapID, &monSpriteData);
+    void *file = CharacterSprite_LoadSpriteData(narcID, narcIdx, heapID, &monSpriteData);
     PokemonSprite_Decrypt(monSpriteData->pRawData, narcID);
 
     speciesIsSpinda = CharacterSprite_SpeciesIsSpinda(species);
@@ -101,6 +101,7 @@ static void CharacterSprite_LoadTiledPokemonSprite(enum NarcID narcID, int narcI
     }
 
     CharacterSprite_TileUntiledPokemonSprite(x, y, width, height, monSpriteData, buffer);
+    Heap_Free(file);
 }
 
 static void *CharacterSprite_GetTiledPokemonSprite(enum NarcID narcID, int narcIdx, enum HeapID heapID, int x, int y, int width, int height, u32 personality, BOOL isAnimated, int face, enum Species species)

@@ -87,6 +87,9 @@
 
 #include "res/battle/scripts/sub_seq.naix"
 #include "res/text/bank/battle_strings.h"
+#ifdef SDK_PORT
+#include "port/gameplay/battle_link_checks.h"
+#endif
 
 typedef BOOL (*BtlCmd)(BattleSystem *, BattleContext *);
 
@@ -2479,6 +2482,11 @@ static BOOL BtlCmd_WaitMonSelection(BattleSystem *battleSys, BattleContext *batt
     for (battler = 0; battler < maxBattlers; battler++) {
         if ((battleCtx->battlerStatusFlags[battler] & BATTLER_STATUS_SWITCHING)
             && BattleContext_IOBufferVal(battleCtx, battler)) {
+#ifdef SDK_PORT
+            if (!BattleLink_IsValidInput(battleSys, battler, MAX_PARTY_SIZE, FALSE)) {
+                continue;
+            }
+#endif
             battleCtx->switchedPartySlot[battler] = battleCtx->ioBuffer[battler][0] - 1;
             totalSwitching--;
 

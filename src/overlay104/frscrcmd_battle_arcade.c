@@ -355,7 +355,7 @@ BOOL FrontierScrCmd_CallBattleArcadeFunction(FrontierScriptContext *ctx)
         }
         break;
     case BA_FUNC_INIT_COMM_MANAGER:
-        sub_0209BA80(battleArcade);
+        FrontierLink_Init(battleArcade, FRONTIER_LINK_ARCADE);
         break;
     case BA_FUNC_IS_MULTIPLAYER_CHALLENGE:
         *destVar = BattleArcade_IsMultiPlayerChallenge(battleArcade->challengeType);

@@ -9,6 +9,11 @@
 // Ends the session with a communication error. Link packets can come from any program on the
 // network, so receive handlers use this for values the game itself would never send.
 void CommSys_RejectPacket(void);
+#ifdef PLATINUM_AUTOPLAY_TEST
+// Hands data to the packet reader as if it had come from netId. Returns whether it was rejected; the session goes on.
+// Each slot keeps one unfinished packet, dropped by isStart.
+BOOL CommSys_InjectPacket(int slot, int netId, const u8 *data, int size, BOOL isStart);
+#endif
 #endif
 
 #define NETID_NONE 0xFF

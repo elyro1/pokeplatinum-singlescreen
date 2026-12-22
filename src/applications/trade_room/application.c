@@ -917,6 +917,9 @@ int TradeRoom_Exit(ApplicationManager *appMan, int *unused)
     TradeRoomArgs *trArgs = ApplicationManager_Args(appMan);
 
     trArgs->tradeCompleted = tradeRoom->didConfirmTrade;
+#ifdef SDK_PORT
+    TradeRoom_AttachToFieldSystem(tradeRoom->fieldSystem, NULL); // Late packets must not reach the freed screen.
+#endif
 
     TradeRoom_FreePartyIconGraphics(tradeRoom);
 

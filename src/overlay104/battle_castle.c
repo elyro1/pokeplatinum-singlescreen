@@ -35,6 +35,7 @@
 #include "system_vars.h"
 #include "text.h"
 #include "trainer_info.h"
+#include "unk_02032798.h"
 #include "vars_flags.h"
 
 #include "res/text/bank/battle_castle_self_app.h"
@@ -243,6 +244,7 @@ void BattleCastle_Free(BattleCastle *castle)
     }
 
     MI_CpuClear8(castle, sizeof(BattleCastle));
+    CommCmd_ClearContext(castle);
     Heap_Free(castle);
 
     castle = NULL;

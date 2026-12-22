@@ -111,6 +111,21 @@ void UndergroundTextPrinter_SetBackground(UndergroundTextPrinter *textPrinter, B
     textPrinter->windowBaseTile = windowBaseTile;
 }
 
+#ifdef SDK_PORT
+void UndergroundTextPrinter_SetBgConfig(UndergroundTextPrinter *textPrinter, BgConfig *bgConfig)
+{
+    if (bgConfig == NULL) {
+        UndergroundTextPrinter_EraseMessageBox(textPrinter, CLEAR_WINDOW_SCHEDULE);
+
+        if (Window_IsInUse(&textPrinter->window)) {
+            Window_Remove(&textPrinter->window);
+        }
+    }
+
+    textPrinter->bgConfig = bgConfig;
+}
+#endif
+
 MessageLoader *UndergroundTextPrinter_GetMessageLoader(UndergroundTextPrinter *textPrinter)
 {
     return textPrinter->msgLoader;
@@ -148,6 +163,19 @@ static int UndergroundTextPrinter_AddPrinter(UndergroundTextPrinter *textPrinter
 {
     UndergroundTextPrinter_EraseMessageBox(textPrinter, CLEAR_MESSAGE_BOX);
     UndergroundMan_RemovePrinters();
+
+#ifdef SDK_PORT
+    // Another player can cause a message while the map isn't there: count it as read.
+    if (textPrinter->bgConfig == NULL) {
+        textPrinter->formattingNeeded = FALSE;
+
+        if (sysTaskManaged && callback) {
+            callback(callbackParam);
+        }
+
+        return MAX_TEXT_PRINTERS;
+    }
+#endif
 
     if (!Window_IsInUse(&textPrinter->window)) {
         Window_Add(textPrinter->bgConfig, &textPrinter->window, BG_LAYER_MAIN_3, 2, 19, 27, 4, 12, textPrinter->windowBaseTile);

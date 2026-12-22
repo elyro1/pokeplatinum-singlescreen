@@ -3,10 +3,18 @@
 #include <nitro.h>
 #include <string.h>
 
+#include "constants/contests.h"
+#include "generated/genders.h"
+#include "generated/trainer_classes.h"
+
 #include "struct_defs/struct_020954F0.h"
+
+#include "overlay005/ov5_021ECC20.h"
 
 #include "overlay006/struct_ov6_02248BE8.h"
 #include "overlay006/struct_ov6_02248DD8.h"
+
+#include "port/gameplay/link_checks.h"
 
 #include "chatot_cry.h"
 #include "communication_system.h"
@@ -27,6 +35,9 @@ static int ov6_02248A94(UnkStruct_ov6_02248A94 *param0[4], int connectionCount, 
 void ov6_022489E4(int param0, int param1, void *param2, void *param3)
 {
     Contest *v0 = param3;
+
+    LINK_REJECT_UNLESS(param0 < CONTEST_NUM_PARTICIPANTS && param1 == sizeof(UnkStruct_ov6_02248A94)
+        && ((UnkStruct_ov6_02248A94 *)param2)->unk_02 < 12);
 
     MI_CpuCopy8(param2, v0->unk_168[param0], param1);
     v0->unk_568++;
@@ -84,7 +95,9 @@ void ov6_02248AC8(int param0, int param1, void *param2, void *param3)
 
     v1 = Pokemon_StructSize();
     v3 = param2;
+    LINK_REJECT_UNLESS(param1 == v1 + 1);
     v2 = v3[v1];
+    LINK_REJECT_UNLESS(v2 < CONTEST_NUM_PARTICIPANTS && Pokemon_IsValidFromLink(param2));
 
     MI_CpuCopy8(param2, v0->unk_00.contestMons[v2], v1);
 
@@ -122,6 +135,12 @@ void ov6_02248B30(int param0, int param1, void *param2, void *param3)
     v1 = Pokemon_StructSize();
     v2 = v1 * 4;
     v3 = param2;
+
+    LINK_REJECT_UNLESS(param1 == v2);
+
+    for (v4 = 0; v4 < 4; v4++) {
+        LINK_REJECT_UNLESS(Pokemon_IsValidFromLink((Pokemon *)&v3[v1 * v4]));
+    }
 
     for (v4 = 0; v4 < 4; v4++) {
         MI_CpuCopy8(&v3[v1 * v4], v0->unk_00.contestMons[v4], v1);
@@ -163,7 +182,9 @@ void ov6_02248BC0(int param0, int param1, void *param2, void *param3)
 
     v1 = sizeof(UnkStruct_ov6_02248BE8);
     v3 = param2;
+    LINK_REJECT_UNLESS(param1 == v1 + 1);
     v2 = v3[v1];
+    LINK_REJECT_UNLESS(v2 < CONTEST_NUM_PARTICIPANTS && ((UnkStruct_ov6_02248BE8 *)param2)->unk_0A <= TRAINER_CLASS_CHAMPION_IRIS);
 
     MI_CpuCopy8(param2, &v0->unk_00.unk_10[v2], v1);
 
@@ -200,6 +221,8 @@ void ov6_02248C28(int param0, int param1, void *param2, void *param3)
 
     v1 = sizeof(UnkStruct_020954F0) * (1 + 2) + 1;
     v2 = param2;
+
+    LINK_REJECT_UNLESS(param1 == v1 && v2[v1 - 1] < CONTEST_NUM_JUDGES);
 
     for (v3 = 0; v3 < (1 + 2); v3++) {
         MI_CpuCopy8(&v2[sizeof(UnkStruct_020954F0) * v3], &v0->unk_00.unk_C0[v3], sizeof(UnkStruct_020954F0));
@@ -245,6 +268,7 @@ void ov6_02248CBC(int param0, int param1, void *param2, void *param3)
 
     v3 = 4;
     v4 = param2;
+    LINK_REJECT_UNLESS(param1 == v3 + 8 * sizeof(u16) && v4[0] < CONTEST_NUM_PARTICIPANTS);
     contestantID = v4[0];
     v2 = v4[1];
     v5 = (u16 *)(&v4[v3]);
@@ -293,7 +317,9 @@ void ov6_02248D38(int param0, int param1, void *param2, void *param3)
 
     v1 = ChatotCry_SaveSize();
     v3 = param2;
+    LINK_REJECT_UNLESS(param1 == v1 + 1);
     v2 = v3[v1];
+    LINK_REJECT_UNLESS(v2 < CONTEST_NUM_PARTICIPANTS);
 
     MI_CpuCopy8(param2, v0->chatotCry[v2], v1);
 
@@ -335,7 +361,10 @@ void ov6_02248DA0(int param0, int param1, void *param2, void *param3)
     v1 = sizeof(UnkStruct_ov6_02248DD8);
     v4 = param2;
     v3 = param2;
+    LINK_REJECT_UNLESS(param1 == v1 + 1);
     contestantID = v3[v1];
+    LINK_REJECT_UNLESS(contestantID < CONTEST_NUM_PARTICIPANTS && v4->trainerGender <= GENDER_FEMALE
+        && v4->unk_01 < 4 && ObjectEventGfx_Exists(v4->contestantObjEventGFX));
 
     contest->unk_00.trainerGenders[contestantID] = v4->trainerGender;
     contest->unk_00.unk_FC[contestantID] = v4->unk_01;

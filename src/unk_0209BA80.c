@@ -15,6 +15,8 @@
 #include "overlay104/frontier_communication.h"
 #include "overlay104/wfc_facility_selector_helpers.h"
 
+#include "port/gameplay/link_checks.h"
+
 #include "battle_frontier_save.h"
 #include "communication_system.h"
 #include "party.h"
@@ -85,10 +87,25 @@ static const CommCmdTable Unk_020F8BF0[] = {
     { BattleArcadeApp_HandleUnusedCmd, CommPacketSizeOf_Variable, NULL }
 };
 
-void sub_0209BA80(void *param0)
+#ifdef SDK_PORT
+static int sFirstCmd;
+static int sLastCmd;
+
+static BOOL FrontierLink_IsAllowed(int cmd, void *context)
+{
+    return context != NULL && cmd >= sFirstCmd && cmd <= sLastCmd;
+}
+#endif
+
+void FrontierLink_Init(void *context, int firstCmd, int lastCmd)
 {
     int v0 = sizeof(Unk_020F8BF0) / sizeof(CommCmdTable);
-    CommCmd_Init(Unk_020F8BF0, v0, param0);
+    CommCmd_Init(Unk_020F8BF0, v0, context);
+#ifdef SDK_PORT
+    sFirstCmd = firstCmd;
+    sLastCmd = lastCmd;
+    CommCmd_SetFilter(FrontierLink_IsAllowed);
+#endif
 }
 
 static void sub_0209BA94(int param0, int param1, void *param2, void *param3)
@@ -105,6 +122,8 @@ static void sub_0209BA94(int param0, int param1, void *param2, void *param3)
     if (CommSys_CurNetId() == param0) {
         return;
     }
+
+    LINK_REJECT_UNLESS((u8)v3[0] <= 1);
 
     battleTower->partnerGender = (u8)v3[0];
     battleTower->unk_16[0] = v3[1];
@@ -146,6 +165,8 @@ static void BattleTower_HandleTrainerIDListCmd(int netID, int unused, void *data
     if (CommSys_CurNetId() == 0) {
         return;
     }
+
+    LINK_REJECT_UNLESS(LinkCheck_AreArchiveMembers(trainerIDs, BT_OPPONENTS_COUNT * 2, NARC_INDEX_BATTLE__B_PL_TOWER__PL_BTDTR));
 
     MI_CpuCopy8(trainerIDs, battleTower->trainerIDs, BT_OPPONENTS_COUNT * 2 * sizeof(u16));
 }

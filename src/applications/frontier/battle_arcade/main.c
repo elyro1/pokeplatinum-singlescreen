@@ -16,6 +16,8 @@
 
 #include "battle_arcade_save.h"
 #include "battle_frontier_save.h"
+#include "port/gameplay/link_checks.h"
+
 #include "bg_window.h"
 #include "communication_system.h"
 #include "font.h"
@@ -48,6 +50,7 @@
 #include "system.h"
 #include "touch_screen.h"
 #include "trainer_info.h"
+#include "unk_02032798.h"
 #include "unk_020363E8.h"
 #include "unk_0209BA80.h"
 #include "vram_transfer.h"
@@ -347,7 +350,7 @@ BOOL BattleArcadeApp_Init(ApplicationManager *appMan, int *state)
     LoadAssets(app);
 
     if (BattleArcade_IsMultiPlayerChallenge(app->challengeType) == TRUE) {
-        sub_0209BA80(app);
+        FrontierLink_Init(app, FRONTIER_LINK_ARCADE_APP);
     }
 
     *state = 0;
@@ -436,6 +439,7 @@ BOOL BattleArcadeApp_Exit(ApplicationManager *appMan, int *state)
 
     VramTransfer_Free();
     FreeAssets(app);
+    CommCmd_ClearContext(app);
     ApplicationManager_FreeData(appMan);
     SetVBlankCallback(NULL, NULL);
     Heap_Destroy(HEAP_ID_BATTLE_ARCADE_APP);
@@ -1172,6 +1176,8 @@ void BattleArcadeApp_HandleInitialLayoutCmd(int netID, int unused, void *data, v
     i += 2;
 
     if (CommSys_CurNetId() != 0) {
+        LINK_REJECT_UNLESS(LinkCheck_AllBelow(&payload[i], GRID_SIZE, NUM_ARCADE_EFFECTS) && payload[i + GRID_SIZE] < GRID_SIZE);
+
         for (int j = 0; j < GRID_SIZE; j++) {
             app->rouletteEffects[j] = payload[i + j];
         }
@@ -1218,9 +1224,11 @@ void BattleArcadeApp_HandleResultCmd(int netID, int unused, void *data, void *co
         if (app->cursorPosID != 0xff) {
             app->cursorPosTemp = 0;
         } else {
+            LINK_REJECT_UNLESS(payload[1] < app->gridSize);
             app->cursorPosID = app->cursorPosTemp + app->gridSize;
         }
     } else {
+        LINK_REJECT_UNLESS(payload[2] < 2 * app->gridSize);
         app->cursorPosID = payload[2];
         *app->randomIndex = payload[3];
     }

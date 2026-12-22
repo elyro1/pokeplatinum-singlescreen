@@ -41,6 +41,7 @@
 #include "system.h"
 #include "touch_pad.h"
 #include "unk_020363E8.h"
+#include "unk_02032798.h"
 #include "vram_transfer.h"
 
 static void ov116_022612CC(UnkStruct_ov116_0226139C *param0);
@@ -725,6 +726,9 @@ int ov116_0226126C(ApplicationManager *appMan, int *param1)
 
         v0 = ov116_022617E4(v1);
 
+#ifdef SDK_PORT
+        CommCmd_ClearContext(v1);
+#endif
         ApplicationManager_FreeData(appMan);
         Heap_Destroy(HEAP_ID_106);
         CommManager_SetErrorHandling(0, 1);

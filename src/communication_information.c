@@ -25,6 +25,10 @@
 #include "wifi_history_save_data.h"
 #include "wifi_list.h"
 
+#ifdef SDK_PORT
+#include "port/gameplay/link_checks.h"
+#endif
+
 typedef struct CommPlayerInfo {
     u8 regulationBuffer[32];
     u8 trainerInfoBuffer[32];
@@ -174,6 +178,18 @@ BOOL CommInfo_IsDataFinishedReading(void)
     return sCommInfo->dataFinishedReading;
 }
 
+#ifdef SDK_PORT
+static void CommInfo_FixReceived(int netId)
+{
+    LinkCheck_FixTrainerInfo(sCommInfo->trainerInfo[netId]);
+
+    // Index into the Geonet map of the save
+    if (sCommInfo->playerInfo[netId].region >= 64) {
+        sCommInfo->playerInfo[netId].region = 0;
+    }
+}
+#endif
+
 void CommInfo_RecvPlayerDataArray(int netId, int param1, void *src, void *unused)
 {
     CommPlayerInfo *playerInfo = (CommPlayerInfo *)src;
@@ -194,6 +210,9 @@ void CommInfo_RecvPlayerDataArray(int netId, int param1, void *src, void *unused
 #endif
 
     MI_CpuCopy8(src, &sCommInfo->playerInfo[playerInfo->netId], sizeof(CommPlayerInfo));
+#ifdef SDK_PORT
+    CommInfo_FixReceived(playerInfo->netId);
+#endif
     sCommInfo->curNetId = playerInfo->netId;
 
     if (TrainerInfo_HasNoName(sCommInfo->trainerInfo[sCommInfo->curNetId]) == 1) {
@@ -216,6 +235,9 @@ void CommInfo_RecvPlayerData(int netId, int param1, void *src, void *param3)
     }
 
     MI_CpuCopy8(src, &sCommInfo->playerInfo[netId], sizeof(CommPlayerInfo));
+#ifdef SDK_PORT
+    CommInfo_FixReceived(netId);
+#endif
     sub_02033FDC(&sCommInfo->playerInfo[netId].macAddress[0], netId);
 
     sCommInfo->infoState[netId] = INFO_STATE_BEGIN_RECIEVE;
@@ -350,6 +372,12 @@ TrainerInfo *CommInfo_TrainerInfo(int netId)
     if (!sCommInfo) {
         return NULL;
     }
+
+#ifdef SDK_PORT
+    if (netId < 0 || netId >= MAX_CONNECTED_PLAYERS) {
+        return NULL;
+    }
+#endif
 
     switch (sCommInfo->infoState[netId]) {
     case INFO_STATE_BEGIN_RECIEVE:

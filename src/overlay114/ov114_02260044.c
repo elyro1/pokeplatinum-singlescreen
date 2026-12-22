@@ -10,14 +10,33 @@
 
 #include "unk_02032798.h"
 
+#ifdef SDK_PORT
+// Both screens share the command table, but each has its own context type.
+static BOOL IsResultsCommand(int cmd, void *context)
+{
+    return context != NULL && cmd != 26;
+}
+
+static BOOL IsLobbyCommand(int cmd, void *context)
+{
+    return context != NULL && cmd == 26;
+}
+#endif
+
 void ov114_02260044(UnkStruct_ov114_0225E854 *param0)
 {
     CommCmd_Init(ov114_02260038(), ov114_02260040(), param0);
+#ifdef SDK_PORT
+    CommCmd_SetFilter(IsResultsCommand);
+#endif
 }
 
 void ov114_02260060(UnkStruct_ov114_0225D678 *param0)
 {
     CommCmd_Init(ov114_02260038(), ov114_02260040(), param0);
+#ifdef SDK_PORT
+    CommCmd_SetFilter(IsLobbyCommand);
+#endif
 }
 
 int ov114_0226007C(void)

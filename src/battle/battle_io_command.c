@@ -34,6 +34,10 @@
 #include "pokemon.h"
 #include "pokemon_sprite.h"
 #include "sprite_system.h"
+#ifdef SDK_PORT
+#include "communication_system.h"
+#include "port/gameplay/battle_link_checks.h"
+#endif
 
 typedef void (*BattleCommandPtr)(BattleSystem *, BattlerData *);
 
@@ -230,6 +234,19 @@ void BattleSystem_ExecuteBattlerCommand(BattleSystem *battleSys, BattlerData *ba
 {
     if (battlerData->data[0]) {
         battlerData->msgPending = 0;
+#ifdef SDK_PORT
+        if (!BattleLink_IsValidCommand(battleSys, battlerData)) {
+#ifdef PLATINUM_AUTOPLAY_TEST
+            printf("[battle-link] invalid command %d for battler %d\n", battlerData->data[0], battlerData->battler);
+#endif
+            if (BattleSystem_GetBattleType(battleSys) & BATTLE_TYPE_LINK) {
+                ZeroDataBuffer(battlerData);
+                CommSys_RejectPacket();
+                return;
+            }
+        }
+        BattleLink_StartCommand(battlerData->battler, battlerData->data[0]);
+#endif
         sBattleCommands[battlerData->data[0]](battleSys, battlerData);
     }
 }

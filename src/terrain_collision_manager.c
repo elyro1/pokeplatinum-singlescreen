@@ -196,6 +196,14 @@ static BOOL GetSimpleTileAttributes(const FieldSystem *fieldSystem, const int ti
     u32 mapMatrixIndex = mapMatrixX + mapMatrixZ * mapMatrixWidth;
 
     u32 tileIndex = (tileZ % MAP_TILES_COUNT_Z) * MAP_TILES_COUNT_X + (tileX % MAP_TILES_COUNT_X);
+#ifdef SDK_PORT
+    // Underground traps and spheres from other games can lie outside of the map.
+    if (tileX < 0 || tileZ < 0 || mapMatrixX >= (u32)mapMatrixWidth || mapMatrixZ >= (u32)MapMatrix_GetHeight(fieldSystem->mapMatrix)) {
+        *attributes = INVALID_TILE_ATTRIBUTES;
+        return FALSE;
+    }
+#endif
+
     u16 const *terrainAttributes = TerrainAttributes_Get(mapMatrixIndex, fieldSystem->terrainAttributes);
     *attributes = terrainAttributes[tileIndex];
 

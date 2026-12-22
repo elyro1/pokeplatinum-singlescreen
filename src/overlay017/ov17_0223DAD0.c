@@ -446,6 +446,7 @@ int DanceCompetition_Exit(ApplicationManager *appMan, int *param1)
     ov17_0223F1E0(v0->unk_10);
 
     DisableTouchPad();
+    v0->unk_00->unk_150 = NULL;
     ApplicationManager_FreeData(appMan);
     SetVBlankCallback(NULL, NULL);
     DisableHBlank();
@@ -963,30 +964,69 @@ static int ov17_0223E954(UnkStruct_ov17_0224DF54 *param0, UnkStruct_ov17_0223E83
     return 0;
 }
 
+static void SetDanceSong(UnkStruct_ov17_0224DF54_sub1 *state, const UnkStruct_ov17_02253084 *song, int param2)
+{
+    u64 v0;
+
+    state->unk_18 = (60 * 30) * 10000 / song->unk_02;
+
+    v0 = state->unk_18 * ov17_0223F0BC(param2, 1);
+    v0 = (v0 + 10000 / 2) / 10000;
+
+    state->unk_1C = v0;
+    state->unk_2C = song->unk_02;
+    state->unk_20 = state->unk_18 * song->unk_06;
+    state->unk_24 = state->unk_18 * song->unk_07;
+    state->unk_28 = state->unk_18 / 48;
+
+    state->unk_2E = song->unk_05;
+    state->unk_14 = song->unk_00;
+    state->unk_2F = param2;
+}
+
+BOOL ContestDance_IsSong(const UnkStruct_ov17_02253084 *song, const UnkStruct_ov17_0224DF54_sub1 *state)
+{
+    for (int i = 0; i < NELEMS(Unk_ov17_02253084); i++) {
+        if (memcmp(song, &Unk_ov17_02253084[i], sizeof(*song)) == 0) {
+            return state->unk_14 == song->unk_00;
+        }
+    }
+
+    return FALSE;
+}
+
+BOOL ContestDance_IsSongState(const UnkStruct_ov17_0224DF54_sub1 *state)
+{
+    UnkStruct_ov17_0224DF54_sub1 expected;
+
+    if (state->unk_2F >= NELEMS(Unk_ov17_02252FC4)) {
+        return FALSE;
+    }
+
+    for (int i = 0; i < NELEMS(Unk_ov17_02253084); i++) {
+        SetDanceSong(&expected, &Unk_ov17_02253084[i], state->unk_2F);
+
+        if (state->unk_14 == expected.unk_14 && state->unk_18 == expected.unk_18
+            && state->unk_1C == expected.unk_1C && state->unk_20 == expected.unk_20
+            && state->unk_24 == expected.unk_24 && state->unk_28 == expected.unk_28
+            && state->unk_2C == expected.unk_2C && state->unk_2E == expected.unk_2E) {
+            return TRUE;
+        }
+    }
+
+    return FALSE;
+}
+
 static int ov17_0223E9A4(UnkStruct_ov17_0224DF54 *param0, UnkStruct_ov17_0223E838 *param1)
 {
     int v0, v1;
-    u64 v2;
 
     switch (param1->unk_00) {
     case 0:
         ov17_0223E3CC(param0, &v0, &v1);
 
         param0->unk_14.unk_A10 = &Unk_ov17_02253084[v0];
-        param0->unk_A3C.unk_18 = (60 * 30) * 10000 / Unk_ov17_02253084[v0].unk_02;
-
-        v2 = param0->unk_A3C.unk_18 * ov17_0223F0BC(v1, 1);
-        v2 = (v2 + 10000 / 2) / 10000;
-
-        param0->unk_A3C.unk_1C = v2;
-        param0->unk_A3C.unk_2C = Unk_ov17_02253084[v0].unk_02;
-        param0->unk_A3C.unk_20 = param0->unk_A3C.unk_18 * Unk_ov17_02253084[v0].unk_06;
-        param0->unk_A3C.unk_24 = param0->unk_A3C.unk_18 * Unk_ov17_02253084[v0].unk_07;
-        param0->unk_A3C.unk_28 = param0->unk_A3C.unk_18 / 48;
-
-        param0->unk_A3C.unk_2E = Unk_ov17_02253084[v0].unk_05;
-        param0->unk_A3C.unk_14 = Unk_ov17_02253084[v0].unk_00;
-        param0->unk_A3C.unk_2F = v1;
+        SetDanceSong(&param0->unk_A3C, param0->unk_14.unk_A10, v1);
 
         param0->unk_A6C.unk_24 = *(param0->unk_14.unk_A10);
         param0->unk_A6C.unk_08 = param0->unk_A3C.unk_18;

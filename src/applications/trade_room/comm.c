@@ -47,10 +47,20 @@ static const CommCmdTable sTradeRoomCommHandlers[] = {
 };
 // clang-format on
 
+#ifdef SDK_PORT
+static BOOL IsTradeRoomOpen(int cmd, void *fieldSystem)
+{
+    return ((FieldSystem *)fieldSystem)->tradeRoom != NULL;
+}
+#endif
+
 void TradeRoom_RegisterCommHandlers(void *fieldSystem)
 {
     int handlerCount = sizeof(sTradeRoomCommHandlers) / sizeof(CommCmdTable);
     CommCmd_Init(sTradeRoomCommHandlers, handlerCount, fieldSystem);
+#ifdef SDK_PORT
+    CommCmd_SetFilter(IsTradeRoomOpen);
+#endif
 }
 
 static int TradeRoom_MirrorPartnerSlot(u8 slot)

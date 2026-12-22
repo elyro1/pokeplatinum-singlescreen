@@ -21,6 +21,7 @@ void ImageClips_Init(ImageClips *imageClips);
 int ImageClips_SaveSize(void);
 int DressUpPhoto_Size(void);
 int sub_02029C64(void);
+BOOL DressUp_IsValidFromLink(const UnkStruct_02029C88 *dressUp);
 DressUpPhoto *DressUpPhoto_New(u32 heapID);
 UnkStruct_02029C88 *sub_02029C88(u32 heapID);
 DressUpPhoto *ImageClips_GetDressUpPhoto(ImageClips *imageClips, int slot);

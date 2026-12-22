@@ -30,6 +30,7 @@
 #include "savedata.h"
 #include "script_manager.h"
 #include "unk_02049D08.h"
+#include "unk_02032798.h"
 #include "unk_02099500.h"
 
 #include "constdata/const_020F410C.h"
@@ -162,7 +163,7 @@ static void CheckPartnerUsesDifferentSpecies(FieldTask *task, u16 species1, u16 
     speciesCheck->species[1] = species2;
     speciesCheck->conflicts = speciesConflict;
 
-    CommFieldCmd_Init(speciesCheck);
+    CommFieldCmd_InitSpeciesCheck(speciesCheck, 133);
     FieldTask_InitCall(task, CheckPartnerUsesDifferentSpeciesTask, speciesCheck);
 }
 
@@ -192,6 +193,7 @@ static BOOL CheckPartnerUsesDifferentSpeciesTask(FieldTask *task)
         }
         break;
     case 2:
+        CommCmd_ClearContext(data);
         Heap_Free(data);
         return TRUE;
     }

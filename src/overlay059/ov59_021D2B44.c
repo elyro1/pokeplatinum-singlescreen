@@ -289,6 +289,19 @@ static void ov59_021D2E60(TVWifiEpisode *param0, int param1, int param2, int par
         (void)0;
     }
 
+#ifdef SDK_PORT
+    // With everyone else gone, the search for a partner below would never end.
+    int players = 0;
+
+    for (v2 = 0; v2 < param2; v2++) {
+        players += param4[v2] != NULL;
+    }
+
+    if (players < 2) {
+        return;
+    }
+#endif
+
     MI_CpuClear8(v0, 16);
 
     v1 = 0;

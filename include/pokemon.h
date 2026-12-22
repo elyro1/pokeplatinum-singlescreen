@@ -157,6 +157,13 @@ void Pokemon_CalcStats(Pokemon *mon);
  */
 u32 Pokemon_GetValue(Pokemon *mon, enum PokemonDataParam param, void *dest);
 
+#ifdef SDK_PORT
+/**
+ * @brief Whether a Pokemon received from another game only holds values that can be used as table and archive indexes.
+ */
+BOOL Pokemon_IsValidFromLink(const Pokemon *mon);
+#endif
+
 /**
  * @brief Gets a value from a Pokemon, storing it in dest if neccessary
  *

@@ -3,9 +3,12 @@
 #include <nitro.h>
 #include <string.h>
 
+#include "constants/charcode.h"
+
 #include "struct_decls/tv_broadcast.h"
 #include "struct_defs/dress_up_photo.h"
 #include "struct_defs/image_clips.h"
+#include "struct_defs/tv.h"
 #include "struct_defs/wifi_player_profile.h"
 
 #include "overlay059/ov59_021D2A2C.h"
@@ -171,6 +174,42 @@ void ov59_021D30E0(SaveData *saveData, UnkStruct_ov59_021D30E0 *param1)
     }
 }
 
+#ifdef SDK_PORT
+// The records come from other games and stay in this save: names must have an end.
+static void FixMixedRecord(int type, void *record)
+{
+    switch (type) {
+    case 0: {
+        RecordMixedRNG *group = record;
+        group->groupName[NELEMS(group->groupName) - 1] = CHAR_EOS;
+        group->playerName[NELEMS(group->playerName) - 1] = CHAR_EOS;
+        break;
+    }
+    case 5: {
+        RankingsEntries *rankings = record;
+
+        for (int i = 0; i < NELEMS(rankings->entries); i++) {
+            rankings->entries[i].playerName[TRAINER_NAME_LEN] = CHAR_EOS;
+        }
+        break;
+    }
+    case 2:
+    case 3:
+    case 4:
+    case 7:
+    case 8:
+    case 9: {
+        TVWifiEpisode *episodes = record;
+
+        for (int i = 0; i < 4; i++) {
+            episodes[i].name[NELEMS(episodes[i].name) - 1] = CHAR_EOS;
+        }
+        break;
+    }
+    }
+}
+#endif
+
 void ov59_021D313C(SaveData *saveData, const UnkStruct_ov59_021D30E0 *param1)
 {
     UnkStruct_ov59_021D2FBC v0;
@@ -212,6 +251,9 @@ void ov59_021D313C(SaveData *saveData, const UnkStruct_ov59_021D30E0 *param1)
         for (v5 = 0; v5 < 5; v5++) {
             if (CommInfo_TrainerInfo(v5) != NULL) {
                 v0.unk_10[v5] = &(param1[v5].unk_00[v2]);
+#ifdef SDK_PORT
+                FixMixedRecord(i, (void *)v0.unk_10[v5]);
+#endif
             } else {
                 v0.unk_10[v5] = NULL;
             }

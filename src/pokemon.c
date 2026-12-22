@@ -679,6 +679,51 @@ u32 Pokemon_GetValue(Pokemon *mon, enum PokemonDataParam param, void *dest)
     return result;
 }
 
+#ifdef SDK_PORT
+BOOL Pokemon_IsValidFromLink(const Pokemon *mon)
+{
+    Pokemon copy = *mon;
+
+    if (copy.box.partyDecrypted || copy.box.boxDecrypted) {
+        return FALSE;
+    }
+
+    Pokemon_DecryptData(&copy.party, sizeof(PartyPokemon), copy.box.personality);
+    Pokemon_DecryptData(&copy.box.dataBlocks, sizeof(PokemonDataBlock) * 4, copy.box.checksum);
+
+    if (Pokemon_GetDataChecksum(&copy.box.dataBlocks, sizeof(PokemonDataBlock) * 4) != copy.box.checksum) {
+        return FALSE;
+    }
+
+    copy.box.partyDecrypted = TRUE;
+    copy.box.boxDecrypted = TRUE;
+
+    u32 species = Pokemon_GetValue(&copy, MON_DATA_SPECIES, NULL);
+
+    // An empty slot is fine: contests send all four, taken or not.
+    if ((species > NATIONAL_DEX_COUNT && species != SPECIES_HYDREIGON)
+        || Pokemon_GetValue(&copy, MON_DATA_LEVEL, NULL) > MAX_POKEMON_LEVEL
+        || Pokemon_GetValue(&copy, MON_DATA_HELD_ITEM, NULL) >= MAX_ITEMS
+        || Pokemon_GetValue(&copy, MON_DATA_POKEBALL, NULL) > ITEM_CHERISH_BALL) {
+        return FALSE;
+    }
+
+    for (int i = 0; i < LEARNED_MOVES_MAX; i++) {
+        if (Pokemon_GetValue(&copy, MON_DATA_MOVE1 + i, NULL) >= MAX_MOVES) {
+            return FALSE;
+        }
+    }
+
+    for (int i = 0; i < SEALS_PER_CAPSULE; i++) {
+        if (BallSeal_GetSealType(BallCapsule_GetBallSeals(&copy.party.ballCapsule, i)) >= SEAL_ID_MAX) {
+            return FALSE;
+        }
+    }
+
+    return TRUE;
+}
+#endif
+
 static u32 Pokemon_GetDataInternal(Pokemon *mon, enum PokemonDataParam param, void *dest)
 {
     u32 result = 0;

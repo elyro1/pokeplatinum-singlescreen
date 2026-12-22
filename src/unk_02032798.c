@@ -9,11 +9,17 @@
 #include "functypes/funcptr_0203290C.h"
 #include "functypes/funcptr_020F8E60.h"
 
+#include "constants/communication/comm_error.h"
+
 #include "comm_manager.h"
 #include "communication_information.h"
 #include "communication_system.h"
 #include "heap.h"
 #include "unk_020363E8.h"
+
+#ifdef SDK_PORT
+#include "port/debug/autoplay_test.h"
+#endif
 
 typedef struct {
     const CommCmdTable *cmdTable;
@@ -21,6 +27,9 @@ typedef struct {
     void *unk_08;
     u8 unk_0C[8];
     u8 unk_14;
+#ifdef SDK_PORT
+    CommCmdFilter filter;
+#endif
 } CommCmdManager;
 
 static void sub_02032958(int param0, int param1, void *param2, void *param3);
@@ -66,6 +75,9 @@ void CommCmd_Init(const CommCmdTable *cmdTable, int param1, void *param2)
     sCommCmdManager->cmdTable = cmdTable;
     sCommCmdManager->unk_04 = param1;
     sCommCmdManager->unk_08 = param2;
+#ifdef SDK_PORT
+    sCommCmdManager->filter = NULL;
+#endif
 
     for (v0 = 0; v0 < (7 + 1); v0++) {
         sCommCmdManager->unk_0C[v0] = 0;
@@ -73,6 +85,49 @@ void CommCmd_Init(const CommCmdTable *cmdTable, int param1, void *param2)
 
     sCommCmdManager->unk_14 = 0;
 }
+
+#ifdef SDK_PORT
+void CommCmd_SetFilter(CommCmdFilter filter)
+{
+    if (sCommCmdManager) {
+        sCommCmdManager->filter = filter;
+    }
+}
+
+static BOOL CommCmd_RejectAll(int cmd, void *context)
+{
+    return FALSE;
+}
+
+void CommCmd_ClearContext(void *context)
+{
+    if (sCommCmdManager && context && sCommCmdManager->unk_08 == context) {
+        sCommCmdManager->unk_08 = NULL;
+
+        // A filter knows which of its commands work without a context.
+        if (!sCommCmdManager->filter) {
+            sCommCmdManager->filter = CommCmd_RejectAll;
+        }
+    }
+}
+
+static BOOL CommCmd_IsAllowed(int cmd)
+{
+    // The session has failed: the error screen goes on receiving, but the screen the data is for no longer runs.
+    if (CommManager_GetResetType() != COMM_ERROR_NONE) {
+        return FALSE;
+    }
+
+    return !sCommCmdManager->filter || sCommCmdManager->filter(cmd, sCommCmdManager->unk_08);
+}
+#endif
+
+#ifdef PLATINUM_AUTOPLAY_TEST
+int CommCmd_TableSize(void)
+{
+    return sCommCmdManager ? sCommCmdManager->unk_04 : 0;
+}
+#endif
 
 void sub_020327E0(void)
 {
@@ -96,8 +151,19 @@ void CommCmd_Callback(int param0, int cmd, int param2, void *param3)
             return;
         }
 
+#ifdef SDK_PORT
+        // Drop commands of a screen that isn't open here, and data that had nowhere to go.
+        if (!CommCmd_IsAllowed(cmd) || (param2 > 0 && param3 == NULL)) {
+            return;
+        }
+#endif
+
         v0 = sCommCmdManager->cmdTable[cmd - 22].unk_00;
     }
+
+#ifdef SDK_PORT
+    LinkFuzz_Record(sCommCmdManager ? sCommCmdManager->cmdTable : NULL, cmd, param2, param3);
+#endif
 
     if (v0 != NULL) {
         if (sCommCmdManager) {
@@ -156,6 +222,12 @@ void *sub_0203290C(int cmd, int netId, int param2)
         v0 = Unk_020E5D64[cmd].unk_08;
         return v0(netId, NULL, param2);
     } else {
+#ifdef SDK_PORT
+        if (!CommCmd_IsAllowed(cmd)) {
+            return NULL;
+        }
+#endif
+
         v0 = sCommCmdManager->cmdTable[cmd - 22].unk_08;
         return v0(netId, sCommCmdManager->unk_08, param2);
     }

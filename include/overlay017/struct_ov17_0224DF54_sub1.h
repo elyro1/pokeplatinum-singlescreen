@@ -1,6 +1,8 @@
 #ifndef POKEPLATINUM_STRUCT_OV17_0224DF54_SUB1_H
 #define POKEPLATINUM_STRUCT_OV17_0224DF54_SUB1_H
 
+#include "constants/contests.h"
+
 typedef struct {
     u8 unk_00[CONTEST_NUM_PARTICIPANTS];
     u8 unk_04;

@@ -20,6 +20,8 @@
 #include "underground/secret_bases.h"
 #include "underground/text_printer.h"
 
+#include "port/gameplay/link_checks.h"
+
 #include "comm_player_manager.h"
 #include "communication_information.h"
 #include "communication_system.h"
@@ -193,6 +195,8 @@ void UndergroundPlayer_ProcessOpenMenuEvent(int unused0, int unused1, void *data
         return;
     }
 
+    LINK_IGNORE_UNLESS(event->netID != CommSys_CurNetId() || UndergroundMan_CanStartSysTask());
+
     if (event->result == MENU_RESULT_SUCCESS && event->netID == CommSys_CurNetId()) {
         if (!commPlayerMan->menuOpen) {
             commPlayerMan->menuOpen = TRUE;
@@ -211,6 +215,8 @@ void UndergroundPlayer_ProcessTalkEvent(int unused0, int unused1, void *data, vo
 {
     CommPlayerManager *commPlayerMan = CommPlayerMan_Get();
     TalkEvent *event = data;
+    LINK_REJECT_UNLESS(event->netID < MAX_CONNECTED_PLAYERS && (event->result != TALK_RESULT_SUCCESS || event->talkTargetNetID < MAX_CONNECTED_PLAYERS));
+    LINK_IGNORE_UNLESS((event->netID != CommSys_CurNetId() && (event->result != TALK_RESULT_SUCCESS || event->talkTargetNetID != CommSys_CurNetId())) || UndergroundMan_IsFieldFree());
     VarsFlags *varsFlags = SaveData_GetVarsFlags(commPlayerMan->fieldSystem->saveData);
 
     GF_ASSERT(event->netID < MAX_CONNECTED_PLAYERS);
@@ -399,6 +405,7 @@ void UndergroundPlayer_ProcessFlagEvent(int unused0, int unused1, void *data, vo
 {
     CommPlayerManager *commPlayerMan = CommPlayerMan_Get();
     FlagEvent *event = data;
+    LINK_REJECT_UNLESS(event->netID < MAX_CONNECTED_PLAYERS && (event->type != FLAG_EVENT_STEAL || event->targetNetID < MAX_CONNECTED_PLAYERS));
     UndergroundRecord *undergroundRecord = SaveData_GetUndergroundRecord(FieldSystem_GetSaveData(commPlayerMan->fieldSystem));
 
     switch (event->type) {
@@ -499,7 +506,7 @@ void UndergroundPlayer_ProcessFlagEvent(int unused0, int unused1, void *data, vo
             Sound_FadeOutAndPlayBGM(4, SEQ_TANKOU_sseq, 60, 0, 0xFF, NULL);
         }
 
-        if (commPlayerMan->heldFlagOwnerInfo[event->netID]) {
+        if (commPlayerMan->heldFlagOwnerInfo[event->netID] && CommInfo_TrainerInfo(event->netID) != NULL) {
             if (TrainerInfo_Equals(commPlayerMan->heldFlagOwnerInfo[event->netID], CommInfo_TrainerInfo(CommSys_CurNetId())) == TRUE) {
                 FieldSystem_SaveTVSegment_CaptureTheFlagDigest_LoseFlag(commPlayerMan->fieldSystem, CommInfo_TrainerInfo(event->netID));
             }
@@ -559,6 +566,9 @@ void UndergroundPlayer_ProcessHeldFlagOwnerInfo(int flagOwnerNetID, int unused1,
     u8 buffer = flagOwnerNetID;
 
     if (commPlayerMan) {
+#ifdef SDK_PORT
+        LinkCheck_FixTrainerInfo(data);
+#endif
         TrainerInfo_Copy(flagOwnerInfo, (TrainerInfo *)commPlayerMan->heldFlagInfo[flagOwnerNetID].ownerInfo);
 
         String *name = TrainerInfo_NameNewString(flagOwnerInfo, HEAP_ID_COMMUNICATION);
@@ -590,6 +600,11 @@ void UndergroundPlayer_ProcessHeldFlagOwnerInfoServer(int unused0, int unused1, 
 
     if (commPlayerMan) {
         int netID = heldFlagInfo->netID;
+
+#ifdef SDK_PORT
+        LINK_REJECT_UNLESS(netID < MAX_CONNECTED_PLAYERS);
+        LinkCheck_FixTrainerInfo((TrainerInfo *)heldFlagInfo->ownerInfo);
+#endif
 
         if (commPlayerMan->heldFlagOwnerInfo[netID]) {
             Heap_Free(commPlayerMan->heldFlagOwnerInfo[netID]);
@@ -672,6 +687,9 @@ void UndergroundPlayer_ProcessVendorTalk(int netID, int unused1, void *unused2, 
 void UndergroundPlayer_ProcessVendorTalkServer(int unused0, int unused1, void *data, void *unused3)
 {
     u8 *netID = data;
+
+    LINK_REJECT_UNLESS(*netID < MAX_CONNECTED_PLAYERS);
+
     UndergroundMan_QueueTalkedToVendorMessage(*netID);
 }
 

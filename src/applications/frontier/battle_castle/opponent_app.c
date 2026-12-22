@@ -18,6 +18,8 @@
 #include "battle_castle_save.h"
 #include "battle_frontier_save.h"
 #include "battle_frontier_stats.h"
+#include "port/gameplay/link_checks.h"
+
 #include "bg_window.h"
 #include "communication_information.h"
 #include "communication_system.h"
@@ -52,6 +54,7 @@
 #include "system.h"
 #include "text.h"
 #include "trainer_info.h"
+#include "unk_02032798.h"
 #include "unk_020363E8.h"
 #include "unk_0209BA80.h"
 #include "vram_transfer.h"
@@ -336,7 +339,7 @@ BOOL BattleCastleOpponentApp_Init(ApplicationManager *appMan, int *state)
     LoadAssets(app);
 
     if (BattleCastle_IsMultiPlayerChallenge(app->challengeType) == TRUE) {
-        sub_0209BA80(app);
+        FrontierLink_Init(app, FRONTIER_LINK_CASTLE_OPPONENT);
     }
 
     *state = 0;
@@ -429,6 +432,7 @@ BOOL BattleCastleOpponentApp_Exit(ApplicationManager *appMan, int *state)
     VramTransfer_Free();
     FreeAssets(app);
 
+    CommCmd_ClearContext(app);
     ApplicationManager_FreeData(appMan);
     SetVBlankCallback(NULL, NULL);
     Heap_Destroy(HEAP_ID_BATTLE_CASTLE_APP);
@@ -2375,6 +2379,8 @@ void BattleCastleOpponentApp_HandlePlayerInfoCmd(int netID, int unused, void *da
         return;
     }
 
+    LINK_REJECT_UNLESS(LinkCheck_AllBelow(&payload[2], 3, 4));
+
     i += 2;
 
     for (int j = 0; j < BATTLE_CASTLE_NUM_RANK_TYPES; j++) {
@@ -2417,11 +2423,13 @@ void BattleCastleOpponentApp_HandlePurchaseInfoCmd(int netID, int unused, void *
         if (app->slotID != 0xff) {
             app->partnerSlot = 0;
         } else {
+            LINK_REJECT_UNLESS(payload[1] < app->exitSlot && payload[4] <= LEVEL_ADJUSTMENT_DOWN_5 && payload[5] <= MENU_ENTRY_RANK_UP_SUMMARY);
             app->slotID = app->partnerSlot + app->exitSlot;
             app->selectedLevelAdjustment = payload[4];
             app->selectedMenuEntry = payload[5];
         }
     } else {
+        LINK_REJECT_UNLESS(payload[2] < 2 * app->exitSlot && payload[4] <= LEVEL_ADJUSTMENT_DOWN_5 && payload[5] <= MENU_ENTRY_RANK_UP_SUMMARY);
         app->slotID = payload[2];
         app->selectedLevelAdjustment = payload[4];
         app->selectedMenuEntry = payload[5];
@@ -2861,6 +2869,7 @@ static void IncreaseRank(BattleCastleOpponentApp *app, u8 slot, u8 menuOption)
         } else {
             BattleCastleApp_SetPartnerName(app->strTemplate, 5);
             rank = app->partnersRanks[rankType];
+            LINK_REJECT_UNLESS(rank < NELEMS(sRankUpMessages[0]));
             app->partnersCP -= CP_COST_RANK_UP;
             app->partnersRanks[rankType]++;
         }
@@ -2868,6 +2877,7 @@ static void IncreaseRank(BattleCastleOpponentApp *app, u8 slot, u8 menuOption)
         if (slot < exitSlot) {
             BattleCastleApp_SetPartnerName(app->strTemplate, 5);
             rank = app->partnersRanks[rankType];
+            LINK_REJECT_UNLESS(rank < NELEMS(sRankUpMessages[0]));
             app->partnersCP -= CP_COST_RANK_UP;
             app->partnersRanks[rankType]++;
         } else {

@@ -20,6 +20,8 @@
 #include "underground/secret_bases.h"
 #include "underground/text_printer.h"
 
+#include "port/gameplay/link_checks.h"
+
 #include "bg_window.h"
 #include "brightness_controller.h"
 #include "camera.h"
@@ -1185,6 +1187,8 @@ void Traps_TryPlaceTrap(int netID, int unused1, void *data, void *unused3)
         return;
     }
 
+    LINK_REJECT_UNLESS(*trapID != TRAP_NONE && *trapID < TRAP_MAX);
+
     PlaceTrapResult placeResult;
     placeResult.netID = netID;
     placeResult.result = PLACE_TRAP_SOMETHING_ALREADY_BURIED;
@@ -1408,6 +1412,9 @@ void Traps_ProcessPlaceTrapResult(int unused0, int unused1, void *data, void *un
 {
     PlaceTrapResult *placeResult = (PlaceTrapResult *)data;
 
+    LINK_REJECT_UNLESS(placeResult->result != PLACE_TRAP_SUCCESS || (placeResult->trap.trapID != TRAP_NONE && placeResult->trap.trapID < TRAP_MAX));
+    LINK_IGNORE_UNLESS(placeResult->netID != CommSys_CurNetId() || UndergroundMan_IsFieldFree());
+
     if (CommSys_CurNetId() == placeResult->netID) {
         CommPlayerMan_PauseFieldSystem();
 
@@ -1436,6 +1443,8 @@ void Traps_RemoveBuriedTrapAtIndex_Unused(int unused0, int unused1, void *data, 
     u16 *buffer = data;
     int index = buffer[0];
 
+    LINK_REJECT_UNLESS(index < MAX_BURIED_TRAPS);
+
     Traps_RemoveBuriedTrap(&trapsEnv->buriedTraps[index]);
 }
 
@@ -1453,6 +1462,12 @@ void Traps_LoadLinkPlacedTraps(int netID, int size, void *data, void *unused3)
     }
 
     GF_ASSERT(size == sizeof(BuriedTrap) * MAX_PLACED_TRAPS);
+
+#ifdef SDK_PORT
+    for (int i = 0; i < MAX_PLACED_TRAPS; i++) {
+        LINK_REJECT_UNLESS(((BuriedTrap *)data)[i].trapID < TRAP_MAX);
+    }
+#endif
 
     for (int i = 0; i < MAX_PLACED_TRAPS; i++) {
         trapPtr->trapID = TRAP_NONE;
@@ -1555,6 +1570,8 @@ int CommPacketSizeOf_TriggeredTrap(void)
 void Traps_ProcessDisengagedTrap(int unused0, int unused1, void *data, void *unused3)
 {
     TriggeredTrap *retrievedTrap = (TriggeredTrap *)data;
+
+    LINK_REJECT_UNLESS(retrievedTrap->victimNetID < MAX_CONNECTED_PLAYERS && (retrievedTrap->hasMessageToDisplay || (retrievedTrap->trap.trapID != TRAP_NONE && retrievedTrap->trap.trapID < TRAP_MAX)));
 
     GF_ASSERT(retrievedTrap->victimNetID < MAX_CONNECTED_PLAYERS);
 
@@ -1730,6 +1747,9 @@ void Traps_HandleTriggeredTrap(int unused0, int unused1, void *data, void *unuse
         return;
     }
 
+    LINK_REJECT_UNLESS(trap->victimNetID < MAX_CONNECTED_PLAYERS && trap->trap.trapID < TRAP_MAX);
+    LINK_IGNORE_UNLESS(trap->victimNetID != CommSys_CurNetId() || (FieldSystem_IsRunningFieldMap(trapsEnv->fieldSystem) && !trapsEnv->graphicsDisabled));
+
     UndergroundRecord *undergroundRecord = SaveData_GetUndergroundRecord(FieldSystem_GetSaveData(trapsEnv->fieldSystem));
 
     Sound_PlayEffect(SEQ_SE_DP_UG_007_sseq);
@@ -1781,6 +1801,7 @@ void Traps_HandleTriggeredTrap(int unused0, int unused1, void *data, void *unuse
 void Traps_CallSecondTrapEffectServerFunc(int netID, int unused1, void *data, void *unused3)
 {
     u8 *trapID = data;
+    LINK_REJECT_UNLESS(*trapID < TRAP_MAX);
     TrapServerFunc trapEffectFunc = sTrapEffectServerSecondFuncs[*trapID];
 
     if (*trapID != trapsEnv->triggeredTrapIDs[netID]) {
@@ -1796,6 +1817,8 @@ void Traps_CallSecondTrapEffectServerFunc(int netID, int unused1, void *data, vo
 void Traps_StartLinkSlideAnimation_Unused(int unused0, int unused1, void *data, void *unused3)
 {
     u8 *buffer = data;
+
+    LINK_REJECT_UNLESS(buffer[0] < MAX_CONNECTED_PLAYERS && buffer[1] < 4);
 
     if (buffer[0] != CommSys_CurNetId()) {
         CommPlayer_StartSlideAnimation(buffer[0], buffer[1], buffer[2]);
@@ -2680,6 +2703,8 @@ void Traps_ProcessEscapedTrap(int unused0, int unused1, void *data, void *unused
     EscapedTrap *escapedTrap = data;
     enum Trap trapID = escapedTrap->trapID;
 
+    LINK_REJECT_UNLESS(escapedTrap->netID < MAX_CONNECTED_PLAYERS && escapedTrap->trapID < TRAP_MAX);
+
     if (escapedTrap->showOKEmote) {
         UndergroundPlayer_AddOKEmote(escapedTrap->netID);
     } else {
@@ -2743,6 +2768,7 @@ void Traps_HelpLink(int netID, int linkNetID)
 void Traps_ProcessTrapHelp(int unused0, int unused1, void *data, void *unused3)
 {
     TrapHelpData *helpdata = data;
+    LINK_REJECT_UNLESS(helpdata->helperNetID < MAX_CONNECTED_PLAYERS && helpdata->helpeeNetID < MAX_CONNECTED_PLAYERS);
     UndergroundRecord *undergroundRecord = SaveData_GetUndergroundRecord(FieldSystem_GetSaveData(trapsEnv->fieldSystem));
 
     UndergroundPlayer_AddOKEmote(helpdata->helpeeNetID);
@@ -2863,6 +2889,14 @@ static void SendTrapRadarResults(void)
         int index = trapsEnv->trapRadarIndex[netID] - 1;
 
         if (trapsEnv->trapRadarIndex[netID]) {
+#ifdef SDK_PORT
+            // The last search ended on the last trap. The DS then read past the table.
+            if (index >= MAX_BURIED_TRAPS) {
+                trapsEnv->trapRadarIndex[netID] = 0;
+                continue;
+            }
+#endif
+
             while (TRUE) {
                 BuriedTrap *trap = trapsEnv->buriedTrapsByCoordinates[index];
 
@@ -4957,6 +4991,58 @@ static void TouchRadar_InitSprites(TouchRadarContext *unused)
     GXLayers_EngineBToggleLayers(GX_PLANEMASK_OBJ, TRUE);
 }
 
+static void TouchRadar_End(SysTask *sysTask, TouchRadarContext *ctx)
+{
+    GX_SetVisibleWnd(GX_WNDMASK_NONE);
+    G2_BlendNone();
+    GX_SetMasterBrightness(0);
+
+    SpriteTransfer_ResetCharTransfer(trapsEnv->spriteResources[RADAR_RESOURCES][SPRITE_RESOURCE_CHAR]);
+    SpriteTransfer_ResetPlttTransfer(trapsEnv->spriteResources[RADAR_RESOURCES][SPRITE_RESOURCE_PLTT]);
+
+    for (int i = 0; i < MAX_TOUCH_RADAR_SPRITES; i++) {
+        if (trapsEnv->sprites[i] != NULL) {
+            Sprite_Delete(trapsEnv->sprites[i]);
+        }
+
+        trapsEnv->sprites[i] = NULL;
+    }
+
+    SpriteList_Delete(trapsEnv->spriteList);
+    SysTask_Done(sysTask);
+    Heap_Free(ctx);
+
+    trapsEnv->touchRadarTask = NULL;
+    CommPlayerMan_ResumeFieldSystemWithContextBit(PAUSE_BIT_TOUCH_RADAR);
+}
+
+#ifdef SDK_PORT
+void TouchRadar_ForceEnd(void)
+{
+    if (trapsEnv == NULL || trapsEnv->touchRadarTask == NULL) {
+        return;
+    }
+
+    TouchRadarContext *ctx = SysTask_GetParam(trapsEnv->touchRadarTask);
+
+    if (ctx->state >= TOUCH_RADAR_STATE_MAIN) {
+        TouchRadar_End(trapsEnv->touchRadarTask, ctx);
+        return;
+    }
+
+    if (ctx->state == TOUCH_RADAR_STATE_INIT_SPRITES) {
+        GX_SetVisibleWnd(GX_WNDMASK_NONE);
+        G2_BlendNone();
+        SpriteList_Delete(trapsEnv->spriteList);
+    }
+
+    SysTask_Done(trapsEnv->touchRadarTask);
+    Heap_Free(ctx);
+    trapsEnv->touchRadarTask = NULL;
+    CommPlayerMan_ResumeFieldSystemWithContextBit(PAUSE_BIT_TOUCH_RADAR);
+}
+#endif
+
 static void TouchRadar_Task(SysTask *sysTask, void *data)
 {
     TouchRadarContext *ctx = data;
@@ -4986,27 +5072,7 @@ static void TouchRadar_Task(SysTask *sysTask, void *data)
         }
         break;
     case TOUCH_RADAR_STATE_END:
-        GX_SetVisibleWnd(GX_WNDMASK_NONE);
-        G2_BlendNone();
-        GX_SetMasterBrightness(0);
-
-        SpriteTransfer_ResetCharTransfer(trapsEnv->spriteResources[RADAR_RESOURCES][SPRITE_RESOURCE_CHAR]);
-        SpriteTransfer_ResetPlttTransfer(trapsEnv->spriteResources[RADAR_RESOURCES][SPRITE_RESOURCE_PLTT]);
-
-        for (int i = 0; i < MAX_TOUCH_RADAR_SPRITES; i++) {
-            if (trapsEnv->sprites[i] != NULL) {
-                Sprite_Delete(trapsEnv->sprites[i]);
-            }
-
-            trapsEnv->sprites[i] = NULL;
-        }
-
-        SpriteList_Delete(trapsEnv->spriteList);
-        SysTask_Done(sysTask);
-        Heap_Free(ctx);
-
-        trapsEnv->touchRadarTask = NULL;
-        CommPlayerMan_ResumeFieldSystemWithContextBit(PAUSE_BIT_TOUCH_RADAR);
+        TouchRadar_End(sysTask, ctx);
         break;
     default:
         break;

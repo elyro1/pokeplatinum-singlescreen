@@ -5,6 +5,7 @@
 #include "functypes/funcptr_0205AB10.h"
 
 void sub_0205AB10(FieldSystem *fieldSystem, UnkFuncPtr_0205AB10 *param1);
+BOOL sub_0205A0D8_IsRunning(FieldSystem *fieldSystem);
 void sub_0205B0C0(int param0, int param1, void *param2, void *param3);
 int sub_0205B0E4(void);
 u8 *sub_0205B0F4(int param0, void *param1, int param2);

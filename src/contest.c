@@ -56,6 +56,7 @@
 #include "trainer_info.h"
 #include "tv_segment.h"
 #include "unk_020298BC.h"
+#include "unk_02032798.h"
 #include "unk_020363E8.h"
 #include "unk_02094EDC.h"
 #include "unk_02095AF0.h"
@@ -528,6 +529,7 @@ static void sub_020939E0(Contest *contest, int isGameCompleted, int isNatDexObta
 
 void Contest_Free(Contest *contest)
 {
+    CommCmd_ClearContext(contest);
     Heap_Free(contest->party);
 
     for (int i = 0; i < CONTEST_NUM_PARTICIPANTS; i++) {

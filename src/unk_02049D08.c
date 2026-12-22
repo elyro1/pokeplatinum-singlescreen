@@ -38,6 +38,7 @@
 #include "trainer_info.h"
 #include "tv_segment.h"
 #include "underground.h"
+#include "unk_02032798.h"
 #include "unk_0204AEE8.h"
 #include "unk_0206B9D8.h"
 #include "vars_flags.h"
@@ -409,6 +410,7 @@ void BattleTower_Free(BattleTower *battleTower)
     GF_ASSERT(battleTower->unk_00 == 0x12345678);
 
     MI_CpuClear8(battleTower, sizeof(BattleTower));
+    CommCmd_ClearContext(battleTower);
     Heap_Free(battleTower);
 
     battleTower = NULL;

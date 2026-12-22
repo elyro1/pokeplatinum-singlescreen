@@ -319,7 +319,7 @@ BOOL FrontierScrCmd_CallBattleFactoryFunction(FrontierScriptContext *ctx)
         *returnVar = battleFactory->unk_57D;
         break;
     case BF_FUNC_INIT_COMM_MANAGER:
-        sub_0209BA80(battleFactory);
+        FrontierLink_Init(battleFactory, FRONTIER_LINK_FACTORY);
         break;
     case BF_FUNC_IS_MULTIPLAYER_CHALLENGE:
         *returnVar = BattleFactory_IsMultiplayerChallenge(battleFactory->challengeType);

@@ -21,6 +21,8 @@
 #include "overlay065/struct_ov65_02236760.h"
 #include "overlay065/struct_ov65_022376D0.h"
 
+#include "port/gameplay/link_checks.h"
+
 #include "bg_window.h"
 #include "char_transfer.h"
 #include "comm_manager.h"
@@ -54,6 +56,7 @@
 #include "system.h"
 #include "text.h"
 #include "trainer_info.h"
+#include "unk_02032798.h"
 #include "unk_020363E8.h"
 #include "unk_0209C390.h"
 #include "vram_transfer.h"
@@ -500,6 +503,9 @@ int ov65_0223668C(ApplicationManager *appMan, int *param1)
     ov65_022367F8(v0, HEAP_ID_96);
 
     VramTransfer_Free();
+#ifdef SDK_PORT
+    CommCmd_ClearContext(v0);
+#endif
     ApplicationManager_FreeData(appMan);
     Heap_Destroy(HEAP_ID_97);
     Heap_Destroy(HEAP_ID_96);
@@ -510,6 +516,8 @@ int ov65_0223668C(ApplicationManager *appMan, int *param1)
 
 void ov65_022366E4(UnkStruct_ov65_02236744 *param0, const UnkStruct_ov65_022366E4 *param1)
 {
+    LINK_REJECT_UNLESS(param1->unk_00 < NELEMS(param0->unk_00.unk_28));
+
     if (param0->unk_00.unk_04 == 0) {
         if (param1->unk_00 == CommSys_CurNetId()) {
             switch (param1->unk_04) {

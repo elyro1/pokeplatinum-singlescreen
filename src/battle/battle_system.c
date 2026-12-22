@@ -1219,11 +1219,21 @@ void BattleSystem_SetLinkClientReceiverStates(BattleSystem *battleSys, u8 *lcrSt
 
 void BattleSystem_SetLinkServerSenderState(BattleSystem *battleSys, u8 lssState)
 {
+#ifdef SDK_PORT
+    if (battleSys->linkServerSenderState == NULL) { // The task has ended.
+        return;
+    }
+#endif
     battleSys->linkServerSenderState[0] = lssState;
 }
 
 void BattleSystem_SetLinkClientReceiverState(BattleSystem *battleSys, u8 lcrState)
 {
+#ifdef SDK_PORT
+    if (battleSys->linkClientReceiverState == NULL) {
+        return;
+    }
+#endif
     battleSys->linkClientReceiverState[0] = lcrState;
 }
 

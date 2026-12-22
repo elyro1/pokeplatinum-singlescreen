@@ -72,6 +72,7 @@ void Traps_ReceiveTrapRadarResults(int unused0, int unused1, void *data, void *u
 int CommPacketSizeOf_TrapRadarResult(void);
 void Traps_Dummy2(BgConfig *bgConfig);
 void TouchRadar_StartTask(FieldSystem *fieldSystem, int touchedTileX, int touchedTileZ, int touchX, int touchY, u8 *trapResults, int trapResultCount, u8 *miningSpotResults, int miningSpotResultCount, u8 *buriedSphereResults, int buriedSphereResultCount);
+void TouchRadar_ForceEnd(void);
 void Traps_StopLinkSpin(int netID);
 
 #endif // POKEPLATINUM_UNDERGROUND_TRAPS_H

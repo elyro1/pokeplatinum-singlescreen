@@ -3,8 +3,12 @@
 #include <nitro.h>
 #include <string.h>
 
+#include "constants/species.h"
+
 #include "main_menu/mystery_gift_app.h"
 #include "main_menu/ov97_0222D2F8.h"
+
+#include "port/gameplay/link_checks.h"
 
 #include "comm_manager.h"
 #include "communication_information.h"
@@ -17,6 +21,7 @@
 #include "sys_task.h"
 #include "sys_task_manager.h"
 #include "trainer_info.h"
+#include "unk_02032798.h"
 #include "unk_02033200.h"
 #include "unk_020363E8.h"
 
@@ -47,6 +52,14 @@ static void ov97_0222D198(void);
 
 static UnkStruct_ov97_0223F1A4 *Unk_ov97_0223F1A4 = NULL;
 
+#ifdef SDK_PORT
+// Packets can arrive after sharing was cancelled.
+static BOOL IsSharing(int cmd, void *context)
+{
+    return Unk_ov97_0223F1A4 != NULL;
+}
+#endif
+
 static void ov97_0222D04C(MysteryGiftAppData *param0)
 {
     void *v0;
@@ -56,6 +69,9 @@ static void ov97_0222D04C(MysteryGiftAppData *param0)
     }
 
     ov97_0222D2F8((void *)param0);
+#ifdef SDK_PORT
+    CommCmd_SetFilter(IsSharing);
+#endif
 
     Unk_ov97_0223F1A4 = (UnkStruct_ov97_0223F1A4 *)Heap_Alloc(HEAP_ID_COMMUNICATION, sizeof(UnkStruct_ov97_0223F1A4));
     MI_CpuFill8(Unk_ov97_0223F1A4, 0, sizeof(UnkStruct_ov97_0223F1A4));
@@ -221,6 +237,8 @@ void ov97_0222D284(int param0, int param1, void *param2, void *param3)
         return;
     }
 
+    LINK_REJECT_UNLESS(LinkCheck_AllBelow(((WonderCard *)param2)->spritesSpecies, NUM_WONDERCARD_SPRITES, NATIONAL_DEX_COUNT + 1));
+
     Unk_ov97_0223F1A4->unk_3C0 = 1;
 }
 
@@ -236,6 +254,8 @@ int ov97_0222D2B0(void)
 
 u8 *ov97_0222D2B8(int param0, void *param1, int param2)
 {
+    LINK_REJECT_UNLESS_RET(param2 <= sizeof(WonderCard), NULL);
+
     return (u8 *)&Unk_ov97_0223F1A4->unk_68;
 }
 

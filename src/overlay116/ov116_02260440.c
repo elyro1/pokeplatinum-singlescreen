@@ -12,6 +12,8 @@
 #include "overlay116/struct_ov116_02260498.h"
 #include "overlay116/struct_ov116_0226139C.h"
 
+#include "port/gameplay/link_checks.h"
+
 #include "math_util.h"
 #include "unk_02032798.h"
 
@@ -54,6 +56,9 @@ static void ov116_02260464(int param0, int param1, void *param2, void *param3)
 {
     UnkStruct_ov116_0226139C *v0 = param3;
     UnkStruct_ov116_02260490 *v1 = ((UnkStruct_ov116_02260490 *)param2);
+
+    LINK_IGNORE_UNLESS(v0->unk_04 != NULL);
+    LINK_REJECT_UNLESS(param0 < NELEMS(v0->unk_04->unk_2858));
     v0->unk_04->unk_2858[param0].unk_00 = v1->unk_00;
 }
 
@@ -61,6 +66,8 @@ static void ov116_02260478(int param0, int param1, void *param2, void *param3)
 {
     UnkStruct_ov116_0226139C *v0 = param3;
     UnkStruct_ov116_02260494 *v1 = ((UnkStruct_ov116_02260494 *)param2);
+
+    LINK_REJECT_UNLESS(param0 < NELEMS(v0->unk_24.unk_00));
     v0->unk_24.unk_00[param0].unk_00 = v1->unk_00;
 }
 

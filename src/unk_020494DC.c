@@ -273,7 +273,7 @@ BOOL ScrCmd_1E1(ScriptContext *ctx)
             return TRUE;
         }
     } else {
-        sub_0209BA80(battleTower);
+        FrontierLink_Init(battleTower, FRONTIER_LINK_TOWER);
 
         v1 = 70;
 

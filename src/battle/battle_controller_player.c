@@ -51,6 +51,7 @@
 
 #ifdef SDK_PORT
 #include "port/gameplay/cheats.h"
+#include "port/gameplay/battle_link_checks.h"
 #endif
 
 enum BattleControllerState {
@@ -523,6 +524,11 @@ static void BattleControllerPlayer_CommandSelectionInput(BattleSystem *battleSys
             if (BattleContext_IOBufferVal(battleCtx, i) == PLAYER_INPUT_CANCEL) {
                 battleCtx->curCommandState[i] = COMMAND_SELECTION_INIT;
             } else if (BattleContext_IOBufferVal(battleCtx, i)) {
+#ifdef SDK_PORT
+                if (!BattleLink_IsValidInput(battleSys, i, LEARNED_MOVES_MAX + 1, FALSE)) {
+                    break;
+                }
+#endif
                 if ((battleCtx->ioBuffer[i][0] - 1) == 4) {
                     battleCtx->battlerActions[i][BATTLE_ACTION_PICK_COMMAND] = BATTLE_CONTROL_RUN;
                     battleCtx->curCommandState[i] = COMMAND_SELECTION_RUN_SELECT_INIT;
@@ -560,6 +566,11 @@ static void BattleControllerPlayer_CommandSelectionInput(BattleSystem *battleSys
             if (BattleContext_IOBufferVal(battleCtx, i) == PLAYER_INPUT_CANCEL) {
                 battleCtx->curCommandState[i] = COMMAND_SELECTION_MOVE_SELECT_INIT;
             } else if (BattleContext_IOBufferVal(battleCtx, i)) {
+#ifdef SDK_PORT
+                if (!BattleLink_IsValidInput(battleSys, i, maxBattlers, FALSE)) {
+                    break;
+                }
+#endif
                 battleCtx->battlerActions[i][1] = battleCtx->ioBuffer[i][0] - 1;
                 battleCtx->curCommandState[i] = COMMAND_SELECTION_WAIT;
 
@@ -607,6 +618,11 @@ static void BattleControllerPlayer_CommandSelectionInput(BattleSystem *battleSys
             if (BattleContext_IOBufferVal(battleCtx, i) == PLAYER_INPUT_CANCEL) {
                 battleCtx->curCommandState[i] = COMMAND_SELECTION_INIT;
             } else if (BattleContext_IOBufferVal(battleCtx, i)) {
+#ifdef SDK_PORT
+                if (!BattleLink_IsValidInput(battleSys, i, MAX_PARTY_SIZE, FALSE)) {
+                    break;
+                }
+#endif
                 battleCtx->battlerActions[i][BATTLE_ACTION_TEMP_VALUE] = battleCtx->ioBuffer[i][0] - 1;
                 battleCtx->switchedPartySlot[i] = battleCtx->ioBuffer[i][0] - 1;
                 battleCtx->curCommandState[i] = COMMAND_SELECTION_WAIT;

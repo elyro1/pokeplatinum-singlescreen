@@ -1724,6 +1724,11 @@ static u8 FillCells(s32 max, s32 cur, s32 diff, s32 *temp, u8 *cells, u8 cellNum
         cells[cell] = 0;
     }
 
+#ifdef SDK_PORT
+    if (max == 0) { // A division by zero ends the game on PC. A linked player's data can have it.
+        pixels = 0;
+    } else
+#endif
     if (max < offset) {
         pixels = (*temp * offset / max) >> 8;
     } else {
@@ -1770,6 +1775,12 @@ static u32 CalcGaugeFill(s32 curVal, s32 diff, s32 maxVal, u8 gaugeSize)
     } else if (newVal > maxVal) {
         newVal = maxVal;
     }
+
+#ifdef SDK_PORT
+    if (maxVal <= 0) {
+        return 0;
+    }
+#endif
 
     s8 curPixels = curVal * gaugeSizePixels / maxVal;
     s8 newPixels = newVal * gaugeSizePixels / maxVal;

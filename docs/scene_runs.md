@@ -38,6 +38,22 @@ For a LAN check, use two PCs with matching builds, select Automatic on both, and
 at different times. Verify each trainer appears, decline one offer, then complete a trade. Exit and
 reopen both saves to check the parties. Leaving the room should return the Multiplayer panel to Idle.
 
+### Broken packets
+
+`test_link_packets.py` checks that another player's broken data can't crash the game. It plays the Underground alone, or
+a Union Room activity between two games (`greet draw battle trade records spin`), sends one of the games random and
+altered packets, and reports memory errors. It uses `build_linux_asan`, which needs `-Dautoplay_tests=true` too:
+
+```bash
+unshare -rn sh -c "ip link set lo up; exec python3 tools/scripts/test_link_packets.py battle --seeds 1 2 --rate 1"
+python3 tools/scripts/test_link_packets.py underground --seeds 1 2 3
+python3 tools/scripts/test_link_packets.py contest poffin --play --build build_linux
+```
+
+`--play` plays through without broken packets, to check that the checks let normal data pass. The games run uncapped,
+except for drawing; `--real-speed --limit 330` plays a battle at normal speed. With broken packets, "restarted" is a
+pass: the game showed its communication error and went back to the title screen.
+
 ## Two modes
 
 **Bridge mode (events).** In a build configured with `-Dautoplay_tests=true`, scene.py drives the game frame by frame

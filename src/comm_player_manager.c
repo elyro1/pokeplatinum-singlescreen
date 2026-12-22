@@ -24,6 +24,8 @@
 #include "underground/secret_bases.h"
 #include "underground/traps.h"
 
+#include "port/gameplay/link_checks.h"
+
 #include "comm_manager.h"
 #include "communication_information.h"
 #include "communication_system.h"
@@ -62,6 +64,10 @@ static void CommPlayer_MoveClient(int netId);
 static void sub_020591A8(void);
 
 static CommPlayerManager *sCommPlayerManager = NULL;
+#ifdef SDK_PORT
+// Players whose position came while the map was loading, as net ID bits. They appear once it runs.
+static u8 sWaitingPlayers;
+#endif
 
 CommPlayerManager *CommPlayerMan_Get(void)
 {
@@ -77,6 +83,9 @@ BOOL CommPlayerMan_Init(void *dest, FieldSystem *fieldSystem, BOOL isUnderground
     if (sCommPlayerManager == NULL) {
         sCommPlayerManager = dest;
         MI_CpuFill8(sCommPlayerManager, 0, sizeof(CommPlayerManager));
+#ifdef SDK_PORT
+        sWaitingPlayers = 0;
+#endif
     }
 
     sCommPlayerManager->isUnderground = isUnderground;
@@ -339,6 +348,13 @@ static void CommPlayer_SendPosNetId(int netId, const CommPlayerLocation *playerL
 
 void CommPlayer_SendDataTask(void *data)
 {
+#ifdef SDK_PORT
+    // The player is created anew when the map changes.
+    if (!sCommPlayerManager->fieldSystem->runningFieldMap) {
+        return;
+    }
+#endif
+
     int v0 = PlayerAvatar_GetMoveState(sCommPlayerManager->fieldSystem->playerAvatar);
     int moveState = PlayerAvatar_GetPlayerMoveState(sCommPlayerManager->fieldSystem->playerAvatar);
 
@@ -386,6 +402,16 @@ static void CommPlayer_Add(u8 netId)
     if (sCommPlayerManager->isDisabled) {
         return;
     }
+
+#ifdef SDK_PORT
+    // The sprite can't be loaded without the map's graphics.
+    if (!sCommPlayerManager->fieldSystem->runningFieldMap) {
+        sWaitingPlayers |= 1 << netId;
+        return;
+    }
+
+    sWaitingPlayers &= ~(1 << netId);
+#endif
 
     TrainerInfo *trainerInfo = CommInfo_TrainerInfo(netId);
 
@@ -571,6 +597,7 @@ void sub_02058018(int netId, int param1, void *param2, void *unused)
     u8 *buffer = (u8 *)param2;
 
     if (sCommPlayerManager) {
+        LINK_REJECT_UNLESS(buffer[0] <= 1);
         GF_ASSERT(param1 == 1);
         GF_ASSERT(netId < MAX_CONNECTED_PLAYERS);
         GF_ASSERT((buffer[0] == 1) || (buffer[0] == 0));
@@ -693,6 +720,13 @@ static int CommPlayer_ScaleMovementDuration(int duration)
 static int sub_020581E0(int param0)
 {
     int v0[5] = { 2, 4, 8, 16, 2 };
+
+#ifdef SDK_PORT
+    // Linked players send this as three bits.
+    if (param0 >= NELEMS(v0)) {
+        param0 = 0;
+    }
+#endif
 
     GF_ASSERT(param0 < 5);
     return CommPlayer_ScaleMovementDuration(v0[param0]);
@@ -837,6 +871,8 @@ void CommPlayer_RecvLocation(int netId, int unused0, void *src, void *unused1)
         return;
     }
 
+    LINK_REJECT_UNLESS((buffer[4] & 0xf) < 4);
+
     if (playerLocation->dir == -1) {
         int netId;
 
@@ -870,6 +906,11 @@ void CommPlayer_RecvDelete(int unused0, int unused1, void *src, void *unused2)
         return;
     }
 
+    LINK_REJECT_UNLESS(netId < MAX_CONNECTED_PLAYERS);
+#ifdef SDK_PORT
+    sWaitingPlayers &= ~(1 << netId);
+#endif
+
     if (netId == CommSys_CurNetId()) {
         return;
     }
@@ -900,6 +941,8 @@ void CommPlayer_RecvLocationAndInit(int netId, int size, void *src, void *unused
     if (sCommPlayerManager == NULL) {
         return;
     }
+
+    LINK_REJECT_UNLESS(netJd < MAX_CONNECTED_PLAYERS);
 
     if ((netId == CommSys_CurNetId()) && sCommPlayerManager->unk_2C3) {
         return;
@@ -990,6 +1033,12 @@ static void CommPlayer_MoveClient(int netId)
     CommPlayerLocation *playerLocation = &sCommPlayerManager->playerLocation[netId];
     PlayerAvatar *playerAvatar;
     int moveSpeed;
+
+#ifdef SDK_PORT
+    if ((sWaitingPlayers & (1 << netId)) && sCommPlayerManager->fieldSystem->runningFieldMap) {
+        CommPlayer_Add(netId);
+    }
+#endif
 
     if (sCommPlayerManager->moveTimer[netId] != 0) {
         sCommPlayerManager->moveTimer[netId]--;
@@ -1514,6 +1563,9 @@ BOOL sub_020590C4(void)
 void sub_02059180(int netId, int unused0, void *src, void *unused3)
 {
     u8 *buffer = src;
+
+    LINK_IGNORE_UNLESS(sCommPlayerManager);
+    LINK_REJECT_UNLESS(buffer[0] == 3 || netId < NELEMS(sCommPlayerManager->unk_2B4));
 
     if (buffer[0] == 3) {
         sCommPlayerManager->unk_F2[netId] = 0;

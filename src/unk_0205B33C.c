@@ -1397,6 +1397,10 @@ void sub_0205C1F0(UnkStruct_0205B43C *param0)
     Heap_Free(param0->unk_188[0]);
     Heap_Free(param0->unk_188[1]);
     Heap_Free(param0->unk_184);
+#ifdef SDK_PORT
+    param0->unk_188[0] = NULL;
+    param0->unk_188[1] = NULL;
+#endif
 }
 
 void UnionRoom_SendTrainerCase(UnkStruct_0205B43C *param0)

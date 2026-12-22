@@ -226,7 +226,7 @@ BOOL FrontierScrCmd_CallBattleHallFunction(FrontierScriptContext *ctx)
         }
         break;
     case BH_FUNC_UNK_29:
-        sub_0209BA80(battleHall);
+        FrontierLink_Init(battleHall, FRONTIER_LINK_HALL);
         break;
     case BH_FUNC_IS_MULTIPLAYER_CHALLENGE:
         *returnVar = BattleHall_IsMultiPlayerChallenge(battleHall->challengeType);

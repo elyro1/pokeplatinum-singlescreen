@@ -709,6 +709,12 @@ void sub_0205AB10(FieldSystem *fieldSystem, UnkFuncPtr_0205AB10 *param1)
     FieldSystem_CreateTask(fieldSystem, sub_0205A324, v0);
 }
 
+// Whether the task that the party commands (106, 107) belong to is the running one
+BOOL sub_0205A0D8_IsRunning(FieldSystem *fieldSystem)
+{
+    return fieldSystem->task != NULL && fieldSystem->task->func == sub_0205A324;
+}
+
 static void sub_0205AC28(UnkStruct_0205A0D8 *param0)
 {
     if (param0->unk_50) {

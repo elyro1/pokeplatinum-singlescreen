@@ -31,6 +31,13 @@ ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=print_stacktrace=1 SDL_AUDIODRIVER=dum
 ASan stops at the first bad access and prints where the memory was allocated or which stack variable it hit.
 UBSan reports and goes on. Leak checks are off because GL drivers and SDL leak at exit.
 
+The game takes its heaps from a few big blocks, so ASan doesn't see an overrun or a use after free inside them. Set
+`PLATINUM_ASAN_HEAP=1` to allocate every game heap block with `malloc` instead. That also shows harmless reads the DS
+game makes just after a free; with `ASAN_OPTIONS=detect_leaks=0:halt_on_error=0` ASan goes on after them, but it quits
+without a message at 25 different errors.
+
+`test_link_packets.py` ([scene_runs.md](scene_runs.md)) runs this build with both.
+
 Expected UBSan noise:
 
 - `mi_dma.c` and `timer.h`, "insufficient space": the SDK writes neighbouring registers through one register's

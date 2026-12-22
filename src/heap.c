@@ -29,6 +29,83 @@ typedef struct MemoryBlock {
 
 static HeapInfo sHeapInfo;
 
+#ifdef __SANITIZE_ADDRESS__
+#include <sanitizer/asan_interface.h>
+#include <stddef.h>
+
+// ASan sees a DS heap as one big buffer. With PLATINUM_ASAN_HEAP=1, blocks handed to the game come from malloc
+// instead. The DS heap still reserves the same space, to run full at the same point.
+typedef struct AsanBlock {
+    struct AsanBlock *prev, *next;
+    void *reserved;
+    u8 heapIndex;
+    _Alignas(16) MemoryBlock header; // Must stay right before the data
+} AsanBlock;
+
+#define ASAN_BLOCK(ptr) ((AsanBlock *)((u8 *)(ptr) - offsetof(AsanBlock, header)))
+
+static AsanBlock *sAsanBlocks;
+static BOOL sUseAsanBlocks;
+
+static void *AsanBlock_New(void *reserved, u32 size, u8 heapIndex)
+{
+    if (!sUseAsanBlocks) {
+        return reserved;
+    }
+
+    AsanBlock *block = malloc(offsetof(AsanBlock, header) + size);
+
+    block->prev = NULL;
+    block->next = sAsanBlocks;
+    block->reserved = reserved;
+    block->heapIndex = heapIndex;
+
+    if (sAsanBlocks) {
+        sAsanBlocks->prev = block;
+    }
+
+    sAsanBlocks = block;
+    // What the DS heap holds there: code that forgets to clear a block sees the same leftovers.
+    memcpy(&block->header, reserved, size);
+    return &block->header;
+}
+
+static void *AsanBlock_Release(void *ptr)
+{
+    if (!sUseAsanBlocks) {
+        return ptr;
+    }
+
+    AsanBlock *block = ASAN_BLOCK(ptr);
+    void *reserved = block->reserved;
+
+    if (block->prev) {
+        block->prev->next = block->next;
+    } else {
+        sAsanBlocks = block->next;
+    }
+
+    if (block->next) {
+        block->next->prev = block->prev;
+    }
+
+    free(block);
+    return reserved;
+}
+
+// Destroying a heap frees its blocks.
+static void AsanBlock_ReleaseHeap(u8 heapIndex)
+{
+    for (AsanBlock *block = sAsanBlocks, *next; block; block = next) {
+        next = block->next;
+
+        if (block->heapIndex == heapIndex) {
+            AsanBlock_Release(&block->header);
+        }
+    }
+}
+#endif
+
 static BOOL CreateHeapInternal(enum HeapID parent, enum HeapID child, u32 size, s32 alignment);
 
 void Heap_InitSystem(const HeapParam *templates, u32 nTemplates, u32 totalNumHeaps, u32 preSize)
@@ -36,6 +113,10 @@ void Heap_InitSystem(const HeapParam *templates, u32 nTemplates, u32 totalNumHea
     void *ptr;
     u32 i;
     u32 usableHeaps = nTemplates + 24;
+
+#ifdef __SANITIZE_ADDRESS__
+    sUseAsanBlocks = getenv("PLATINUM_ASAN_HEAP") != NULL;
+#endif
 
     if (totalNumHeaps < usableHeaps) {
         totalNumHeaps = usableHeaps;
@@ -184,6 +265,9 @@ void Heap_Destroy(enum HeapID heapID)
     NNSFndHeapHandle handle = sHeapInfo.heapHandles[sHeapInfo.heapIdxs[heapID]];
 
     if (handle != NNS_FND_HEAP_INVALID_HANDLE) {
+#ifdef __SANITIZE_ADDRESS__
+        AsanBlock_ReleaseHeap(sHeapInfo.heapIdxs[heapID]);
+#endif
         NNS_FndDestroyExpHeap(handle);
 
         u8 index = sHeapInfo.heapIdxs[heapID];
@@ -218,6 +302,9 @@ static void *AllocFromHeapInternal(NNSFndHeapHandle heap, u32 size, s32 alignmen
 
     OS_RestoreInterrupts(intrMode);
     if (ptr != NULL) {
+#ifdef __SANITIZE_ADDRESS__
+        ptr = AsanBlock_New(ptr, size, sHeapInfo.heapIdxs[heapID]);
+#endif
         ((MemoryBlock *)ptr)->heapID = heapID;
 
         ptr += sizeof(MemoryBlock);
@@ -289,6 +376,9 @@ void Heap_Free(void *ptr)
         sHeapInfo.numMemBlocks[heapID]--;
 
         OSIntrMode intrMode = OS_DisableInterrupts();
+#ifdef __SANITIZE_ADDRESS__
+        ptr = AsanBlock_Release(ptr);
+#endif
         NNS_FndFreeToExpHeap(heap, ptr);
         OS_RestoreInterrupts(intrMode);
         return;
@@ -310,6 +400,9 @@ void Heap_FreeExplicit(u32 heapID, void *ptr)
         ptr -= sizeof(MemoryBlock);
         GF_ASSERT(((MemoryBlock *)ptr)->heapID == heapID);
 
+#ifdef __SANITIZE_ADDRESS__
+        ptr = AsanBlock_Release(ptr);
+#endif
         NNS_FndFreeToExpHeap(heap, ptr);
         GF_ASSERT(sHeapInfo.numMemBlocks[heapID] != 0);
         sHeapInfo.numMemBlocks[heapID]--;
@@ -366,8 +459,25 @@ void Heap_Realloc(void *ptr, u32 newSize)
     newSize += sizeof(MemoryBlock);
     ptr -= sizeof(MemoryBlock);
 
+#ifdef __SANITIZE_ADDRESS__
+    void *data = ptr;
+
+    if (sUseAsanBlocks) {
+        ptr = ASAN_BLOCK(ptr)->reserved;
+    }
+#endif
+
     if (NNS_FndGetSizeForMBlockExpHeap(ptr) >= newSize) {
+#ifdef __SANITIZE_ADDRESS__
+        u32 heapID = ((MemoryBlock *)data)->heapID;
+
+        if (sUseAsanBlocks) {
+            ASAN_POISON_MEMORY_REGION((u8 *)data + newSize, NNS_FndGetSizeForMBlockExpHeap(ptr) - newSize);
+        }
+
+#else
         u32 heapID = ((MemoryBlock *)ptr)->heapID;
+#endif
         u8 index = sHeapInfo.heapIdxs[heapID];
 
         NNS_FndResizeForMBlockExpHeap(sHeapInfo.heapHandles[index], ptr, newSize);

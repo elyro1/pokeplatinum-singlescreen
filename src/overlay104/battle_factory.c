@@ -21,6 +21,7 @@
 #include "pokemon.h"
 #include "savedata.h"
 #include "system_vars.h"
+#include "unk_02032798.h"
 #include "vars_flags.h"
 
 static void SetupTrainersAndInitialRentalOptions(BattleFactory *factory);
@@ -253,6 +254,7 @@ void BattleFactory_Free(BattleFactory *factory)
 
     MI_CpuClear8(factory, sizeof(BattleFactory));
 
+    CommCmd_ClearContext(factory);
     Heap_Free(factory);
     factory = NULL;
 }

@@ -15,6 +15,8 @@
 #include "overlay109/struct_ov109_021D1048.h"
 #include "overlay109/struct_ov109_021D17EC.h"
 
+#include "port/gameplay/link_checks.h"
+
 #include "bag.h"
 #include "bg_window.h"
 #include "camera.h"
@@ -502,6 +504,9 @@ int ov109_021D0EB4(ApplicationManager *appMan, int *param1)
     SetVBlankCallback(NULL, NULL);
     VramTransfer_Free();
     NARC_dtor(v0->unk_D80);
+#ifdef SDK_PORT
+    v0->unk_CC->unk_38 = NULL; // late packets
+#endif
     ApplicationManager_FreeData(appMan);
     Heap_Destroy(HEAP_ID_95);
     ResetUnlock(RESET_LOCK_0x2);
@@ -723,8 +728,7 @@ static int ov109_021D117C(UnkStruct_ov109_021D0F70 *param0)
 static int ov109_021D11A0(UnkStruct_ov109_021D0F70 *param0)
 {
     int v0;
-    u32 v1 = (u32)param0->unk_24;
-    v0 = CommSys_SendDataHuge(131, (void *)v1, 236 * 6 + 4 * 2);
+    v0 = CommSys_SendDataHuge(131, param0->unk_24, 236 * 6 + 4 * 2);
 
     if (v0) {
         param0->unk_00 = 14;
@@ -768,8 +772,14 @@ static int ov109_021D122C(UnkStruct_ov109_021D0F70 *param0)
     v1->unk_14 = param0->unk_2C.unk_04;
     v1->unk_04 = Unk_ov109_021D5C44[v1->unk_14][param0->unk_2C.unk_00];
 
+#ifdef SDK_PORT
+    // Only five players fit, and one of them may have just left.
+    for (v0 = 0; v0 < NELEMS(param0->unk_2C.unk_58); v0++) {
+        if (ov109_021D3B54(param0, v0) && CommInfo_TrainerInfo(v0) != NULL) {
+#else
     for (v0 = 0; v0 < (7 + 1); v0++) {
         if (ov109_021D3B54(param0, v0)) {
+#endif
             param0->unk_2C.unk_58[v0] = CommInfo_TrainerInfo(v0);
             TrainerInfo_NameString(
                 param0->unk_2C.unk_58[v0], param0->unk_2C.unk_6C[v0]);
@@ -3442,6 +3452,12 @@ static void ov109_021D3B70(UnkStruct_ov109_021D0F70 *param0, int param1)
     v0 = param0->unk_CC->unk_04;
     v1 = param0->unk_2C.unk_18[param1];
 
+#ifdef SDK_PORT
+    if (v1 >= Party_GetCurrentCount(v3)) {
+        v1 = 0;
+    }
+#endif
+
     v4 = Party_GetPokemonBySlotIndex(v2, v0);
     v5 = Party_GetPokemonBySlotIndex(v3, v1);
 
@@ -3469,6 +3485,12 @@ void ov109_021D3BE4(UnkStruct_ov109_021D0F70 *param0, int param1, int param2)
 
 void ov109_021D3BEC(UnkStruct_ov109_021D0F70 *param0, const UnkStruct_ov109_021D17EC *param1)
 {
+#ifdef SDK_PORT
+    for (int i = 0; i < param0->unk_2C.unk_04; i++) {
+        LINK_REJECT_UNLESS(param1->unk_04[i] < 360);
+    }
+#endif
+
     param0->unk_2C.unk_34 = *param1;
     param0->unk_2C.unk_14 = 1;
 }

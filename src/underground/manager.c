@@ -17,12 +17,15 @@
 #include "underground/mining.h"
 #include "underground/pc.h"
 #include "underground/player.h"
+#include "underground/player_talk.h"
 #include "underground/records.h"
 #include "underground/secret_bases.h"
 #include "underground/spheres.h"
 #include "underground/text_printer.h"
 #include "underground/traps.h"
 #include "underground/vendors.h"
+
+#include "port/gameplay/link_checks.h"
 
 #include "comm_manager.h"
 #include "comm_player_manager.h"
@@ -130,6 +133,10 @@ static void UndergroundMan_ClearPrinterIDsTask(SysTask *unused0, void *unused1);
 static int UndergroundMan_CountInitializedPlayers(void);
 
 static UndergroundManager *sUndergroundMan = NULL;
+#ifdef SDK_PORT
+// All of the Underground's managers exist, so its commands can run.
+static BOOL sIsReady = FALSE;
+#endif
 
 static void UndergroundMan_Init(UndergroundManager *dest, FieldSystem *fieldSystem)
 {
@@ -186,6 +193,19 @@ static void UndergroundMan_Free(void)
     Heap_Free(sUndergroundMan);
     sUndergroundMan = NULL;
 }
+
+#ifdef SDK_PORT
+void UndergroundMan_SetFieldBgConfig(BgConfig *bgConfig)
+{
+    if (sUndergroundMan) {
+        UndergroundTextPrinter_SetBgConfig(sUndergroundMan->commonTextPrinter, bgConfig);
+        UndergroundTextPrinter_SetBgConfig(sUndergroundMan->captureFlagTextPrinter, bgConfig);
+        UndergroundTextPrinter_SetBgConfig(sUndergroundMan->miscTextPrinter, bgConfig);
+        UndergroundTextPrinter_SetBgConfig(sUndergroundMan->baseDecorationTextPrinter, bgConfig);
+        UndergroundTextPrinter_SetBgConfig(sUndergroundMan->itemNameTextPrinter, bgConfig);
+    }
+}
+#endif
 
 UndergroundTextPrinter *UndergroundMan_GetCommonTextPrinter(void)
 {
@@ -456,6 +476,8 @@ void UndergroundMan_ProcessTouchRadarTrapResults(int unused0, int size, void *da
 {
     u8 *buffer = data;
 
+    LINK_REJECT_UNLESS(size >= 1 && size <= 1 + MAX_TOUCH_RADAR_RESULTS_OF_TYPE);
+
     if (CommSys_CurNetId() != buffer[0]) {
         return;
     }
@@ -469,9 +491,13 @@ void UndergroundMan_ProcessTouchRadarMiningSpotResults(int unused0, int size, vo
     u8 *buffer = data;
     u8 sphereResults[MAX_TOUCH_RADAR_RESULTS_OF_TYPE + 1];
 
+    LINK_REJECT_UNLESS(size >= 1 && size <= 1 + MAX_TOUCH_RADAR_RESULTS_OF_TYPE);
+
     if (CommSys_CurNetId() != buffer[0]) {
         return;
     }
+
+    LINK_IGNORE_UNLESS(UndergroundMan_IsFieldFree());
 
     MI_CpuCopy8(&buffer[1], sUndergroundMan->touchRadarMiningSpotResults, size - 1);
     sUndergroundMan->touchRadarMiningSpotResultCount = size - 1;
@@ -782,8 +808,44 @@ void UndergroundMan_InitAllResources(FieldSystem *fieldSystem)
         RecordsEnv_Init(resource, SaveData_GetUndergroundRecord(FieldSystem_GetSaveData(fieldSystem)), FieldSystem_GetSaveData(fieldSystem));
 
         UndergroundMenuContext_Init(SaveData_GetUnderground(FieldSystem_GetSaveData(fieldSystem)));
+#ifdef SDK_PORT
+        sIsReady = TRUE;
+#endif
     }
 }
+
+#ifdef SDK_PORT
+BOOL UndergroundMan_IsReady(void)
+{
+    return sIsReady;
+}
+
+BOOL UndergroundMan_IsFieldFree(void)
+{
+    FieldSystem *fieldSystem = sUndergroundMan->fieldSystem;
+
+    return FieldSystem_IsRunningFieldMap(fieldSystem) && fieldSystem->task == NULL && !Mining_IsMiningGameTaskActive();
+}
+
+BOOL UndergroundMan_CanStartSysTask(void)
+{
+    return UndergroundMan_IsFieldFree() && sUndergroundMan->currentSysTask == NULL;
+}
+
+// Menus and conversations use the map's heap and windows, so none may be left when the map closes.
+void UndergroundMan_CloseFieldScreens(void)
+{
+    if (!sIsReady) {
+        return;
+    }
+
+    UndergroundRecords_ForceExitTrainerCase();
+    UndergroundTalk_ExitConversation();
+    UndergroundMan_ForceEndCurrentSysTask();
+    Traps_ForceEndCurrentTrapEffectClient(CommSys_CurNetId(), FALSE);
+    TouchRadar_ForceEnd();
+}
+#endif
 
 void UndergroundMan_PauseResources(void)
 {
@@ -818,6 +880,9 @@ void UndergroundMan_UnpauseResources(void)
 void UndergroundMan_FreeAllResources(void)
 {
     if (sUndergroundMan != NULL) {
+#ifdef SDK_PORT
+        sIsReady = FALSE;
+#endif
         Underground_ClearGiftPenaltyPrimedFlag(sUndergroundMan->fieldSystem->saveData);
         SecretBasesEnv_Free();
         TrapsEnv_Free();
@@ -1120,6 +1185,8 @@ void UndergroundMan_ProcessVendorTalkRequest(int unused0, int unused1, void *dat
     int netID = *buffer;
 
     if (netID == CommSys_CurNetId()) {
+        LINK_IGNORE_UNLESS(UndergroundMan_CanStartSysTask());
+
         UndergroundVendors_StartShopMenuTask(sUndergroundMan->fieldSystem);
         CommSys_SendMessage(25);
         CommPlayerMan_PauseFieldSystem();
@@ -1217,6 +1284,8 @@ void UndergroundMan_SendPlayerState(void)
 void UndergroundMan_ProcessPlayerState(int netID, int unused1, void *data, void *unused3)
 {
     UndergroundPlayerState *playerState = data;
+
+    LINK_REJECT_UNLESS(playerState->baseReturnDir < 4);
 
     SecretBases_SetBaseReturnXCoord(netID, playerState->baseReturnX);
     SecretBases_SetBaseReturnZCoord(netID, playerState->baseReturnZ);

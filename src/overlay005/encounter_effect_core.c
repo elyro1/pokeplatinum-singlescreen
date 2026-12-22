@@ -840,7 +840,7 @@ void EncounterEffect_Trainer_Grass_LowerLevel(SysTask *task, void *param)
         ov5_021DE4AC(&trainerEffect->unk_48);
         ScreenSliceEffect_Delete(trainerEffect->screenSliceEfx);
         EncounterEffect_Finish(encEffect, task);
-        break;
+        return; // encEffect is freed
     }
 
     if (encEffect->state != 7) {
@@ -984,7 +984,7 @@ void EncounterEffect_Trainer_Grass_HigherLevel(SysTask *param0, void *param1)
         ov5_021DE4AC(&v1->unk_2C);
         ScreenSplitEffect_Delete(v1->unk_28);
         EncounterEffect_Finish(encEffect, param0);
-        break;
+        return; // encEffect is freed
     }
 
     if (encEffect->state != 7) {
@@ -1502,7 +1502,7 @@ void EncounterEffect_Trainer_Cave_LowerLevel(SysTask *param0, void *param1)
         ov5_021DE5A4(&v1->unk_5C, &v1->unk_1FC);
         ov5_021DE4AC(&v1->unk_5C);
         EncounterEffect_Finish(v0, param0);
-        break;
+        return; // v0 is freed
     }
 
     if (v0->state != 7) {
@@ -1695,7 +1695,7 @@ void EncounterEffect_Trainer_Cave_HigherLevel(SysTask *param0, void *param1)
         Bg_ClearTilemap(v0->fieldSystem->bgConfig, 3);
 
         EncounterEffect_Finish(v0, param0);
-        break;
+        return; // v0 is freed
     }
 
     for (v4 = 0; v4 < 3; v4++) {
@@ -1844,7 +1844,7 @@ void EncounterEffect_Frontier(SysTask *param0, void *param1)
         ov5_021DE5A4(&v1->unk_2C, &v1->unk_1CC);
         ov5_021DE4AC(&v1->unk_2C);
         EncounterEffect_Finish(v0, param0);
-        break;
+        return; // v0 is freed
     }
 
     if (v0->state != 7) {
@@ -1963,7 +1963,7 @@ void EncounterEffect_Double(SysTask *param0, void *param1)
         ov5_021DE5A4(&v1->unk_00, &v1->unk_1A0);
         ov5_021DE4AC(&v1->unk_00);
         EncounterEffect_Finish(v0, param0);
-        break;
+        return; // v0 is freed
     }
 
     if (v0->state != 7) {
@@ -2124,7 +2124,7 @@ void EncounterEffect_GalacticGrunt(SysTask *param0, void *param1)
         ov5_021DE4AC(&v1->unk_00);
 
         EncounterEffect_Finish(v0, param0);
-        break;
+        return; // v0 is freed
     }
 
     for (v3 = 0; v3 < 6; v3++) {
@@ -2274,7 +2274,7 @@ void EncounterEffect_GalacticBoss(SysTask *param0, void *param1)
         G2_SetOBJMosaicSize(0, 0);
 
         EncounterEffect_Finish(v0, param0);
-        break;
+        return; // v0 is freed
     }
 
     if (v0->state != 7) {

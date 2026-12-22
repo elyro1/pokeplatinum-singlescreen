@@ -14,6 +14,8 @@
 #include "overlay114/struct_ov114_0225C76C.h"
 #include "overlay114/struct_ov114_0225C9A8.h"
 
+#include "port/gameplay/link_checks.h"
+
 #include "bg_window.h"
 #include "buffer_manager.h"
 #include "char_transfer.h"
@@ -52,6 +54,7 @@
 #include "unk_020363E8.h"
 #include "unk_0203909C.h"
 #include "unk_02094EDC.h"
+#include "unk_02032798.h"
 #include "vram_transfer.h"
 #include "wifi_list.h"
 #include "yes_no_touch_menu.h"
@@ -879,6 +882,9 @@ UnkStruct_ov114_0225D678 *ov114_0225C82C(const UnkStruct_ov114_0225C76C *param0,
 
 void ov114_0225C838(UnkStruct_ov114_0225D678 *param0)
 {
+#ifdef SDK_PORT
+    CommCmd_ClearContext(param0);
+#endif
     SysTask_Done(param0->unk_650);
     SysTask_Done(param0->unk_654);
 
@@ -935,6 +941,9 @@ UnkStruct_ov114_0225E854 *ov114_0225C8F8(const UnkStruct_ov114_0225C76C *param0,
 
 void ov114_0225C904(UnkStruct_ov114_0225E854 *param0)
 {
+#ifdef SDK_PORT
+    CommCmd_ClearContext(param0);
+#endif
     SysTask_Done(param0->unk_6A8);
     SysTask_Done(param0->unk_6AC);
 
@@ -1021,6 +1030,8 @@ void ov114_0225CA24(UnkStruct_ov114_0225D678 *param0, int param1)
 
 void ov114_0225CA2C(UnkStruct_ov114_0225E854 *param0, u32 param1, BOOL param2)
 {
+    LINK_REJECT_UNLESS(param1 < 4);
+
     if (param0->unk_0C.unk_09 == 0) {
         ov114_0225F424(&param0->unk_24C, param1, param2, param0->unk_0C.unk_08);
     }

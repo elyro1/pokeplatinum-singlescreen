@@ -9,6 +9,8 @@
 #include "overlay104/battle_factory_helpers.h"
 #include "overlay104/battle_hall.h"
 
+#include "port/gameplay/link_checks.h"
+
 #include "battle_arcade_save.h"
 #include "battle_castle_save.h"
 #include "battle_frontier_save.h"
@@ -111,6 +113,8 @@ void HallCommunication_ReceiveTrainers(int netID, int unused, void *trainerIDs, 
         return;
     }
 
+    LINK_REJECT_UNLESS(LinkCheck_AreArchiveMembers(trainerIDs_dupe, HALL_BATTLES_PER_ROUND * 2, NARC_INDEX_BATTLE__B_PL_TOWER__PL_BTDTR));
+
     for (i = 0; i < (HALL_BATTLES_PER_ROUND * 2); i++) {
         battleHall_dupe->trainerIDs[i] = trainerIDs_dupe[i + dummy];
     }
@@ -153,6 +157,8 @@ void HallCommunication_ReceiveOpponentMons(int netID, int unused, void *monIndic
     if (CommSys_CurNetId() == netID || CommSys_CurNetId() == 0) {
         return;
     }
+
+    LINK_REJECT_UNLESS(LinkCheck_AreArchiveMembers(monIndices_dupe, HALL_BATTLES_PER_ROUND * 2, NARC_INDEX_BATTLE__B_PL_STAGE__PL_BSDPM));
 
     for (i = 0; i < (HALL_BATTLES_PER_ROUND * 2); i++) {
         battleHall_dupe->monIndices[i] = monIndices_dupe[i];
@@ -237,6 +243,7 @@ u8 *HallCommunication_VerifyPacketSize(int index, void *battleHall, int size)
     BattleHall *battleHall_dupe = battleHall;
 
     GF_ASSERT(size <= SNELEMS(battleHall_dupe->commHugeBuffer));
+    LINK_REJECT_UNLESS_RET(index < NELEMS(battleHall_dupe->unk_984) && size <= SNELEMS(battleHall_dupe->unk_984[0]), NULL);
     return battleHall_dupe->unk_984[index];
 }
 
@@ -323,6 +330,8 @@ void FactoryCommunication_ReceiveTrainers(int netID, int unused, void *trainerID
         return;
     }
 
+    LINK_REJECT_UNLESS(LinkCheck_AreArchiveMembers(trainerIDs_dupe, 7 * 2, NARC_INDEX_BATTLE__B_PL_TOWER__PL_BTDTR));
+
     for (i = 0; i < 7 * 2; i++) {
         battleFactory_dupe->trainerIDs[i] = trainerIDs_dupe[i + dummy];
     }
@@ -379,6 +388,8 @@ void ov104_0222F03C(int netID, int unused1, void *param2, void *battleFactory)
     if (CommSys_CurNetId() == netID || CommSys_CurNetId() == 0) {
         return;
     }
+
+    LINK_REJECT_UNLESS(LinkCheck_AreArchiveMembers(param2_dupe, 6, NARC_INDEX_BATTLE__B_PL_TOWER__PL_BTDPM) && LinkCheck_AllBelow(&param2_dupe[6], 6, MAX_IVS_SINGLE_STAT + 1));
 
     for (i = 0; i < 6; i++) {
         battleFactory_dupe->initialRentalSetIDs[i] = param2_dupe[i];
@@ -448,6 +459,8 @@ void ov104_0222F124(int netID, int unused, void *param2, void *battleFactory)
     if (CommSys_CurNetId() == netID || CommSys_CurNetId() == 0) {
         return;
     }
+
+    LINK_REJECT_UNLESS(LinkCheck_AreArchiveMembers(param2_dupe, 4, NARC_INDEX_BATTLE__B_PL_TOWER__PL_BTDPM) && LinkCheck_AllBelow(&param2_dupe[4], 4, MAX_IVS_SINGLE_STAT + 1));
 
     for (i = 0; i < 4; i++) {
         battleFactory_dupe->opponentMonSetIDs[i] = param2_dupe[i];
@@ -599,6 +612,8 @@ void ov104_0222F31C(int netID, int unused1, void *param2, void *battleFactory)
 
     partySize = BattleFactory_GetPlayerPartySize(battleFactory_dupe->challengeType);
 
+    LINK_REJECT_UNLESS(LinkCheck_AreArchiveMembers(param2_dupe, partySize, NARC_INDEX_BATTLE__B_PL_TOWER__PL_BTDPM) && LinkCheck_AllBelow(&param2_dupe[partySize], partySize, MAX_IVS_SINGLE_STAT + 1));
+
     for (i = 0; i < partySize; i++) {
         battleFactory_dupe->partnerRentalSetIDs[i] = param2_dupe[i];
     }
@@ -701,6 +716,8 @@ void CastleCommunications_ReceiveTrainers(int netID, int unused, void *trainerID
     if (CommSys_CurNetId() == netID || CommSys_CurNetId() == 0) {
         return;
     }
+
+    LINK_REJECT_UNLESS(LinkCheck_AreArchiveMembers(trainerIDs_dupe, 7 * 2, NARC_INDEX_BATTLE__B_PL_TOWER__PL_BTDTR));
 
     for (i = 0; i < (7 * 2); i++) {
         battleCastle_dupe->trainerIDs[i] = trainerIDs_dupe[i + dummy];
@@ -841,6 +858,8 @@ void ov104_0222F650(int netID, int unused, void *monData, void *battleCastle)
     if (CommSys_CurNetId() == netID || CommSys_CurNetId() == 0) {
         return;
     }
+
+    LINK_REJECT_UNLESS(LinkCheck_AreArchiveMembers(monData_dupe, 4, NARC_INDEX_BATTLE__B_PL_TOWER__PL_BTDPM) && LinkCheck_AllBelow(&monData_dupe[4], 4, MAX_IVS_SINGLE_STAT + 1));
 
     for (i = 0; i < 4; i++) {
         battleCastle_dupe->monSetIDs[i] = monData_dupe[i];
@@ -984,6 +1003,7 @@ u8 *CastleCommunication_VerifyPacketSize(int index, void *battleCastle, int size
     BattleCastle *battleCastle_dupe = battleCastle;
 
     GF_ASSERT(size <= SNELEMS(battleCastle_dupe->commHugeBuffer));
+    LINK_REJECT_UNLESS_RET(index < NELEMS(battleCastle_dupe->unk_610) && size <= SNELEMS(battleCastle_dupe->unk_610[0]), NULL);
     return battleCastle_dupe->unk_610[index];
 }
 
@@ -1062,6 +1082,8 @@ void ArcadeCommunication_ReceiveTrainers(int netID, int unused, void *trainerIDs
         return;
     }
 
+    LINK_REJECT_UNLESS(LinkCheck_AreArchiveMembers(trainerIDs_dupe, 7 * 2, NARC_INDEX_BATTLE__B_PL_TOWER__PL_BTDTR));
+
     for (i = 0; i < (7 * 2); i++) {
         battleArcade_dupe->trainerIDs[i] = trainerIDs_dupe[i + dummy];
     }
@@ -1116,6 +1138,8 @@ void ov104_0222F9C0(int netID, int unused, void *param2, void *battleArcade)
     if (CommSys_CurNetId() == netID || CommSys_CurNetId() == 0) {
         return;
     }
+
+    LINK_REJECT_UNLESS(LinkCheck_AreArchiveMembers(param2_dupe, 4, NARC_INDEX_BATTLE__B_PL_TOWER__PL_BTDPM) && LinkCheck_AllBelow(&param2_dupe[4], 4, MAX_IVS_SINGLE_STAT + 1));
 
     for (i = 0; i < 4; i++) {
         battleArcade_dupe->monSetIDs[i] = param2_dupe[i];
@@ -1259,5 +1283,6 @@ u8 *ArcadeCommunication_VerifyPacketSize(int netID, void *battleArcade, int size
     BattleArcade *battleArcade_dupe = battleArcade;
 
     GF_ASSERT(size <= SNELEMS(battleArcade_dupe->commHugeBuffer));
+    LINK_REJECT_UNLESS_RET(netID < NELEMS(battleArcade_dupe->unk_674) && size <= SNELEMS(battleArcade_dupe->unk_674[0]), NULL);
     return battleArcade_dupe->unk_674[netID];
 }

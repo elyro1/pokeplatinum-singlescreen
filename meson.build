@@ -54,7 +54,8 @@ if get_option('sanitize')
         error('sanitize is only set up for the Linux PC target')
     endif
     # Not shift: the DS code shifts negative values everywhere, which GCC defines
-    sanitize_args = ['-fsanitize=address,undefined', '-fno-sanitize=shift', '-fno-omit-frame-pointer', '-O1',
+    # Recover: ASan still stops at the first error, unless ASAN_OPTIONS=halt_on_error=0 (test_link_packets.py)
+    sanitize_args = ['-fsanitize=address,undefined', '-fsanitize-recover=address', '-fno-sanitize=shift', '-fno-omit-frame-pointer', '-O1',
         '-Wno-error=format-overflow']
     add_global_arguments(sanitize_args, language: ['c', 'cpp'], native: true)
     add_global_link_arguments('-fsanitize=address,undefined', language: ['c', 'cpp'], native: true)

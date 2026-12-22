@@ -3,6 +3,8 @@
 #include <nitro.h>
 #include <string.h>
 
+#include "constants/contests.h"
+
 #include "struct_defs/comm_cmd_table.h"
 #include "struct_defs/struct_02029C88.h"
 #include "struct_defs/struct_02095B28.h"
@@ -11,6 +13,8 @@
 #include "overlay006/ov6_022489E4.h"
 #include "overlay017/ov17_02252CEC.h"
 #include "overlay017/struct_ov17_0224EDE0.h"
+
+#include "port/gameplay/link_checks.h"
 
 #include "communication_system.h"
 #include "contest.h"
@@ -46,10 +50,17 @@ static const CommCmdTable Unk_020F58FC[] = {
     { ov6_02248DA0, CommPacketSizeOf_Variable, NULL }
 };
 
+// Packets can arrive after the contest was freed.
+static BOOL HasContest(int cmd, void *context)
+{
+    return context != NULL;
+}
+
 void sub_02095AF0(void *param0)
 {
     int v0 = sizeof(Unk_020F58FC) / sizeof(CommCmdTable);
     CommCmd_Init(Unk_020F58FC, v0, param0);
+    CommCmd_SetFilter(HasContest);
 }
 
 static u8 *sub_02095B04(int param0, void *param1, int param2)
@@ -57,6 +68,8 @@ static u8 *sub_02095B04(int param0, void *param1, int param2)
     Contest *v0 = param1;
 
     GF_ASSERT(param2 < 1024);
+    LINK_REJECT_UNLESS_RET(param0 < CONTEST_NUM_PARTICIPANTS && param2 <= sizeof(v0->unk_969[0]), NULL);
+
     return v0->unk_969[param0];
 }
 
@@ -84,7 +97,9 @@ static void sub_02095B30(int param0, int param1, void *param2, void *param3)
 
     v1 = sub_02029C64();
     v3 = param2;
+    LINK_REJECT_UNLESS(param1 == v1 + 1);
     v2 = v3[v1];
+    LINK_REJECT_UNLESS(v2 < CONTEST_NUM_PARTICIPANTS && DressUp_IsValidFromLink(param2));
 
     MI_CpuCopy8(param2, v0->unk_00.unk_E8[v2], v1);
 
@@ -124,6 +139,11 @@ static void sub_02095B9C(int param0, int param1, void *param2, void *param3)
     v3 = param2;
 
     GF_ASSERT(v2 < 1024);
+    LINK_REJECT_UNLESS(param1 == v2);
+
+    for (v4 = 0; v4 < 4; v4++) {
+        LINK_REJECT_UNLESS(DressUp_IsValidFromLink((UnkStruct_02029C88 *)&v3[v1 * v4]));
+    }
 
     for (v4 = 0; v4 < 4; v4++) {
         MI_CpuCopy8(&v3[v1 * v4], v0->unk_00.unk_E8[v4], v1);
@@ -189,6 +209,8 @@ static void sub_02095C98(int param0, int param1, void *param2, void *param3)
 {
     Contest *v0 = param3;
     UnkStruct_02095B28 *v1 = param2;
+
+    LINK_REJECT_UNLESS(param0 < NELEMS(v0->unk_1984.unk_10));
     v0->unk_1984.unk_10[param0] = v1->unk_04;
 }
 
