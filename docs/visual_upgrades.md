@@ -122,6 +122,11 @@ The existing `EnvironmentalParticles` key controls the whole effect. Older setti
   glowing cinders that rise against the falling flakes.
 - **Route 228** has windblown sand. Gusts lift plumes of dust and reduce visibility in the distance.
   Ash and sand fade over **1.5 s** at clear route borders. Turn off Weather effects for the original visuals.
+- **Eterna Forest and the forests of Fullmoon and Newmoon Island** have light falling through the canopy in place of
+  the game's flat overlay and white fog. Shafts of light stand between the trees, and each ends in a leaf-shaped pool of
+  light with small dapples around it. The pools stay in place and brighten and dim with their shaft's rays; trees,
+  cliffs and characters catch the light too. It is white-gold by day, amber when the sun is low and blue at night.
+  Turn off Weather effects for the original overlay.
 - The shader rebuilds each pixel's world position and normal, so effects stay put as the camera moves.
 - **Rain:**
   - On **Routes 212 South, 213 and 215**, drops fall at different speeds and splash on the terrain.

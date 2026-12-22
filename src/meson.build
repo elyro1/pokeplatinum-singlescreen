@@ -1077,6 +1077,7 @@ port_c += files(
     'port/visuals/intro_wide.c',
     'port/visuals/field_lights.c',
     'port/visuals/field_visuals.c',
+    'port/visuals/field_canopy.c',
     'port/visuals/field_dust.c',
     'port/visuals/field_fireflies.c',
     'port/visuals/field_leaves.c',

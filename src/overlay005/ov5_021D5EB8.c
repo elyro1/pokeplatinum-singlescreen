@@ -7,6 +7,7 @@
 #include <simulator/sim.h>
 
 #include "port/visuals/field_visual_effects.h"
+#include "port/visuals/field_canopy.h"
 #include "port/visuals/field_snow.h"
 #endif
 
@@ -5397,6 +5398,9 @@ static void ov5_021DB144(SysTask *param0, void *param1)
 
         Bg_ScheduleScroll(v0->unk_00->fieldSystem->bgConfig, 2, 0, (v1->unk_AC >> FX32_SHIFT) + v5);
         Bg_ScheduleScroll(v0->unk_00->fieldSystem->bgConfig, 2, 3, (v1->unk_B0 >> FX32_SHIFT));
+#ifdef SDK_PORT
+        UpdateWeatherVisibility(v0, FieldCanopy_Enabled(v0->unk_00->fieldSystem), TRUE);
+#endif
     }
 }
 

@@ -10,6 +10,7 @@
 #include "map_header_data.h"
 
 #include "field/field_system.h"
+#include "port/visuals/field_canopy.h"
 #include "port/visuals/field_dust.h"
 #include "port/visuals/field_fireflies.h"
 #include "port/visuals/field_leaves.h"
@@ -71,6 +72,7 @@ static struct {
     short lightDeck[64]; // Downlights: height of the painted patch's plane at the head.
     int lightCount;
     BOOL allowed, building, wasWet, modelScopeActive;
+    BOOL canopy; // Light through the forest canopy replaces the game's overlay.
     BOOL dayEmission; // Something glows by day here; see FieldVisuals_HasDayEmission.
     float wetness; // Rain on world surfaces, fading in and out.
     float lavaPulse;
@@ -374,6 +376,10 @@ void FieldVisualEffects_SetScene(FieldSystem *field, BOOL allowed, BOOL details,
             environment.hazeStrength > 0 ? visible->hazeStrength : 0, distance - 80.0f, distance + 120.0f);
     }
     sSunWeather.snow.active = snow;
+    // Only these forests have the overlay.
+    sEffects.canopy = outdoors && weather == OVERWORLD_WEATHER_23 && FieldCanopy_Enabled(field);
+    if (sEffects.canopy)
+        FieldCanopy_Begin(field, FieldVisuals_GetTime(GetSecondsSinceMidnight()) / 3600.0f, sEffects.night.emissionActivation);
 
     const FieldMist *mist = &visible->mist;
     if (perspective && ((outdoors && (config->weatherEffects || reflections || shadows)) || mist->strength > 0 || caveMist)) {
@@ -1050,6 +1056,9 @@ void FieldVisualEffects_Render(FieldSystem *field)
         }
     }
     DrawNightSources(field);
+    // Below the particles: a shaft would wash out the fireflies' glow.
+    if (sEffects.canopy)
+        FieldCanopy_Draw(field, FieldVisuals_GetTime(GetSecondsSinceMidnight()) / 3600.0f, sEffects.night.emissionActivation);
     if (sSunWeather.snow.active) {
         sEffects.particlesDrawn = FieldSnow_Draw(&sSunWeather.snow, field, sEffects.time, sEffects.night.emissionActivation);
     } else if (sSunWeather.rain.intensity > 0) {
@@ -1061,6 +1070,8 @@ void FieldVisualEffects_Render(FieldSystem *field)
     } else if (sEffects.details && (sEffects.exterior || sEffects.map == MAP_HEADER_FLOAROMA_MEADOW)) {
         DrawParticles(field);
     }
+    if (sEffects.canopy)
+        FieldCanopy_End(field);
     SetEffect(0, 0);
 }
 int FieldVisualEffects_GetParticleCount(void)

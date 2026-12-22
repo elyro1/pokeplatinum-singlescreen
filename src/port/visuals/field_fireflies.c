@@ -127,7 +127,8 @@ int FieldFireflies_Draw(FieldSystem *field, float time, float amount)
                 continue;
             }
             // Each layer needs its own polygon ID to blend over the others.
-            DrawFirefly(&firefly, &origin, right, up, bloom, 4 + drawn % 19 * 3);
+            // Tiles that share IDs lie too far apart for their glows to meet.
+            DrawFirefly(&firefly, &origin, right, up, bloom, 4 + (u32)(x + z * 5) % 19 * 3);
             drawn++;
         }
     }
