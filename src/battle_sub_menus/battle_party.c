@@ -346,8 +346,16 @@ static void BattlePartyTask_Tick(SysTask *task, void *taskParam)
 
     BattlePartySprites_TickPartyPokemonSpriteAnimations(battleParty);
 #ifdef SDK_PORT
+    BOOL isWide = BattleMenuWide_IsActive();
+
+    if (isWide) {
+        BattlePartyButtons_Tick(battleParty); // Before the sprites, so they move with the button.
+    }
     BattleMenuWide_SetScreen(battleParty->currentScreen);
     BattleMenuWide_DrawSprites(battleParty->spriteManager, battleParty->sprites, NUM_BATTLE_PARTY_SPRITES, GetBattleSubMenuCursorSprites(battleParty->cursor), NULL);
+    if (isWide) {
+        return;
+    }
 #else
     SpriteSystem_DrawSprites(battleParty->spriteManager);
 #endif

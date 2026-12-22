@@ -26,6 +26,8 @@ void BattleMenuWide_End(void);
 // screen is the menu's BattlePartyScreen or BattleBagScreen.
 void BattleMenuWide_SetScreen(int screen);
 BOOL BattleMenuWide_IsActive(void);
+// Draws a party card's text `up` dots higher from the next VBlank on, along with its button.
+void BattleMenuWide_SetPressedCard(const Window *window, int up);
 // In VBlank, after the scheduled BG updates.
 void BattleMenuWide_Update(void);
 void BattleMenuWide_DrawSprites(SpriteManager *spriteMan, ManagedSprite *const *sprites, int count, CursorRenderer *cursor, ManagedSprite *indicator);

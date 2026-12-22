@@ -32,6 +32,10 @@ enum {
     BOX_SHORT_LAST_COL = 23,
     BOX_LONG_LAST_COL = 28,
     BOX_LONG_FRAME_COL = 30,
+
+    // The pressed card's text; free on layer 1 while the party screen shows.
+    CARD_BASE_TILE = 848,
+    CARD_MAX_TILES = 176,
 };
 
 // Inserts `parts` quarters of the additional columns before native column `col`.
@@ -164,6 +168,8 @@ static SysTask *sTask;
 static int sExtraCols;
 static u16 sWideScreens[NUM_LAYERS][WIDE_ENTRIES];
 static BOOL sHasWideScreens;
+static const Window *sPressedCard; // NULL unless it is moved.
+static int sPressedCardUp;
 static ColumnMap sArtMap;
 static ColumnMap sTextMap;
 
@@ -318,9 +324,52 @@ static void WidenLayer(int layer, u16 *wide)
     }
 }
 
+// Name and HP rows widen differently, so a card's text can't scroll within its window:
+// draws the text again, moved up with the card, on tiles of its own.
+static void DrawPressedCard(u16 *wide)
+{
+    static u8 sTiles[CARD_MAX_TILES * TILE_SIZE_4BPP];
+
+    const Window *window = sPressedCard;
+    const u8 *pixels = window->pixels;
+    int left = window->tilemapLeft;
+    int firstCol = left + ColumnShift(sTextMap.parts[window->tilemapTop][left]);
+    int lastCol = left + window->width - 1;
+    int width = lastCol + ColumnShift(sTextMap.parts[window->tilemapTop][lastCol]) - firstCol + 1;
+
+    GF_ASSERT(width * window->height <= CARD_MAX_TILES);
+    memset(sTiles, 0, sizeof(sTiles));
+
+    for (int y = sPressedCardUp; y < window->height * 8; y++) {
+        const u8 *parts = sTextMap.parts[window->tilemapTop + y / 8];
+        int wideY = y - sPressedCardUp;
+
+        for (int x = 0; x < window->width * 8; x++) {
+            u8 pair = pixels[(y / 8 * window->width + x / 8) * TILE_SIZE_4BPP + y % 8 * 4 + x % 8 / 2];
+            int color = (x & 1) ? pair >> 4 : pair & 0xF;
+
+            if (color != 0) {
+                int col = left + x / 8;
+                int wideCol = col + ColumnShift(parts[col]) - firstCol;
+
+                sTiles[(wideY / 8 * width + wideCol) * TILE_SIZE_4BPP + wideY % 8 * 4 + x % 8 / 2] |= color << ((x & 1) * 4);
+            }
+        }
+    }
+
+    memcpy((u8 *)Bg_GetCharPtr(window->bgLayer) + CARD_BASE_TILE * TILE_SIZE_4BPP, sTiles, width * window->height * TILE_SIZE_4BPP);
+
+    for (int row = 0; row < window->height; row++) {
+        for (int col = 0; col < width; col++) {
+            *WideEntry(wide, firstCol + col, window->tilemapTop + row) = (window->palette << 12) | (CARD_BASE_TILE + row * width + col);
+        }
+    }
+}
+
 static void ShowWideScreen(int layer, u32 screenBase, int xOffset)
 {
-    REGType16v *control = &reg_G2_BG0CNT + layer;
+    REGType16v *controls[NUM_LAYERS] = { &reg_G2_BG0CNT, &reg_G2_BG1CNT, &reg_G2_BG2CNT, &reg_G2_BG3CNT };
+    REGType16v *control = controls[layer];
 
     *control = (*control & ~(REG_G2_BG0CNT_SCREENSIZE_MASK | REG_G2_BG0CNT_SCREENBASE_MASK))
         | (GX_BG_SCRSIZE_TEXT_512x256 << REG_G2_BG0CNT_SCREENSIZE_SHIFT)
@@ -350,6 +399,9 @@ static u8 *WideScreenVRAM(int layer)
 static void UploadLayer(int layer)
 {
     WidenLayer(layer, sWideScreens[layer]);
+    if (sPressedCard != NULL && sPressedCard->bgLayer == layer) {
+        DrawPressedCard(sWideScreens[layer]);
+    }
     memcpy(WideScreenVRAM(layer), sWideScreens[layer], sizeof(sWideScreens[layer]));
 }
 
@@ -379,6 +431,7 @@ void BattleMenuWide_Begin(BgConfig *bgConfig, enum BattleMenuWideKind kind)
     sKind = kind;
     sScreen = 0;
     sHasWideScreens = FALSE;
+    sPressedCard = NULL;
     BuildMaps();
     // Last, after the text printers.
     sTask = SysTask_CreateOnPrintQueue(Task_RestoreScreens, NULL, 0xFFFFFFFF);
@@ -398,8 +451,15 @@ void BattleMenuWide_SetScreen(int screen)
 {
     if (sBgConfig != NULL && sScreen != screen) {
         sScreen = screen;
+        sPressedCard = NULL;
         BuildMaps();
     }
+}
+
+void BattleMenuWide_SetPressedCard(const Window *window, int up)
+{
+    sPressedCard = up != 0 ? window : NULL;
+    sPressedCardUp = up;
 }
 
 BOOL BattleMenuWide_IsActive(void)

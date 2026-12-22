@@ -491,8 +491,7 @@ static void DrawButton(BattleParty *battleParty, u8 button, u8 buttonState, u8 i
 }
 
 #ifdef SDK_PORT
-// The wide layout moves a card's name and HP rows by different amounts, so their text
-// can't bounce into each other's rows with the button.
+// The wide layout draws the text of a pressed card itself.
 static BOOL IsWidePartyCard(u8 button)
 {
     return BattleMenuWide_IsActive() && button <= BUTTON_POKEMON_PARTY_SCREEN_POKEMON_6;
@@ -510,6 +509,13 @@ static void UpdateWindowScroll(BattleParty *battleParty, u8 button, enum BattleS
 
 #ifdef SDK_PORT
     if (IsWidePartyCard(button)) {
+        static const u8 sCardUp[] = {
+            [BATTLE_SUB_MENU_BUTTON_STATE_UNPRESSED] = 0,
+            [BATTLE_SUB_MENU_BUTTON_STATE_PRESSING] = POKEMON_PARTY_MENU_WINDOW_SCROLL_PRESSING,
+            [BATTLE_SUB_MENU_BUTTON_STATE_PRESSED] = POKEMON_PARTY_MENU_WINDOW_SCROLL_PRESSING - POKEMON_PARTY_MENU_WINDOW_SCROLL_PRESSED,
+        };
+
+        BattleMenuWide_SetPressedCard(&battleParty->windows[windowsToScroll[0]], sCardUp[buttonState]);
         return;
     }
 #endif
@@ -549,12 +555,6 @@ static void UpdateWindowScroll(BattleParty *battleParty, u8 button, enum BattleS
 
 static void UpdateSpritePositions(BattleParty *battleParty, enum Button button, enum BattleSubMenuButtonState buttonState)
 {
-#ifdef SDK_PORT
-    if (IsWidePartyCard(button)) {
-        return;
-    }
-#endif
-
     switch (button) {
     case BUTTON_POKEMON_PARTY_SCREEN_POKEMON_1:
     case BUTTON_POKEMON_PARTY_SCREEN_POKEMON_2:
