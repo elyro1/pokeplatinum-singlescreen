@@ -2,6 +2,9 @@
 
 #include <dwc.h>
 #include <nitro.h>
+#ifdef SDK_PORT
+#include <simulator/sim_net.h>
+#endif
 #include <string.h>
 
 #include "constants/heap.h"
@@ -487,11 +490,17 @@ BOOL sub_02034984(u16 param0)
 static void sub_0203498C(SysTask *param0, void *param1)
 {
     if (Unk_021C07C5) {
+#ifdef SDK_PORT
+        SIM_WM_LockCallbacks();
+#endif
         sub_020353CC();
 
         if (((CommSys_CurNetId() == 0) && (CommSys_IsPlayerConnected(0))) || CommSys_IsAlone()) {
             CommSys_UpdateServerClient();
         }
+#ifdef SDK_PORT
+        SIM_WM_UnlockCallbacks();
+#endif
 
         Unk_021C07C5 = 0;
     }
@@ -514,7 +523,22 @@ static void sub_020349C4(void)
     }
 }
 
+#ifdef SDK_PORT
+static BOOL UpdateCommunication(void);
+
 BOOL CommSys_Update(void)
+{
+    // The send counters and packet buffers are shared with the WM callbacks.
+    SIM_WM_LockCallbacks();
+    BOOL result = UpdateCommunication();
+    SIM_WM_UnlockCallbacks();
+    return result;
+}
+
+static BOOL UpdateCommunication(void)
+#else
+BOOL CommSys_Update(void)
+#endif
 {
     CommManager_Update();
 
@@ -1468,9 +1492,20 @@ static void CommSys_RecvDataSingle(CommRing *ring, int netId, u8 *buffer, CommRe
         if (sub_020328D0(cmd)) {
             if (param3->unk_04 == NULL) {
                 param3->unk_04 = sub_0203290C(cmd, netId, param3->unk_08);
+#ifdef SDK_PORT
+                if (sCommunicationSystem->unk_6B1) {
+                    return;
+                }
+#endif
             }
 
+#ifdef SDK_PORT
+            // The ring holds twice as much as the buffer; the loop fetches the rest.
+            v3 = size - param3->unk_00;
+            v3 = CommRing_Read(ring, buffer, v3 < sCommunicationSystem->maxPacketSize ? v3 : sCommunicationSystem->maxPacketSize);
+#else
             v3 = CommRing_Read(ring, buffer, size - param3->unk_00);
+#endif
 
             if (param3->unk_04) {
                 MI_CpuCopy8(buffer, &param3->unk_04[param3->unk_00], v3);
@@ -1486,6 +1521,12 @@ static void CommSys_RecvDataSingle(CommRing *ring, int netId, u8 *buffer, CommRe
                 }
             }
         } else {
+#ifdef SDK_PORT
+            if (size > sCommunicationSystem->maxPacketSize) {
+                CommSys_RejectPacket();
+                return;
+            }
+#endif
             if (CommRing_DataSize(ring) >= size) {
                 CommRing_Read(ring, buffer, size);
                 CommSys_EndCallback(netId, cmd, size, (void *)buffer, param3);
@@ -1942,6 +1983,13 @@ BOOL sub_020363A0(void)
 
     return FALSE;
 }
+
+#ifdef SDK_PORT
+void CommSys_RejectPacket(void)
+{
+    sub_020363BC();
+}
+#endif
 
 void sub_020363BC(void)
 {

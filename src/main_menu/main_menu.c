@@ -3,7 +3,11 @@
 
 #ifdef SDK_PORT
 #include <simulator/sim.h>
+#include <simulator/sim_net.h>
 
+#include "constants/charcode.h"
+#include "port/assets/save_migration.h"
+#include "port/debug/autoplay_test.h"
 #include "port/gameplay/run_config.h"
 #include "port/gameplay/run_setup.h"
 #endif
@@ -226,7 +230,8 @@ typedef struct MainMenuAppData {
     Window alertWindow;
     BOOL isNewGame;
 #ifdef SDK_PORT
-    BOOL unavailableSlots[3];
+    BOOL busySlots[3];
+    int deniedOption; // 0, or the option marked "In use" because its save is open elsewhere
 #endif
     BOOL newAlerts;
     BOOL wfcUserInfoErasedMsgPending[1];
@@ -812,12 +817,58 @@ static void PrintRunTag(MainMenuWindow *window)
     MessageLoader_Free(loader);
 }
 
+static BOOL RenderOptions(MainMenuAppData *appData);
+static void RenderOptionsFrames(MainMenuAppData *appData, enum MainMenuOption focusedOption);
+
+static void PrintInUse(Window *window, int x, int row, TextColor color)
+{
+    static const charcode_t label[] = { CHAR_I, CHAR_n, CHAR_SPACE, CHAR_u, CHAR_s, CHAR_e, CHAR_EOS };
+    String *text = String_Init(NELEMS(label), HEAP_ID_MAIN_MENU);
+    String_CopyChars(text, label);
+    Text_AddPrinterWithParamsAndColor(window, FONT_SYSTEM, text, x, TEXT_LINES(row), TEXT_SPEED_NO_TRANSFER, color, NULL);
+    String_Free(text);
+}
+
+static void RedrawOption(MainMenuAppData *appData, int option)
+{
+    Window_Remove(&appData->optionWindows[option]);
+    appData->optionApps[option] = 0;
+    RenderOptions(appData);
+    RenderOptionsFrames(appData, appData->focusedOption);
+}
+
+// Locks the chosen slot and loads it, or leaves the current one selected.
+static BOOL ClaimSlot(MainMenuAppData *appData, int slot)
+{
+    if (!PC_LockSaveSlot(slot)) {
+        return FALSE;
+    }
+    SaveData *snapshot = Heap_AllocAtEnd(HEAP_ID_APPLICATION, sizeof(SaveData));
+    MI_CpuCopy8(appData->saveData, snapshot, sizeof(SaveData));
+    const char *previousPath = CARD_PortSavePath;
+
+    // Another window may have created or erased this save since rendering.
+    SaveData_SelectSlot(appData->saveData, slot);
+    BOOL usable = SaveData_DataExists(appData->saveData) || !CARD_PortSlotHasData();
+    if (!usable) {
+        // Preserve damaged files: Mystery Gift writes to whichever slot is selected.
+        MI_CpuCopy8(snapshot, appData->saveData, sizeof(SaveData));
+        CARD_PortSavePath = previousPath;
+        PC_UnlockSaveSlot();
+    }
+    Heap_Free(snapshot);
+    return usable;
+}
+
 static BOOL RenderSaveSlot(MainMenuAppData *appData, enum MainMenuOption option, MainMenuWindow *window, int yPos)
 {
     SaveData *snapshot = Heap_AllocAtEnd(HEAP_ID_APPLICATION, sizeof(SaveData));
     MI_CpuCopy8(appData->saveData, snapshot, sizeof(SaveData));
     const char *previousPath = CARD_PortSavePath;
-    SaveData_SelectSlot(appData->saveData, option);
+    appData->busySlots[option] = !PC_LockSaveSlot(option);
+    if (!appData->busySlots[option]) {
+        SaveData_SelectSlot(appData->saveData, option);
+    }
     TrainerInfo *trainer = SaveData_GetTrainerInfo(appData->saveData);
     PlayTime *time = SaveData_GetPlayTime(appData->saveData);
     Pokedex *dex = SaveData_GetPokedex(appData->saveData);
@@ -828,8 +879,10 @@ static BOOL RenderSaveSlot(MainMenuAppData *appData, enum MainMenuOption option,
     TextColor color = TEXT_COLOR(1, 2, 15);
     StringTemplate_SetNumber(template, 0, option + 1, 1, PADDING_MODE_NONE, CHARSET_MODE_EN);
     PrintSlotText(window, loader, template, MainMenuOptions_Text_Slot, 0, 0, color);
-    appData->unavailableSlots[option] = !SaveData_DataExists(appData->saveData) && CARD_PortSlotHasData();
-    if (appData->unavailableSlots[option]) {
+    if (appData->busySlots[option]) {
+        PrintInUse(window->window, 0, 1, color);
+        appData->optionApps[option] = NEXT_APP_LOAD_SAVE;
+    } else if (!SaveData_DataExists(appData->saveData) && CARD_PortSlotHasData()) {
         PrintSlotText(window, loader, template, MainMenuOptions_Text_SlotUnavailable, 0, 1, color);
         appData->optionApps[option] = NEXT_APP_LOAD_SAVE;
     } else if (!SaveData_DataExists(appData->saveData)) {
@@ -854,6 +907,9 @@ static BOOL RenderSaveSlot(MainMenuAppData *appData, enum MainMenuOption option,
     MessageLoader_Free(loader);
     MI_CpuCopy8(snapshot, appData->saveData, sizeof(SaveData));
     CARD_PortSavePath = previousPath;
+    if (!appData->busySlots[option]) {
+        PC_UnlockSaveSlot();
+    }
     Heap_Free(snapshot);
     return TRUE;
 }
@@ -1192,6 +1248,10 @@ static BOOL MainMenu_Init(ApplicationManager *appMan, int *unused)
 #ifdef SDK_PORT
     // No save is loaded here; menu saves (Mystery Gift) leave the sidecars alone.
     RunConfig_EndSession();
+    // A communication error can return to the title without a normal room exit.
+    SIM_Net_LeaveRoom();
+    PC_UnlockSaveSlot();
+    SDL_SetWindowTitle(SIM_GetSDLWindow(), "Pokemon Platinum");
 #endif
 
     MainMenuAppData *appData = ApplicationManager_NewData(appMan, sizeof(MainMenuAppData), HEAP_ID_MAIN_MENU);
@@ -1287,17 +1347,45 @@ static BOOL MainMenu_Main(ApplicationManager *appMan, int *state)
         appData->wirelessCheckState = MAIN_MENU_WIRELESS_CHECK_START;
         break;
     case MAIN_MENU_STATE_SELECT_OPTION:
+#ifdef SDK_PORT
+        AutoplayTest_UI("save_slots", 0, appData->focusedOption, appData->busySlots[0] | (appData->busySlots[1] << 1) | (appData->busySlots[2] << 2));
+        if (appData->framesCounter % 60 == 0) {
+            for (int slot = 0; slot < 3; slot++) {
+                BOOL busy = !PC_LockSaveSlot(slot);
+                if (!busy) {
+                    PC_UnlockSaveSlot();
+                }
+                if (busy != appData->busySlots[slot]) {
+                    RedrawOption(appData, slot);
+                }
+            }
+            if (appData->deniedOption && !appData->busySlots[CARD_PortSavePath[4] - '1']) {
+                RedrawOption(appData, appData->deniedOption);
+                appData->deniedOption = 0;
+            }
+        }
+#endif
         if (JOY_NEW(PAD_BUTTON_A | PAD_BUTTON_B)) {
             if (JOY_NEW(PAD_BUTTON_A)) {
+#ifdef SDK_PORT
+                // Mystery Gift can write the current slot, so the other options need it too.
+                BOOL isSlot = appData->focusedOption <= MAIN_MENU_OPTION_SLOT_3;
+                if (!ClaimSlot(appData, isSlot ? appData->focusedOption : CARD_PortSavePath[4] - '1')) {
+                    Sound_PlayEffect(SEQ_SE_DP_CUSTOM06_sseq);
+                    if (!isSlot && !appData->deniedOption) {
+                        Window *window = &appData->optionWindows[appData->focusedOption];
+                        PrintInUse(window, 152, 0, TEXT_COLOR(1, 2, 15));
+                        Window_CopyToVRAM(window);
+                        appData->deniedOption = appData->focusedOption;
+                    }
+                    break;
+                }
+#endif
                 Sound_PlayEffect(SE_CONFIRM_sseq_3);
                 appData->nextApplication = appData->optionApps[appData->focusedOption];
 #ifdef SDK_PORT
-                if (appData->focusedOption <= MAIN_MENU_OPTION_SLOT_3) {
-                    if (appData->unavailableSlots[appData->focusedOption]) {
-                        // Preserve damaged or unreadable files until repaired outside the game.
-                        break;
-                    }
-                    SaveData_SelectSlot(appData->saveData, appData->focusedOption);
+                if (isSlot) {
+                    appData->nextApplication = SaveData_DataExists(appData->saveData) ? NEXT_APP_LOAD_SAVE : NEXT_APP_GAME_INTRO;
                 }
 #endif
 

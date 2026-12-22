@@ -22,7 +22,8 @@ def main():
     with tempfile.TemporaryDirectory(prefix='libntr-native-sdk-') as directory:
         temp = Path(directory)
         objects = []
-        for suffix in ['/mi_memory.c', '/os_arena.c', '/g2.c', '/sim_vars.c', '/g3x.c', '/snd_channel.c', 'test']:
+        for suffix in ['/mi_memory.c', '/os_arena.c', '/g2.c', '/sim_vars.c', '/g3x.c', '/snd_channel.c', '/os_message.c', '/os_system.c',
+                       '/sim/src/queue.c', 'test']:
             entry = next(x for x in commands if x['file'].endswith('/g2.c' if suffix == 'test' else suffix))
             flags = shlex.split(entry['command'])
             flags = flags[:flags.index('-MD')]
@@ -34,7 +35,7 @@ def main():
                                     '-c', str(source), '-o', str(obj)], cwd=build, check=True)
             objects.append(str(obj))
         executable = temp / 'test'
-        subprocess.run([flags[0], *objects, *sanitizers, '-Wl,--gc-sections', '-o', str(executable)], check=True)
+        subprocess.run([flags[0], *objects, *sanitizers, '-Wl,--gc-sections', '-lSDL2', '-o', str(executable)], check=True)
         subprocess.run([str(executable)], env=dict(os.environ, ASAN_OPTIONS='detect_leaks=0'), check=True, timeout=30)
 
 

@@ -21,6 +21,11 @@
 #include "system.h"
 #include "text.h"
 
+#ifdef SDK_PORT
+#include <simulator/sim.h>
+#include <simulator/sim_net.h>
+#endif
+
 static const GXBanks sErrorMessageBanksConfig = {
     GX_VRAM_BG_256_AB,
     GX_VRAM_BGEXTPLTT_NONE,
@@ -151,6 +156,10 @@ void ErrorMessageReset_PrintErrorAndReset(void)
     ResetScreenMasterBrightness(DS_SCREEN_MAIN);
     ResetScreenMasterBrightness(DS_SCREEN_SUB);
     BrightnessController_SetScreenBrightness(0, GX_BLEND_PLANEMASK_BG0 | GX_BLEND_PLANEMASK_BG1 | GX_BLEND_PLANEMASK_BG2 | GX_BLEND_PLANEMASK_BG3 | GX_BLEND_PLANEMASK_OBJ | GX_BLEND_PLANEMASK_BD, BRIGHTNESS_BOTH_SCREENS);
+#ifdef SDK_PORT
+    // An assertion can open this screen inside CommSys_Update, but the disconnect below needs the callbacks.
+    SIM_WM_ReleaseCallbacks();
+#endif
     CommManager_ExitOrReset();
 
     while (TRUE) {
@@ -181,5 +190,12 @@ void ErrorMessageReset_PrintErrorAndReset(void)
     MessageLoader_Free(errorMsgData);
     Heap_Free(bgConfig);
 
+#ifdef SDK_PORT
+    SIM_RequestRestart(0);
+    while (TRUE) {
+        OS_WaitIrq(1, OS_IE_V_BLANK);
+    }
+#else
     OS_ResetSystem(0);
+#endif
 }

@@ -1,6 +1,8 @@
-// Real native SDK sources and register storage, exercised without SDL or a ROM.
+// Real native SDK sources and register storage, exercised without a window, audio or a ROM.
 #include <nitro.h>
 #include <nitro/snd/common/channel.h>
+#include <SDL2/SDL.h>
+#include <simulator/queue.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -214,6 +216,57 @@ static void TestSound(void)
     CHECK(s_SIM_sndtmr[15] == 0xf000 && (s_SIM_sndcnt[15] & 127) == 60);
 }
 
+// Message queues connect the game with the simulated ARM7 threads, where OS_DisableInterrupts protects nothing.
+#define MESSAGES 300000
+void OS_WakeupThread(OSThreadQueue *queue) { (void)queue; }
+void OS_SleepThread(OSThreadQueue *queue) { (void)queue; SDL_Delay(0); }
+
+static OSMessageQueue messageQueue;
+static OSMessage messageSlots[8];
+static void *simSlots[64];
+static SIM_queue_t simQueue = { 0, 0, 64, simSlots };
+
+static int SendMessages(void *unused)
+{
+    for (uintptr_t i = 1; i <= MESSAGES; ++i) {
+        while (!OS_SendMessage(&messageQueue, (OSMessage)i, OS_MESSAGE_NOBLOCK)) SDL_Delay(0);
+    }
+    return 0;
+}
+
+static int WriteQueue(void *producer)
+{
+    for (uintptr_t i = 1; i <= MESSAGES; ++i) {
+        while (SIM_queue_write(&simQueue, (void *)((uintptr_t)producer << 32 | i)) < 0) SDL_Delay(0);
+    }
+    return 0;
+}
+
+static void TestQueues(void)
+{
+    OS_InitMessageQueue(&messageQueue, messageSlots, 8);
+    SDL_Thread *sender = SDL_CreateThread(SendMessages, "send", NULL);
+    CHECK(sender);
+    for (uintptr_t i = 1; i <= MESSAGES; ++i) {
+        OSMessage message;
+        while (!OS_ReceiveMessage(&messageQueue, &message, OS_MESSAGE_NOBLOCK)) SDL_Delay(0);
+        CHECK((uintptr_t)message == i); // a lost count repeats or drops a message
+    }
+    SDL_WaitThread(sender, NULL);
+    CHECK(messageQueue.usedCount == 0);
+
+    SDL_Thread *writers[2] = { SDL_CreateThread(WriteQueue, "write", (void *)0), SDL_CreateThread(WriteQueue, "write", (void *)1) };
+    uintptr_t last[2] = { 0, 0 };
+    CHECK(writers[0] && writers[1]);
+    for (int i = 0; i < 2 * MESSAGES; ++i) {
+        uintptr_t value;
+        while (!(value = (uintptr_t)SIM_queue_read(&simQueue))) SDL_Delay(0);
+        CHECK((value & 0xffffffff) == ++last[value >> 32]);
+    }
+    SDL_WaitThread(writers[0], NULL);
+    SDL_WaitThread(writers[1], NULL);
+}
+
 int main(void)
 {
     TestFill();
@@ -222,5 +275,6 @@ int main(void)
     TestAffine();
     TestTables();
     TestSound();
-    puts("PASS: word fills, arena alignment, main/sub blend and affine registers, graphics tables/matrix readback, and all sound channels");
+    TestQueues();
+    puts("PASS: message queues across threads, word fills, arena alignment, main/sub blend and affine registers, graphics tables/matrix readback, and all sound channels");
 }

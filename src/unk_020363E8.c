@@ -87,6 +87,12 @@ void CommCmd_16(int netId, int param1, void *_buff, void *param3)
 void CommCmd_18(int netId, int param1, void *param2, void *param3)
 {
     u8 *v0 = param2;
+#ifdef SDK_PORT
+    if (v0[0] >= MAX_CONNECTED_PLAYERS) {
+        CommSys_RejectPacket();
+        return;
+    }
+#endif
     sCommTool->syncNo[v0[0]] = v0[1];
 }
 

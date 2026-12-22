@@ -9,6 +9,11 @@
 #include "applications/trade_room/defs.h"
 #include "field/field_system.h"
 
+#include "constants/communication/comm_error.h"
+#include "comm_manager.h"
+#ifdef SDK_PORT
+#include "port/gameplay/local_link.h"
+#endif
 #include "communication_system.h"
 #include "pal_pad.h"
 #include "party.h"
@@ -67,6 +72,12 @@ void TradeRoom_ReceivePartyChunk(int senderNetId, int unused, void *data, void *
     TradeRoom *tradeRoom = fieldSystem->tradeRoom;
 
     if (senderNetId != CommSys_CurNetId()) {
+#ifdef SDK_PORT
+        if (!LocalLink_IsValidParty(data, 2)) {
+            CommManager_SetCommError(COMM_ERROR_4);
+            return;
+        }
+#endif
         memcpy((void *)tradeRoom->partnerParty, data, sizeof(Party));
         tradeRoom->partyReceiveCount++;
 
@@ -89,7 +100,7 @@ void TradeRoom_ReceiveCursorSync(int senderNetId, int unused, void *data, void *
     TradeRoom *tradeRoom = ((FieldSystem *)fieldSystem)->tradeRoom;
     u8 *receivedSlot = (u8 *)data;
 
-    if (senderNetId != CommSys_CurNetId()) {
+    if (senderNetId != CommSys_CurNetId() && *receivedSlot <= MAX_PARTY_SIZE * 2) {
         tradeRoom->selectedSlot[1] = TradeRoom_MirrorPartnerSlot(*receivedSlot);
     }
 }
@@ -99,7 +110,9 @@ void TradeRoom_ReceiveStatusSync(int senderNetId, int unused, void *data, void *
     TradeRoom *tradeRoom = ((FieldSystem *)fieldSystem)->tradeRoom;
     u8 *receivedStatus = (u8 *)data;
 
-    tradeRoom->partnerSyncStatus[senderNetId] = *receivedStatus;
+    if ((unsigned)senderNetId < NELEMS(tradeRoom->partnerSyncStatus)) {
+        tradeRoom->partnerSyncStatus[senderNetId] = *receivedStatus;
+    }
 }
 
 void TradeRoom_ReceiveUnusedCmd25(int senderNetId, int unused, void *data, void *fieldSystem)
@@ -199,5 +212,11 @@ static int TradeRoom_PartyPacketSize(void)
 static u8 *TradeRoom_GetHugeTransferBuffer(int side, void *fieldSystem, int requestedSize)
 {
     TradeRoom *tradeRoom = ((FieldSystem *)fieldSystem)->tradeRoom;
+#ifdef SDK_PORT
+    if (side >= NELEMS(tradeRoom->partyTransferBuffer)) {
+        CommSys_RejectPacket();
+        return NULL;
+    }
+#endif
     return (u8 *)tradeRoom->partyTransferBuffer[side];
 }

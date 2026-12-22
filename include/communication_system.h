@@ -5,6 +5,12 @@
 
 #define MAX_CONNECTED_PLAYERS 8
 
+#ifdef SDK_PORT
+// Ends the session with a communication error. Link packets can come from any program on the
+// network, so receive handlers use this for values the game itself would never send.
+void CommSys_RejectPacket(void);
+#endif
+
 #define NETID_NONE 0xFF
 
 #define PACKET_SIZE_VARIABLE 0xFFFF

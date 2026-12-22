@@ -41,6 +41,7 @@
 #ifdef SDK_PORT
 #include "port/debug/crash_context.h"
 #endif
+#include "main_menu/application_template.h"
 #include "port/config/config_report.h"
 #include <simulator/config/config_check.h>
 #include <simulator/sim.h>
@@ -56,6 +57,9 @@
 
 FS_EXTERN_OVERLAY(game_start);
 FS_EXTERN_OVERLAY(game_opening);
+#ifdef SDK_PORT
+FS_EXTERN_OVERLAY(main_menu);
+#endif
 
 typedef struct Application {
     FSOverlayID currOverlayID;
@@ -149,8 +153,14 @@ void NitroMain(void)
         case RESET_ERROR:
             SetScreenColorBrightness(DS_SCREEN_MAIN, COLOR_BLACK);
             SetScreenColorBrightness(DS_SCREEN_SUB, COLOR_BLACK);
+#ifdef SDK_PORT
+            // The DS continues its only save. Here the player picks the slot again.
+            sApplication.args.error = FALSE;
+            EnqueueApplication(FS_OVERLAY_ID(main_menu), &gMainMenuAppTemplate);
+#else
             sApplication.args.error = TRUE;
             EnqueueApplication(FS_OVERLAY_ID(game_start), &gGameStartLoadSaveAppTemplate);
+#endif
             break;
 
         default:
@@ -287,7 +297,12 @@ static void WaitFrame(void)
 static void TrySystemReset(enum OSResetParameter resetParam)
 {
     if (CommManager_CheckResetFinished() && CARD_TryWaitBackupAsync() == TRUE) {
+#ifdef SDK_PORT
+        // Restarting the program also releases the save slot and closes the connection.
+        SIM_RequestRestart(resetParam);
+#else
         OS_ResetSystem(resetParam);
+#endif
     }
 
     WaitFrame();

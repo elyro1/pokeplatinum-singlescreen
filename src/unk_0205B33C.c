@@ -1,6 +1,10 @@
 #include "unk_0205B33C.h"
 
 #include <nitro.h>
+#ifdef SDK_PORT
+#include <simulator/sim_net.h>
+#include "port/gameplay/local_link.h"
+#endif
 
 #include "constants/union_room_message_types.h"
 #include "constants/versions.h"
@@ -153,6 +157,12 @@ static UnkStruct_0205B43C *sub_0205B3A0(FieldSystem *fieldSystem)
     }
 
     saveData = FieldSystem_GetSaveData(fieldSystem);
+#ifdef SDK_PORT
+    char trainer[SIM_NET_USERNAME_LEN + 1];
+    LocalLink_TrainerName(saveData, trainer);
+    // Only pair peers advertising the same Platinum Union Room protocol.
+    SIM_Net_EnterRoom(0x50545501, trainer);
+#endif
     CommManager_StartUnion(saveData);
 
     v2 = (UnkStruct_0205B43C *)Heap_Alloc(HEAP_ID_31, sizeof(UnkStruct_0205B43C));
@@ -407,6 +417,9 @@ static void sub_0205B754(UnkStruct_0205B43C *param0)
         return;
     }
 
+#ifdef SDK_PORT
+    SIM_Net_LeaveRoom();
+#endif
     SysTask_Done(param0->unk_0C);
     Heap_Free(param0);
     Heap_Destroy(HEAP_ID_31);
@@ -714,6 +727,12 @@ u8 *sub_0205BA5C(int param0, void *param1, int param2)
     FieldSystem *fieldSystem = (FieldSystem *)param1;
     UnkStruct_0205B43C *v1 = fieldSystem->unk_7C;
 
+#ifdef SDK_PORT
+    if (param0 >= NELEMS(v1->unk_188)) {
+        CommSys_RejectPacket();
+        return NULL;
+    }
+#endif
     return (u8 *)v1->unk_188[param0];
 }
 
@@ -723,6 +742,12 @@ void sub_0205BA6C(int param0, int param1, void *param2, void *param3)
     UnkStruct_0205B43C *v1 = fieldSystem->unk_7C;
     u8 *v2 = (u8 *)param2;
 
+#ifdef SDK_PORT
+    if (param0 >= NELEMS(v1->unk_176)) {
+        CommSys_RejectPacket();
+        return;
+    }
+#endif
     v1->unk_176[param0] = *v2;
 }
 

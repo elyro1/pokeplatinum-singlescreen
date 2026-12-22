@@ -135,6 +135,8 @@ static void CheckSimConfig(void)
     SIM_config_type config;
 
     SIM_Config_LoadDefaults(&config);
+    assert(config.netSettings.mode == SIM_NET_AUTOMATIC);
+    config.netSettings.mode = SIM_NET_LOCAL;
     strcpy(config.netSettings.serverIp, "10.0.0.7");
     config.osNvramConfig.ncd.alarm.minute = 12;
     config.osNvramConfig.ncd.alarm.second = 34;
@@ -144,6 +146,7 @@ static void CheckSimConfig(void)
     SIM_config_type loaded;
     SIM_Config_LoadDefaults(&loaded);
     assert(SIM_Config_LoadConfigFile(&loaded) && SIM_ConfigCheck_WarningCount() == warnings);
+    assert(loaded.netSettings.mode == SIM_NET_LOCAL);
     // Written to [LAN] but used to be read from [Net]
     assert(strcmp(loaded.netSettings.serverIp, "10.0.0.7") == 0);
     // Alarm_Second used to overwrite the minute
@@ -158,13 +161,16 @@ static void CheckSimConfig(void)
         "[Net]\n"
         "ServerIp=10.0.0.8\n"
         "[PAD]\n"
-        "WindowHeight=1000\n");
+        "WindowHeight=1000\n"
+        "[LAN]\n"
+        "Mode=99\n");
     warnings = SIM_ConfigCheck_WarningCount();
     SIM_Config_LoadDefaults(&loaded);
     assert(SIM_Config_LoadConfigFile(&loaded));
-    assert(SIM_ConfigCheck_WarningCount() == warnings + 4);
+    assert(SIM_ConfigCheck_WarningCount() == warnings + 5);
     assert(loaded.masterVolume == 50 && loaded.screenLayout == SIM_CONFIG_SCREEN_LAYOUT_TOP_ONLY && !loaded.fullScreen);
     assert(loaded.windowWidth == 2160 && loaded.windowHeight == 0);
+    assert(loaded.netSettings.mode == SIM_NET_DISABLED);
     assert(strcmp(loaded.netSettings.serverIp, "10.0.0.8") == 0);
 
     FILE *out = fopen("printed.txt", "w");

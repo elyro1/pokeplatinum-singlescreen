@@ -91,7 +91,7 @@ void CommCmd_Callback(int param0, int cmd, int param2, void *param3)
     } else {
         GF_ASSERT(sCommCmdManager);
 
-        if (cmd > (sCommCmdManager->unk_04 + 22)) {
+        if (cmd >= (sCommCmdManager->unk_04 + 22)) { // BUG on DS: > let one command past the table
             sub_020363BC();
             return;
         }
@@ -123,7 +123,7 @@ int CommCmd_PacketSizeOf(int cmd)
             return v0;
         }
 
-        if (cmd > (sCommCmdManager->unk_04 + 22)) {
+        if (cmd >= (sCommCmdManager->unk_04 + 22)) { // BUG on DS: > let one command past the table
             GF_ASSERT(FALSE);
             sub_020363BC();
             return v0;

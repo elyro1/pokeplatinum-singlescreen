@@ -44,6 +44,10 @@ SIM_Net_State_t SIM_Net_GetCurrentState() { return netState; }
 int SIM_Net_GetCurrentPlayerID() { return 0; }
 int SIM_Net_GetPlayerCount() { return 0; }
 const SIM_Net_Player_t *SIM_Net_GetPlayerList() { return players; }
+BOOL SIM_Net_IsActive() { return netState != SIM_NET_STATE_UNINITIALIZED && netState != SIM_NET_STATE_DISCONNECTED; }
+BOOL SIM_Net_InRoom() { return FALSE; }
+const char *SIM_Net_GetError() { return nullptr; }
+void SIM_Net_Stop() { netState = SIM_NET_STATE_DISCONNECTED; }
 BOOL SIM_Net_StartHost() { netState = SIM_NET_STATE_HOST; return TRUE; }
 BOOL SIM_Net_StartClient(char *) { netState = SIM_NET_STATE_CLIENT; return TRUE; }
 }

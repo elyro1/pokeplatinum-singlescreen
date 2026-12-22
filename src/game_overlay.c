@@ -82,6 +82,10 @@ static void FreeOverlayAllocation(PMiLoadedOverlay *loadedOverlays)
 
 void Overlay_UnloadByID(const FSOverlayID overlayID)
 {
+#ifdef SDK_PORT
+    // PC overlays are statically linked and have no cartridge overlay table.
+    return;
+#endif
     PMiLoadedOverlay *loadedOverlays = GetLoadedOverlaysInRegion(Overlay_GetLoadDestination(overlayID));
     int i;
 
@@ -222,7 +226,9 @@ static BOOL GetOverlayRamBounds(const FSOverlayID overlayID, u32 *start, u32 *en
     FSOverlayInfo info;
 
     if (!FS_LoadOverlayInfo(&info, MI_PROCESSOR_ARM9, overlayID)) {
+#ifndef SDK_PORT
         GF_ASSERT(FALSE);
+#endif
         return FALSE;
     }
 

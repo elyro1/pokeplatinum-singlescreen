@@ -23,6 +23,9 @@
 #include "heap.h"
 #include "pal_pad.h"
 #include "party.h"
+#ifdef SDK_PORT
+#include "port/gameplay/local_link.h"
+#endif
 #include "sys_task.h"
 #include "sys_task_manager.h"
 #include "trainer_info.h"
@@ -127,6 +130,18 @@ void sub_0207A744(void *param0)
     CommCmd_Init(Unk_020F099C, v0, param0);
 }
 
+#ifdef SDK_PORT
+static BOOL IsBattleSlot(LinkBattleCommState *linkBattleCommState, int netId)
+{
+    int step = linkBattleCommState->dto->battleType & BATTLE_TYPE_FRONTIER ? 2 : 1;
+    if (netId * step < MAX_BATTLERS) {
+        return TRUE;
+    }
+    CommSys_RejectPacket();
+    return FALSE;
+}
+#endif
+
 static int sub_0207A758(void)
 {
     return 4;
@@ -156,6 +171,11 @@ static u8 *sub_0207A778(int param0, void *commState, int param2)
 {
     LinkBattleCommState *linkBattleCommState = commState;
 
+#ifdef SDK_PORT
+    if (!IsBattleSlot(linkBattleCommState, param0)) {
+        return NULL;
+    }
+#endif
     if (linkBattleCommState->dto->battleType & BATTLE_TYPE_FRONTIER) {
         return (u8 *)linkBattleCommState->dto->trainerInfo[param0 * 2];
     } else {
@@ -167,6 +187,11 @@ static u8 *sub_0207A798(int param0, void *commState, int param2)
 {
     LinkBattleCommState *linkBattleCommState = commState;
 
+#ifdef SDK_PORT
+    if (!IsBattleSlot(linkBattleCommState, param0)) {
+        return NULL;
+    }
+#endif
     if (linkBattleCommState->dto->battleType & BATTLE_TYPE_FRONTIER) {
         return (u8 *)&linkBattleCommState->dto->trainer[param0 * 2];
     } else {
@@ -178,6 +203,11 @@ static u8 *sub_0207A7B8(int param0, void *commState, int param2)
 {
     LinkBattleCommState *linkBattleCommState = commState;
 
+#ifdef SDK_PORT
+    if (!IsBattleSlot(linkBattleCommState, param0)) {
+        return NULL;
+    }
+#endif
     if (linkBattleCommState->dto->battleType & BATTLE_TYPE_FRONTIER) {
         return (u8 *)linkBattleCommState->dto->parties[param0 * 2];
     } else {
@@ -189,6 +219,11 @@ static u8 *sub_0207A7D4(int param0, void *commState, int param2)
 {
     LinkBattleCommState *linkBattleCommState = commState;
 
+#ifdef SDK_PORT
+    if (!IsBattleSlot(linkBattleCommState, param0)) {
+        return NULL;
+    }
+#endif
     if (linkBattleCommState->dto->battleType & BATTLE_TYPE_FRONTIER) {
         return (u8 *)linkBattleCommState->dto->chatotCries[param0 * 2];
     } else {
@@ -223,6 +258,12 @@ static u8 *sub_0207A80C(int param0, void *commState, int param2)
 static u8 *sub_0207A814(int param0, void *commState, int param2)
 {
     LinkBattleCommState *linkBattleCommState = commState;
+#ifdef SDK_PORT
+    if (param0 >= NELEMS(linkBattleCommState->palPad)) {
+        CommSys_RejectPacket();
+        return NULL;
+    }
+#endif
     return (u8 *)linkBattleCommState->palPad[param0];
 }
 
@@ -305,6 +346,12 @@ static void sub_0207A934(int param0, int param1, void *param2, void *param3)
 {
     LinkBattleCommState *linkBattleCommState = (LinkBattleCommState *)param3;
 
+#ifdef SDK_PORT
+    if (param0 >= MAX_BATTLERS) {
+        CommSys_RejectPacket();
+        return;
+    }
+#endif
     linkBattleCommState->dto->systemVersion[param0] = *((u32 *)param2);
     sub_0202FAA8(param0, linkBattleCommState->dto->systemVersion[param0]);
     linkBattleCommState->recvCount++;
@@ -407,6 +454,12 @@ static void sub_0207AA90(int param0, int param1, void *param2, void *commState)
 {
     LinkBattleCommState *linkBattleCommState = (LinkBattleCommState *)commState;
 
+#ifdef SDK_PORT
+    if (!LocalLink_IsValidParty(param2, 1)) {
+        CommSys_RejectPacket();
+        return;
+    }
+#endif
     linkBattleCommState->recvCount++;
 }
 
@@ -557,6 +610,12 @@ BOOL sub_0207AC54(LinkBattleCommState *linkBattleCommState, int param1, int para
 static void sub_0207ACA4(int param0, int param1, void *param2, void *commState)
 {
     LinkBattleCommState *linkBattleCommState = (LinkBattleCommState *)commState;
+#ifdef SDK_PORT
+    if (!LocalLink_IsValidParty(param2, 0)) {
+        CommSys_RejectPacket();
+        return;
+    }
+#endif
     linkBattleCommState->recvCount++;
 }
 

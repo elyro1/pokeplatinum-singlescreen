@@ -81,7 +81,7 @@ INI_FILES = {'sim': 'sim_config.ini', 'prj': 'sim_config_prj.ini'}
 RUN_FILE = 'save1.bin.run.ini'
 
 # The game writes these in its working directory; never link them to the build's copies.
-PRIVATE = re.compile(r'(?i)^(main|.*\.ini|.*save.*\.(bin|bak)|log.*\.txt|dbglog\.txt|autosave|crash.*|story-test\.ppm)$')
+PRIVATE = re.compile(r'(?i)^(main|.*\.ini|.*save.*\.(bin|bak|bin\.lock)|log.*\.txt|dbglog\.txt|autosave|crash.*|story-test\.ppm)$')
 
 # Words that start an "=" condition rather than name a shot ("--shot map=3" waits for map 3).
 CONDITION_KEYS = {'map', 'tile', 'x', 'z', 'frame'}

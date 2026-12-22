@@ -772,6 +772,12 @@ void FieldCommManager_SetTrainerCaseCopiedFlag(int netId, int unused1, void *unu
  */
 u8 *FieldCommManager_GetTrainerCase(int netId, void *unused1, int unused2)
 {
+#ifdef SDK_PORT
+    if (netId >= 4) {
+        CommSys_RejectPacket();
+        return NULL;
+    }
+#endif
     GF_ASSERT(netId < 4);
     return (u8 *)sFieldCommMan->trainerCase[netId];
 }

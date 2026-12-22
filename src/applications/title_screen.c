@@ -23,6 +23,7 @@
 #include "message.h"
 #include "narc.h"
 #include "overlay_manager.h"
+#include "port/assets/save_migration.h"
 #include "port/visuals/frame_rate.h"
 #include "screen_fade.h"
 #include "sound.h"
@@ -297,6 +298,10 @@ static inline void DisableAllLayers(void)
 
 static BOOL TitleScreen_Init(ApplicationManager *appMan, int *unused)
 {
+#ifdef SDK_PORT
+    // Mystery Gift, Ranger Link and the credits come back here without the main menu.
+    PC_UnlockSaveSlot();
+#endif
     SetScreenColorBrightness(DS_SCREEN_MAIN, COLOR_BLACK);
     SetScreenColorBrightness(DS_SCREEN_SUB, COLOR_BLACK);
 

@@ -1,7 +1,9 @@
 #include <assert.h>
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 static int failRename, failSync, brokenLayout;
@@ -16,11 +18,27 @@ static int TestSync(int fd)
     return failSync ? -1 : fsync(fd);
 }
 
+static int flockError;
+
+#ifndef _WIN32
+#include <sys/file.h>
+static int TestFlock(int fd, int operation)
+{
+    if (flockError) {
+        errno = flockError;
+        return -1;
+    }
+    return flock(fd, operation);
+}
+#define flock TestFlock
+#endif
+
 #define rename TestRename
 #define fsync TestSync
 #include "../../src/port/assets/file_commit.c"
 #include "../../src/port/assets/save_migration.c"
 #undef rename
+#undef flock
 #undef fsync
 
 #define ENTRY_SIZE(i) \
@@ -391,8 +409,55 @@ static void TestFailuresKeepTheSlot(void)
     assert(Matches("save1.bin", sSave, HALF_SIZE / 2) && !Exists("save1.bin.import-tmp"));
 }
 
+static void TestOccupiedSlot(void)
+{
+    Clean();
+    BuildOld(10, 9);
+    Put("save1.bin", sSave, FLASH_SIZE);
+
+    // Take an independent lock, like an already running game.
+    int busy = open("save1.bin.lock", O_RDWR | O_CREAT, 0600);
+    assert(busy >= 0 && flock(busy, LOCK_EX | LOCK_NB) == 0);
+    assert(!PC_LockSaveSlot(0));
+    assert(PC_LockSaveSlot(1));
+    PC_UnlockSaveSlot();
+    PC_MigrateSaves();
+    assert(Matches("save1.bin", sSave, FLASH_SIZE) && !Exists("save1.bak"));
+    close(busy);
+
+    assert(PC_LockSaveSlot(0));
+    PC_UnlockSaveSlot();
+    PC_MigrateSaves();
+    AssertMigrated(0x10);
+}
+
+static void TestLocksUnsupported(void)
+{
+    // Network drives without locks, and lock files that cannot be opened, must not hide the saves.
+    const int errors[] = { ENOLCK, EOPNOTSUPP };
+    for (int i = 0; i < 2; i++) {
+        Clean();
+        BuildOld(10, 9);
+        Put("save1.bin", sSave, FLASH_SIZE);
+        flockError = errors[i];
+        assert(PC_LockSaveSlot(0));
+        assert(!PC_LockSaveSlot(1)); // Still one slot at a time
+        PC_UnlockSaveSlot();
+        PC_MigrateSaves();
+        flockError = 0;
+        AssertMigrated(0x10);
+    }
+    remove("save3.bin.lock");
+    assert(mkdir("save3.bin.lock", 0700) == 0);
+    assert(PC_LockSaveSlot(2));
+    PC_UnlockSaveSlot();
+    assert(rmdir("save3.bin.lock") == 0);
+}
+
 int main(void)
 {
+    TestOccupiedSlot();
+    TestLocksUnsupported();
     TestMigratesAndKeepsOriginal();
     TestMigratesShortSave();
     TestUsesNewestCopy();

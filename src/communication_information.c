@@ -2,6 +2,9 @@
 
 #include <dwc.h>
 #include <nitro.h>
+#ifdef SDK_PORT
+#include <simulator/sim_net.h>
+#endif
 #include <string.h>
 
 #include "constants/heap.h"
@@ -127,7 +130,11 @@ void CommInfo_SendPlayerInfo(void)
     }
 
     TrainerInfo_Copy(trainerInfo, sCommInfo->trainerInfo[netId]);
+#ifdef SDK_PORT
+    SIM_Net_GetWirelessAddress(sCommInfo->playerInfo[netId].macAddress);
+#else
     OS_GetMacAddress(&sCommInfo->playerInfo[netId].macAddress[0]);
+#endif
 
     v2 = RecordMixedRNG_GetEntryName(v3, 1, 0);
 
@@ -178,6 +185,13 @@ void CommInfo_RecvPlayerDataArray(int netId, int param1, void *src, void *unused
     if (!CommSys_IsPlayerConnected(netId)) {
         return;
     }
+
+#ifdef SDK_PORT
+    if (playerInfo->netId >= MAX_CONNECTED_PLAYERS) {
+        CommSys_RejectPacket();
+        return;
+    }
+#endif
 
     MI_CpuCopy8(src, &sCommInfo->playerInfo[playerInfo->netId], sizeof(CommPlayerInfo));
     sCommInfo->curNetId = playerInfo->netId;

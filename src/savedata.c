@@ -41,7 +41,7 @@ static void SaveDataExtra_SetSaveKey(SaveData *saveData, int extraSaveID, u32 ne
 static SaveData *sSaveDataPtr = NULL;
 static BOOL sSaveComplete;
 
-static void SaveData_InitializeContents(SaveData *saveData)
+static void SaveData_InitializeContents(SaveData *saveData, BOOL readSlot)
 {
     MI_CpuClearFast(saveData, sizeof(SaveData));
 
@@ -57,7 +57,7 @@ static void SaveData_InitializeContents(SaveData *saveData)
 
     MI_CpuClearFast(saveData->blockCounters, sizeof(saveData->blockCounters));
 
-    int loadResult = SaveData_LoadCheck(saveData);
+    int loadResult = readSlot ? SaveData_LoadCheck(saveData) : LOAD_RESULT_EMPTY;
 
     saveData->loadCheckStatus = 0;
 
@@ -101,11 +101,23 @@ static void SaveData_InitializeContents(SaveData *saveData)
 SaveData *SaveData_Init(void)
 {
 #ifdef SDK_PORT
-    CARD_PortMigrateLegacySave();
+    if (PC_LockSaveSlot(0)) {
+        CARD_PortMigrateLegacySave();
+        PC_UnlockSaveSlot();
+    }
     PC_MigrateSaves();
 #endif
     SaveData *saveData = Heap_Alloc(HEAP_ID_SAVE, sizeof(SaveData));
-    SaveData_InitializeContents(saveData);
+#ifdef SDK_PORT
+    // The title menu starts on slot 1 even if another game is writing it.
+    BOOL available = PC_LockSaveSlot(0);
+    SaveData_InitializeContents(saveData, available);
+    if (available) {
+        PC_UnlockSaveSlot();
+    }
+#else
+    SaveData_InitializeContents(saveData, TRUE);
+#endif
     return saveData;
 }
 
@@ -117,7 +129,7 @@ void SaveData_SelectSlot(SaveData *saveData, int slot)
     GF_ASSERT(!saveData->state.locked);
     CARD_PortSavePath = paths[slot];
     // Keep the allocation stable: application arguments and table pointers use it.
-    SaveData_InitializeContents(saveData);
+    SaveData_InitializeContents(saveData, TRUE);
 }
 #endif
 

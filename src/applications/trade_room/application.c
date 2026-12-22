@@ -70,6 +70,11 @@
 #include "system_vars.h"
 #include "text.h"
 #include "touch_screen.h"
+
+#ifdef SDK_PORT
+#include "port/debug/autoplay_test.h"
+#include "port/visuals/widescreen.h"
+#endif
 #include "trainer_info.h"
 #include "unk_020363E8.h"
 #include "unk_02038ED4.h"
@@ -483,6 +488,17 @@ int TradeRoom_Main(ApplicationManager *appMan, int *state)
             tradeRoom->phase = TradeRoom_ConnectAndSyncParties(tradeRoom);
             break;
         case TRADE_PHASE_BROWSING:
+#ifdef SDK_PORT
+            AutoplayTest_UI("trade", tradeRoom->subStepCallback == TradeRoom_HandleBrowseInput, tradeRoom->selectedSlot[0], tradeRoom->args->tradeCount);
+            // The lower screen shows the focused Pokémon and both offers before confirmation.
+            if (Widescreen_IsSingleScreen() && JOY_HELD(PAD_BUTTON_X)
+                && (tradeRoom->subStepCallback == TradeRoom_HandleBrowseInput || tradeRoom->subStepCallback == TradeRoom_HandleTradeConfirm)
+                && tradeRoom->selectedSlot[0] != TRADE_SLOT_QUIT) {
+                GX_SetDispSelect(GX_DISP_SELECT_SUB_MAIN);
+                break;
+            }
+            GX_SetDispSelect(GX_DISP_SELECT_MAIN_SUB);
+#endif
             tradeRoom->phase = TradeRoom_UpdateMainLoop(tradeRoom);
             TradeRoom_PlayTouchedMonCry(tradeRoom);
             break;

@@ -149,7 +149,7 @@ class SetupTests(unittest.TestCase):
         self.assertEqual(env['PLATINUM_FIXED_CLOCK'], '2026-06-01T07:05')
 
     def test_private_files_are_not_linked(self):
-        for name in ('main', 'save1.bin', 'aasave1.bin', 'save2.bak', 'sim_config.ini', 'imgui.ini', 'log.txt',
+        for name in ('main', 'save1.bin', 'aasave1.bin', 'save2.bin.lock', 'save2.bak', 'sim_config.ini', 'imgui.ini', 'log.txt',
                      'log.prev.txt', 'DbgLog.txt', 'autosave', 'story-test.ppm'):
             self.assertTrue(scene.PRIVATE.match(name), name)
         for name in ('arc', 'data', 'bw2', 'field_lights.txt', 'firmware.bin', 'header.bin'):

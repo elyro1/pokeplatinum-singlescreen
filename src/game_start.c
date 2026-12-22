@@ -29,6 +29,16 @@
 
 #ifdef SDK_PORT
 #include "port/gameplay/run_config.h"
+#include "port/gameplay/local_link.h"
+#include <simulator/sim.h>
+
+static void SetSaveWindowTitle(SaveData *saveData)
+{
+    char trainer[SIM_NET_USERNAME_LEN + 1], title[80];
+    LocalLink_TrainerName(saveData, trainer);
+    SDL_snprintf(title, sizeof(title), "Pokemon Platinum - Save %c - %s", CARD_PortSavePath[4], trainer);
+    SDL_SetWindowTitle(SIM_GetSDLWindow(), title);
+}
 #endif
 
 static int GameStartRowanIntro_Init(ApplicationManager *appMan, int *state);
@@ -100,6 +110,9 @@ static int GameStartNewSave_Main(ApplicationManager *appMan, int *state)
 {
     SaveData *saveData = ((ApplicationArgs *)ApplicationManager_Args(appMan))->saveData;
     InitializeNewSave(HEAP_ID_GAME_START, saveData, 1);
+#ifdef SDK_PORT
+    SetSaveWindowTitle(saveData);
+#endif
     PlayTime_Start(SaveData_GetPlayTime(saveData));
     return TRUE;
 }
@@ -136,6 +149,9 @@ static int GameStartLoadSave_Main(ApplicationManager *appMan, int *state)
         Party_SetShayminLandForm(SaveData_GetParty(saveData));
     }
 
+#ifdef SDK_PORT
+    SetSaveWindowTitle(saveData);
+#endif
     PlayTime_Start(SaveData_GetPlayTime(saveData));
     return TRUE;
 }

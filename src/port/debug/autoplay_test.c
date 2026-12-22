@@ -2,6 +2,7 @@
 // observes state, supplies normal input, and installs isolated test fixtures.
 #define _POSIX_C_SOURCE 200809L
 #include <nitro.h>
+#include <errno.h>
 #include <poll.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -60,6 +61,7 @@ extern int fileno(FILE *stream);
 #include "terrain_collision_manager.h"
 #include "trainer_info.h"
 #include "tv_segment.h"
+#include "unk_0205B33C.h"
 #include "vars_flags.h"
 
 extern void SIM_Autopilot_RequestShot(const char *path);
@@ -290,6 +292,25 @@ static void InstallFixture(FieldSystem *field)
     }
     sFixture = 1;
     fprintf(stderr, "[story-test] installed Mew/Bibarel/Tropius fixture\n");
+}
+
+static void InstallTradeFixture(FieldSystem *field, int fixture)
+{
+    if (sFixture || !field || !field->runningFieldMap || FieldSystem_IsRunningTask(field)
+        || field->location->mapHeaderID != MAP_HEADER_JUBILIFE_CITY_POKECENTER_2F || !getenv("PLATINUM_TRADE_TRIAL")) {
+        Fail("trade fixture requires a disposable Union Room trial");
+    }
+    Party *party = SaveData_GetParty(field->saveData);
+    TrainerInfo *trainer = SaveData_GetTrainerInfo(field->saveData);
+    Party_Init(party);
+    for (int i = 0; i < 2; i++) {
+        Pokemon mon;
+        int species = i ? SPECIES_BIBAREL : (fixture == 6 ? SPECIES_KADABRA : SPECIES_STARLY);
+        Pokemon_InitWith(&mon, species, 20, 31, TRUE, 100 * fixture + i, OTID_SET, TrainerInfo_ID(trainer));
+        Pokemon_SetValue(&mon, MON_DATA_OT_NAME, TrainerInfo_Name(trainer));
+        Party_AddPokemon(party, &mon);
+    }
+    sFixture = fixture;
 }
 
 // Disposable interaction run only. The runner restores the menus checkpoint afterwards.
@@ -583,6 +604,9 @@ static void Snapshot(void)
                 first = 0;
             }
             fprintf(sWrite, "]");
+            if (f->location->mapHeaderID == MAP_HEADER_UNION_ROOM && f->unk_7C) {
+                fprintf(sWrite, ",\"union_partner\":%d", sub_0205B774(f->unk_7C, 0) != NULL);
+            }
             fprintf(sWrite, ",\"weather\":%u", FieldOverworldState_GetWeather(SaveData_GetFieldOverworldState(f->saveData)));
             fprintf(sWrite, ",\"height\":%d", PlayerAvatar_GetPos(f->playerAvatar)->y);
             if (f->location->mapHeaderID == MAP_HEADER_VEILSTONE_CITY_GYM) {
@@ -679,7 +703,11 @@ u32 AutoplayTest_ReadPad(u32 physicalPad)
     sFrame++;
     Snapshot();
     struct pollfd wait = { fileno(sRead), POLLIN, 0 };
-    if (poll(&wait, 1, 30000) <= 0) {
+    int result;
+    do {
+        result = poll(&wait, 1, 30000);
+    } while (result < 0 && errno == EINTR);
+    if (result <= 0) {
         Fail("controller timed out");
     }
     char line[256], extra;
@@ -688,10 +716,12 @@ u32 AutoplayTest_ReadPad(u32 physicalPad)
     if (!fgets(line, sizeof(line), sRead)
         || sscanf(line, "%u %d %d %d %d %c", &pad, &sTouchX, &sTouchY, &fixture, &shot, &extra) != 5
         || pad > 0xfff || sTouchX < -1 || sTouchX > 255 || sTouchY < -1 || sTouchY > 191
-        || (fixture < 0 || fixture > 5) || (shot != 0 && shot != 1)) {
+        || (fixture < 0 || fixture > 7) || (shot != 0 && shot != 1)) {
         Fail("invalid controller command");
     }
-    if (fixture >= 3) {
+    if (fixture >= 6) {
+        InstallTradeFixture(DEBUG_GetFieldSystem(), fixture);
+    } else if (fixture >= 3) {
         StartInteractionEncounter(DEBUG_GetFieldSystem(), fixture);
     } else if (fixture == 2) {
         InstallInteractionFixture(DEBUG_GetFieldSystem());

@@ -12,6 +12,73 @@
 #include <string.h>
 #include <unistd.h>
 
+#ifdef _WIN32
+#include <io.h>
+#include <share.h>
+#include <sys/stat.h>
+#else
+#include <sys/file.h>
+#endif
+
+enum {
+    SLOT_LOCK_NONE = -1,
+    SLOT_LOCK_UNSUPPORTED = -2,
+};
+
+static int sSlotLock = SLOT_LOCK_NONE;
+
+// Only a conflict means another game has the slot. Without lock support (some network drives,
+// read-only folders) the saves must still open, just without the protection.
+static int ContinueWithoutLock(const char *path)
+{
+    static int warned;
+    if (!warned) {
+        warned = 1;
+        fprintf(stderr, "[save] Could not lock %s (%s); do not open this save in two games at once\n", path, strerror(errno));
+    }
+    sSlotLock = SLOT_LOCK_UNSUPPORTED;
+    return 1;
+}
+
+int PC_LockSaveSlot(int slot)
+{
+    if (sSlotLock != SLOT_LOCK_NONE || slot < 0 || slot >= 3) {
+        return 0;
+    }
+
+    // Never unlink the lock file. A new inode would allow two owners.
+    char path[32];
+    snprintf(path, sizeof(path), "save%d.bin.lock", slot + 1);
+#ifdef _WIN32
+    sSlotLock = _sopen(path, _O_RDWR | _O_CREAT | _O_NOINHERIT, _SH_DENYRW, _S_IREAD | _S_IWRITE);
+    if (sSlotLock < 0) {
+        sSlotLock = SLOT_LOCK_NONE;
+        return _doserrno == 32 /* ERROR_SHARING_VIOLATION */ ? 0 : ContinueWithoutLock(path);
+    }
+#else
+    int file = open(path, O_RDWR | O_CREAT | O_CLOEXEC, 0600);
+    if (file < 0) {
+        return ContinueWithoutLock(path);
+    }
+    if (flock(file, LOCK_EX | LOCK_NB) != 0) {
+        int busy = errno == EWOULDBLOCK;
+        int result = busy ? 0 : ContinueWithoutLock(path);
+        close(file);
+        return result;
+    }
+    sSlotLock = file;
+#endif
+    return 1;
+}
+
+void PC_UnlockSaveSlot(void)
+{
+    if (sSlotLock >= 0) {
+        close(sSlotLock);
+    }
+    sSlotLock = SLOT_LOCK_NONE;
+}
+
 #ifndef O_BINARY
 #define O_BINARY 0
 #endif
@@ -473,6 +540,9 @@ cleanup:
 void PC_MigrateSaves(void)
 {
     for (int slot = 1; slot <= 3; slot++) {
-        MigrateSlot(slot);
+        if (PC_LockSaveSlot(slot - 1)) {
+            MigrateSlot(slot);
+            PC_UnlockSaveSlot();
+        }
     }
 }

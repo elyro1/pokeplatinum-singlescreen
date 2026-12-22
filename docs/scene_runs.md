@@ -21,6 +21,23 @@ It prints the paths of the PNGs and JSONs. By default they go to `<build>/scene-
 `settings.ini` (the effective settings), `output.txt` (the game's stdout/stderr) and `log.txt`. `--out DIR` picks
 another place.
 
+## Two-game trading test
+
+Run `python3 tools/scripts/test_multiplayer.py --build build_linux --saves 1 2` with two playable
+saves and the Linux test bridge. The script runs both games from one temporary directory. It checks
+that a second window cannot open the same slot, then trades a test Kadabra for a Starly in the
+Jubilife Union Room. It restarts both games and verifies species and personalities, including
+Alakazam and both untouched party members. In between it leaves the trade, starts a second session and kills
+one game, and checks that the other shows the error and restarts at its save menu. The test uses loopback only
+and needs local UDP sockets.
+
+Games from two runs at the same time would find each other. Give each run its own network:
+`unshare -rn sh -c "ip link set lo up; exec python3 tools/scripts/test_multiplayer.py --build build_linux"`.
+
+For a LAN check, use two PCs with matching builds, select Automatic on both, and enter the room
+at different times. Verify each trainer appears, decline one offer, then complete a trade. Exit and
+reopen both saves to check the parties. Leaving the room should return the Multiplayer panel to Idle.
+
 ## Two modes
 
 **Bridge mode (events).** In a build configured with `-Dautoplay_tests=true`, scene.py drives the game frame by frame

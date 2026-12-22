@@ -121,6 +121,24 @@ Use the mouse or the mapped buttons. In Yes/No prompts, **A** chooses Yes and **
 
 </details>
 
+## Local trading
+
+Open the game twice and choose **different save slots**, or run it on two PCs on the same local network.
+Bring at least two non-Egg Pokémon per party. In both games, go upstairs in a Pokémon Center, enter the
+**Union Room** and accept the save prompt. Talk to the other trainer and choose **Trade**. Both players
+confirm their offers. On a single screen, hold **X** to inspect the Pokémon while browsing or confirming.
+Wait for the party screen to return in both games before leaving.
+
+**Tab → Multiplayer** defaults to **Automatic**. Discovery runs only during a Union Room visit.
+Each session pairs two games. Choose **This PC only** to keep both games on loopback, **Manual** for the
+existing host and IPv4 controls, or **Disabled** to turn off automatic and manual connections.
+Automatic LAN discovery uses IPv4 UDP broadcast on ports 2010–2017 and a dynamically assigned game port.
+If your network blocks broadcasts, use Manual on both PCs and connect to the host on UDP 2009.
+
+A slot marked **In use** is reserved by another instance. The lock releases when the game closes, even
+after a crash, or returns to the title screen. If the connection drops during a trade, the game shows an error
+and restarts at the save menu; continue from your last save. Each window shows its slot and trainer. Switch focus to control the other game.
+
 ## Settings (press Tab)
 
 Out of the box: one screen, 60 FPS, Smooth battle pacing, Fast text, Fast HP/EXP bars. Speed correction is automatic at 60 FPS. Existing config files may override these.
@@ -133,7 +151,7 @@ Out of the box: one screen, 60 FPS, Smooth battle pacing, Fast text, Fast HP/EXP
 | **Controls** | Keyboard and controller mappings, directions, deadzone, PC shortcuts |
 | **Gameplay** | The loaded save's gameplay rules |
 | **Cheats & tools** | Cheats, Pokétch unlocks, Pokémon/item creation, map jumping |
-| **Multiplayer** | Host/connect settings, player info |
+| **Multiplayer** | Local discovery, manual connections, trainers and diagnostics |
 | **Developer** | 30/60 FPS, screen layout and swap, frame/GPU timings, lighting previews, assertions, build info, ImGui demo |
 
 <details>
@@ -179,7 +197,7 @@ Works with both Platinum and BW2 visuals. More in [battle speed settings](docs/b
 - **Pause while open** is off by default.
 - Closing with Tab, Escape, or Resume clears the automatic pause.
 - **Developer → Manual pause** is separate and stays active after closing the panel.
-- Automatic pause is suspended while hosting or connected to multiplayer. Menu input still stays out of gameplay.
+- Pause and fast-forward are suspended during multiplayer discovery and connections. Menu input still stays out of gameplay.
 - Escape cancels a binding or dialog, or returns from a tool, before it closes settings.
 
 **Menu scale** (General)

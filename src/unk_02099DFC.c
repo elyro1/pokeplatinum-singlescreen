@@ -1,6 +1,10 @@
 #include <nitro.h>
 #include <string.h>
 
+#ifdef SDK_PORT
+#include "port/assets/save_migration.h"
+#endif
+
 #include "main_menu/application_template.h"
 
 #include "bg_window.h"
@@ -280,6 +284,10 @@ static BOOL sub_0209A0F4(UnkStruct_02099DFC *param0)
         if (result == MENU_CANCEL) {
             param0->unk_04 = 6;
         } else if (result != MENU_NOTHING_CHOSEN) {
+            if (!PC_LockSaveSlot(result)) {
+                param0->unk_04 = 7;
+                break;
+            }
             param0->selectedSlot = result;
             param0->unk_04 = 0;
         }
@@ -341,6 +349,9 @@ static BOOL sub_0209A0F4(UnkStruct_02099DFC *param0)
         param0->unk_04 = 6;
         break;
     case 6:
+#ifdef SDK_PORT
+        PC_UnlockSaveSlot();
+#endif
         Bg_ClearTilemap(param0->unk_14, BG_LAYER_MAIN_0);
         v0 = 1;
         break;
