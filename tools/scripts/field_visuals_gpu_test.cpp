@@ -226,6 +226,25 @@ int main(int argc, char **argv)
     approx(corner[2], 14.5f / 32);
     std::cout << "PASS: clipped corner coverage and screen-linear vertex color\n";
 
+    // Opaque polygons must keep every pixel in the opaque pass, whatever their W.
+    glUniform1i(loc("alphaPass"), 1);
+    for (int step = 0; step < 64; step++) {
+        const float nearW = 300 + step * 7.3f, farW = nearW * 1.37f;
+        const float triangle[][13] = {
+            { -1, -1, 0, nearW, 0, 0, 1, 1, 1, 1, 0, 0, 0 },
+            {  3, -1, 0, nearW * 1.11f, 0, 0, 1, 1, 1, 1, 0, 0, 0 },
+            { -1,  3, 0, farW, 0, 0, 1, 1, 1, 1, 0, 0, 0 },
+        };
+        glClear(GL_COLOR_BUFFER_BIT);
+        glBufferData(GL_ARRAY_BUFFER, sizeof(triangle), triangle, GL_STATIC_DRAW);
+        glDrawArrays(GL_TRIANGLES, 0, 3);
+        std::vector<unsigned char> pixels(64 * 64 * 4);
+        glReadPixels(0, 0, 64, 64, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
+        for (size_t i = 3; i < pixels.size(); i += 4) assert(pixels[i] == 255);
+    }
+    glUniform1i(loc("alphaPass"), 0);
+    std::cout << "PASS: opaque polygons have no holes in the opaque pass\n";
+
     draw(500, false);
     auto near = pixel(0);
     approx(near[0], .6f);
