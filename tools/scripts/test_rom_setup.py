@@ -10,7 +10,7 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
-ARCS = [4, 6, 11, 16, 21, 60, 61, 65, 66, 71, 72, 82, 94, 151, 231]
+ARCS = [4, 6, 7, 11, 16, 21, 47, 48, 60, 61, 65, 66, 71, 72, 82, 94, 151, 157, 208, 231, 267]
 
 
 def rom(code, files):
@@ -118,7 +118,9 @@ int main() {
                 assert (work / 'bw2' / path).read_bytes() == data, path
             (work / 'data/probe.bin').write_bytes(b'preserved')
             (work / 'bw2/a/0/0/4').write_bytes(b'preserved')
-            subprocess.run([str(binary)], cwd=work, capture_output=True, check=True)
+            # The probe starts with BW2 visuals off, like a player who turned them off again.
+            again = subprocess.run([str(binary)], cwd=work, text=True, capture_output=True, check=True)
+            assert 'RESULT 1 0 0\n' in again.stdout, again.stdout + again.stderr
             assert (work / 'data/probe.bin').read_bytes() == b'preserved'
             assert (work / 'bw2/a/0/0/4').read_bytes() == b'preserved'
         # A corrupt Platinum candidate must not crash or write outside its tree.

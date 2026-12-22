@@ -9,8 +9,10 @@
 #include "system.h"
 
 #define STYLUS_PALETTE 15
+// The field's OAM manager only transfers the entries before this one.
+#define FIELD_OAM      124
 
-void ScreenStylus_Init(ScreenStylus *stylus, int x, int y, BOOL sub)
+static void Init(ScreenStylus *stylus, int x, int y, BOOL sub, BOOL atEnd, int oam)
 {
     stylus->enabled = Widescreen_IsSingleScreen();
     if (!stylus->enabled) {
@@ -20,28 +22,53 @@ void ScreenStylus_Init(ScreenStylus *stylus, int x, int y, BOOL sub)
     stylus->x = x;
     stylus->y = y;
     stylus->sub = sub;
+    stylus->oam = oam;
 
-    // The overlay owns the transfer buffers for the cursor's entire lifetime.
     static const u32 pixels[8] = {
         0x00001000, 0x00012100, 0x00112110, 0x01223221,
         0x00112110, 0x00012100, 0x00001000, 0
     };
     NNS_G2D_VRAM_TYPE type = sub ? NNS_G2D_VRAM_TYPE_2DSUB : NNS_G2D_VRAM_TYPE_2DMAIN;
-    CharTransferAllocation allocation;
-    // Signature maps only the low tiles of its 128 KiB bank. Capsules use the sub transfer pool.
-    BOOL atEnd = sub;
-    if (!CharTransfer_AllocRange(sizeof(pixels), atEnd, type, &allocation)) {
+    if (!CharTransfer_AllocRange(sizeof(pixels), atEnd, type, &stylus->allocation)) {
         stylus->tile = -1;
         return;
     }
     PlttTransfer_MarkReservedSlots(1 << STYLUS_PALETTE, type);
     GXOBJVRamModeChar mode = sub ? GXS_GetOBJVRamModeChar() : GX_GetOBJVRamModeChar();
-    stylus->tile = allocation.offset / sizeof(pixels) / CharTransfer_GetBlockSize(mode);
+    stylus->tile = stylus->allocation.offset / sizeof(pixels) / CharTransfer_GetBlockSize(mode);
     if (sub) {
-        GXS_LoadOBJ(pixels, allocation.offset, sizeof(pixels));
+        GXS_LoadOBJ(pixels, stylus->allocation.offset, sizeof(pixels));
     } else {
-        GX_LoadOBJ(pixels, allocation.offset, sizeof(pixels));
+        GX_LoadOBJ(pixels, stylus->allocation.offset, sizeof(pixels));
     }
+}
+
+void ScreenStylus_Init(ScreenStylus *stylus, int x, int y, BOOL sub)
+{
+    // The overlay owns the transfer buffers for the cursor's entire lifetime.
+    // Signature maps only the low tiles of its 128 KiB bank. Capsules use the sub transfer pool.
+    Init(stylus, x, y, sub, sub, 0);
+}
+
+// The field outlives the cursor, so its tile has to be freeable.
+void ScreenStylus_InitField(ScreenStylus *stylus, int x, int y)
+{
+    *stylus = (ScreenStylus){ 0 };
+    Init(stylus, x, y, FALSE, TRUE, FIELD_OAM);
+}
+
+void ScreenStylus_FreeField(ScreenStylus *stylus)
+{
+    if (!stylus->enabled) {
+        return;
+    }
+
+    ScreenStylus_VBlank(stylus, FALSE);
+    if (stylus->tile >= 0) {
+        CharTransfer_ClearRange(&stylus->allocation);
+    }
+    ScreenPointer_Hide();
+    stylus->enabled = FALSE;
 }
 
 // Limit simulated touches to the original editor's input handlers.
@@ -88,9 +115,9 @@ void ScreenStylus_VBlank(const ScreenStylus *stylus, BOOL visible)
     G2_SetOBJAttr(&cursor, stylus->x - 3, stylus->y - 3, 0, GX_OAM_MODE_NORMAL, FALSE, show ? GX_OAM_EFFECT_NONE : GX_OAM_EFFECT_NODISPLAY, GX_OAM_SHAPE_8x8, GX_OAM_COLORMODE_16, stylus->tile, STYLUS_PALETTE, 0);
     if (stylus->sub) {
         GXS_LoadOBJPltt(colors, STYLUS_PALETTE * sizeof(colors), sizeof(colors));
-        GXS_LoadOAM(&cursor, 0, sizeof(cursor));
+        GXS_LoadOAM(&cursor, stylus->oam * sizeof(cursor), sizeof(cursor));
     } else {
         GX_LoadOBJPltt(colors, STYLUS_PALETTE * sizeof(colors), sizeof(colors));
-        GX_LoadOAM(&cursor, 0, sizeof(cursor));
+        GX_LoadOAM(&cursor, stylus->oam * sizeof(cursor), sizeof(cursor));
     }
 }

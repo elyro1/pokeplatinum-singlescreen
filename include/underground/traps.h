@@ -25,6 +25,9 @@ void Traps_SendTrapRadarResults(void);
 void Traps_SendPlacedTraps(void);
 void Traps_TryPlaceTrap(int netID, int unused1, void *data, void *unused3);
 int CommPacketSizeOf_PlaceTrapResult(void);
+#ifdef SDK_PORT
+BOOL Traps_DebugBury(int trapID);
+#endif
 enum Trap Traps_SpawnRandomTrap(int x, int z, MATHRandContext16 *rand, int index);
 void Traps_LoadSpawnedTraps(void);
 void Traps_ProcessPlaceTrapResult(int unused0, int unused1, void *data, void *unused3);

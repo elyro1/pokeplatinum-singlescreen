@@ -215,9 +215,18 @@ BOOL PoketchSystem_IsSystemShutdown(PoketchSystem *poketchSys)
 }
 
 #ifdef SDK_PORT
+static void PoketchSystem_ResetMenuCursor(PoketchSystem *sys)
+{
+    sys->menuButton = 0;
+    // Start in the center of a Dot Artist cell.
+    sys->menuX = POKETCH_SCREEN_MIN_X + 11 * 8 + 4;
+    sys->menuY = POKETCH_SCREEN_MIN_Y + 9 * 8 + 4;
+}
+
 void PoketchSystem_SetMenuActive(PoketchSystem *poketchSys, BOOL active)
 {
     PoketchGraphics_SetMenuFocus(poketchSys->taskData, 0, 0, FALSE);
+    PoketchSystem_ResetMenuCursor(poketchSys);
     poketchSys->menuActive = active;
     poketchSys->menuButtonTimer = 0;
     poketchSys->menuAppInputEnabled = FALSE;
@@ -735,6 +744,9 @@ void PoketchSystem_SetAppFunctions(PoketchAppInitFunction appInit, PoketchAppShu
 void PoketchSystem_NotifyAppLoaded(PoketchSystem *poketchSys)
 {
     GF_ASSERT(poketchSys->appState == POKETCH_APP_STATE_INIT);
+#ifdef SDK_PORT
+    PoketchSystem_ResetMenuCursor(poketchSys);
+#endif
     poketchSys->appState = POKETCH_APP_STATE_UPDATE;
 }
 
@@ -777,6 +789,105 @@ static void PoketchSystem_ButtonShutdown(PoketchSystem *poketchSys)
     PoketchButtonManager_Free(poketchSys->buttonManager);
 }
 
+#ifdef SDK_PORT
+static BOOL PoketchSystem_UsesPointer(const PoketchSystem *sys)
+{
+    switch (sys->loadedAppID) {
+    case POKETCH_APPID_MEMOPAD:
+    case POKETCH_APPID_MARKINGMAP:
+    case POKETCH_APPID_FRIENDSHIPCHECKER:
+    case POKETCH_APPID_DOTART:
+    case POKETCH_APPID_ROULETTE:
+        return TRUE;
+    default:
+        return FALSE;
+    }
+}
+
+static void PoketchSystem_MovePointer(PoketchSystem *sys)
+{
+    BOOL grid = sys->loadedAppID == POKETCH_APPID_DOTART;
+    u32 keys = grid ? gSystem.pressedKeysRepeatableRaw : gSystem.heldKeysRaw;
+    int step = grid ? 8 : 2;
+    int x = sys->menuX;
+    int y = sys->menuY;
+
+    if (keys & PAD_KEY_LEFT) {
+        x -= step;
+    }
+    if (keys & PAD_KEY_RIGHT) {
+        x += step;
+    }
+    if (keys & PAD_KEY_UP) {
+        y -= step;
+    }
+    if (keys & PAD_KEY_DOWN) {
+        y += step;
+    }
+    if (x >= POKETCH_SCREEN_MIN_X && x < POKETCH_SCREEN_MAX_X) {
+        sys->menuX = x;
+    }
+    if (y >= POKETCH_SCREEN_MIN_Y && y < POKETCH_SCREEN_MAX_Y) {
+        sys->menuY = y;
+    }
+    PoketchGraphics_SetMenuPointer(sys->taskData, sys->menuX, sys->menuY);
+}
+
+// Move along a row, or to the closest column in the next row.
+static void PoketchSystem_MoveButtonFocus(PoketchSystem *sys, PoketchButtonManager *manager)
+{
+    const TouchScreenRect *current = &manager->hitTable[sys->menuButton];
+    u32 keys = gSystem.pressedKeysRepeatableRaw;
+    int best = 0x7fffffff;
+    for (u32 i = 0; i < manager->numButtons; i++) {
+        const TouchScreenRect *hit = &manager->hitTable[i];
+        int dx = (hit->rect.left + hit->rect.right - current->rect.left - current->rect.right) / 2;
+        int dy = (hit->rect.top + hit->rect.bottom - current->rect.top - current->rect.bottom) / 2;
+        int score;
+        if (dy >= -2 && dy <= 2) {
+            if (!((dx < 0 && (keys & PAD_KEY_LEFT)) || (dx > 0 && (keys & PAD_KEY_RIGHT)))) {
+                continue;
+            }
+            score = dx * dx;
+        } else {
+            if (!((dy < 0 && (keys & PAD_KEY_UP)) || (dy > 0 && (keys & PAD_KEY_DOWN)))) {
+                continue;
+            }
+            score = (dy < 0 ? -dy : dy) * 256 + (dx < 0 ? -dx : dx);
+        }
+        if (score < best) {
+            best = score;
+            sys->menuButton = i;
+        }
+    }
+}
+
+static void PoketchSystem_UpdateMenuButtons(PoketchSystem *sys, PoketchButtonManager *manager)
+{
+    if (PoketchSystem_AppInputBlocked(sys)) {
+        if (sys->menuAEvent == BUTTON_MANAGER_STATE_DRAGGING) {
+            // Cancel a held button without firing its tap action on close.
+            PoketchButtonManager_UpdateAt(manager, TRUE, FALSE, 0, 0);
+        }
+        return;
+    }
+    u32 x = sys->menuX, y = sys->menuY;
+    if (sys->loadedAppID == POKETCH_APPID_STOPWATCH) {
+        x = manager->hitTable[0].circle.x;
+        y = manager->hitTable[0].circle.y;
+    } else if (!PoketchSystem_UsesPointer(sys)) {
+        if (!sys->menuAHeld && sys->menuAEvent == BUTTON_MANAGER_STATE_NULL) {
+            PoketchSystem_MoveButtonFocus(sys, manager);
+        }
+        const TouchScreenRect *hit = &manager->hitTable[sys->menuButton];
+        x = (hit->rect.left + hit->rect.right) / 2;
+        y = (hit->rect.top + hit->rect.bottom) / 2;
+        PoketchGraphics_SetMenuFocus(sys->taskData, hit->rect.left, y - 4, TRUE);
+    }
+    PoketchButtonManager_UpdateAt(manager, sys->menuAHeld, sys->menuAEvent == BUTTON_MANAGER_STATE_TOUCH, x, y);
+}
+#endif
+
 static void PoketchSystem_ButtonUpdate(PoketchSystem *poketchSys)
 {
     poketchSys->buttonState = BUTTON_MANAGER_STATE_NULL;
@@ -787,6 +898,8 @@ static void PoketchSystem_ButtonUpdate(PoketchSystem *poketchSys)
         if (!allowed) {
             poketchSys->menuAWaitForRelease = TRUE;
             PoketchGraphics_SetMenuFocus(poketchSys->taskData, 0, 0, FALSE);
+        } else if (PoketchSystem_UsesPointer(poketchSys)) {
+            PoketchSystem_MovePointer(poketchSys);
         }
         if (!down) {
             poketchSys->menuAWaitForRelease = FALSE;
@@ -909,11 +1022,7 @@ void PoketchSystem_PlaySoundEffect(u32 soundID)
 {
     PoketchSystem *poketchSys = PoketchSystem_GetFromFieldSystem();
 
-    if (!poketchSys->appChanging && (!PoketechSystem_IsRunningTask(poketchSys)
-#ifdef SDK_PORT
-            || (poketchSys->menuActive && poketchSys->menuAppInputEnabled && PoketchSystem_IsReadyForMenu(poketchSys))
-#endif
-                )) {
+    if (!PoketchSystem_AppInputBlocked(poketchSys)) {
         Sound_PlayEffect(soundID);
     }
 }
@@ -922,11 +1031,7 @@ void PoketchSystem_PlayCry(u32 species, u32 form)
 {
     PoketchSystem *poketchSys = PoketchSystem_GetFromFieldSystem();
 
-    if (!poketchSys->appChanging && (!PoketechSystem_IsRunningTask(poketchSys)
-#ifdef SDK_PORT
-            || (poketchSys->menuActive && poketchSys->menuAppInputEnabled && PoketchSystem_IsReadyForMenu(poketchSys))
-#endif
-                )) {
+    if (!PoketchSystem_AppInputBlocked(poketchSys)) {
         Sound_PlayPokemonCry(species, form);
     }
 }
@@ -940,30 +1045,55 @@ static inline BOOL PoketchSystem_InsideScreenBounds(u32 x, u32 y)
     return FALSE;
 }
 
+BOOL PoketchSystem_AppInputBlocked(const PoketchSystem *sys)
+{
+#ifdef SDK_PORT
+    if (sys->menuActive) {
+        return !sys->menuAppInputEnabled || !PoketchSystem_IsReadyForMenu(sys);
+    }
+#endif
+    return sys->appChanging || PoketechSystem_IsRunningTask(sys);
+}
+
+BOOL PoketchSystem_DisplayTapped(void)
+{
+#ifdef SDK_PORT
+    PoketchSystem *sys = PoketchSystem_GetFromFieldSystem();
+    if (sys->menuActive) {
+        return sys->menuAEvent == BUTTON_MANAGER_STATE_TOUCH;
+    }
+#endif
+    return TouchScreen_Tapped();
+}
+
 BOOL PoketchSystem_GetDisplayHeldCoords(u32 *x, u32 *y)
 {
-    PoketchSystem *poketchSys = PoketchSystem_GetFromFieldSystem();
-
-    if (!poketchSys->appChanging
-        && !PoketechSystem_IsRunningTask(poketchSys)
-        && TouchScreen_GetHoldState(x, y)) {
-        return PoketchSystem_InsideScreenBounds(*x, *y);
+    PoketchSystem *sys = PoketchSystem_GetFromFieldSystem();
+    if (PoketchSystem_AppInputBlocked(sys)) {
+        return FALSE;
     }
-
-    return FALSE;
+#ifdef SDK_PORT
+    if (sys->menuActive) {
+        if (!PoketchSystem_UsesPointer(sys) || !sys->menuAHeld) {
+            return FALSE;
+        }
+        *x = sys->menuX;
+        *y = sys->menuY;
+        return TRUE;
+    }
+#endif
+    return TouchScreen_GetHoldState(x, y) && PoketchSystem_InsideScreenBounds(*x, *y);
 }
 
 BOOL PoketchSystem_GetDisplayTappedCoords(u32 *x, u32 *y)
 {
-    PoketchSystem *poketchSys = PoketchSystem_GetFromFieldSystem();
-
-    if (!poketchSys->appChanging
-        && !PoketechSystem_IsRunningTask(poketchSys)
-        && TouchScreen_GetTapState(x, y)) {
-        return PoketchSystem_InsideScreenBounds(*x, *y);
+    PoketchSystem *sys = PoketchSystem_GetFromFieldSystem();
+#ifdef SDK_PORT
+    if (sys->menuActive) {
+        return sys->menuAEvent == BUTTON_MANAGER_STATE_TOUCH && PoketchSystem_GetDisplayHeldCoords(x, y);
     }
-
-    return FALSE;
+#endif
+    return !PoketchSystem_AppInputBlocked(sys) && TouchScreen_GetTapState(x, y) && PoketchSystem_InsideScreenBounds(*x, *y);
 }
 
 BOOL PoketechSystem_IsRunningTask(const PoketchSystem *poketchSys)
@@ -975,7 +1105,13 @@ void PoketechSystem_UpdateButtonManager(PoketchSystem *poketchSys, PoketchButton
 {
 #ifdef SDK_PORT
     if (poketchSys->menuActive) {
-        if (poketchSys->loadedAppID == POKETCH_APPID_PEDOMETER
+        if (PoketchSystem_UsesPointer(poketchSys)
+            || poketchSys->loadedAppID == POKETCH_APPID_MATCHUPCHECKER
+            || poketchSys->loadedAppID == POKETCH_APPID_KITCHENTIMER
+            || poketchSys->loadedAppID == POKETCH_APPID_ALARMCLOCK
+            || poketchSys->loadedAppID == POKETCH_APPID_STOPWATCH) {
+            PoketchSystem_UpdateMenuButtons(poketchSys, buttonManager);
+        } else if (poketchSys->loadedAppID == POKETCH_APPID_PEDOMETER
             || poketchSys->loadedAppID == POKETCH_APPID_DIGITALWATCH
             || poketchSys->loadedAppID == POKETCH_APPID_ANALOGWATCH
             || poketchSys->loadedAppID == POKETCH_APPID_COUNTER) {

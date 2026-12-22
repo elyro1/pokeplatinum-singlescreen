@@ -1015,6 +1015,13 @@
         "Thanks for answering!\r",
         "I hope to see you around!\r"
       ]
+    },
+    {
+      "id": "UndergroundCommon_Text_RemoveTrapWithCursor",
+      "en_US": [
+        "Remove the Trap with the D-pad\n",
+        "and the A Button!"
+      ]
     }
   ]
 }

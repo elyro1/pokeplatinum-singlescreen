@@ -9,7 +9,6 @@
 #include "poketch.h"
 #include "sys_task.h"
 #include "sys_task_manager.h"
-#include "touch_screen.h"
 
 #define PACKED_SIZE ((CANVAS_WIDTH * CANVAS_HEIGHT) / 4)
 
@@ -272,7 +271,7 @@ static BOOL State_UpdateApp(PoketchDotArtist *appData)
                 y = (y - POKETCH_SCREEN_MIN_Y) / TILE_WIDTH_PIXELS;
 
                 if ((x < CANVAS_WIDTH) && (y < CANVAS_HEIGHT)) {
-                    if (((appData->x != x) || (appData->y != y)) || (TouchScreen_Tapped() == TRUE)) {
+                    if (((appData->x != x) || (appData->y != y)) || (PoketchSystem_DisplayTapped() == TRUE)) {
 
                         appData->dotArt.dots[y][x]++;
                         if (appData->dotArt.dots[y][x] > 4) {

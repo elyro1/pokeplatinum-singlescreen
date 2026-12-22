@@ -186,7 +186,7 @@ static BOOL State_UpdateApp(PoketchMemoPad *appData)
 
     switch (appData->taskFuncState) {
     case 0:
-        if (PoketechSystem_IsRunningTask(appData->poketchSys)) {
+        if (PoketchSystem_AppInputBlocked(appData->poketchSys)) {
             break;
         }
 

@@ -196,7 +196,7 @@ static BOOL State_UpdateApp(PoketchRoulette *appData)
 
     switch (appData->subState) {
     case 0:
-        if (PoketechSystem_IsRunningTask(appData->poketchSys)) {
+        if (PoketchSystem_AppInputBlocked(appData->poketchSys)) {
             break;
         }
 

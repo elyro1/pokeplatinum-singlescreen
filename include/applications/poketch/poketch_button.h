@@ -59,6 +59,7 @@ typedef struct PoketchButtonManager {
 
 PoketchButtonManager *PoketchButtonManager_New(const TouchScreenHitTable *hitTable, u32 numButtons, PoketchButtonCallback callback, void *callbackData, u32 heapID);
 void PoketchButtonManager_Free(PoketchButtonManager *buttonManager);
+void PoketchButtonManager_UpdateAt(PoketchButtonManager *buttonManager, BOOL touched, BOOL tapped, u32 x, u32 y);
 void PoketchButtonManager_Update(PoketchButtonManager *buttonManager);
 void PoketchButtonManager_SetButtonTimer(PoketchButtonManager *buttonManager, u32 buttonIndex, u32 timerIndex, u16 time);
 void PoketchButtonManager_SetRepeatTime(PoketchButtonManager *buttonManager, u32 index, u16 repeatTime);

@@ -12,7 +12,6 @@
 #include "savedata.h"
 #include "sys_task.h"
 #include "sys_task_manager.h"
-#include "touch_screen.h"
 
 typedef struct PoketchFriendshipChecker {
     u8 state;
@@ -226,7 +225,7 @@ static BOOL State_UpdateApp(PoketchFriendshipChecker *appData)
 
     if (appData->friendshipCheckerData.screenHeld) {
         if (INSIDE_POKETCH_SCREEN(appData->friendshipCheckerData.touchX, appData->friendshipCheckerData.touchY)) {
-            appData->friendshipCheckerData.screenTapped = TouchScreen_Tapped();
+            appData->friendshipCheckerData.screenTapped = PoketchSystem_DisplayTapped();
             return FALSE;
         }
 

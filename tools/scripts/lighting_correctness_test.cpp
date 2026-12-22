@@ -11,6 +11,8 @@
 // are the real renderer implementation, compiled with unused sections removed.
 extern "C" void G3SIM_FlushArray()
 { }
+extern "C" void G3SIM_ReserveVerts(u32)
+{ }
 extern "C" void G3SIM_AddVtx(G3SIM_Vertex_t *)
 { }
 extern "C" void G3SIM_CollectEmitterPolygon(const G3SIM_FxVtx_t *, int)

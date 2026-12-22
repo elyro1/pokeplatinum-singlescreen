@@ -67,6 +67,10 @@ struct PoketchGraphics_TaskData {
     u16 poketchPalettes[NUM_POKETCH_THEMES * SLOTS_PER_POKETCH_THEME];
     u16 palette[SLOTS_PER_PALETTE];
 #ifdef SDK_PORT
+    BOOL menuPointerVisible;
+    u8 menuPointerX;
+    u8 menuPointerY;
+    u16 menuPointerTiles[4];
     BOOL menuFocusVisible;
     u16 menuFocusOffset;
     u16 menuFocusPreviousTile;
@@ -124,6 +128,7 @@ BOOL PoketchGraphics_Main(PoketchGraphics_TaskData **taskDataPtr, const PoketchG
         }
 
 #ifdef SDK_PORT
+        newTaskData->menuPointerVisible = FALSE;
         newTaskData->menuFocusVisible = FALSE;
 #endif
         newTaskData->constTaskData = constTaskData;
@@ -719,9 +724,56 @@ static void PoketchGraphics_FreeTilemapBufferTask(SysTask *task, void *taskMan)
 }
 
 #ifdef SDK_PORT
+// Keep the crosshair centered on the actual touch point, including between tiles.
+static void PoketchGraphics_HideMenuPointer(PoketchGraphics_TaskData *taskData, u16 *tilemap)
+{
+    int offset = ((taskData->menuPointerY - 4) / 8) * 32 + (taskData->menuPointerX - 4) / 8;
+    for (int i = 0; i < 4; i++) {
+        tilemap[offset + (i / 2) * 32 + i % 2] = taskData->menuPointerTiles[i];
+    }
+    taskData->menuPointerVisible = FALSE;
+}
+
+void PoketchGraphics_SetMenuPointer(PoketchGraphics_TaskData *taskData, int x, int y)
+{
+    u16 *tilemap = Bg_GetTilemapBuffer(taskData->bgConfig, BG_LAYER_SUB_0);
+    if (taskData->menuPointerVisible) {
+        if (x == taskData->menuPointerX && y == taskData->menuPointerY) {
+            return;
+        }
+        PoketchGraphics_HideMenuPointer(taskData, tilemap);
+    }
+
+    u32 tiles[4][8] = { 0 };
+    int left = (x - 4) / 8;
+    int top = (y - 4) / 8;
+    for (int i = -4; i <= 4; i++) {
+        if (i >= -1 && i <= 1) {
+            continue;
+        }
+        for (int j = -1; j <= 1; j++) {
+            for (int axis = 0; axis < 2; axis++) {
+                int px = x - left * 8 + (axis ? i : j);
+                int py = y - top * 8 + (axis ? j : i);
+                tiles[(py / 8) * 2 + px / 8][py % 8] |= (j == 0 ? 4u : 1u) << (4 * (px % 8));
+            }
+        }
+    }
+    Bg_LoadTiles(taskData->bgConfig, BG_LAYER_SUB_0, tiles, sizeof(tiles), 2);
+    for (int i = 0; i < 4; i++) {
+        int offset = (top + i / 2) * 32 + left + i % 2;
+        taskData->menuPointerTiles[i] = tilemap[offset];
+        tilemap[offset] = (15 << 12) | (2 + i);
+    }
+    taskData->menuPointerVisible = TRUE;
+    taskData->menuPointerX = x;
+    taskData->menuPointerY = y;
+    Bg_CopyTilemapBufferToVRAM(taskData->bgConfig, BG_LAYER_SUB_0);
+}
+
 void PoketchGraphics_SetMenuFocus(PoketchGraphics_TaskData *taskData, u32 x, u32 y, BOOL visible)
 {
-    if (!visible && !taskData->menuFocusVisible) {
+    if (!visible && !taskData->menuFocusVisible && !taskData->menuPointerVisible) {
         return;
     }
     // BG0's first 64 character tiles are reserved before the border artwork.
@@ -729,6 +781,9 @@ void PoketchGraphics_SetMenuFocus(PoketchGraphics_TaskData *taskData, u32 x, u32
     u16 *tilemap = Bg_GetTilemapBuffer(taskData->bgConfig, BG_LAYER_SUB_0);
     if (tilemap == NULL) {
         return;
+    }
+    if (taskData->menuPointerVisible) {
+        PoketchGraphics_HideMenuPointer(taskData, tilemap);
     }
     u32 offset = (y / 8) * 32 + x / 8;
     if (visible && taskData->menuFocusVisible && taskData->menuFocusOffset == offset) {

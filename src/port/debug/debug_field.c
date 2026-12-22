@@ -28,6 +28,7 @@
 #include "map_object_move.h"
 #include "overworld_pokemon.h"
 #include "player_avatar.h"
+#include "underground/traps.h"
 
 #include "poketch.h"
 #include "terrain_collision_manager.h"
@@ -278,6 +279,37 @@ static void DebugSurfFrame(FieldSystem *fieldSystem)
     FieldSystem_CreateTask(fieldSystem, FieldTask_DebugSurf, NULL);
 }
 
+// PLATINUM_DEBUG_TRAP=<trap ID> goes to the Underground and buries that trap (generated/traps.txt) on the tiles around
+// the player, so that the first step sets it off.
+static void DebugTrapFrame(FieldSystem *fieldSystem)
+{
+    static BOOL sEntered, sBuried;
+    static int sFrames;
+    const char *setting = getenv("PLATINUM_DEBUG_TRAP");
+
+    if (sBuried || setting == NULL || (getenv("PLATINUM_DEBUG_MAP") != NULL && !sDebugMapTriggered)
+        || fieldSystem->processManager->pause || !fieldSystem->runningFieldMap || FieldSystem_IsRunningTask(fieldSystem)) {
+        sFrames = 0;
+        return;
+    }
+    if (++sFrames < 60) {
+        return;
+    }
+    if (!sEntered) {
+        sEntered = TRUE;
+        FieldSystem_CreateTask(fieldSystem, FieldTask_MapChangeToUnderground, MapChangeUndergroundContext_New(fieldSystem));
+        return;
+    }
+
+    int trapID = atoi(setting);
+    if (trapID <= TRAP_NONE || trapID >= TRAP_MAX) {
+        sBuried = TRUE;
+    } else if (Traps_DebugBury(trapID)) {
+        sBuried = TRUE;
+        fprintf(stderr, "[debug-trap] buried trap %d around the player\n", trapID);
+    }
+}
+
 void DEBUG_FieldFrame(FieldSystem *fieldSystem)
 {
     // Optional destination for reproducible follower/transition tests. Like the
@@ -296,6 +328,7 @@ void DEBUG_FieldFrame(FieldSystem *fieldSystem)
     }
     DebugPokemonFrame(fieldSystem);
     DebugSurfFrame(fieldSystem);
+    DebugTrapFrame(fieldSystem);
     static BOOL sTriggered;
     static int sControlFrames;
 

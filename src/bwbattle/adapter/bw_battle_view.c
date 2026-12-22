@@ -12,6 +12,7 @@
 #include "constants/battle/condition.h"
 #include "generated/battle_backgrounds.h"
 #include "generated/battle_terrains.h"
+#include "generated/moves.h"
 #include "generated/trainer_classes.h"
 #include "generated/abilities.h"
 #include "generated/battle_message_tags.h"
@@ -406,25 +407,71 @@ static void BwAdapter_MirrorFade(BattleSystem *battleSys)
     sFadeWrittenBlend[2] = reg_G2_BLDY;
 }
 
-// Platinum's textbox and menus (BG 1) are blended over BW2's scene as BW2's message window is (btlv_core.c): BG 1
-// at full weight over the layers under it at 3 of 16, which BW2_TEXTBOX_* below makes a band of the scene darkened
-// under white text. Platinum's battle keeps a blend without a first target, for its translucent sprites
-// (BattleAnimSystem), which the textbox's takes the place of; the registers are left alone while Platinum blends
-// something else, and while a fade is mirrored on them, which puts the textbox's back after
+// Blend BG 1 over the scene at 16:3. BW2's message window fades over six 60 Hz ticks.
 #define BW_TEXTBOX_WEIGHT 16
 #define BW_TEXTBOX_SCENE_WEIGHT 3
+#define BW_TEXTBOX_FADE_FRAMES 6
+#define BW_TEXTBOX_MIN_FRAMES 30
 #define BW_BLEND_FIRST_TARGETS 0x3f
 
 static u16 sTextboxBlend;
 static u16 sTextboxSavedBlend[2];
+static int sTextboxFade;
+static int sTextboxHold;
+static BOOL sHideTextbox;
+
+void BwAdapter_ShowTextbox(void)
+{
+    if (!sActive) {
+        return;
+    }
+
+    sHideTextbox = FALSE;
+    // Count printing time toward the minimum so even Instant announces the move.
+    sTextboxHold = BW_TEXTBOX_MIN_FRAMES;
+}
+
+BOOL BwAdapter_WaitForMoveTextbox(const MoveAnimation *animation)
+{
+    if (!BwAdapter_IsDrawing() || animation->animMode != 0 || animation->move == MOVE_NONE || animation->move >= MAX_MOVES) {
+        return FALSE;
+    }
+    if (FrameRate_Is60Fps() && GameSpeed_BattlePacing() != BATTLE_PACING_SMOOTH) {
+        sHideTextbox = FALSE;
+        return FALSE;
+    }
+    if (sTextboxHold > 0) {
+        return TRUE;
+    }
+
+    // Stay hidden across hits and HP changes until a new message or menu arrives.
+    sHideTextbox = TRUE;
+    return sTextboxFade < BW_TEXTBOX_FADE_FRAMES;
+}
+
+static void BwAdapter_UpdateTextbox(void)
+{
+    int step = FrameRate_Is60Fps() ? 1 : 2;
+
+    sTextboxHold = MATH_MAX(0, sTextboxHold - step);
+    sTextboxFade = MATH_CLAMP(sTextboxFade + (sHideTextbox ? step : -step), 0, BW_TEXTBOX_FADE_FRAMES);
+}
 
 static void BwAdapter_BlendTextbox(BOOL blend)
 {
     if (blend) {
-        if (sFadeBlendSet || (sTextboxBlend != 0 && reg_G2_BLDCNT == sTextboxBlend)) {
+        if (sFadeBlendSet) {
             return;
         }
-        if (reg_G2_BLDCNT != 0 && (reg_G2_BLDCNT & BW_BLEND_FIRST_TARGETS) != 0) {
+        int box = BW_TEXTBOX_WEIGHT * (BW_TEXTBOX_FADE_FRAMES - sTextboxFade) / BW_TEXTBOX_FADE_FRAMES;
+        int scene = BW_TEXTBOX_SCENE_WEIGHT + (BW_TEXTBOX_WEIGHT - BW_TEXTBOX_SCENE_WEIGHT) * sTextboxFade / BW_TEXTBOX_FADE_FRAMES;
+        if (sTextboxBlend != 0 && reg_G2_BLDCNT == sTextboxBlend) {
+            // Platinum's hidden party gauge and Poké Balls still write the shared alpha coefficients.
+            G2_ChangeBlendAlpha(box, scene);
+            return;
+        }
+        // Leave Platinum's other blend targets alone.
+        if ((reg_G2_BLDCNT & BW_BLEND_FIRST_TARGETS) != 0) {
             return;
         }
         sTextboxSavedBlend[0] = reg_G2_BLDCNT;
@@ -432,7 +479,7 @@ static void BwAdapter_BlendTextbox(BOOL blend)
         G2_SetBlendAlpha(GX_BLEND_PLANEMASK_BG1,
             GX_BLEND_PLANEMASK_BG0 | GX_BLEND_PLANEMASK_BG2 | GX_BLEND_PLANEMASK_BG3 | GX_BLEND_PLANEMASK_OBJ
                 | GX_BLEND_PLANEMASK_BD,
-            BW_TEXTBOX_WEIGHT, BW_TEXTBOX_SCENE_WEIGHT);
+            box, scene);
         sTextboxBlend = reg_G2_BLDCNT;
     } else if (sTextboxBlend != 0) {
         if (reg_G2_BLDCNT == sTextboxBlend) {
@@ -941,6 +988,9 @@ void BwAdapter_BattleCreate(BattleSystem *battleSys)
     sSuspended = FALSE;
     sPlayerThrowing = FALSE;
     sFadeBlendSet = FALSE;
+    sTextboxFade = 0;
+    sTextboxHold = 0;
+    sHideTextbox = FALSE;
 }
 
 void BwAdapter_SetBattlerMon(BattleSystem *battleSys, int battler, u16 species, u8 form, u32 personality, u8 gender,
@@ -2003,6 +2053,7 @@ BOOL BwAdapter_Draw(BattleSystem *battleSys)
     BwAdapter_RunSteps();
     BwAdapter_MirrorFade(battleSys);
     BwAdapter_StyleTextbox(battleSys);
+    BwAdapter_UpdateTextbox();
     BwAdapter_BlendTextbox(TRUE);
     BwAdapter_ShowPlatinumBackground(FALSE);
     // The arena and party gauge use the full view width. Other HUD elements keep their native positions.

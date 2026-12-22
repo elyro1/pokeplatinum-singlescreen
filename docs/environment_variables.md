@@ -101,6 +101,7 @@ frame), so set them before launching the game.
 | `PLATINUM_DEBUG_HELD_ITEM` | item ID | With a debug battle: gives the first party Pokémon that held item (`0` takes it away) |
 | `PLATINUM_DEBUG_MOVE` | move ID[,ID...] | With a debug battle: puts those moves in the first party Pokémon's move slots, from the first |
 | `PLATINUM_DEBUG_SURF` | species ID | Turns the first party Pokémon into that species, teaches it Surf and surfs onto the tile the player faces. Warp to a shore with `PLATINUM_DEBUG_MAP` (the player faces south); if that tile isn't water it prints the surfable tiles around the player |
+| `PLATINUM_DEBUG_TRAP` | trap ID | Goes to the Underground and buries that trap (`generated/traps.txt`, counted from 0) on the free tiles around the player, so the first step sets it off. Start from a map where the Explorer Kit works |
 | `PLATINUM_DEBUG_OVERWORLD_POKEMON` | count (1–32) | Spawns that many temporary overworld Pokémon around the player, mixing normal and shiny palettes. Aborts if one leaks into the save |
 | `PLATINUM_DEBUG_FOLLOWER_TRACE` | any value | With `PLATINUM_DEBUG_OVERWORLD_POKEMON`: logs the player's and follower's positions every second |
 | `PLATINUM_DEBUG_FOLLOWER_SAVE` | frame | With `PLATINUM_DEBUG_OVERWORLD_POKEMON`: saves the game once, at that field frame or later (at least frame 180), when the follower exists and the player stands still |

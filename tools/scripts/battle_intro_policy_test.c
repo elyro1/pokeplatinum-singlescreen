@@ -15,6 +15,67 @@ u32 FlagIndex(int index) { return 1u << index; }
 void BwBattleView_SetIdleCamera(bool on) { }
 void BwBattleView_StartSafariThrow(void) { sSafariThrows++; }
 
+REGType16v s_reg_G2_BLDCNT, s_reg_G2_BLDALPHA;
+void G2x_SetBlendAlpha_(u64 addr, int plane1, int plane2, int ev1, int ev2)
+{
+    reg_G2_BLDCNT = plane1 | (1 << 6) | (plane2 << 8);
+    G2_ChangeBlendAlpha(ev1, ev2);
+}
+
+static void CheckTextbox(void)
+{
+    MoveAnimation move = { .move = MOVE_TACKLE };
+    assert(!BwAdapter_WaitForMoveTextbox(&move));
+    sActive = TRUE;
+    BwAdapter_BlendTextbox(TRUE);
+    u16 shown = reg_G2_BLDALPHA;
+    assert(shown == (3 << 8 | 16));
+    // The party gauge changes just the alpha weights during a send-out.
+    G2_ChangeBlendAlpha(4, 12);
+    BwAdapter_BlendTextbox(TRUE);
+    assert(reg_G2_BLDALPHA == shown);
+
+    for (int fps = 0; fps < 2; fps++) {
+        for (int pacing = 0; pacing < BATTLE_PACING_COUNT; pacing++) {
+            sConfig.enable60fps = fps;
+            sConfig.battlePacing = pacing;
+            BwAdapter_ShowTextbox();
+            move.animMode = 1;
+            assert(!BwAdapter_WaitForMoveTextbox(&move));
+            move.animMode = 0;
+            if (fps && pacing != BATTLE_PACING_SMOOTH) {
+                assert(!BwAdapter_WaitForMoveTextbox(&move));
+                BwAdapter_UpdateTextbox();
+                assert(sTextboxFade == 0);
+                continue;
+            }
+            int step = fps ? 1 : 2;
+            for (int i = 0; i < BW_TEXTBOX_MIN_FRAMES; i += step) {
+                assert(BwAdapter_WaitForMoveTextbox(&move));
+                BwAdapter_UpdateTextbox();
+                assert(sTextboxFade == 0);
+            }
+            for (int i = 0; i < BW_TEXTBOX_FADE_FRAMES; i += step) {
+                assert(BwAdapter_WaitForMoveTextbox(&move));
+                BwAdapter_UpdateTextbox();
+                assert(sTextboxFade == i + step);
+            }
+            assert(!BwAdapter_WaitForMoveTextbox(&move));
+            BwAdapter_BlendTextbox(TRUE);
+            assert(reg_G2_BLDALPHA == (16 << 8));
+            BwAdapter_ShowTextbox();
+            for (int i = 0; i < BW_TEXTBOX_FADE_FRAMES; i += step) {
+                BwAdapter_UpdateTextbox();
+            }
+            BwAdapter_BlendTextbox(TRUE);
+            assert(reg_G2_BLDALPHA == shown);
+        }
+    }
+    BwAdapter_BlendTextbox(FALSE);
+    assert(!reg_G2_BLDCNT && !reg_G2_BLDALPHA);
+    sActive = FALSE;
+}
+
 static void CheckCoastalArenas(void)
 {
     u8 grass = BwAdapter_ArenaBackground(BACKGROUND_WATER, TERRAIN_GRASS);
@@ -99,6 +160,8 @@ int main(void)
             }
         }
     }
+    CheckTextbox();
+    puts("BW2 textbox: send-out opacity, move fade and message return passed at both frame rates and all pacing settings.");
     CheckCoastalArenas();
     puts("Coastal arenas: beach on land, open sea on water and inland backgrounds unchanged.");
     CheckSafariTrainer();

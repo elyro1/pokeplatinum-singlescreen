@@ -5196,6 +5196,11 @@ static void Task_SetMoveAnimation(SysTask *task, void *data)
         setMoveAnimationData->state++;
         break;
     case 4:
+#ifdef SDK_PORT
+        if (BwAdapter_WaitForMoveTextbox(&setMoveAnimationData->moveAnim)) {
+            break;
+        }
+#endif
         BattleSystem_SetRedHPSoundFlag(setMoveAnimationData->battleSys, 2);
 
         if (setMoveAnimationData->hideHealthboxes) {

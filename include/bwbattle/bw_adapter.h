@@ -44,6 +44,8 @@ void BwAdapter_OnReturnMon(BattleSystem *battleSys, int battler);
 // Styles Platinum's textbox as BW2's message window (bw_battle_view.c) after Platinum loaded its palettes, before they
 // show; the view does it each frame too
 void BwAdapter_StyleTextbox(BattleSystem *battleSys);
+void BwAdapter_ShowTextbox(void);
+BOOL BwAdapter_WaitForMoveTextbox(const MoveAnimation *animation);
 // The turn's commands being chosen (battle_controller_player.c): BW2's idle camera plays meanwhile, and its camera
 // goes back once they are
 void BwAdapter_OnCommandSelection(BattleSystem *battleSys, BOOL selecting);

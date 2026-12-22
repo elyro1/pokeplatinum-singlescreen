@@ -73,7 +73,9 @@ extern "C" int RomSetup_TryExtractPlatinum(void)
 extern "C" void RomSetup_AutoExtractBw2(void)
 {
     for (const auto &rom : FindRoms(true)) {
-        // The extractor skips existing files, including on subsequent launches.
+        // The extractor skips existing files, including on subsequent launches. Only the first
+        // extraction turns the battle visuals on, so switching them off sticks.
+        const bool firstExtraction = !BwBattle_AssetsReady();
         auto result = BwBattle_ExtractAssets(rom.string().c_str());
         FollowerAssets_Reload();
         BwMonSprites_Reload();
@@ -83,7 +85,7 @@ extern "C" void RomSetup_AutoExtractBw2(void)
             continue;
         }
         auto *config = SIM_Config_prj_GetConfig();
-        if (!config->bw2BattleVisuals) {
+        if (firstExtraction && !config->bw2BattleVisuals) {
             config->bw2BattleVisuals = TRUE;
             SIM_Config_prj_SaveConfigFile(config);
         }

@@ -57,6 +57,19 @@ Visual upgrades are **on by default**. Toggle them under **Tab → Graphics** ([
 
 **Remap:** Tab → Controls. These are fresh-install defaults; existing settings keep your old bindings.
 
+### Pokétch controls
+
+Open the Pokétch from the in-game menu. Use **L/R** to switch apps, **Start** to pick an app, and **B** or **X** to leave.
+
+| App | Controls |
+| --- | --- |
+| Memo Pad, Roulette | Move the crosshair with the D-pad. Hold **A** to draw or press **A** over a tool or button. |
+| Marking Map | Hold **A** on a marker, move it with the D-pad, then release **A** to drop it. |
+| Friendship Checker | Move the crosshair over a Pokémon and hold **A** to see its reaction. |
+| Dot Artist | Move one cell at a time with the D-pad. Press **A** to cycle shades or hold it while moving. |
+| Matchup Checker, Kitchen Timer, Alarm Clock | Select a button with the D-pad and press **A**. Hold **A** on a time adjustment arrow to repeat. |
+| Stopwatch | Press **A** to start or pause. Hold **A** to reset. |
+
 <details>
 <summary>Controller setup</summary>
 

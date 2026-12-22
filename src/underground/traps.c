@@ -61,6 +61,10 @@
 #include "res/graphics/trap_effects/trap_effects.naix"
 #include "res/text/bank/underground_common.h"
 
+#ifdef SDK_PORT
+#include "port/visuals/stylus.h"
+#endif
+
 #define MAX_BUBBLES 20
 
 #define BOULDER_STAGES 7
@@ -171,6 +175,9 @@ typedef struct TrapsEnv {
     u8 unused2;
     u8 linksReceivedPlacedTraps;
     u8 graphicsDisabled;
+#ifdef SDK_PORT
+    ScreenStylus stylus;
+#endif
 } TrapsEnv;
 
 typedef struct LeafTrapContext {
@@ -507,6 +514,7 @@ enum RockTrapAnim {
 };
 
 static int Traps_GetBuriedTrapSetterNetID(BuriedTrap *trap);
+static void Traps_EndTouch(void);
 static void Traps_ResetPlayerTrapsCoordinateOrdering(int netID);
 static BuriedTrap *Traps_GetTrapAtCoordinates(int x, int z);
 static OverworldAnimManager *Traps_DrawPlacedTrap(int x, int z, int size, enum Trap trapID);
@@ -875,6 +883,8 @@ void Traps_DisableTrapGraphics(void)
         }
     }
 
+    Traps_EndTouch();
+
     if (trapsEnv->trapEffectTask) {
         SysTask_Done(trapsEnv->trapEffectTask);
         trapsEnv->trapEffectTask = NULL;
@@ -914,6 +924,8 @@ void TrapsEnv_Free(void)
     if (trapsEnv->retrievedTrapCount >= 10) {
         sub_0206DEEC(trapsEnv->fieldSystem, trapsEnv->retrievedTrapID, trapsEnv->retrievedTrapCount);
     }
+
+    Traps_EndTouch();
 
     if (trapsEnv->trapEffectTask) {
         SysTask_Done(trapsEnv->trapEffectTask);
@@ -1227,6 +1239,28 @@ int CommPacketSizeOf_PlaceTrapResult(void)
 {
     return sizeof(PlaceTrapResult);
 }
+
+#ifdef SDK_PORT
+// PLATINUM_DEBUG_TRAP: buries the trap on the free tiles around the player.
+BOOL Traps_DebugBury(int trapID)
+{
+    int netID = CommSys_CurNetId();
+
+    if (!trapsEnv || trapsEnv->graphicsDisabled || !CommPlayerMan_IsMovementEnabled(netID)) {
+        return FALSE;
+    }
+
+    int x = PlayerAvatar_GetXPos(trapsEnv->fieldSystem->playerAvatar);
+    int z = PlayerAvatar_GetZPos(trapsEnv->fieldSystem->playerAvatar);
+    BuriedTrap *dest = &trapsEnv->buriedTraps[MAX_CONNECTED_PLAYERS * MAX_PLACED_TRAPS];
+
+    Traps_AddBuriedTrap(x, z - 1, dest, trapID);
+    Traps_AddBuriedTrap(x, z + 1, dest, trapID);
+    Traps_AddBuriedTrap(x - 1, z, dest, trapID);
+    Traps_AddBuriedTrap(x + 1, z, dest, trapID);
+    return TRUE;
+}
+#endif
 
 enum Trap Traps_SpawnRandomTrap(int x, int z, MATHRandContext16 *rand, int index)
 {
@@ -2254,6 +2288,50 @@ static void Traps_DummyClient(int netID, BOOL isTool, int toolInitialDir)
     return;
 }
 
+// Traps removed by touch: the single-screen layout has no touch screen, so the
+// mouse or a cursor moved with the buttons stands in for it until the trap ends.
+static void Traps_StartTouch(int x, int y)
+{
+    int message = UndergroundCommon_Text_RemoveTrapByTouch;
+
+#ifdef SDK_PORT
+    ScreenStylus_InitField(&trapsEnv->stylus, x, y);
+
+    if (trapsEnv->stylus.enabled) {
+        message = UndergroundCommon_Text_RemoveTrapWithCursor;
+        GXLayers_EngineAToggleLayers(GX_PLANEMASK_OBJ, TRUE);
+    }
+#endif
+
+    UndergroundTextPrinter_PrintTextInstant(UndergroundMan_GetCommonTextPrinter(), message, FALSE, NULL);
+}
+
+static void Traps_BeginTouchInput(void)
+{
+#ifdef SDK_PORT
+    if (trapsEnv->stylus.enabled) {
+        ScreenStylus_BeginInput(&trapsEnv->stylus);
+    }
+#endif
+}
+
+static void Traps_EndTouchInput(void)
+{
+#ifdef SDK_PORT
+    if (trapsEnv->stylus.enabled) {
+        ScreenStylus_EndInput(&trapsEnv->stylus);
+        ScreenStylus_VBlank(&trapsEnv->stylus, TRUE);
+    }
+#endif
+}
+
+static void Traps_EndTouch(void)
+{
+#ifdef SDK_PORT
+    ScreenStylus_FreeField(&trapsEnv->stylus);
+#endif
+}
+
 static OverworldAnimManager *Traps_DrawPlacedTrap(int x, int z, int size, enum Trap trapID)
 {
     if (!trapsEnv->graphicsDisabled) {
@@ -2334,6 +2412,8 @@ static void Traps_EndSmokeTrapEffectClient(int netID, BOOL allowToolStepBack)
 {
     if (trapsEnv->currentTrapContext) {
         SmokeTrapContext *ctx = trapsEnv->currentTrapContext;
+
+        Traps_EndTouch();
 
         if (ctx->isTool && allowToolStepBack) {
             Traps_StepBackFromTool(ctx->toolInitialDir);
@@ -2496,12 +2576,14 @@ static void Traps_SmokeTrapClientTask(SysTask *sysTask, void *data)
             BrightnessController_StartTransition(1, -4, 0, GX_BLEND_PLANEMASK_BG0, BRIGHTNESS_MAIN_SCREEN);
             GXLayers_EngineAToggleLayers(GX_PLANEMASK_BG2, TRUE);
             ctx->state = SMOKE_TRAP_STATE_MAIN;
-            UndergroundTextPrinter_PrintTextInstant(UndergroundMan_GetCommonTextPrinter(), UndergroundCommon_Text_RemoveTrapByTouch, FALSE, NULL);
+            Traps_StartTouch(HW_LCD_WIDTH / 2, HW_LCD_HEIGHT / 2);
             ctx->messageTimer = 0;
             Sound_PlayEffect(SEQ_SE_DP_FPASA2_sseq);
         }
         break;
     case SMOKE_TRAP_STATE_MAIN:
+        Traps_BeginTouchInput();
+
         if (gSystem.touchHeld) {
             CoordinatesU16 touchCoordinates = {
                 .x = gSystem.touchX,
@@ -2520,6 +2602,8 @@ static void Traps_SmokeTrapClientTask(SysTask *sysTask, void *data)
             Traps_ResetSmokeTrapTouchCoords(ctx);
         }
 
+        Traps_EndTouchInput();
+
         if (ctx->messageTimer < 60) {
             ctx->messageTimer++;
 
@@ -2529,12 +2613,14 @@ static void Traps_SmokeTrapClientTask(SysTask *sysTask, void *data)
         }
         break;
     case SMOKE_TRAP_STATE_WAIT_FOR_END:
+        Traps_EndTouch();
         UndergroundTextPrinter_EraseMessageBoxWindow(UndergroundMan_GetCommonTextPrinter());
         break;
     case SMOKE_TRAP_STATE_END_UNUSED:
         Traps_EndSmokeTrapEffectClient(CommSys_CurNetId(), ctx->isTool);
         break;
     case SMOKE_TRAP_STATE_TOOL_STEP_BACK:
+        Traps_EndTouch();
         ctx->isTool = FALSE;
         CommPlayerMan_ResumeFieldSystemWithContextBit(PAUSE_BIT_TRAPS);
         Traps_StepBackFromTool(ctx->toolInitialDir);
@@ -3631,7 +3717,7 @@ static void Traps_BubbleTrapClientTask(SysTask *sysTask, void *data)
         if (ctx->timer > 30) {
             GX_SetMasterBrightness(-4);
             ctx->state = BUBBLE_TRAP_STATE_MAIN;
-            UndergroundTextPrinter_PrintTextInstant(UndergroundMan_GetCommonTextPrinter(), UndergroundCommon_Text_RemoveTrapByTouch, FALSE, NULL);
+            Traps_StartTouch(HW_LCD_WIDTH / 2, HW_LCD_HEIGHT / 2);
             ctx->messageTimer = 0;
             Sound_PlayEffect(SEQ_SE_DP_FAWA_sseq);
         }
@@ -3639,7 +3725,11 @@ static void Traps_BubbleTrapClientTask(SysTask *sysTask, void *data)
     case BUBBLE_TRAP_STATE_MAIN:
         G2_SetBlendAlpha(GX_BLEND_PLANEMASK_OBJ, GX_BLEND_PLANEMASK_BG0, 14, 7);
 
-        if (Traps_ProcessBubbles(trapsEnv->fieldSystem->bgConfig, ctx)) {
+        Traps_BeginTouchInput();
+        BOOL popped = Traps_ProcessBubbles(trapsEnv->fieldSystem->bgConfig, ctx);
+        Traps_EndTouchInput();
+
+        if (popped) {
             Sound_StopEffect(SEQ_SE_DP_FAWA_sseq, 0);
 
             if (ctx->isTool) {
@@ -3659,6 +3749,7 @@ static void Traps_BubbleTrapClientTask(SysTask *sysTask, void *data)
         }
         break;
     case BUBBLE_TRAP_STATE_WAIT_FOR_END:
+        Traps_EndTouch();
         Sound_StopEffect(SEQ_SE_DP_FAWA_sseq, 0);
         UndergroundTextPrinter_EraseMessageBoxWindow(UndergroundMan_GetCommonTextPrinter());
         break;
@@ -3669,6 +3760,7 @@ static void Traps_BubbleTrapClientTask(SysTask *sysTask, void *data)
     case BUBBLE_TRAP_STATE_END_UNUSED_2:
         break;
     case BUBBLE_TRAP_STATE_TOOL_STEP_BACK:
+        Traps_EndTouch();
         ctx->isTool = 0;
         CommPlayerMan_ResumeFieldSystemWithContextBit(PAUSE_BIT_TRAPS);
         Traps_StepBackFromTool(ctx->toolInitialDir);
@@ -3858,6 +3950,8 @@ static void Traps_EndBubbleTrapEffectClient(int netID, BOOL allowToolStepBack)
 {
     if (trapsEnv->currentTrapContext) {
         BubbleTrapContext *ctx = trapsEnv->currentTrapContext;
+
+        Traps_EndTouch();
 
         Sound_StopEffect(SEQ_SE_DP_FAWA_sseq, 0);
 
@@ -4249,14 +4343,18 @@ static void Traps_RockTrapClientTask(SysTask *sysTask, void *data)
                 SpriteTransfer_ReplaceCharData(ctx->boulderSpriteResources[0], ctx->boulderSpriteResources[2]);
             }
 
-            UndergroundTextPrinter_PrintTextInstant(UndergroundMan_GetCommonTextPrinter(), UndergroundCommon_Text_RemoveTrapByTouch, FALSE, NULL);
+            Traps_StartTouch(BOULDER_XPOS, HW_LCD_HEIGHT / 2);
 
             ctx->messageTimer = 0;
             ctx->state = ROCK_TRAP_STATE_MAIN;
         }
         break;
     case ROCK_TRAP_STATE_MAIN:
-        if (Traps_ProcessBoulder(trapsEnv->fieldSystem->bgConfig, ctx)) {
+        Traps_BeginTouchInput();
+        BOOL destroyed = Traps_ProcessBoulder(trapsEnv->fieldSystem->bgConfig, ctx);
+        Traps_EndTouchInput();
+
+        if (destroyed) {
             if (ctx->isTool) {
                 ctx->state = ROCK_TRAP_STATE_TOOL_STEP_BACK;
             } else {
@@ -4274,12 +4372,14 @@ static void Traps_RockTrapClientTask(SysTask *sysTask, void *data)
         }
         break;
     case ROCK_TRAP_STATE_WAIT_FOR_END:
+        Traps_EndTouch();
         UndergroundTextPrinter_EraseMessageBoxWindow(UndergroundMan_GetCommonTextPrinter());
         break;
     case ROCK_TRAP_STATE_END_UNUSED:
         Traps_EndRockTrapEffectClient(CommSys_CurNetId(), ctx->isTool);
         break;
     case ROCK_TRAP_STATE_TOOL_STEP_BACK:
+        Traps_EndTouch();
         ctx->isTool = 0;
         CommPlayerMan_ResumeFieldSystemWithContextBit(PAUSE_BIT_TRAPS);
         Traps_StepBackFromTool(ctx->toolInitialDir);
@@ -4327,6 +4427,8 @@ static void Traps_EndRockTrapEffectClient(int netID, BOOL allowToolStepBack)
 {
     if (trapsEnv->currentTrapContext) {
         RockTrapContext *ctx = trapsEnv->currentTrapContext;
+
+        Traps_EndTouch();
 
         if (ctx->shadowManager) {
             OverworldAnimManager_Finish(ctx->shadowManager);

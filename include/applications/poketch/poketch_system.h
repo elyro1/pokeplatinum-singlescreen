@@ -123,6 +123,9 @@ struct PoketchSystem {
     u32 menuPressedKeys;
     u32 menuAEvent;
     u32 menuATouchEvent;
+    u8 menuX;
+    u8 menuY;
+    u8 menuButton;
     struct PoketchAppPicker *appPicker;
     int appPickerResult;
 #endif
@@ -179,6 +182,8 @@ void PoketchSystem_SetSaveFunction(PoketchAppSaveFunction saveFunction, void *sa
 PoketchGraphics_TaskData *PoketchSystem_GetTaskData(void);
 void PoketchSystem_PlaySoundEffect(u32 soundID);
 void PoketchSystem_PlayCry(u32 species, u32 form);
+BOOL PoketchSystem_DisplayTapped(void);
+BOOL PoketchSystem_AppInputBlocked(const PoketchSystem *poketchSys);
 BOOL PoketchSystem_GetDisplayHeldCoords(u32 *x, u32 *y);
 BOOL PoketchSystem_GetDisplayTappedCoords(u32 *x, u32 *y);
 BOOL PoketechSystem_IsRunningTask(const PoketchSystem *poketchSys);

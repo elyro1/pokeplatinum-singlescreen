@@ -33,6 +33,9 @@
 #include "battle/stop_recording_task_data.h"
 #include "battle/terrain.h"
 #include "battle_anim/battle_anim_system.h"
+#ifdef SDK_PORT
+#include "bwbattle/bw_adapter.h"
+#endif
 #include "port/gameplay/gameplay_config.h"
 
 #include "bag.h"
@@ -1610,6 +1613,9 @@ u8 BattleMessage_PrintTrainerMessage(BattleSystem *battleSys, int trainerID, int
     Window *window = BattleSystem_GetWindow(battleSys, 0);
     int printerID;
 
+#ifdef SDK_PORT
+    BwAdapter_ShowTextbox();
+#endif
     if (battleSys->battleType & BATTLE_TYPE_FRONTIER) {
         if (trainerID == 10000) {
             String *string;
@@ -1675,6 +1681,12 @@ u8 BattleMessage_Print(BattleSystem *battleSys, MessageLoader *msgLoader, Battle
 
     Window_FillTilemap(textWindow, 0xFF);
 
+#ifdef SDK_PORT
+    // The command menu presents its prompt with the choices.
+    if (renderDelay != TEXT_SPEED_NO_TRANSFER) {
+        BwAdapter_ShowTextbox();
+    }
+#endif
     return Text_AddPrinterWithParams(textWindow, FONT_MESSAGE, battleSys->msgBuffer, 0, 0, renderDelay, BattleMessage_Callback);
 }
 

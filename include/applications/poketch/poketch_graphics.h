@@ -49,6 +49,7 @@ BOOL PoketchGraphics_TaskIsNotActive(PoketchGraphics_TaskData *taskData, u32 tas
 BOOL PoketchGraphics_NoActiveTasks(PoketchGraphics_TaskData *taskData);
 
 #ifdef SDK_PORT
+void PoketchGraphics_SetMenuPointer(PoketchGraphics_TaskData *taskData, int x, int y);
 void PoketchGraphics_SetMenuFocus(PoketchGraphics_TaskData *taskData, u32 x, u32 y, BOOL visible);
 #endif
 

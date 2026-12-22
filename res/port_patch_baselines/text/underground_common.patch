@@ -4,3 +4,11 @@
 @@ -455 +455 @@
 -      "en_US": "Press A repeatedly to get free!"
 +      "en_US": "Blow the Trap away!"
+@@ -1018,7 +1017,0 @@
+-    },
+-    {
+-      "id": "UndergroundCommon_Text_RemoveTrapWithCursor",
+-      "en_US": [
+-        "Remove the Trap with the D-pad\n",
+-        "and the A Button!"
+-      ]

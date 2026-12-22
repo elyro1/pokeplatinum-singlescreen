@@ -62,32 +62,20 @@ static ButtonEvent sButtonEvents = {
 
 void PoketchButtonManager_Update(PoketchButtonManager *buttonManager)
 {
-    BOOL touched, tapped;
+    u32 x = 0, y = 0;
+    BOOL held = TouchScreen_GetHoldState(&x, &y);
+    PoketchButtonManager_UpdateAt(buttonManager, held, held && TouchScreen_Tapped(), x, y);
+}
+
+void PoketchButtonManager_UpdateAt(PoketchButtonManager *buttonManager, BOOL touched, BOOL tapped, u32 x, u32 y)
+{
     u32 i, buttonState, touchState;
 
-    touched = TouchScreen_Touched();
-
-    // If we touched the screen this frame, check the location and update the button states accordingly
-    if (touched) {
-        tapped = TouchScreen_Tapped();
-
-        for (i = 0; i < buttonManager->numButtons; i++) {
-            buttonManager->buttons[i].prevScreenTouched = buttonManager->buttons[i].screenTouched;
-
-            if (buttonManager->buttons[i].screenTouched) {
-                buttonManager->buttons[i].screenTouched = TouchScreen_LocationHeld(&buttonManager->hitTable[i]);
-            } else {
-                buttonManager->buttons[i].screenTouched = TouchScreen_LocationPressed(&buttonManager->hitTable[i]);
-            }
-        }
-        // Didn't touch the screen--just update the button states
-    } else {
-        tapped = FALSE;
-
-        for (i = 0; i < buttonManager->numButtons; i++) {
-            buttonManager->buttons[i].prevScreenTouched = buttonManager->buttons[i].screenTouched;
-            buttonManager->buttons[i].screenTouched = FALSE;
-        }
+    for (i = 0; i < buttonManager->numButtons; i++) {
+        PoketchButton *button = &buttonManager->buttons[i];
+        button->prevScreenTouched = button->screenTouched;
+        button->screenTouched = touched && (tapped || button->prevScreenTouched)
+            && TouchScreen_IsTouchInHitTable(&buttonManager->hitTable[i], x, y);
     }
 
     // Call Buttons's state machine function, and then optionally the button manager's currently set callback after that.

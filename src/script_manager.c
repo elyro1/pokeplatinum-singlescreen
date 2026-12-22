@@ -425,6 +425,10 @@ void ScriptManager_UseNativeNpcView(FieldSystem *fieldSystem)
 void ScriptManager_SuppressFollowingPokemon(ScriptContext *ctx)
 {
     ScriptManager *manager = FieldTask_GetEnv(ctx->task);
+    // Init scripts run inside the map change, whose task has other data and wouldn't bring the follower back.
+    if (manager == NULL || manager->magic != SCRIPT_MANAGER_MAGIC_NUMBER) {
+        return;
+    }
     if (!manager->followingPokemonSuppressed) {
         manager->followingPokemonSuppressed = FollowingPokemon_Suppress(ctx->fieldSystem, FOLLOWING_POKEMON_SUPPRESS_SCRIPT);
     }

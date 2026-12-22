@@ -1650,6 +1650,7 @@ static void BattleSubscreen_InitMainMenuWindow(BattleSubscreen *btlSubscreen, Wi
     PaletteData_LoadBufferFromFileStart(BattleSystem_GetPaletteData(battleSys), NARC_INDEX_GRAPHIC__PL_FONT, 7, HEAP_ID_BATTLE, PLTTBUF_MAIN_BG, PALETTE_SIZE_BYTES, PLTT_DEST(MAIN_MENU_TEXT_PALETTE));
     PaletteData_LoadBufferFromFile(BattleSystem_GetPaletteData(battleSys), NARC_INDEX_BATTLE__GRAPHIC__PL_BATT_OBJ, 72, HEAP_ID_BATTLE, PLTTBUF_MAIN_BG, 6 * sizeof(u16), PLTT_DEST(MAIN_MENU_TEXT_PALETTE) + 3, PLTT_DEST(4) + 3);
 #ifdef SDK_PORT
+    BwAdapter_ShowTextbox();
     BwAdapter_StyleTextbox(battleSys);
 #endif
     Window_Init(window);
