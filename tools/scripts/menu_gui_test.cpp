@@ -8,6 +8,8 @@
 #include "imgui_internal.h"
 #include "gui_internal.hpp"
 #include "port/gameplay/run_config.h"
+#include "port/gameplay/spoiler_log.h"
+#include "port/gameplay/world_seed.h"
 #include "port/config/sim_config_prj.h"
 
 #include <cassert>
@@ -50,6 +52,10 @@ const char *SIM_Net_GetError() { return nullptr; }
 void SIM_Net_Stop() { netState = SIM_NET_STATE_DISCONNECTED; }
 BOOL SIM_Net_StartHost() { netState = SIM_NET_STATE_HOST; return TRUE; }
 BOOL SIM_Net_StartClient(char *) { netState = SIM_NET_STATE_CLIENT; return TRUE; }
+BOOL SpoilerLog_Write(char *, size_t) { return FALSE; }
+u64 OS_GetTick() { return 1; }
+struct TrainerInfo *SaveData_GetTrainerInfo(SaveData *) { return nullptr; }
+u32 TrainerInfo_ID(const struct TrainerInfo *) { return 1; }
 }
 namespace SIM::GUI {
 void GameplayContents();
@@ -253,6 +259,26 @@ static void CheckGameplayPage() {
     ClickGameplayOption("Battle rules", "randomizedTrainers");
     assert(!RunConfig_Get()->gameplay.randomizedStarters && !RunConfig_Get()->gameplay.shuffledGymLeaders
         && !RunConfig_Get()->gameplay.randomizedTrainers);
+
+    // A run from a world code keeps the rules the code set; the rest stays open.
+    WorldCode world;
+    WorldCode_ForDate(2026, 12, 22, &world);
+    RunConfig run;
+    RunConfig_Init(&run, GameplayConfig_Get());
+    WorldCode_ApplyToRun(&world, &run);
+    RunConfig_Begin(&run, "gui-world.bin");
+    Frame(); Frame();
+    Capture("gameplay-world");
+    assert(ClickGameplayOption("Encounters & events", "missingWildSpecies"));
+    assert(!GameplayConfig_Get()->missingWildSpecies);
+    RunConfig_Get()->gameplay.missingWildSpecies = TRUE;
+    RunConfig_Get()->sharedWorld = TRUE;
+    Frame(); Frame();
+    ClickGameplayOption("Encounters & events", "missingWildSpecies");
+    assert(GameplayConfig_Get()->missingWildSpecies);
+    Capture("gameplay-world-shared");
+    assert(ClickGameplayOption("Moves & tutors", "infiniteTMs"));
+    assert(!GameplayConfig_Get()->infiniteTMs);
 
     // An unreadable run file locks the whole page.
     std::ofstream("gui-broken.bin.run.ini") << "[Gameplay]\nbroken\n";

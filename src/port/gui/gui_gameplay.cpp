@@ -1,6 +1,8 @@
 #include <simulator/sim_gui.hpp>
 #include <simulator/imgui/imgui.hpp>
 #include "port/gameplay/run_config.h"
+#include "port/gameplay/spoiler_log.h"
+#include "port/gameplay/world_seed.h"
 #include "sim_gui_prj.hpp"
 
 #include <algorithm>
@@ -8,6 +10,37 @@
 #include <string>
 
 namespace SIM::GUI {
+// The code to share a randomized run's world, and the spoiler log.
+static void WorldContents()
+{
+    WorldCode world;
+    WorldCode_FromRun(RunConfig_Get(), &world);
+    if (world.version == 0 || !WorldCode_AnyRandomizer(&world)) return;
+
+    static std::string sLogMessage;
+    static std::string sLogCode;
+    char code[WORLD_CODE_LENGTH + 1];
+    WorldCode_Format(&world, code);
+    if (sLogCode != code) {
+        sLogCode = code;
+        sLogMessage.clear();
+    }
+
+    ImGui::AlignTextToFramePadding();
+    ImGui::Text("World code: %s", code);
+    ImGui::SameLine();
+    if (ImGui::Button("Copy")) ImGui::SetClipboardText(code);
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("Enter it at New Game to play the same world. It holds the randomizers, level cap,\n"
+                          "missing wild Pokemon and Nuzlocke rules. Other options stay each player's own.");
+    ImGui::SameLine();
+    if (ImGui::Button("Write spoiler log")) {
+        char path[1024];
+        sLogMessage = SpoilerLog_Write(path, sizeof(path)) ? std::string("Saved as ") + path : "The spoiler log couldn't be written.";
+    }
+    if (!sLogMessage.empty()) ImGui::TextWrapped("%s", sLogMessage.c_str());
+}
+
 // Edits the loaded save's rules in place: they apply at once, and the run file keeps them
 // when the game saves.
 void GameplayContents()
@@ -16,12 +49,15 @@ void GameplayContents()
     const bool readOnly = RunConfig_IsReadOnly();
     const bool warn = !active || readOnly;
     if (warn) ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.82f, 0.25f, 1.0f));
-    ImGui::TextWrapped("%s",
+    if (readOnly)
+        ImGui::TextWrapped("%s It plays with the default rules, and the file is left as it is. Close the game and "
+                           "fix the .run.ini next to the save, or delete it to go on with the default rules.", RunConfig_ReadOnlyReason());
+    else ImGui::TextWrapped("%s",
         !active      ? "Load a save or start a new game to edit its rules."
-            : readOnly ? "This save's run file can't be read, so it plays with the default rules. The file is left "
-                         "as it is. Close the game, fix or delete the .run.ini next to the save, then load it again."
-                       : "Changes apply now. Save in-game to keep them.");
+                     : "Changes apply now. Save in-game to keep them.");
     if (warn) ImGui::PopStyleColor();
+    if (active && !readOnly) WorldContents();
+    const bool shared = active && RunConfig_Get()->sharedWorld;
 
     GameplayConfig *config = GameplayConfig_Get();
     ImGui::BeginChild("GameplayOptions");
@@ -40,9 +76,14 @@ void GameplayContents()
                 if (!description.empty()) description += ' ';
                 description += "New Game only.";
             }
+            const bool fixedByCode = shared && WorldCode_FixesOption(option.name);
+            if (fixedByCode) {
+                if (!description.empty()) description += ' ';
+                description += "Set by the world code.";
+            }
             SettingsRow(option.label, description.empty() ? nullptr : description.c_str());
             ImGui::PushID(option.name);
-            ImGui::BeginDisabled(option.fixedAtNewGame);
+            ImGui::BeginDisabled(option.fixedAtNewGame || fixedByCode);
             unsigned value = GameplayConfig_GetOptionValue(config, i);
             if (option.isBoolean) {
                 bool checked = value != 0;

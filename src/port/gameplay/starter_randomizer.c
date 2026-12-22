@@ -3,6 +3,7 @@
 #include "constants/species.h"
 
 #include "port/gameplay/gameplay_config.h"
+#include "port/gameplay/world_seed.h"
 
 #include "save_player.h"
 #include "trainer_info.h"
@@ -33,7 +34,7 @@ static const u16 sStarterLines[STARTER_TYPES][STARTER_GENERATIONS][STARTER_STAGE
     },
 };
 
-static u32 MixTrainerID(u32 value)
+static u32 MixSeed(u32 value)
 {
     // Spreads sequential IDs so neighbouring saves get unrelated starters.
     value ^= value >> 16;
@@ -44,20 +45,20 @@ static u32 MixTrainerID(u32 value)
     return value;
 }
 
-u8 StarterRandomizer_GenerationFor(u32 trainerID, int type)
+u8 StarterRandomizer_GenerationFor(u32 seed, int type)
 {
     if (type < 0 || type >= STARTER_TYPES) {
         return STARTER_GENERATIONS;
     }
-    return (u8)(((MixTrainerID(trainerID) >> (type * 8)) & 0xFF) % STARTER_GENERATIONS + 1);
+    return (u8)(((MixSeed(seed) >> (type * 8)) & 0xFF) % STARTER_GENERATIONS + 1);
 }
 
-u16 StarterRandomizer_MapSpeciesForID(u32 trainerID, u16 species)
+u16 StarterRandomizer_MapSpeciesForSeed(u32 seed, u16 species)
 {
     for (int type = 0; type < STARTER_TYPES; type++) {
         for (int stage = 0; stage < STARTER_STAGES; stage++) {
             if (sStarterLines[type][STARTER_GENERATIONS - 1][stage] == species) {
-                return sStarterLines[type][StarterRandomizer_GenerationFor(trainerID, type) - 1][stage];
+                return sStarterLines[type][StarterRandomizer_GenerationFor(seed, type) - 1][stage];
             }
         }
     }
@@ -69,5 +70,5 @@ u16 StarterRandomizer_MapSpecies(SaveData *saveData, u16 species)
     if (!GameplayConfig_Get()->randomizedStarters || saveData == NULL) {
         return species;
     }
-    return StarterRandomizer_MapSpeciesForID(TrainerInfo_ID(SaveData_GetTrainerInfo(saveData)), species);
+    return StarterRandomizer_MapSpeciesForSeed(WorldSeed_Current(saveData), species);
 }

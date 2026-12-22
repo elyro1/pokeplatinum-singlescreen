@@ -29,7 +29,7 @@ static void AssertDefaults(void)
     assert(config->instantSpiritomb && config->regisWithoutEventRegigigas && config->gbaSlotAllGames && config->raisedRareEncounterRates && config->missingWildSpecies && config->unlimitedVitaminEVs);
     assert(config->bpShopStarters && config->mythicalEvents && config->frontierBrainMythicals && config->extraRoamers && config->hiddenLegendaries);
     assert(config->freeMoveRelearning && config->freeMoveTutors && config->mainStoryMoveTutors);
-    assert(config->natureAndIVNPCs && config->unlearnedHMs && config->unlimitedGreatMarshSteps && config->disableOverworldPoisonDamage);
+    assert(config->natureAndIVNPCs && config->unlearnedHMs && config->nuzlockeHMFallback && config->unlimitedGreatMarshSteps && config->disableOverworldPoisonDamage);
     assert(config->betterMunchlaxOdds && config->weekdayEventsAnyDay && config->multipleRegisteredItems);
     assert(!config->partyMenuPC && !config->typeEffectivenessHints && !config->partyExpShare && !config->prohibitBattleItems);
     assert(config->tradeEvolutionLevel == 36 && config->eggHatchSpeedMultiplier == 5);
@@ -266,7 +266,7 @@ static void TestActive(void)
 
 static void TestOptions(void)
 {
-    assert(GameplayConfig_OptionCount() == 52);
+    assert(GameplayConfig_OptionCount() == 53);
     GameplayConfig values;
     GameplayConfig_LoadDefaults(&values);
     unsigned int fixed = 0;

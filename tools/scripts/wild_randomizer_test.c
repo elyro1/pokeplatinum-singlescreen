@@ -17,12 +17,7 @@ SaveData *SaveData_Ptr(void)
     return NULL;
 }
 
-TrainerInfo *SaveData_GetTrainerInfo(SaveData *saveData)
-{
-    return NULL;
-}
-
-u32 TrainerInfo_ID(const TrainerInfo *info)
+u32 WorldSeed_Current(SaveData *saveData)
 {
     return 0;
 }
@@ -64,16 +59,16 @@ static void CheckFits(void)
     }
 }
 
-static void CheckMapping(u32 trainerID, const u16 *starters, long *within, long *total, int *worst)
+static void CheckMapping(u32 seed, const u16 *starters, long *within, long *total, int *worst)
 {
     BOOL seen[NATIONAL_DEX_COUNT + 1] = { FALSE };
 
     for (u16 species = 1; species <= NATIONAL_DEX_COUNT; species++) {
-        u16 mapped = WildRandomizer_MapSpeciesForID(trainerID, starters, species, WILD_RANDOMIZER_NO_LEVEL);
+        u16 mapped = WildRandomizer_MapSpeciesForSeed(seed, starters, species, WILD_RANDOMIZER_NO_LEVEL);
         assert(mapped >= 1 && mapped <= NATIONAL_DEX_COUNT);
         assert(!seen[mapped]);
         seen[mapped] = TRUE;
-        assert(WildRandomizer_SourceSpeciesForID(trainerID, starters, mapped) == species);
+        assert(WildRandomizer_SourceSpeciesForSeed(seed, starters, mapped) == species);
 
         if (!IsShuffled(species, starters)) {
             assert(mapped == species);
@@ -89,10 +84,10 @@ static void CheckMapping(u32 trainerID, const u16 *starters, long *within, long 
 
         // Fitted forms stay in the shuffled pool: no legendary, Unown or starter appears by evolving.
         for (u8 level = 1; level <= 100; level += 9) {
-            assert(IsShuffled(WildRandomizer_MapSpeciesForID(trainerID, starters, species, level), starters));
+            assert(IsShuffled(WildRandomizer_MapSpeciesForSeed(seed, starters, species, level), starters));
         }
     }
-    assert((WildRandomizer_EarlyHMCoverage(trainerID, starters) & WILD_RANDOMIZER_REQUIRED_HMS) == WILD_RANDOMIZER_REQUIRED_HMS);
+    assert((WildRandomizer_EarlyHMCoverage(seed, starters) & WILD_RANDOMIZER_REQUIRED_HMS) == WILD_RANDOMIZER_REQUIRED_HMS);
 }
 
 int main(void)
@@ -105,8 +100,8 @@ int main(void)
     int worst = 0, ids = 0;
 
     for (u32 i = 0; i < 400; i++) {
-        u32 trainerID = i < 200 ? i : Mix(i);
-        CheckMapping(trainerID, starters, &within, &total, &worst);
+        u32 seed = i < 200 ? i : Mix(i);
+        CheckMapping(seed, starters, &within, &total, &worst);
         ids++;
     }
 
@@ -114,21 +109,21 @@ int main(void)
     static const u16 sOtherStarters[WILD_RANDOMIZER_STARTER_SPECIES] = {
         SPECIES_BULBASAUR, SPECIES_IVYSAUR, SPECIES_VENUSAUR, SPECIES_CYNDAQUIL, SPECIES_QUILAVA, SPECIES_TYPHLOSION, SPECIES_MUDKIP, SPECIES_MARSHTOMP, SPECIES_SWAMPERT
     };
-    for (u32 trainerID = 0; trainerID < 50; trainerID++) {
-        CheckMapping(trainerID, sOtherStarters, &within, &total, &worst);
-        assert(WildRandomizer_MapSpeciesForID(trainerID, sOtherStarters, SPECIES_BULBASAUR, 5) == SPECIES_BULBASAUR);
+    for (u32 seed = 0; seed < 50; seed++) {
+        CheckMapping(seed, sOtherStarters, &within, &total, &worst);
+        assert(WildRandomizer_MapSpeciesForSeed(seed, sOtherStarters, SPECIES_BULBASAUR, 5) == SPECIES_BULBASAUR);
         ids++;
     }
 
     // Deterministic: a rebuild after another save gives the same mapping.
-    u16 first = WildRandomizer_MapSpeciesForID(12345, starters, SPECIES_STARLY, 3);
-    WildRandomizer_MapSpeciesForID(54321, starters, SPECIES_STARLY, 3);
-    assert(WildRandomizer_MapSpeciesForID(12345, starters, SPECIES_STARLY, 3) == first);
+    u16 first = WildRandomizer_MapSpeciesForSeed(12345, starters, SPECIES_STARLY, 3);
+    WildRandomizer_MapSpeciesForSeed(54321, starters, SPECIES_STARLY, 3);
+    assert(WildRandomizer_MapSpeciesForSeed(12345, starters, SPECIES_STARLY, 3) == first);
 
     // Excluded species never move.
-    assert(WildRandomizer_MapSpeciesForID(7, starters, SPECIES_UNOWN, 20) == SPECIES_UNOWN);
-    assert(WildRandomizer_MapSpeciesForID(7, starters, SPECIES_GIRATINA, 47) == SPECIES_GIRATINA);
-    assert(WildRandomizer_MapSpeciesForID(7, starters, SPECIES_TURTWIG, 5) == SPECIES_TURTWIG);
+    assert(WildRandomizer_MapSpeciesForSeed(7, starters, SPECIES_UNOWN, 20) == SPECIES_UNOWN);
+    assert(WildRandomizer_MapSpeciesForSeed(7, starters, SPECIES_GIRATINA, 47) == SPECIES_GIRATINA);
+    assert(WildRandomizer_MapSpeciesForSeed(7, starters, SPECIES_TURTWIG, 5) == SPECIES_TURTWIG);
 
     // Off: the runtime entry points leave everything alone.
     sConfig.randomizedWildEncounters = FALSE;

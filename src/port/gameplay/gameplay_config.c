@@ -50,6 +50,7 @@ void GameplayConfig_LoadPreset(GameplayConfig *config, enum GameplayPreset prese
     config->rareCandyBPPrice = 1;
     config->forgettableHMs = TRUE;
     config->unlearnedHMs = TRUE;
+    config->nuzlockeHMFallback = TRUE;
     config->freeMoveRelearning = TRUE;
     config->freeMoveTutors = TRUE;
     config->mainStoryMoveTutors = TRUE;
@@ -130,6 +131,7 @@ static const ConfigField sConfigFields[] = {
     FIELD(rareCandyBPPrice, CONFIG_U16, 100, "Ignores the BP percentage.", "Rare Candy BP price", "Progression & prices"),
     FIELD(forgettableHMs, CONFIG_BOOL, 1, NULL, "Allow replacing HM moves", "Moves & tutors"),
     FIELD(unlearnedHMs, CONFIG_BOOL, 1, "Needs the HM, its badge and a compatible Pokemon.", "Use HMs without teaching them", "Moves & tutors"),
+    FIELD(nuzlockeHMFallback, CONFIG_BOOL, 1, "When no party member could learn the HM. Needs the HM and its badge.", "Nuzlocke: any Pokemon can use HMs", "Moves & tutors"),
     FIELD(freeMoveRelearning, CONFIG_BOOL, 1, NULL, "Free move relearning", "Moves & tutors"),
     FIELD(freeMoveTutors, CONFIG_BOOL, 1, NULL, "Free shard move tutors", "Moves & tutors"),
     FIELD(mainStoryMoveTutors, CONFIG_BOOL, 1, NULL, "All tutor moves on Route 212", "Moves & tutors"),

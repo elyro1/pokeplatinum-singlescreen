@@ -6,6 +6,7 @@
 
 #include "port/gameplay/gameplay_config.h"
 #include "port/gameplay/starter_randomizer.h"
+#include "port/gameplay/world_seed.h"
 
 #include "save_player.h"
 #include "savedata.h"
@@ -26,7 +27,7 @@ static const u16 sBands[] = { 15, 25, 40, 70, ANY_BAND };
 
 typedef struct {
     BOOL valid;
-    u32 trainerID;
+    u32 seed;
     u16 starters[WILD_RANDOMIZER_STARTER_SPECIES];
     u16 map[NATIONAL_DEX_COUNT + 1];
     u16 inverse[NATIONAL_DEX_COUNT + 1];
@@ -151,7 +152,7 @@ static u8 MinimumLevel(u16 species)
     return level > before ? level : before;
 }
 
-u16 WildRandomizer_FitToLevel(u32 trainerID, u16 species, u8 level)
+u16 WildRandomizer_FitToLevel(u32 seed, u16 species, u8 level)
 {
     if (level == WILD_RANDOMIZER_NO_LEVEL || species == SPECIES_NONE || species > NATIONAL_DEX_COUNT) {
         return species;
@@ -174,7 +175,7 @@ u16 WildRandomizer_FitToLevel(u32 trainerID, u16 species, u8 level)
             break;
         }
         // Branches (Eevee, Tyrogue, ...) pick one per save and species.
-        u32 pick = Mix(trainerID ^ (species * 0x9E3779B9u)) % count;
+        u32 pick = Mix(seed ^ (species * 0x9E3779B9u)) % count;
         for (u32 i = row->firstEvolution; i < row->firstEvolution + row->numEvolutions; i++) {
             if (!(sEvolutions[i].flags & WR_EVO_NO_UPWARD) && level >= sEvolutions[i].upLevel && pick-- == 0) {
                 species = sEvolutions[i].to;
@@ -202,7 +203,7 @@ static u8 EarlyCoverage(const WildRandomizerCache *cache)
 {
     u8 hms = 0;
     for (u32 i = 0; i < NUM_EARLY_SLOTS; i++) {
-        hms |= LineHMs(WildRandomizer_FitToLevel(cache->trainerID, cache->map[sEarlySlots[i].species], sEarlySlots[i].level));
+        hms |= LineHMs(WildRandomizer_FitToLevel(cache->seed, cache->map[sEarlySlots[i].species], sEarlySlots[i].level));
     }
     return hms;
 }
@@ -250,7 +251,7 @@ static BOOL RepairOnce(WildRandomizerCache *cache, u8 missing, u32 *random)
                     || !WithinBand(original, replacement, sBands[band])) {
                     continue;
                 }
-                u16 fitted = WildRandomizer_FitToLevel(cache->trainerID, replacement, sEarlySlots[i].level);
+                u16 fitted = WildRandomizer_FitToLevel(cache->seed, replacement, sEarlySlots[i].level);
                 int score = CountBits(LineHMs(fitted) & missing);
                 if (score == 0 || score < bestScore) {
                     continue;
@@ -280,7 +281,7 @@ static void Build(WildRandomizerCache *cache)
     u16 order[NATIONAL_DEX_COUNT];
     BOOL used[NATIONAL_DEX_COUNT + 1];
     u32 count = 0;
-    u32 random = Mix(cache->trainerID ^ 0x57494C44) | 1;
+    u32 random = Mix(cache->seed ^ 0x57494C44) | 1;
 
     for (u16 species = 0; species <= NATIONAL_DEX_COUNT; species++) {
         cache->map[species] = species;
@@ -343,10 +344,10 @@ static void Build(WildRandomizerCache *cache)
     }
 }
 
-static const WildRandomizerCache *CacheFor(u32 trainerID, const u16 *starters)
+static const WildRandomizerCache *CacheFor(u32 seed, const u16 *starters)
 {
-    if (!sCache.valid || sCache.trainerID != trainerID || memcmp(sCache.starters, starters, sizeof(sCache.starters)) != 0) {
-        sCache.trainerID = trainerID;
+    if (!sCache.valid || sCache.seed != seed || memcmp(sCache.starters, starters, sizeof(sCache.starters)) != 0) {
+        sCache.seed = seed;
         memcpy(sCache.starters, starters, sizeof(sCache.starters));
         Build(&sCache);
         sCache.valid = TRUE;
@@ -354,64 +355,64 @@ static const WildRandomizerCache *CacheFor(u32 trainerID, const u16 *starters)
     return &sCache;
 }
 
-u16 WildRandomizer_MapSpeciesForID(u32 trainerID, const u16 *starters, u16 species, u8 level)
+u16 WildRandomizer_MapSpeciesForSeed(u32 seed, const u16 *starters, u16 species, u8 level)
 {
     if (!IsShuffled(species, starters)) {
         return species;
     }
-    return WildRandomizer_FitToLevel(trainerID, CacheFor(trainerID, starters)->map[species], level);
+    return WildRandomizer_FitToLevel(seed, CacheFor(seed, starters)->map[species], level);
 }
 
-u16 WildRandomizer_SourceSpeciesForID(u32 trainerID, const u16 *starters, u16 species)
+u16 WildRandomizer_SourceSpeciesForSeed(u32 seed, const u16 *starters, u16 species)
 {
     if (!IsShuffled(species, starters)) {
         return species;
     }
-    return CacheFor(trainerID, starters)->inverse[species];
+    return CacheFor(seed, starters)->inverse[species];
 }
 
-u8 WildRandomizer_EarlyHMCoverage(u32 trainerID, const u16 *starters)
+u8 WildRandomizer_EarlyHMCoverage(u32 seed, const u16 *starters)
 {
-    return EarlyCoverage(CacheFor(trainerID, starters));
+    return EarlyCoverage(CacheFor(seed, starters));
 }
 
-static BOOL CurrentSaveAlways(u32 *trainerID, u16 *starters, BOOL requireOption)
+static BOOL CurrentSaveAlways(u32 *seed, u16 *starters, BOOL requireOption)
 {
     SaveData *saveData = SaveData_Ptr();
     if ((requireOption && !GameplayConfig_Get()->randomizedWildEncounters) || saveData == NULL) {
         return FALSE;
     }
-    *trainerID = TrainerInfo_ID(SaveData_GetTrainerInfo(saveData));
+    *seed = WorldSeed_Current(saveData);
     for (int i = 0; i < WILD_RANDOMIZER_STARTER_SPECIES; i++) {
         starters[i] = StarterRandomizer_MapSpecies(saveData, sSinnohStarters[i]);
     }
     return TRUE;
 }
 
-static BOOL CurrentSave(u32 *trainerID, u16 *starters)
+static BOOL CurrentSave(u32 *seed, u16 *starters)
 {
-    return CurrentSaveAlways(trainerID, starters, TRUE);
+    return CurrentSaveAlways(seed, starters, TRUE);
 }
 
 u16 WildRandomizer_MapSpeciesAlways(u16 species, u8 level)
 {
-    u32 trainerID;
+    u32 seed;
     u16 starters[WILD_RANDOMIZER_STARTER_SPECIES];
-    return CurrentSaveAlways(&trainerID, starters, FALSE) ? WildRandomizer_MapSpeciesForID(trainerID, starters, species, level) : species;
+    return CurrentSaveAlways(&seed, starters, FALSE) ? WildRandomizer_MapSpeciesForSeed(seed, starters, species, level) : species;
 }
 
 u16 WildRandomizer_MapSpecies(u16 species, u8 level)
 {
-    u32 trainerID;
+    u32 seed;
     u16 starters[WILD_RANDOMIZER_STARTER_SPECIES];
-    return CurrentSave(&trainerID, starters) ? WildRandomizer_MapSpeciesForID(trainerID, starters, species, level) : species;
+    return CurrentSave(&seed, starters) ? WildRandomizer_MapSpeciesForSeed(seed, starters, species, level) : species;
 }
 
 u16 WildRandomizer_SourceSpecies(u16 species)
 {
-    u32 trainerID;
+    u32 seed;
     u16 starters[WILD_RANDOMIZER_STARTER_SPECIES];
-    return CurrentSave(&trainerID, starters) ? WildRandomizer_SourceSpeciesForID(trainerID, starters, species) : species;
+    return CurrentSave(&seed, starters) ? WildRandomizer_SourceSpeciesForSeed(seed, starters, species) : species;
 }
 
 static void MapSlot(int *species, int level)

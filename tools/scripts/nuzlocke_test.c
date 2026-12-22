@@ -9,6 +9,8 @@
 #include "port/gameplay/run_config.h"
 #include "port/gameplay/run_setup.h"
 
+static const WorldCode sWorld = { .seed = 4000000000u, .version = 1 };
+
 static char *ReadAll(const char *path)
 {
     static char buffer[65536];
@@ -48,6 +50,9 @@ static void TestRoundTrip(void)
     gameplay.expCap = EXP_CAP_SOFT;
     RunConfig run, parsed;
     RunConfig_Init(&run, &gameplay);
+    run.worldSeed = 0xFEDCBA98;
+    run.generatorVersion = 1;
+    run.sharedWorld = TRUE;
     run.nuzlocke.enabled = TRUE;
     run.nuzlocke.dupes = TRUE;
     run.nuzlocke.ballsObtained = TRUE;
@@ -75,6 +80,7 @@ static void TestRoundTrip(void)
     assert(RunConfig_Parse(SIM_ConfigText_Get(&text), &parsed));
     SIM_ConfigText_Free(&text);
     assert(SameGameplay(&run.gameplay, &parsed.gameplay));
+    assert(parsed.worldSeed == 0xFEDCBA98 && parsed.generatorVersion == 1 && parsed.sharedWorld);
     assert(memcmp(&run.nuzlocke, &parsed.nuzlocke, sizeof(run.nuzlocke)) == 0);
     assert(parsed.registeredItemCount == 2 && parsed.registeredItems[0] == 450 && parsed.registeredItems[1] == 428);
 
@@ -201,7 +207,7 @@ static void TestSetup(void)
     values[ROW_RANDOMIZER] = 1;
     values[ROW_LEVEL_CAP] = EXP_CAP_HARD;
     values[ROW_MODE] = 1;
-    RunSetup_BuildConfig(values, &run);
+    RunSetup_BuildConfig(values, &sWorld, &run);
     GameplayConfig expected;
     GameplayConfig_LoadPreset(&expected, GAMEPLAY_PRESET_CLASSIC);
     assert(!expected.freeMoveRelearning && !expected.freeMoveTutors && !expected.mainStoryMoveTutors);
@@ -210,25 +216,75 @@ static void TestSetup(void)
     expected.randomizedWildEncounters = TRUE;
     expected.shuffledGymLeaders = TRUE;
     expected.expCap = EXP_CAP_HARD;
+    expected.nuzlockeHMFallback = TRUE; // Against running out of HM users
     assert(SameGameplay(&run.gameplay, &expected));
+    assert(run.worldSeed == 4000000000u && run.generatorVersion == 1 && !run.sharedWorld);
     assert(run.nuzlocke.enabled && run.nuzlocke.dupes && !run.nuzlocke.ballsObtained && run.nuzlocke.deadCount == 0);
 
     values[ROW_DUPES] = 1; // Off
     values[ROW_RULES] = RULES_SINGLE_SCREEN;
-    RunSetup_BuildConfig(values, &run);
+    RunSetup_BuildConfig(values, &sWorld, &run);
     assert(run.nuzlocke.enabled && !run.nuzlocke.dupes && run.gameplay.unlimitedVitaminEVs);
     values[ROW_RANDOMIZER] = 0;
     values[ROW_MODE] = 0;
     values[ROW_DUPES] = 0;
-    RunSetup_BuildConfig(values, &run);
+    RunSetup_BuildConfig(values, &sWorld, &run);
     assert(!run.nuzlocke.enabled && !run.nuzlocke.dupes);
 
     // Single-screen is the built-in defaults.
     values[ROW_RULES] = RULES_SINGLE_SCREEN;
-    RunSetup_BuildConfig(values, &run);
+    RunSetup_BuildConfig(values, &sWorld, &run);
     GameplayConfig_LoadDefaults(&expected);
     expected.expCap = EXP_CAP_HARD;
     assert(SameGameplay(&run.gameplay, &expected));
+
+    // A code brings its own rules, whatever the rows say, and leaves the rest of the chosen rules alone.
+    WorldCode code = { .seed = 5, .version = 1, .expCap = EXP_CAP_SOFT, .randomizedStarters = TRUE, .nuzlocke = TRUE };
+    values[ROW_SEED] = SEED_CODE;
+    RunSetup_BuildConfig(values, &code, &run);
+    GameplayConfig_LoadDefaults(&expected);
+    expected.expCap = EXP_CAP_SOFT;
+    expected.randomizedStarters = TRUE;
+    expected.missingWildSpecies = FALSE;
+    assert(SameGameplay(&run.gameplay, &expected));
+    assert(run.worldSeed == 5 && run.sharedWorld && run.nuzlocke.enabled && !run.nuzlocke.dupes);
+    WorldCode again;
+    WorldCode_FromRun(&run, &again);
+    assert(memcmp(&again, &code, sizeof(code)) == 0);
+}
+
+static void TestWorldSection(void)
+{
+    static RunConfig parsed;
+    // From before seeds: version 0, for WorldSeed_AdoptTrainerID.
+    assert(RunConfig_Parse("[Gameplay]\nexpCap=hard\n", &parsed) && parsed.generatorVersion == 0 && !parsed.sharedWorld);
+    assert(RunConfig_Parse("[Run]\nseed=0\ngeneratorVersion=1\n", &parsed) && parsed.generatorVersion == 1);
+    assert(RunConfig_Parse("[Run]\nseed=4294967295\ngeneratorVersion=1\nshared=true\n", &parsed));
+    assert(parsed.worldSeed == 0xFFFFFFFF && parsed.sharedWorld);
+
+    // Another seed would be another world, so damage isn't skipped like elsewhere.
+    static const char *const sBad[] = {
+        "[Run]\nseed=12x\ngeneratorVersion=1\n",
+        "[Run]\nseed=4294967296\ngeneratorVersion=1\n",
+        "[Run]\nseed=-1\ngeneratorVersion=1\n",
+        "[Run]\nseed=5\n",
+        "[Run]\nsead=5\ngeneratorVersion=1\n",
+        "[Run]\ngeneratorVersion=1\n",
+        "[Run]\nseed=5\ngeneratorVersion=0\n",
+        "[Run]\nseed=5\ngeneratorVersion=99\n",
+    };
+    for (unsigned i = 0; i < sizeof(sBad) / sizeof(sBad[0]); i++) {
+        assert(!RunConfig_Parse(sBad[i], &parsed));
+    }
+
+    // Such a file is kept, and the randomizers stay off meanwhile.
+    const char *newer = "[Run]\nseed=5\ngeneratorVersion=99\n[Gameplay]\nrandomizedWildEncounters=true\n";
+    WriteAll("save6.bin.run.ini", newer);
+    assert(!RunConfig_LoadForSave("save6.bin") && RunConfig_IsReadOnly() && !GameplayConfig_Get()->randomizedWildEncounters);
+    assert(strstr(RunConfig_ReadOnlyReason(), "newer version") != NULL);
+    RunConfig_OnSaveWritten("save6.bin");
+    assert(strcmp(ReadAll("save6.bin.run.ini"), newer) == 0);
+    RunConfig_EndSession();
 }
 
 static void TestSession(void)
@@ -344,6 +400,7 @@ int main(void)
     TestDupes();
     TestGraveyard();
     TestSetup();
+    TestWorldSection();
     TestSession();
     puts("Nuzlocke: run file round trip, sessions, area states, dupes, graveyard and setup checked.");
     return 0;

@@ -35,6 +35,7 @@ Press **Tab** for settings.
 - **Better graphics:** richer day/night lighting, improved model lighting, regional haze, smooth 3D edges, post-processing, soft character shadows
 - **[Gameplay config](docs/gameplay_config.md):** independent gameplay rules for each save, so you can play how you want
 - **[New-game setup and Nuzlocke](docs/nuzlocke.md):** pick each save's rules at New Game, including a Nuzlocke mode
+- **[Shareable randomizer worlds](docs/randomizer_seeds.md):** play a friend's world from its code, or the world of the day
 
 Visual upgrades are **on by default**. Toggle them under **Tab → Graphics** ([graphics notes](docs/visual_upgrades.md)).
 

@@ -6,7 +6,7 @@
 #include "../../src/port/gameplay/gym_leader_shuffle.c"
 
 static GameplayConfig sConfig;
-static u32 sTrainerID;
+static u32 sSeed;
 static int sBadges;
 
 GameplayConfig *GameplayConfig_Get(void)
@@ -19,9 +19,9 @@ TrainerInfo *SaveData_GetTrainerInfo(SaveData *saveData)
     return (TrainerInfo *)saveData;
 }
 
-u32 TrainerInfo_ID(const TrainerInfo *info)
+u32 WorldSeed_Current(SaveData *saveData)
 {
-    return sTrainerID;
+    return sSeed;
 }
 
 int TrainerInfo_BadgeCount(const TrainerInfo *info)
@@ -65,7 +65,7 @@ int main(void)
     int identity = 0;
     for (u32 id = 0; id < 20000; id++) {
         u8 leaders[GYM_LEADER_COUNT], used = 0, fixed = 0;
-        GymLeaderShuffle_LeadersForID(id * 2654435761u, leaders);
+        GymLeaderShuffle_LeadersForSeed(id * 2654435761u, leaders);
         for (int gym = 0; gym < GYM_LEADER_COUNT; gym++) {
             assert(leaders[gym] < GYM_LEADER_COUNT);
             assert(!(used & (1 << leaders[gym])));
@@ -83,9 +83,9 @@ int main(void)
     assert(identity < 10);
 
     // Only the eight story leader IDs are remapped, and only while the option is on.
-    sTrainerID = 12345;
+    sSeed = 12345;
     u8 leaders[GYM_LEADER_COUNT];
-    GymLeaderShuffle_LeadersForID(sTrainerID, leaders);
+    GymLeaderShuffle_LeadersForSeed(sSeed, leaders);
     assert(GymLeaderShuffle_RemapTrainer(save, TRAINER_LEADER_ROARK) == TRAINER_LEADER_ROARK);
     assert(GymLeaderShuffle_LeaderGraphics(save, MAP_HEADER_OREBURGH_CITY_GYM, OBJ_EVENT_GFX_ROARK) == OBJ_EVENT_GFX_ROARK);
     sConfig.shuffledGymLeaders = TRUE;

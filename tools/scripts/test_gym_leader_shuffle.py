@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Check shuffledGymLeaders: the generated gym trainer table is current, the 64 teams have the planned
-sizes and ace levels, every trainer ID gets a permutation, and only story leaders and gym trainers change."""
+sizes and ace levels, every seed gets a permutation, and only story leaders and gym trainers change."""
 
 import argparse
 import json

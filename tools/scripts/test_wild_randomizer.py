@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check randomizedWildEncounters: the generated species table is current, every trainer ID gets a permutation of
+"""Check randomizedWildEncounters: the generated species table is current, every seed gets a permutation of
 the non-legendary species with similar base stat totals, fitted forms stay in the pool, and the early routes always
 offer learners of the story HMs."""
 
@@ -42,7 +42,7 @@ def main():
     assert share >= 0.99, f"only {share:.0%} of replacements are within 15% base stat total"
     # The HM repair may move a few species out to 25-70%.
     assert worst <= 70, f"a replacement is {worst}% off in base stat total"
-    print(f"Wild randomizer: {ids} trainer IDs, {share:.1%} of replacements within 15% BST (worst {worst}%), HMs covered.")
+    print(f"Wild randomizer: {ids} seeds, {share:.1%} of replacements within 15% BST (worst {worst}%), HMs covered.")
 
 
 if __name__ == "__main__":

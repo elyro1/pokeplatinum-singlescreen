@@ -22,6 +22,7 @@
 
 #ifdef SDK_PORT
 #include "port/gameplay/gameplay_config.h"
+#include "port/gameplay/nuzlocke.h"
 
 #include "bag.h"
 #endif
@@ -91,6 +92,33 @@ void Party_ResetMonMoveSlot(Party *party, int partySlot, int moveSlot, u16 moveI
 
 // In many of the functions below, C99-style iterator declaration doesn't match
 
+#ifdef SDK_PORT
+// nuzlockeHMFallback: no hatched party member knows the HM or could learn it.
+static BOOL Party_NeedsHMFallback(int hm, u16 moveID)
+{
+    if (!GameplayConfig_Get()->nuzlockeHMFallback || !Nuzlocke_IsActive()) {
+        return FALSE;
+    }
+
+    Party *party = SaveData_GetParty(SaveData_Ptr());
+    for (int i = 0; i < Party_GetCurrentCount(party); i++) {
+        Pokemon *mon = Party_GetPokemonBySlotIndex(party, i);
+        if (Pokemon_GetValue(mon, MON_DATA_IS_EGG, NULL)) {
+            continue;
+        }
+        if (Pokemon_CanLearnTM(mon, NUM_TMS + hm)) {
+            return FALSE;
+        }
+        for (int slot = 0; slot < LEARNED_MOVES_MAX; slot++) {
+            if (Pokemon_GetValue(mon, MON_DATA_MOVE1 + slot, NULL) == moveID) {
+                return FALSE;
+            }
+        }
+    }
+    return TRUE;
+}
+#endif
+
 BOOL Pokemon_CanUseFieldMove(Pokemon *mon, u16 moveID)
 {
     if (Pokemon_GetValue(mon, MON_DATA_IS_EGG, NULL)) {
@@ -104,13 +132,11 @@ BOOL Pokemon_CanUseFieldMove(Pokemon *mon, u16 moveID)
     }
 
 #ifdef SDK_PORT
-    if (GameplayConfig_Get()->unlearnedHMs) {
-        for (int hm = 0; hm < NUM_HMS; hm++) {
-            if (Item_MoveForTMHM(ITEM_HM01 + hm) == moveID) {
-                // Without the HM the player could pass obstacles before the story allows it.
-                return Bag_HasTMHM(SaveData_GetBag(SaveData_Ptr()), ITEM_HM01 + hm)
-                    && Pokemon_CanLearnTM(mon, NUM_TMS + hm);
-            }
+    for (int hm = 0; hm < NUM_HMS; hm++) {
+        if (Item_MoveForTMHM(ITEM_HM01 + hm) == moveID) {
+            // Without the HM the player could pass obstacles before the story allows it.
+            return Bag_HasTMHM(SaveData_GetBag(SaveData_Ptr()), ITEM_HM01 + hm)
+                && ((GameplayConfig_Get()->unlearnedHMs && Pokemon_CanLearnTM(mon, NUM_TMS + hm)) || Party_NeedsHMFallback(hm, moveID));
         }
     }
 #endif

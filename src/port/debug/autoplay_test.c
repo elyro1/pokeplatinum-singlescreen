@@ -34,6 +34,7 @@ extern int fileno(FILE *stream);
 #include "port/gameplay/gameplay_config.h"
 #include "port/gameplay/nuzlocke.h"
 #include "port/gameplay/run_config.h"
+#include "port/gameplay/world_seed.h"
 #include "savedata/save_table.h"
 
 #include "overlay005/daycare.h"
@@ -529,8 +530,12 @@ static void Snapshot(void)
             const NuzlockeRun *run = &RunConfig_Get()->nuzlocke;
             u16 species;
             enum RunAreaState areaState = Nuzlocke_CurrentAreaState(&species);
-            fprintf(sWrite, ",\"run\":{\"nuzlocke\":%d,\"dupes\":%d,\"failed\":%d,\"balls\":%d,\"area\":%u,\"area_state\":%d,\"area_species\":%u,\"dead\":%u,\"ineligible\":%u,\"balls_blocked\":%d,\"wild_randomizer\":%d,\"exp_cap\":%d}",
-                run->enabled, run->dupes, run->failed, run->ballsObtained, Nuzlocke_CurrentArea(), areaState, species,
+            WorldCode world;
+            char code[WORLD_CODE_LENGTH + 1];
+            WorldCode_FromRun(RunConfig_Get(), &world);
+            WorldCode_Format(&world, code);
+            fprintf(sWrite, ",\"run\":{\"seed\":%u,\"generator\":%u,\"code\":\"%s\",\"shared\":%d,\"nuzlocke\":%d,\"dupes\":%d,\"failed\":%d,\"balls\":%d,\"area\":%u,\"area_state\":%d,\"area_species\":%u,\"dead\":%u,\"ineligible\":%u,\"balls_blocked\":%d,\"wild_randomizer\":%d,\"exp_cap\":%d}",
+                world.seed, world.version, code, RunConfig_Get()->sharedWorld, run->enabled, run->dupes, run->failed, run->ballsObtained, Nuzlocke_CurrentArea(), areaState, species,
                 NuzlockeRun_CountDead(run, RUN_DEAD_FAINTED), NuzlockeRun_CountDead(run, RUN_DEAD_INELIGIBLE), Nuzlocke_BallsBlocked(),
                 GameplayConfig_Get()->randomizedWildEncounters, GameplayConfig_Get()->expCap);
         } else {

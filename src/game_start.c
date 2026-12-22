@@ -29,6 +29,7 @@
 
 #ifdef SDK_PORT
 #include "port/gameplay/run_config.h"
+#include "port/gameplay/world_seed.h"
 #include "port/gameplay/local_link.h"
 #include <simulator/sim.h>
 
@@ -140,6 +141,7 @@ static int GameStartLoadSave_Main(ApplicationManager *appMan, int *state)
 #ifdef SDK_PORT
     // The save's gameplay rules apply for this session.
     RunConfig_LoadForSave(CARD_PortSavePath);
+    WorldSeed_AdoptTrainerID(saveData);
 #endif
     Options_SetSystemButtonMode(saveData, OPTIONS_BUTTON_MODE_NORMAL);
 

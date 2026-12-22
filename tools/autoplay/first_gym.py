@@ -722,9 +722,14 @@ def parse_setup(text):
             choices['randomizer'] = 1
             continue
         row, _, value = item.partition('=')
+        if row == 'code' and value:
+            choices['code'] = value
+            continue
         if row not in SETUP_ROWS or value not in SETUP_ROWS[row]:
             raise argparse.ArgumentTypeError(f'unknown setup choice {item!r}')
         choices[row] = SETUP_ROWS[row].index(value)
+    if 'code' in choices and set(choices) - {'code', 'rules'}:
+        raise argparse.ArgumentTypeError('a world code sets every row but rules')
     if 'dupes' in choices and choices.get('mode') != 1:
         raise argparse.ArgumentTypeError('dupes needs mode=nuzlocke')
     return choices
@@ -782,7 +787,7 @@ def main(controller_class=Controller):
     parser.add_argument('--setup', type=parse_setup, default={}, metavar='ROW=VALUE,...',
                         help='new-game setup screen choices: ' + ', '.join(
                             f'{row}={"/".join(values)}' for row, values in SETUP_ROWS.items())
-                        + ', or "randomized" for all four randomizers')
+                        + ', "randomized" for all four randomizers, or code=XXXX-XXXX-XXXX for a world code')
     parser.add_argument('--checkpoint', type=Path, help='ordinary saved checkpoint for a focused diagnostic run')
     parser.add_argument('--start-after', choices=controller_class.checkpoints, help='chapter completed by the checkpoint')
     args = parser.parse_args()
@@ -818,11 +823,13 @@ def main(controller_class=Controller):
     if args.checkpoint:
         shutil.copy2(args.checkpoint.resolve(), runtime / 'save1.bin')
     controller = controller_class(build, args.start_after)
-    controller.setup = {list(SETUP_ROWS).index(row): value for row, value in args.setup.items()}
+    controller.setup = {list(SETUP_ROWS).index(row): value for row, value in args.setup.items() if row != 'code'}
     runner = controller.scenario()
     next(runner)
     env = {k: v for k, v in os.environ.items() if not k.startswith('PLATINUM_') and k != 'LD_PRELOAD'}
     env.update(SDL_AUDIODRIVER='dummy')
+    if 'code' in args.setup:
+        env['PLATINUM_WORLD_CODE'] = args.setup['code']
     if not args.visible:
         env['SDL_VIDEODRIVER'] = 'offscreen'
     start = time.monotonic()
@@ -933,7 +940,7 @@ def main(controller_class=Controller):
                   build=str(build), binary_sha256=binary_hash,
                   checkpoint_source=str(args.checkpoint) if args.checkpoint else None,
                   custom_configs=config_sources, without_bw2=args.without_bw2,
-                  setup={row: SETUP_ROWS[row][value] for row, value in args.setup.items()},
+                  setup={row: value if row == 'code' else SETUP_ROWS[row][value] for row, value in args.setup.items()},
                   objective=controller.objective, last_state=state, frames=total_frames,
                   battles=route_battles, fixture_installed=fixture_seen,
                   elapsed_seconds=round(time.monotonic() - start, 2))

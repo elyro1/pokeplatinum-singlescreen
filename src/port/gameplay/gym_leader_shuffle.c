@@ -9,15 +9,15 @@
 #include "struct_defs/trainer_data.h"
 
 #include "port/gameplay/gameplay_config.h"
+#include "port/gameplay/world_seed.h"
 
+#include "gym_leader_shuffle_trainers.h"
 #include "heap.h"
 #include "map_header_data.h"
 #include "math_util.h"
 #include "pokemon.h"
 #include "save_player.h"
 #include "trainer_info.h"
-
-#include "gym_leader_shuffle_trainers.h"
 
 typedef struct {
     u16 species;
@@ -169,7 +169,7 @@ static const u16 sStageItems[GYM_LEADER_STAGES][MAX_TRAINER_ITEMS] = {
 
 static const u8 sStageIVScales[GYM_LEADER_STAGES] = { 50, 50, 100, 200, 150, 200, 250, 250 };
 
-static u32 MixTrainerID(u32 value)
+static u32 MixSeed(u32 value)
 {
     // Salted so the shuffle doesn't follow the randomized starters.
     value ^= 0x6A09E667;
@@ -181,9 +181,9 @@ static u32 MixTrainerID(u32 value)
     return value;
 }
 
-void GymLeaderShuffle_LeadersForID(u32 trainerID, u8 leaders[GYM_LEADER_COUNT])
+void GymLeaderShuffle_LeadersForSeed(u32 seed, u8 leaders[GYM_LEADER_COUNT])
 {
-    u32 state = MixTrainerID(trainerID);
+    u32 state = MixSeed(seed);
 
     for (int i = 0; i < GYM_LEADER_COUNT; i++) {
         leaders[i] = i;
@@ -251,7 +251,7 @@ static BOOL IsActive(SaveData *saveData)
 static int HostedLeader(SaveData *saveData, int gym)
 {
     u8 leaders[GYM_LEADER_COUNT];
-    GymLeaderShuffle_LeadersForID(TrainerInfo_ID(SaveData_GetTrainerInfo(saveData)), leaders);
+    GymLeaderShuffle_LeadersForSeed(WorldSeed_Current(saveData), leaders);
     return leaders[gym];
 }
 

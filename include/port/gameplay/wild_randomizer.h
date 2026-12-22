@@ -8,7 +8,7 @@
 #include "pokedex.h"
 
 // randomizedWildEncounters: each Gen 1-4 species stands for another of similar base stat total, fixed per save by
-// the trainer ID. Legendaries, mythicals, Unown and the save's three starter lines keep their own species. The
+// the seed (world_seed.h). Legendaries, mythicals, Unown and the save's three starter lines keep their own species. The
 // mapping is a permutation, so the Pokedex can show each species the areas of the one it replaces. A common early
 // grass slot always offers a learner of Cut, Surf, Strength, Rock Smash, Waterfall and Rock Climb.
 
@@ -30,11 +30,11 @@ BOOL WildRandomizer_LocalDexCountsAsComplete(BOOL gameCompleted);
 
 // The above without the config and save lookups, for tests.
 #define WILD_RANDOMIZER_STARTER_SPECIES 9
-u16 WildRandomizer_MapSpeciesForID(u32 trainerID, const u16 *starters, u16 species, u8 level);
-u16 WildRandomizer_SourceSpeciesForID(u32 trainerID, const u16 *starters, u16 species);
-u16 WildRandomizer_FitToLevel(u32 trainerID, u16 species, u8 level);
+u16 WildRandomizer_MapSpeciesForSeed(u32 seed, const u16 *starters, u16 species, u8 level);
+u16 WildRandomizer_SourceSpeciesForSeed(u32 seed, const u16 *starters, u16 species);
+u16 WildRandomizer_FitToLevel(u32 seed, u16 species, u8 level);
 // Bit n set when an early grass slot offers a learner of HM0(n+1) (or a non-trade evolution of one does).
-u8 WildRandomizer_EarlyHMCoverage(u32 trainerID, const u16 *starters);
+u8 WildRandomizer_EarlyHMCoverage(u32 seed, const u16 *starters);
 
 #define WILD_RANDOMIZER_REQUIRED_HMS 0xED // Cut, Surf, Strength, Rock Smash, Waterfall, Rock Climb
 

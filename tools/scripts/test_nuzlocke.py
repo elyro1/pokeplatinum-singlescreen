@@ -54,6 +54,7 @@ def main():
         subprocess.run(flags + ['-UNDEBUG', '-ffunction-sections', '-fdata-sections',
                                 str(ROOT / 'tools/scripts/nuzlocke_test.c'),
                                 str(ROOT / 'src/port/gameplay/run_config.c'),
+                                str(ROOT / 'src/port/gameplay/world_seed.c'),
                                 str(ROOT / 'src/port/gameplay/gameplay_config.c'),
                                 str(ROOT / 'src/port/assets/file_commit.c'),
                                 str(ROOT / 'subprojects/libntr/libraries/sim/src/config/ini.c'),

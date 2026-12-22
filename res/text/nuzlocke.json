@@ -175,6 +175,100 @@
         "Same rules as Pokémon Platinum\n",
         "on Nintendo DS."
       ]
+    },
+    {
+      "id": "RunSetup_Text_Seed",
+      "en_US": "Seed"
+    },
+    {
+      "id": "RunSetup_Text_Code",
+      "en_US": "World code"
+    },
+    {
+      "id": "RunSetup_Text_SeedRandom",
+      "en_US": "Random"
+    },
+    {
+      "id": "RunSetup_Text_SeedDaily",
+      "en_US": "Daily"
+    },
+    {
+      "id": "RunSetup_Text_SeedCode",
+      "en_US": "From code"
+    },
+    {
+      "id": "RunSetup_Text_RandomizerCustom",
+      "en_US": "Custom"
+    },
+    {
+      "id": "RunSetup_Text_SeedRandomDescription",
+      "en_US": [
+        "Every new game gets a world\n",
+        "of its own."
+      ]
+    },
+    {
+      "id": "RunSetup_Text_SeedDailyDescription",
+      "en_US": [
+        "The same world for everyone today.\n",
+        "It sets the rules in gray."
+      ]
+    },
+    {
+      "id": "RunSetup_Text_SeedCodeDescription",
+      "en_US": [
+        "Play the world of a friend’s code.\n",
+        "It sets the rules in gray."
+      ]
+    },
+    {
+      "id": "RunSetup_Text_CodeRandomDescription",
+      "en_US": [
+        "Share it to share this world.\n",
+        "A: another world  Y: starters"
+      ]
+    },
+    {
+      "id": "RunSetup_Text_CodeDailyDescription",
+      "en_US": [
+        "Today’s world. It changes at\n",
+        "midnight UTC.  Y: starters"
+      ]
+    },
+    {
+      "id": "RunSetup_Text_CodeEnterDescription",
+      "en_US": [
+        "A: enter a code\n",
+        "Y: starters"
+      ]
+    },
+    {
+      "id": "RunSetup_Text_CodeEditDescription",
+      "en_US": [
+        "Up/Down: change  Left/Right: move\n",
+        "A: done  B: cancel  Y: paste"
+      ]
+    },
+    {
+      "id": "RunSetup_Text_CodeInvalid",
+      "en_US": [
+        "That isn’t a world code.\n",
+        "Check it for typos."
+      ]
+    },
+    {
+      "id": "RunSetup_Text_CodeNewer",
+      "en_US": [
+        "That code needs a newer version\n",
+        "of the game."
+      ]
+    },
+    {
+      "id": "RunSetup_Text_Starters",
+      "en_US": [
+        "Starters:\n",
+        "{STRVAR_1 0, 0, 0}, {STRVAR_1 0, 1, 0}, {STRVAR_1 0, 2, 0}"
+      ]
     }
   ]
 }

@@ -74,6 +74,7 @@ typedef struct {
     u16 rareCandyBPPrice; // Exact price; takes precedence over bpPricePercent. 0 = free.
     BOOL forgettableHMs;
     BOOL unlearnedHMs; // Compatible non-egg party members can use an HM in the bag without learning it.
+    BOOL nuzlockeHMFallback; // In a Nuzlocke, any Pokemon can use an HM that no party member could learn.
     BOOL freeMoveRelearning;
     BOOL freeMoveTutors;
     BOOL mainStoryMoveTutors;
@@ -98,10 +99,10 @@ typedef struct {
     BOOL frontierBrainMythicals; // Each Frontier gold print comes with a mythical.
     BOOL extraRoamers; // Raikou, Entei, Suicune, then Latias and Latios roam after the legendary birds.
     BOOL hiddenLegendaries; // Lugia, Ho-Oh, Groudon, Kyogre, Rayquaza and Mewtwo wait in Sinnoh.
-    BOOL randomizedStarters; // Each type's starter line comes from Gen 1-4, fixed per save by the trainer ID.
-    BOOL shuffledGymLeaders; // Gyms host a permutation of the leaders (per trainer ID), teams scaled by badge count.
+    BOOL randomizedStarters; // Each type's starter line comes from Gen 1-4, fixed per save by its seed (world_seed.h).
+    BOOL shuffledGymLeaders; // Gyms host a permutation of the leaders (per seed), teams scaled by badge count.
     BOOL randomizedTrainers; // Trainers' Pokemon follow the wild species mapping (not leaders, Elite Four, Cynthia).
-    BOOL randomizedWildEncounters; // Wild, static and gift species map to others of similar strength (per trainer ID).
+    BOOL randomizedWildEncounters; // Wild, static and gift species map to others of similar strength (per seed).
     BOOL levelCapExpBoost; // With a cap: more exp below it, as Expansion's B_LEVEL_CAP_EXP_UP.
     BOOL multipleRegisteredItems; // Y opens a menu when several key items are registered (see registered_items.c).
     BOOL partyMenuPC; // The party menu opens the PC boxes, except in gyms, the League and Nuzlocke runs.

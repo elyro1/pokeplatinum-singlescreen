@@ -7,18 +7,19 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "port/assets/file_commit.h"
-#include "port/gameplay/run_setup.h"
-
 #include "constants/battle.h"
 #include "constants/items.h"
 #include "constants/species.h"
+
+#include "port/assets/file_commit.h"
+#include "port/gameplay/run_setup.h"
+#include "port/gameplay/world_seed.h"
 
 #include "roaming_pokemon.h"
 
 static RunConfig sRun;
 static BOOL sActive; // sRun holds the session's run settings
-static BOOL sReadOnly; // The save's sidecar couldn't be read
+static const char *sReadOnlyReason; // Why the save's sidecar couldn't be read; NULL if it could
 static char *sOwner; // The save the session belongs to; NULL at the main menu
 static char *sAlias;
 
@@ -28,7 +29,7 @@ void RunConfig_Init(RunConfig *run, const GameplayConfig *gameplay)
     run->gameplay = *gameplay;
 }
 
-void RunSetup_BuildConfig(const u8 *values, RunConfig *run)
+void RunSetup_BuildConfig(const u8 *values, const WorldCode *code, RunConfig *run)
 {
     GameplayConfig gameplay;
     switch (values[ROW_RULES]) {
@@ -49,6 +50,21 @@ void RunSetup_BuildConfig(const u8 *values, RunConfig *run)
     RunConfig_Init(run, &gameplay);
     run->nuzlocke.enabled = values[ROW_MODE] != 0;
     run->nuzlocke.dupes = run->nuzlocke.enabled && values[ROW_DUPES] == 0;
+    // Without encounters to spare, a randomized Nuzlocke could run out of HM users, under the classic rules too.
+    if (run->nuzlocke.enabled && randomize) {
+        run->gameplay.nuzlockeHMFallback = TRUE;
+    }
+
+    if (values[ROW_SEED] == SEED_RANDOM) {
+        run->worldSeed = code->seed;
+        run->generatorVersion = code->version;
+        return;
+    }
+    WorldCode_ApplyToRun(code, run);
+    run->sharedWorld = TRUE;
+    if (code->nuzlocke && WorldCode_AnyRandomizer(code)) {
+        run->gameplay.nuzlockeHMFallback = TRUE;
+    }
 }
 
 BOOL NuzlockeRun_RecordBattle(NuzlockeRun *run, u32 area, u32 resultMask, u16 caughtSpecies)
@@ -260,14 +276,47 @@ static void RunConfig_ParseRoamer(RunRoamer *roamer, u16 species, const char *va
     *roamer = parsed;
 }
 
+typedef struct {
+    RunConfig *config;
+    BOOL hasRunSection;
+    BOOL hasSeed;
+    BOOL badSeed;
+    BOOL newerWorld;
+} RunConfigParser;
+
+// Unlike the other sections, a bad line here is an error: another seed would be another world.
+static void RunConfig_ParseWorld(RunConfigParser *parser, const char *name, const char *value)
+{
+    unsigned long number;
+    parser->hasRunSection = TRUE;
+    if (strcmp(name, "seed") == 0) {
+        parser->hasSeed = ParseNumber(value, 10, 0xFFFFFFFFul, &number, NULL);
+        parser->badSeed |= !parser->hasSeed;
+        parser->config->worldSeed = parser->hasSeed ? (u32)number : 0;
+    } else if (strcmp(name, "generatorVersion") == 0) {
+        if (!ParseNumber(value, 10, 0xFFFF, &number, NULL) || number == 0) {
+            parser->badSeed = TRUE;
+        } else if (number > WORLD_GENERATOR_VERSION) {
+            parser->newerWorld = TRUE;
+        } else {
+            parser->config->generatorVersion = (u8)number;
+        }
+    } else if (strcmp(name, "shared") == 0) {
+        ParseBool(value, &parser->config->sharedWorld);
+    }
+}
+
 // Unknown keys and bad values are skipped: a damaged line loses only itself.
 static int RunConfig_IniHandler(void *user, const char *section, const char *name, const char *value, int line)
 {
-    RunConfig *config = user;
+    RunConfigParser *parser = user;
+    RunConfig *config = parser->config;
     NuzlockeRun *run = &config->nuzlocke;
     (void)line;
 
-    if (strcmp(section, "Nuzlocke") == 0) {
+    if (strcmp(section, "Run") == 0) {
+        RunConfig_ParseWorld(parser, name, value);
+    } else if (strcmp(section, "Nuzlocke") == 0) {
         if (strcmp(name, "enabled") == 0) {
             ParseBool(value, &run->enabled);
         } else if (strcmp(name, "dupes") == 0) {
@@ -333,19 +382,32 @@ static int RunConfig_IniHandler(void *user, const char *section, const char *nam
     return 1;
 }
 
-BOOL RunConfig_Parse(const char *text, RunConfig *run)
+// NULL when it could be parsed, else why not.
+static const char *RunConfig_ParseReason(const char *text, RunConfig *run)
 {
     RunConfig parsed;
+    RunConfigParser parser = { .config = &parsed };
     memset(&parsed, 0, sizeof(parsed));
     // Options a newer game added are missing from older run files and keep the built-in values.
     if (text == NULL || !GameplayConfig_ParseText(text, &parsed.gameplay)) {
-        return FALSE;
+        return "This save's run file can't be read.";
     }
-    if (ini_parse_string(text, RunConfig_IniHandler, &parsed) != 0) {
-        return FALSE;
+    if (ini_parse_string(text, RunConfig_IniHandler, &parser) != 0) {
+        return "This save's run file can't be read.";
+    }
+    if (parser.newerWorld) {
+        return "This save's randomized world needs a newer version of the game.";
+    }
+    if (parser.badSeed || (parser.hasRunSection && (!parser.hasSeed || parsed.generatorVersion == 0))) {
+        return "The seed in this save's run file is damaged.";
     }
     *run = parsed;
-    return TRUE;
+    return NULL;
+}
+
+BOOL RunConfig_Parse(const char *text, RunConfig *run)
+{
+    return RunConfig_ParseReason(text, run) == NULL;
 }
 
 void RunConfig_Write(SIM_ConfigText *text, const RunConfig *run)
@@ -353,10 +415,11 @@ void RunConfig_Write(SIM_ConfigText *text, const RunConfig *run)
     const NuzlockeRun *nuzlocke = &run->nuzlocke;
     SIM_ConfigText_Printf(text, "; Run settings of the save next to this file: gameplay rules and Nuzlocke progress.\n"
                                 "; The game rewrites this file whenever it saves; keep it with the save when copying.\n\n");
+    if (run->generatorVersion != 0) {
+        SIM_ConfigText_Printf(text, "[Run]\nseed=%lu\ngeneratorVersion=%u\nshared=%s\n\n", (unsigned long)run->worldSeed, (unsigned)run->generatorVersion, run->sharedWorld ? "true" : "false");
+    }
     GameplayConfig_WriteText(text, &run->gameplay);
-    SIM_ConfigText_Printf(text, "\n[Nuzlocke]\nenabled=%s\ndupes=%s\nstate=%s\nballsObtained=%s\n",
-        nuzlocke->enabled ? "true" : "false", nuzlocke->dupes ? "true" : "false",
-        nuzlocke->failed ? "failed" : "active", nuzlocke->ballsObtained ? "true" : "false");
+    SIM_ConfigText_Printf(text, "\n[Nuzlocke]\nenabled=%s\ndupes=%s\nstate=%s\nballsObtained=%s\n", nuzlocke->enabled ? "true" : "false", nuzlocke->dupes ? "true" : "false", nuzlocke->failed ? "failed" : "active", nuzlocke->ballsObtained ? "true" : "false");
     // Areas by location name text ID; open areas are left out.
     SIM_ConfigText_Printf(text, "\n[Areas]\n");
     for (u32 area = 0; area < RUN_AREA_COUNT; area++) {
@@ -370,8 +433,7 @@ void RunConfig_Write(SIM_ConfigText *text, const RunConfig *run)
     SIM_ConfigText_Printf(text, "\n[Dead]\n");
     for (u32 i = 0; i < nuzlocke->deadCount; i++) {
         const RunDeadMon *mon = &nuzlocke->dead[i];
-        SIM_ConfigText_Printf(text, "%08lx-%08lx=%s\n", (unsigned long)mon->personality, (unsigned long)mon->otID,
-            mon->kind == RUN_DEAD_INELIGIBLE ? "ineligible" : "fainted");
+        SIM_ConfigText_Printf(text, "%08lx-%08lx=%s\n", (unsigned long)mon->personality, (unsigned long)mon->otID, mon->kind == RUN_DEAD_INELIGIBLE ? "ineligible" : "fainted");
     }
     // Item IDs on Y, besides the one the save itself registers.
     SIM_ConfigText_Printf(text, "\n[RegisteredItems]\n");
@@ -487,8 +549,9 @@ BOOL RunConfig_LoadForSave(const char *savePath)
     RunConfig_SetOwner(savePath);
     char *path = RunConfig_SidecarAlloc(savePath);
     char *text = path != NULL ? RunConfig_ReadText(path) : NULL;
-    BOOL read = text != NULL && RunConfig_Parse(text, &sRun);
-    sReadOnly = FALSE;
+    const char *reason = text != NULL ? RunConfig_ParseReason(text, &sRun) : "This save's run file can't be read.";
+    BOOL read = reason == NULL;
+    sReadOnlyReason = NULL;
     if (read) {
         GameplayConfig_CheckText(path, text);
     } else {
@@ -498,8 +561,8 @@ BOOL RunConfig_LoadForSave(const char *savePath)
         if (probe != NULL) {
             // Keep the session from overwriting a file it couldn't read.
             fclose(probe);
-            fprintf(stderr, "[run] %s can't be read; this session plays the default rules and won't touch it\n", path);
-            sReadOnly = TRUE;
+            fprintf(stderr, "[run] %s: %s This session plays the default rules and won't touch the file.\n", path, reason);
+            sReadOnlyReason = reason;
         } else {
             RunConfig_ImportLegacyRules(&defaults);
         }
@@ -517,7 +580,7 @@ void RunConfig_Begin(const RunConfig *run, const char *savePath)
     RunConfig_SetOwner(savePath);
     sRun = *run;
     sActive = TRUE;
-    sReadOnly = FALSE;
+    sReadOnlyReason = NULL;
     GameplayConfig_SetActive(&sRun.gameplay);
 }
 
@@ -525,7 +588,7 @@ void RunConfig_EndSession(void)
 {
     RunConfig_SetOwner(NULL);
     sActive = FALSE;
-    sReadOnly = FALSE;
+    sReadOnlyReason = NULL;
     GameplayConfig_SetActive(NULL);
 }
 
@@ -536,7 +599,12 @@ BOOL RunConfig_IsActive(void)
 
 BOOL RunConfig_IsReadOnly(void)
 {
-    return sReadOnly;
+    return sReadOnlyReason != NULL;
+}
+
+const char *RunConfig_ReadOnlyReason(void)
+{
+    return sReadOnlyReason;
 }
 
 RunConfig *RunConfig_Get(void)
@@ -593,7 +661,7 @@ static BOOL RunConfig_WriteFile(const char *path, const RunConfig *run)
 
 void RunConfig_OnSaveWritten(const char *savePath)
 {
-    if (!sActive || sReadOnly || savePath == NULL
+    if (!sActive || sReadOnlyReason != NULL || savePath == NULL
         || ((sOwner == NULL || strcmp(savePath, sOwner) != 0) && (sAlias == NULL || strcmp(savePath, sAlias) != 0))) {
         return;
     }

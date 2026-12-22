@@ -11,14 +11,14 @@
 #include "savedata.h"
 
 // shuffledGymLeaders: each gym hosts a leader picked by a permutation of the eight, fixed per save by
-// the trainer ID. The leader fights with one of eight teams per leader, picked by the badge count (stage).
+// its seed (world_seed.h). The leader fights with one of eight teams per leader, picked by the badge count (stage).
 // Gym and leader indices both follow badge order: 0 Roark ... 7 Volkner.
 
 #define GYM_LEADER_COUNT  8
 #define GYM_LEADER_STAGES 8
 
-// The leader hosted by each gym for this trainer ID.
-void GymLeaderShuffle_LeadersForID(u32 trainerID, u8 leaders[GYM_LEADER_COUNT]);
+// The leader hosted by each gym for this seed.
+void GymLeaderShuffle_LeadersForSeed(u32 seed, u8 leaders[GYM_LEADER_COUNT]);
 // The gym (0-7) of a story gym leader's trainer ID, or -1. Rematch and Fight Area IDs are not leaders.
 int GymLeaderShuffle_GymOfLeader(u16 trainerID);
 // Story leader trainer ID by leader index.

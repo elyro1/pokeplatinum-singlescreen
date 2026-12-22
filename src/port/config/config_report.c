@@ -45,6 +45,7 @@ static const char *const sEnvironmentVariables[] = {
     "PLATINUM_PREPARE_US",
     "PLATINUM_STORY_TEST_FD",
     "PLATINUM_UPLOAD_KB",
+    "PLATINUM_WORLD_CODE",
     "PLATINUM_ASAN_HEAP",
     "PLATINUM_LINK_FUZZ",
 };

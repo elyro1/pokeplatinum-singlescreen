@@ -19,9 +19,9 @@ extern "C" {
 // .sav, so saves stay DS-compatible. The file is rewritten whenever the game writes the save,
 // so quitting without saving rolls both back together.
 
-#define RUN_CONFIG_SUFFIX ".run.ini"
-#define RUN_AREA_COUNT    256 // Location name text IDs (MapHeader_GetMapLabelTextID)
-#define RUN_DEAD_MAX      1024
+#define RUN_CONFIG_SUFFIX          ".run.ini"
+#define RUN_AREA_COUNT             256 // Location name text IDs (MapHeader_GetMapLabelTextID)
+#define RUN_DEAD_MAX               1024
 #define REGISTERED_ITEMS_EXTRA_MAX 23 // The game has 19 items that can be registered
 
 enum RunAreaState {
@@ -71,6 +71,10 @@ typedef struct {
 
 typedef struct {
     GameplayConfig gameplay;
+    // The randomizers' seed (world_seed.h). Version 0: a run file from before seeds, played by the trainer ID.
+    u32 worldSeed;
+    u8 generatorVersion;
+    BOOL sharedWorld; // Started from a share code or the daily world, which fix some gameplay options
     NuzlockeRun nuzlocke;
     RunRoamer roamers[RUN_ROAMER_COUNT];
     // multipleRegisteredItems: those after the save's own one (registered_items.c)
@@ -100,6 +104,8 @@ void RunConfig_EndSession(void);
 BOOL RunConfig_IsActive(void);
 // The save's sidecar couldn't be read: the session plays the built-in rules and never writes it.
 BOOL RunConfig_IsReadOnly(void);
+// Why, as a sentence for the player; NULL when it could be read.
+const char *RunConfig_ReadOnlyReason(void);
 RunConfig *RunConfig_Get(void);
 
 // Called after the game wrote savePath. Writes the session's sidecar next to it, but only for

@@ -13,6 +13,8 @@ button begins, B goes back to the main menu.
 | Level cap | None / Hard / Soft | `expCap` |
 | Mode | Normal / Nuzlocke | The rules below |
 | Dupes clause | On / Off | Only shown for a Nuzlocke |
+| Seed | Random / Daily / From code | Which randomized world to play, see [randomizer_seeds.md](randomizer_seeds.md) |
+| World code | | The code that shares this world |
 
 Rules starts at Single-screen mod, the Randomizer at Off and the level cap at None (or at a ROM hack's
 [code defaults](gameplay_config.md#fixed-defaults-for-rom-hacks)). The chosen rules belong to the new save from then on.
@@ -24,6 +26,7 @@ chosen here.
 Each save has a run file next to it: `save1.bin.run.ini` for `save1.bin`. The save itself is never changed, so it
 stays DS-compatible. The run file holds:
 
+- `[Run]`: the randomizers' [seed](randomizer_seeds.md#in-the-run-file).
 - `[Gameplay]`: every gameplay option, in the [run file format](gameplay_config.md#run-file-format).
 - `[Nuzlocke]`: `enabled`, `dupes`, `state` (`active` or `failed`) and `ballsObtained`.
 - `[Areas]`: one line per used area, by location name ID: `20=caught:399` or `50=failed`.
@@ -66,6 +69,9 @@ gifts are never rolled again.
 **Death.** A party Pokémon that faints in battle, or from poison in the field, is moved to the last PC box, renamed
 "Graveyard" (the first box with room when it is full). One party member always stays. The PC refuses to withdraw,
 move or shift dead Pokémon; releasing them works.
+
+**HMs.** When no party member knows or could learn an HM you own, any of them can use it
+([`nuzlockeHMFallback`](gameplay_config.md#boolean-options)), so few catches can't block the story.
 
 **Whiteout.** Losing every party Pokémon ends the run: a "Nuzlocke failed" page comes before the usual blackout
 message, the run file records `state=failed`, and the save plays on with the Nuzlocke rules off.

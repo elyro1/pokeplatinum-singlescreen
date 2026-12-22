@@ -36,7 +36,7 @@ jobs:
         run: ./drun.sh python3 tools/scripts/test_gamepad_input.py
 
       - name: Verify gameplay rules and run files
-        run: ./drun.sh python3 tools/scripts/test_gameplay_config.py && ./drun.sh python3 tools/scripts/test_nuzlocke.py
+        run: ./drun.sh python3 tools/scripts/test_gameplay_config.py && ./drun.sh python3 tools/scripts/test_nuzlocke.py && ./drun.sh python3 tools/scripts/test_world_seed.py
 
       - name: Verify embedded resource patches
         run: ./drun.sh python3 tools/scripts/test_map_patches.py

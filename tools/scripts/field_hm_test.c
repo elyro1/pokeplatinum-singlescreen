@@ -16,6 +16,17 @@ static BOOL sEggs[MAX_PARTY_SIZE];
 static u16 sMoves[MAX_PARTY_SIZE][LEARNED_MOVES_MAX];
 static BOOL sCompatibility[MAX_PARTY_SIZE][NUM_HMS];
 static u16 sOwnedHM;
+static BOOL sNuzlocke;
+
+BOOL Nuzlocke_IsActive(void)
+{
+    return sNuzlocke;
+}
+
+Party *SaveData_GetParty(SaveData *saveData)
+{
+    return &sParty;
+}
 
 SaveData *SaveData_Ptr(void)
 {
@@ -89,6 +100,31 @@ int main(void)
         sMoves[4][3] = MOVE_NONE;
         sCompatibility[2][hm] = FALSE;
         assert(Party_HasMonWithMove(&sParty, move) == PARTY_SLOT_NONE);
+
+        // nuzlockeHMFallback: in a Nuzlocke anyone hatched can, if nobody knows or could learn it.
+        sNuzlocke = TRUE;
+        sEggs[0] = TRUE;
+        assert(Party_HasMonWithMove(&sParty, move) == 1);
+        assert(!Pokemon_CanUseFieldMove(&sParty.pokemon[0], move) && Pokemon_CanUseFieldMove(&sParty.pokemon[5], move));
+        assert(Party_HasMonWithMove(&sParty, MOVE_FLASH) == PARTY_SLOT_NONE);
+        sCompatibility[2][hm] = TRUE;
+        assert(Party_HasMonWithMove(&sParty, move) == 2 && !Pokemon_CanUseFieldMove(&sParty.pokemon[5], move));
+        // Where HMs must be taught, a Pokemon that could learn it has to be.
+        GameplayConfig_Get()->unlearnedHMs = FALSE;
+        assert(Party_HasMonWithMove(&sParty, move) == PARTY_SLOT_NONE);
+        sCompatibility[2][hm] = FALSE;
+        assert(Party_HasMonWithMove(&sParty, move) == 1);
+        // A compatible egg doesn't count.
+        sCompatibility[0][hm] = TRUE;
+        assert(Party_HasMonWithMove(&sParty, move) == 1);
+        sCompatibility[0][hm] = FALSE;
+        sOwnedHM = ITEM_HM01 + (hm + 1) % NUM_HMS;
+        assert(Party_HasMonWithMove(&sParty, move) == PARTY_SLOT_NONE);
+        sOwnedHM = ITEM_HM01 + hm;
+        GameplayConfig_Get()->nuzlockeHMFallback = FALSE;
+        assert(Party_HasMonWithMove(&sParty, move) == PARTY_SLOT_NONE);
+        GameplayConfig_Get()->nuzlockeHMFallback = TRUE;
+        sEggs[0] = sNuzlocke = FALSE;
     }
     // Non-HM field moves still require an actual learned move.
     memset(sCompatibility, 1, sizeof(sCompatibility));

@@ -129,6 +129,7 @@ frame), so set them before launching the game.
 | `PLATINUM_CACHE_MB` | 128–1024 (default 256) | Memory budget for cached archive data; a quarter of it also caps the texture source copies |
 | `PLATINUM_GPU_CACHE_MB` | 16–512 (default 64) | GPU texture cache budget |
 | `PLATINUM_PREPARE_US` | 100–10000 (default 1000) | Time per frame, in microseconds, for preparing map chunks ahead of the player |
+| `PLATINUM_WORLD_CODE` | `XXXX-XXXX-XXXX` | Selects that [world code](randomizer_seeds.md) on the new-game setup screen, for test runs. An invalid code is ignored |
 | `PLATINUM_UPLOAD_KB` | 16–4096 (default 64) | Map data uploaded to the GPU per frame, in KiB |
 | `PLATINUM_LEGACY_LOADING` | `1` | Turns off the PC loading path (resident archives, chunk preparation) and loads maps like the DS |
 

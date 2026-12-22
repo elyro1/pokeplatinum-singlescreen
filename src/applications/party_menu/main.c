@@ -83,6 +83,7 @@
 
 #ifdef SDK_PORT
 #include "port/gameplay/gameplay_config.h"
+#include "port/gameplay/nuzlocke.h"
 #include "port/gameplay/party_pc.h"
 #endif
 
@@ -1858,7 +1859,7 @@ static u8 GetContextMenuEntriesForPartyMon(PartyMenuApplication *application, u8
             count++;
 
 #ifdef SDK_PORT
-            if (GameplayConfig_Get()->unlearnedHMs) {
+            if (GameplayConfig_Get()->unlearnedHMs || (GameplayConfig_Get()->nuzlockeHMFallback && Nuzlocke_IsActive())) {
                 for (i = 0; i < NUM_HMS; i++) {
                     if (Pokemon_CanUseFieldMove(mon, Item_MoveForTMHM(ITEM_HM01 + i))) {
                         menuEntriesBuffer[count++] = PARTY_MENU_ACTION_HMS;
