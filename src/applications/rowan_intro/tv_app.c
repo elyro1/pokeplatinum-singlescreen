@@ -3,6 +3,8 @@
 
 #include "generated/text_banks.h"
 
+#include "port/visuals/intro_wide.h"
+
 #include "bg_window.h"
 #include "font.h"
 #include "graphics.h"
@@ -227,13 +229,14 @@ static void RowanIntroTv_InitGraphics(RowanIntroTv *tv)
         // changing to enum BgLayer breaks the checksum
         int bgLayer;
         int tilesNarcMemberIdx, tilemapNarcMemberIdx;
+        BOOL isWide = IntroWide_BeginTv();
         {
             BgTemplate layerMain2Template = {
                 .x = 0,
                 .y = 0,
-                .bufferSize = 0x800,
+                .bufferSize = isWide ? 0x1000 : 0x800,
                 .baseTile = 0,
-                .screenSize = BG_SCREEN_SIZE_256x256,
+                .screenSize = isWide ? BG_SCREEN_SIZE_512x256 : BG_SCREEN_SIZE_256x256,
                 .colorMode = GX_BG_COLORMODE_16,
                 .screenBase = GX_BG_SCRBASE_0x0000,
                 .charBase = GX_BG_CHARBASE_0x18000,
@@ -253,11 +256,11 @@ static void RowanIntroTv_InitGraphics(RowanIntroTv *tv)
             BgTemplate layerMain0Template = {
                 .x = 0,
                 .y = 0,
-                .bufferSize = 0x800,
+                .bufferSize = isWide ? 0x1000 : 0x800,
                 .baseTile = 0,
-                .screenSize = BG_SCREEN_SIZE_256x256,
+                .screenSize = isWide ? BG_SCREEN_SIZE_512x256 : BG_SCREEN_SIZE_256x256,
                 .colorMode = GX_BG_COLORMODE_16,
-                .screenBase = GX_BG_SCRBASE_0x0800,
+                .screenBase = isWide ? GX_BG_SCRBASE_0x1000 : GX_BG_SCRBASE_0x0800,
                 .charBase = GX_BG_CHARBASE_0x14000,
                 .bgExtPltt = GX_BG_EXTPLTT_01,
                 .priority = 1,
@@ -293,11 +296,11 @@ static void RowanIntroTv_InitGraphics(RowanIntroTv *tv)
             BgTemplate layerMain1Template = {
                 .x = 0,
                 .y = 0,
-                .bufferSize = 0x800,
+                .bufferSize = isWide ? 0x1000 : 0x800,
                 .baseTile = 0,
-                .screenSize = BG_SCREEN_SIZE_256x256,
+                .screenSize = isWide ? BG_SCREEN_SIZE_512x256 : BG_SCREEN_SIZE_256x256,
                 .colorMode = GX_BG_COLORMODE_16,
-                .screenBase = GX_BG_SCRBASE_0x1000,
+                .screenBase = isWide ? GX_BG_SCRBASE_0x2000 : GX_BG_SCRBASE_0x1000,
                 .charBase = GX_BG_CHARBASE_0x10000,
                 .bgExtPltt = GX_BG_EXTPLTT_01,
                 .priority = 1,
@@ -333,11 +336,11 @@ static void RowanIntroTv_InitGraphics(RowanIntroTv *tv)
             BgTemplate layerMain3Template = {
                 .x = 0,
                 .y = 0,
-                .bufferSize = 0x800,
+                .bufferSize = isWide ? 0x1000 : 0x800,
                 .baseTile = 0,
-                .screenSize = BG_SCREEN_SIZE_256x256,
+                .screenSize = isWide ? BG_SCREEN_SIZE_512x256 : BG_SCREEN_SIZE_256x256,
                 .colorMode = GX_BG_COLORMODE_256,
-                .screenBase = GX_BG_SCRBASE_0x1800,
+                .screenBase = isWide ? GX_BG_SCRBASE_0x3000 : GX_BG_SCRBASE_0x1800,
                 .charBase = GX_BG_CHARBASE_0x20000,
                 .bgExtPltt = GX_BG_EXTPLTT_01,
                 .priority = 1,
@@ -369,6 +372,7 @@ static void RowanIntroTv_InitGraphics(RowanIntroTv *tv)
                 FALSE,
                 tv->heapID);
         }
+        IntroWide_SetupTv(tv->bgConfig, tv->heapID);
     }
     Graphics_LoadPalette(NARC_INDEX_DEMO__INTRO__INTRO_TV, 6, PAL_LOAD_MAIN_BG, 0, 0, tv->heapID);
     Graphics_LoadPaletteWithSrcOffset(
@@ -404,6 +408,7 @@ static void RowanIntroTv_FreeGraphics(RowanIntroTv *tv)
     Bg_FreeTilemapBuffer(tv->bgConfig, BG_LAYER_MAIN_0);
     Bg_FreeTilemapBuffer(tv->bgConfig, BG_LAYER_MAIN_2);
     Heap_Free(tv->bgConfig);
+    IntroWide_EndTv();
 }
 
 static void RowanIntroTv_InitMessageStructs(RowanIntroTv *tv)

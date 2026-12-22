@@ -156,11 +156,7 @@
     },
     {
       "id": "RowanIntro_Text_HavePokeBall",
-      "en_US": [
-        "Here, I have a Poké Ball.\r",
-        "Touch the button on the middle of\n",
-        "the Poké Ball, if you’d please.{YESNO 0}"
-      ]
+      "en_US": "Here, I have a Poké Ball.\r"
     },
     {
       "id": "RowanIntro_Text_PokeBallUseTouchscreen",

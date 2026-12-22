@@ -1,0 +1,10 @@
+# original-sha256: 138d5009954259cf82d0bedf3c6275d21d3a56f669f97e0e951dd2979d1949bf
+--- rowan_intro.json
++++ rowan_intro.json
+@@ -159 +159,5 @@
+-      "en_US": "Here, I have a Poké Ball.\r"
++      "en_US": [
++        "Here, I have a Poké Ball.\r",
++        "Touch the button on the middle of\n",
++        "the Poké Ball, if you’d please.{YESNO 0}"
++      ]

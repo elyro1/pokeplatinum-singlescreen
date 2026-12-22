@@ -9,6 +9,8 @@
 #include "applications/naming_screen.h"
 #include "applications/rowan_intro/main.h"
 
+#include "port/visuals/intro_wide.h"
+
 #include "bg_window.h"
 #include "brightness_controller.h"
 #include "character_sprite.h"
@@ -656,12 +658,15 @@ static void RowanIntro_InitGraphics(RowanIntro *manager)
     Bg_ToggleLayer(BG_LAYER_SUB_3, FALSE);
 
     RowanIntro_LoadInitialTilemaps(manager);
+    IntroWide_BeginSpeech();
 
     manager->fadeBgLayerState = FBL_STATE_INIT;
 }
 
 static void RowanIntro_FreeGraphics(RowanIntro *manager)
 {
+    IntroWide_EndSpeech();
+
     Bg_ToggleLayer(BG_LAYER_MAIN_0, FALSE);
     Bg_ToggleLayer(BG_LAYER_MAIN_1, FALSE);
     Bg_ToggleLayer(BG_LAYER_MAIN_2, FALSE);
