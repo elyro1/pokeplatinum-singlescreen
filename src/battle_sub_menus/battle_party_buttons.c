@@ -12,6 +12,10 @@
 #include "palette.h"
 #include "sprite_system.h"
 
+#ifdef SDK_PORT
+#include "port/visuals/battle_menu_wide.h"
+#endif
+
 #define ALT_PARTY_POKEMON_BUTTON_DATA_X_OFFSET        16
 #define SUMMARY_CHECK_MOVES_BUTTON_DATA_Y_OFFSET      39
 #define PREV_POKEMON_BUTTON_DATA_Y_OFFSET             49
@@ -486,6 +490,15 @@ static void DrawButton(BattleParty *battleParty, u8 button, u8 buttonState, u8 i
     Heap_Free(buttonData);
 }
 
+#ifdef SDK_PORT
+// The wide layout moves a card's name and HP rows by different amounts, so their text
+// can't bounce into each other's rows with the button.
+static BOOL IsWidePartyCard(u8 button)
+{
+    return BattleMenuWide_IsActive() && button <= BUTTON_POKEMON_PARTY_SCREEN_POKEMON_6;
+}
+#endif
+
 static void UpdateWindowScroll(BattleParty *battleParty, u8 button, enum BattleSubMenuButtonState buttonState)
 {
     const u8 *windowsToScroll = sScrollableWindows[button];
@@ -494,6 +507,12 @@ static void UpdateWindowScroll(BattleParty *battleParty, u8 button, enum BattleS
     if (windowsToScroll == NULL) {
         return;
     }
+
+#ifdef SDK_PORT
+    if (IsWidePartyCard(button)) {
+        return;
+    }
+#endif
 
     if (button >= BUTTON_POKEMON_PARTY_SCREEN_POKEMON_1 && button <= BUTTON_POKEMON_PARTY_SCREEN_POKEMON_6) {
         scrollDistance = sPartyPokemonWindowScrollDistances[buttonState];
@@ -530,6 +549,12 @@ static void UpdateWindowScroll(BattleParty *battleParty, u8 button, enum BattleS
 
 static void UpdateSpritePositions(BattleParty *battleParty, enum Button button, enum BattleSubMenuButtonState buttonState)
 {
+#ifdef SDK_PORT
+    if (IsWidePartyCard(button)) {
+        return;
+    }
+#endif
+
     switch (button) {
     case BUTTON_POKEMON_PARTY_SCREEN_POKEMON_1:
     case BUTTON_POKEMON_PARTY_SCREEN_POKEMON_2:

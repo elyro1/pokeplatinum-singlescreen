@@ -45,6 +45,10 @@
 
 #include "res/text/bank/battle_party.h"
 
+#ifdef SDK_PORT
+#include "port/visuals/battle_menu_wide.h"
+#endif
+
 #define TASK_STATE_INITIALIZE                          0
 #define TASK_STATE_PARTY_POKEMON_SCREEN                1
 #define TASK_STATE_SELECT_POKEMON_SCREEN               2
@@ -341,7 +345,12 @@ static void BattlePartyTask_Tick(SysTask *task, void *taskParam)
     }
 
     BattlePartySprites_TickPartyPokemonSpriteAnimations(battleParty);
+#ifdef SDK_PORT
+    BattleMenuWide_SetScreen(battleParty->currentScreen);
+    BattleMenuWide_DrawSprites(battleParty->spriteManager, battleParty->sprites, NUM_BATTLE_PARTY_SPRITES, GetBattleSubMenuCursorSprites(battleParty->cursor), NULL);
+#else
     SpriteSystem_DrawSprites(battleParty->spriteManager);
+#endif
     BattlePartyButtons_Tick(battleParty);
 }
 
@@ -1054,6 +1063,9 @@ static BOOL BattlePartyTask_FinishTask(SysTask *task, BattleParty *battleParty)
     CleanupMessageLoader(battleParty);
     BattlePartySprites_CleanupSprites(battleParty);
     BattlePartyText_ClearWindows(battleParty);
+#ifdef SDK_PORT
+    BattleMenuWide_End();
+#endif
     CleanupBackground(battleParty->background);
 
     battleParty->context->isCursorEnabled = IsBattleSubMenuCursorVisible(battleParty->cursor);
@@ -1162,6 +1174,9 @@ static void InitializeBackground(BattleParty *battleParty)
     Bg_ClearTilesRange(BG_LAYER_MAIN_0, PALETTE_SIZE_BYTES, 0, battleParty->context->heapID);
     Bg_ScheduleTilemapTransfer(battleParty->background, BG_LAYER_MAIN_1);
     Bg_ScheduleTilemapTransfer(battleParty->background, BG_LAYER_MAIN_0);
+#ifdef SDK_PORT
+    BattleMenuWide_Begin(battleParty->background, BATTLE_MENU_WIDE_PARTY);
+#endif
 }
 
 static void CleanupBackground(BgConfig *battleParty)

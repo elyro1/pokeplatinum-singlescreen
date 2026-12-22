@@ -19,7 +19,11 @@
 #define VBLANK_TASK_MAX      32
 #endif
 #define POST_VBLANK_TASK_MAX 32
+#ifdef SDK_PORT
+#define PRINT_TASK_MAX       5 // One more for the wide battle menus
+#else
 #define PRINT_TASK_MAX       4
+#endif
 
 #define CACHE_ENTRY_MAX 128
 

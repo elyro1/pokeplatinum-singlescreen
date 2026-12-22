@@ -36,6 +36,11 @@ static inline BOOL Widescreen_EvolutionEnabled(void)
     return SIM_Config_prj_GetConfig()->widescreenEvolution;
 }
 
+static inline BOOL Widescreen_BattleMenusEnabled(void)
+{
+    return SIM_Config_prj_GetConfig()->widescreenBattleMenus;
+}
+
 // The grid bag replaces the classic bag only in the single-screen layout.
 static inline BOOL Widescreen_GridBagEnabled(void)
 {
@@ -63,6 +68,11 @@ static inline BOOL Widescreen_SummaryEnabled(void)
 }
 
 static inline BOOL Widescreen_EvolutionEnabled(void)
+{
+    return FALSE;
+}
+
+static inline BOOL Widescreen_BattleMenusEnabled(void)
 {
     return FALSE;
 }

@@ -52,6 +52,7 @@ typedef struct {
     BOOL widescreenPokedex; // Read when the Pokédex opens.
     BOOL widescreenSummary; // Read when the Pokémon summary opens.
     BOOL widescreenEvolution; // The evolution scene across the whole view. Read when it starts.
+    BOOL widescreenBattleMenus; // The battle's Pokémon and Bag menus across the whole view. Read when they open.
     BOOL gridBag; // The bag's grid of item icons with the single-screen layout; off keeps the classic bag. Read when it opens.
     PokedexUnits pokedexUnits; // Heights and weights in the Pokédex.
     RunningShoesMode runningShoes;

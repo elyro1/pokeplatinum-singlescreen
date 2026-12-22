@@ -45,6 +45,10 @@
 #include "res/text/bank/common_strings.h"
 #include "res/text/bank/nuzlocke.h"
 
+#ifdef SDK_PORT
+#include "port/visuals/battle_menu_wide.h"
+#endif
+
 #define TASK_STATE_INITIALIZE               0
 #define TASK_STATE_MENU_SCREEN              1
 #define TASK_STATE_POCKET_MENU_SCREEN       2
@@ -209,7 +213,12 @@ static void BattleBagTask_Tick(SysTask *task, void *taskParam)
     }
 
     BattleBagButtons_Tick(battleBag);
+#ifdef SDK_PORT
+    BattleMenuWide_SetScreen(battleBag->currentScreen);
+    BattleMenuWide_DrawSprites(battleBag->spriteManager, battleBag->sprites, NUM_BATTLE_BAG_SPRITES, GetBattleSubMenuCursorSprites(battleBag->cursor), battleBag->catchTutorialCursor->sprite);
+#else
     SpriteSystem_DrawSprites(battleBag->spriteManager);
+#endif
 }
 
 static u8 BattleBagTask_Initialize(BattleBag *battleBag)
@@ -575,6 +584,9 @@ static BOOL BattleBagTask_FinishTask(SysTask *task, BattleBag *battleBag)
     BattleBagSprites_CleanupSprites(battleBag);
     BattleBagText_ClearWindows(battleBag);
     CleanupMessageLoader(battleBag);
+#ifdef SDK_PORT
+    BattleMenuWide_End();
+#endif
     CleanupBackground(battleBag->background);
 
     battleBag->context->isCursorEnabled = IsBattleSubMenuCursorVisible(battleBag->cursor);
@@ -731,6 +743,9 @@ static void InitializeBackground(BattleBag *battleBag)
     Bg_ClearTilesRange(BG_LAYER_MAIN_0, PALETTE_SIZE_BYTES, 0, battleBag->context->heapID);
     Bg_ScheduleTilemapTransfer(battleBag->background, BG_LAYER_MAIN_1);
     Bg_ScheduleTilemapTransfer(battleBag->background, BG_LAYER_MAIN_0);
+#ifdef SDK_PORT
+    BattleMenuWide_Begin(battleBag->background, BATTLE_MENU_WIDE_BAG);
+#endif
 }
 
 static void CleanupBackground(BgConfig *background)

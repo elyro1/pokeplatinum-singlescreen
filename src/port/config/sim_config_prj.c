@@ -78,6 +78,9 @@ static int IniHandler(void* user, const char* section, const char* name,
     if (MATCH("General", "WidescreenEvolution")) {
         SET_BOOL(config->widescreenEvolution);
     }
+    if (MATCH("General", "WidescreenBattleMenus")) {
+        SET_BOOL(config->widescreenBattleMenus);
+    }
     if (MATCH("General", "PokedexUnits")) {
         SET_ENUM(config->pokedexUnits, PokedexUnits, sPokedexUnitsNames, POKEDEX_UNITS_COUNT);
     }
@@ -244,6 +247,7 @@ void SIM_Config_prj_LoadDefaults(SIM_Config_prj_type * aConfig)
   aConfig->widescreenPokedex = TRUE;
   aConfig->widescreenSummary = TRUE;
   aConfig->widescreenEvolution = TRUE;
+  aConfig->widescreenBattleMenus = TRUE;
   aConfig->gridBag = TRUE;
   aConfig->pokedexUnits = POKEDEX_UNITS_METRIC;
   aConfig->runningShoes = RUNNING_SHOES_HOLD;
@@ -330,6 +334,7 @@ static void WriteConfig(SIM_ConfigText *configFile, const SIM_Config_prj_type *a
     SIM_ConfigText_Printf(configFile, "WidescreenPokedex=%s\n", BoolToString(aConfig->widescreenPokedex));
     SIM_ConfigText_Printf(configFile, "WidescreenSummary=%s\n", BoolToString(aConfig->widescreenSummary));
     SIM_ConfigText_Printf(configFile, "WidescreenEvolution=%s\n", BoolToString(aConfig->widescreenEvolution));
+    SIM_ConfigText_Printf(configFile, "WidescreenBattleMenus=%s\n", BoolToString(aConfig->widescreenBattleMenus));
     SIM_ConfigText_Printf(configFile, "GridBag=%s\n", BoolToString(aConfig->gridBag));
     SIM_ConfigText_Printf(configFile, "PokedexUnits=%s\n", sPokedexUnitsNames[aConfig->pokedexUnits]);
     SIM_ConfigText_Printf(configFile, "RunningShoes=%s\n", sRunningShoesNames[aConfig->runningShoes]);

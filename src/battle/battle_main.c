@@ -2,6 +2,7 @@
 #include "port/debug/autoplay_test.h"
 
 #ifdef SDK_PORT
+#include "port/visuals/battle_menu_wide.h"
 #include <simulator/sim.h>
 
 #include "bwbattle/bw_adapter.h"
@@ -1720,6 +1721,7 @@ static void BattleMain_VBlankCallback(void *inBattleSys)
     PaletteData_CommitFadedBuffers(battleSys->paletteData);
     Bg_RunScheduledUpdates(battleSys->bgConfig);
 #ifdef SDK_PORT
+    BattleMenuWide_Update();
     BwAdapter_VBlank(battleSys);
 #endif
 
