@@ -807,6 +807,10 @@ static void Load3DGraphicsAnimation(ChooseStarter3DGraphics *starter3DGraphics, 
 {
     starter3DGraphics->animationRes = LoadMemberFromNARC(NARC_INDEX_GRAPHIC__EV_POKESELECT, narcMemberIdx, FALSE, heapID, FALSE);
     starter3DGraphics->animation = NNS_G3dGetAnmByIdx(starter3DGraphics->animationRes, 0);
+
+    // At 60 FPS the animation advances by half frames, which show as repeated poses unless the joints are interpolated.
+    ((NNSG3dResJntAnm *)starter3DGraphics->animation)->flag |= NNS_G3D_JNTANM_OPTION_INTERPOLATION;
+
     starter3DGraphics->animationObj = NNS_G3dAllocAnmObj(allocator, starter3DGraphics->animation, starter3DGraphics->model);
 
     NNS_G3dAnmObjInit(starter3DGraphics->animationObj, starter3DGraphics->animation, starter3DGraphics->model, starter3DGraphics->texture);
