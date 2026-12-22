@@ -5486,31 +5486,27 @@ _nickname_done_\@:
     .short \destVarID
     .endm
 
-    @ bpShopStarters/Legendaries/Mythicals (BP_SHOP_MON_* groups; BP_SHOP_MON_ANY_GROUP checks all three).
-    .macro CheckBPShopMonGroup group, destVarID
-    .short SCRCMD_CHECKBPSHOPMONGROUP
-    .short \group
+    @ bpShopStarters
+    .macro CheckBPShopMons destVarID
+    .short SCRCMD_CHECKBPSHOPMONS
     .short \destVarID
     .endm
 
-    @ Adds the group's species to the list menu: entryStringID gets the name in buffer 0, the price in buffer 1.
-    .macro AddBPShopMonEntries group, entryStringID
+    @ Adds the species to the list menu: entryStringID gets the name in buffer 0, the price in buffer 1.
+    .macro AddBPShopMonEntries entryStringID
     .short SCRCMD_ADDBPSHOPMONENTRIES
-    .short \group
     .short \entryStringID
     .endm
 
-    .macro GetBPShopMon group, index, speciesVarID, priceVarID
+    .macro GetBPShopMon index, speciesVarID, priceVarID
     .short SCRCMD_GETBPSHOPMON
-    .short \group
     .short \index
     .short \speciesVarID
     .short \priceVarID
     .endm
 
-    .macro GiveBPShopMon group, index, destVarID
+    .macro GiveBPShopMon index, destVarID
     .short SCRCMD_GIVEBPSHOPMON
-    .short \group
     .short \index
     .short \destVarID
     .endm
@@ -5519,4 +5515,50 @@ _nickname_done_\@:
     .macro PokeMartFrontierBuyList martID
     .short SCRCMD_POKEMARTFRONTIERBUYLIST
     .byte \martID
+    .endm
+
+    @ Leaves this script for another file's, by global script ID (SCRIPT_LEGENDARIES_*). Unlike CallCommonScript it
+    @ never comes back, so the other script can itself use the Common_* macros.
+    .macro GoToScript scriptID
+    .short SCRCMD_GOTOSCRIPT
+    .short \scriptID
+    .endm
+
+    @ LEGENDARY_EVENT_*: whether this person has something for the player (port/gameplay/legendaries.h).
+    .macro CheckLegendaryEvent event, destVarID
+    .short SCRCMD_CHECKLEGENDARYEVENT
+    .short \event
+    .short \destVarID
+    .endm
+
+    @ event is LEGENDARY_EVENT_BRAIN_GIFT or _HERE; destVarID gets BRAIN_GIFT_*.
+    .macro GiveBrainGift event, speciesVarID, destVarID
+    .short SCRCMD_GIVEBRAINGIFT
+    .short \event
+    .short \speciesVarID
+    .short \destVarID
+    .endm
+
+    @ destVarID gets ROAMERS_*.
+    .macro SendOutRoamers destVarID
+    .short SCRCMD_SENDOUTROAMERS
+    .short \destVarID
+    .endm
+
+    @ The species of the map's hidden legendary.
+    .macro GetHiddenLegendary destVarID
+    .short SCRCMD_GETHIDDENLEGENDARY
+    .short \destVarID
+    .endm
+
+    .macro StartHiddenLegendaryBattle localID, level
+    .short SCRCMD_STARTHIDDENLEGENDARYBATTLE
+    .short \localID
+    .short \level
+    .endm
+
+    @ destVarID gets HIDDEN_LEGENDARY_*.
+    .macro FinishHiddenLegendaryBattle destVarID
+    .short SCRCMD_FINISHHIDDENLEGENDARYBATTLE
+    .short \destVarID
     .endm

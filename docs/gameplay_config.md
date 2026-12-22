@@ -83,8 +83,10 @@ Set an option to `true` to enable the described behavior. **Default** is the Sin
 | `levelCapExpBoost` | `true` | Only with a level cap (see below). Pokémon below the cap gain extra exp: +1/16 one level under it, +1/8 two levels under, +1/4, +1/2, and double exp five or more levels under. |
 | `rareCandyRespectsCap` | `true` | Only with a level cap. Rare Candy has no effect on a Pokémon at or above the cap ("It won't have any effect"); the candy isn't used up. |
 | `bpShopStarters` | `true` | The southwest attendant at the Battle Frontier's Exchange Service Corner asks whether you want items or Pokémon. Pokémon offers Bulbasaur, Charmander, Squirtle, Chikorita, Cyndaquil, Totodile, Treecko, Torchic, Mudkip, Turtwig, Chimchar and Piplup at Lv. 5 for 32 BP each, any number of times. The Pokémon goes to the party, so one slot must be free. |
-| `bpShopLegendaries` | `true` | Adds the legendaries Platinum has no encounter for to the same menu: Mewtwo, Raikou, Entei, Suicune, Lugia, Ho-Oh, Latias, Latios, Kyogre, Groudon and Rayquaza, Lv. 50, 100 BP. |
-| `bpShopMythicals` | `true` | Adds Mew, Celebi, Jirachi, Deoxys and Manaphy, Lv. 50, 150 BP, marked as fateful encounters like event Pokémon. Darkrai, Shaymin and Arceus aren't sold. |
+| `mythicalEvents` | `true` | The Darkrai, Shaymin and Arceus events need only their key item, not a distribution. After waking the boy in Canalave City, his mother gives the Member Card for the Harbor Inn. Rowan hands over Oak's Letter in Sandgem Town once the League is beaten and you have the National Dex; Oak then waits on Route 224. The Azure Flute for the Spear Pillar comes from beating Iris on Iron Island. Without the BW2 ROM, the Picnicker in Iris's place gives it once you have caught Dialga, Palkia and Giratina. |
+| `frontierBrainMythicals` | `true` | Each Battle Frontier gold print also brings a Lv. 50 mythical: Mew (Tower), Celebi (Hall), Jirachi (Arcade), Deoxys (Factory) and Manaphy (Castle), once each. It goes to the PC if the party is full. For gold prints you already have, or if there was no room, the southwest attendant at the Exchange Service Corner hands them over. |
+| `extraRoamers` | `true` | Professor Oak in Eterna City sends out more roaming Pokémon after the three birds: first Raikou, Entei and Suicune, then Latias and Latios, all Lv. 60. Talk to Oak once every Pokémon of the last wave has been caught or knocked out. Knocked-out ones return after you beat the League again and talk to Oak. The Pokétch's Marking Map tracks them. They are kept in the [run file](nuzlocke.md#run-files), so a save without one loses them. While the option is off they wait where they are. |
+| `hiddenLegendaries` | `true` | Six Lv. 70 legendaries wait in the overworld once the League is beaten and you have the National Dex, see [Hidden legendaries](#hidden-legendaries). |
 | `disableOverworldPoisonDamage` | `true` | Skips walking poison damage and its visual/survival effects. Poison status and battle damage remain. |
 | `betterMunchlaxOdds` | `true` | Munchlax's honey tree group comes up 15% of the time on the four trees your trainer ID picks (originally 1%) and 5% on every other tree (originally never). The share comes from each kind of tree's most common group; the chance of nothing showing up is unchanged. |
 | `weekdayEventsAnyDay` | `true` | Events tied to a weekday run every day: Drifloon at the Valley Windworks, the rival's battles in the Survival Area, and the Sunyshore Market sells the seals of all seven days. Julia in Sunyshore gives the day's ribbon, or the next one your Pokémon lacks if it has that one. Each event still happens once a day at most. |
@@ -148,6 +150,22 @@ Classic Platinum uses `100`, `48`, `0`, and `1` for every other numeric option. 
 
 `expMultiplier` (Tab → Gameplay → **Exp multiplier**) takes `0.1`, `0.25`, `0.5`, `0.75`, `1`, `1.5`, `2`, `3`, `5` or `10`; the default is `1` in both rule sets, and any other value is ignored. It scales battle exp after the Lucky Egg, trainer-battle and traded-Pokémon bonuses, including Exp. Share, rounding down but never below 1. The level cap applies after it, so a hard cap still gives no exp. Day Care exp and effort values are unchanged.
 
+## Hidden legendaries
+
+With `hiddenLegendaries`, each of these can be caught once. One that you knock out or run from returns after you beat
+the League again; if you lose, it stays. "Caught" means caught in the Pokédex, except for Heatran.
+
+| Pokémon | Place | Also needs |
+| --- | --- | --- |
+| Lugia | Route 220, on the water | Articuno, Zapdos and Moltres caught |
+| Ho-Oh | Lost Tower, top floor | Raikou, Entei and Suicune caught (nothing with `extraRoamers` off) |
+| Groudon | Stark Mountain, Heatran's room | Heatran caught there |
+| Kyogre | Mt. Coronet B1F, in the lake | Nothing; Defog makes it easier to see |
+| Rayquaza | Spear Pillar | Groudon and Kyogre caught |
+| Mewtwo | Back of Victory Road 1F | Nothing |
+
+Their overworld sprites come from the BW2 ROM. Without it, a Poké Ball stands there instead.
+
 ## Berries and Feebas
 
 These four take only the listed names; any other value is ignored. Classic Platinum uses the first value of each.
@@ -171,7 +189,7 @@ These four take only the listed names; any other value is ignored. Classic Plati
 | `eggHatchSpeedMultiplier` | `5` | `0–10` | Divides steps per hatch check, rounding down to at least one step. `5` reduces 255 steps to 51. `0` and `1` keep normal timing. Flame Body/Magma Armor bonuses still apply. With `zeroEggCycles`, eggs hatch at their next check. |
 | `catchRateMultiplier` | `1` | `0–10` | Multiplies the final catch rate after ball, HP, status, and Safari modifiers. A resulting rate of 255 or higher guarantees capture. `0` and `1` keep original rates. Master Balls and guaranteed catches still work; trainer Pokémon cannot be caught. |
 
-For example, `bpPricePercent=50` makes an ordinary 48 BP item cost 24 BP, but a 1 BP item still costs 1 BP because prices round up. Rare Candy ignores the percentage and always costs `rareCandyBPPrice`. The Pokémon sold with `bpShopStarters`, `bpShopLegendaries` and `bpShopMythicals` follow the percentage: at the mod's 25%, a starter costs 8 BP, a legendary 25 and a mythical 38.
+For example, `bpPricePercent=50` makes an ordinary 48 BP item cost 24 BP, but a 1 BP item still costs 1 BP because prices round up. Rare Candy ignores the percentage and always costs `rareCandyBPPrice`. The Pokémon sold with `bpShopStarters` follow the percentage: at the mod's 25%, a starter costs 8 BP.
 
 ## Troubleshooting and source reference
 

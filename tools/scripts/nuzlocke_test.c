@@ -59,6 +59,16 @@ static void TestRoundTrip(void)
     run.registeredItemCount = 2;
     run.registeredItems[0] = 450;
     run.registeredItems[1] = 428;
+    RunRoamer *raikou = RunConfig_FindRoamer(&run, 243);
+    *raikou = (RunRoamer) {
+        .roamer = { .ivs = 0x3FFFFFFF, .personality = 0xDEADBEEF, .species = 243, .currentHP = 187, .level = 60, .status = 0x40, .active = TRUE },
+        .routeIndex = 28,
+        .state = RUN_ROAMER_ROAMING,
+    };
+    RunConfig_FindRoamer(&run, 244)->state = RUN_ROAMER_CAUGHT;
+    RunConfig_FindRoamer(&run, 245)->state = RUN_ROAMER_DEFEATED;
+    RunConfig_FindRoamer(&run, 380)->state = RUN_ROAMER_RESET;
+    assert(RunConfig_FindRoamer(&run, 144) == NULL);
 
     SIM_ConfigText text = { 0 };
     RunConfig_Write(&text, &run);
@@ -67,6 +77,23 @@ static void TestRoundTrip(void)
     assert(SameGameplay(&run.gameplay, &parsed.gameplay));
     assert(memcmp(&run.nuzlocke, &parsed.nuzlocke, sizeof(run.nuzlocke)) == 0);
     assert(parsed.registeredItemCount == 2 && parsed.registeredItems[0] == 450 && parsed.registeredItems[1] == 428);
+
+    for (int i = 0; i < RUN_ROAMER_COUNT; i++) {
+        const RunRoamer *a = &run.roamers[i], *b = &parsed.roamers[i];
+        assert(a->state == b->state && a->routeIndex == b->routeIndex && a->roamer.ivs == b->roamer.ivs
+            && a->roamer.personality == b->roamer.personality && a->roamer.species == b->roamer.species && a->roamer.currentHP == b->roamer.currentHP
+            && a->roamer.level == b->roamer.level && a->roamer.status == b->roamer.status && a->roamer.active == b->roamer.active);
+    }
+
+    // A roamer that can't be read comes back from Oak rather than being lost; other lines are skipped.
+    assert(RunConfig_Parse("[Roamers]\n243=roaming:99:0:0:60:1:0\n244=roaming:1:0:0:60:0:0\n245=roaming:1:0:0\n380=gone\n144=caught\n"
+                           "381=roaming:1:3fffffff:1:60:200:0:7\n",
+        &parsed));
+    for (u16 s = 243; s <= 245; s++) {
+        assert(RunConfig_FindRoamer(&parsed, s)->state == RUN_ROAMER_RESET && !RunConfig_FindRoamer(&parsed, s)->roamer.active);
+    }
+    assert(RunConfig_FindRoamer(&parsed, 380)->state == RUN_ROAMER_WAITING);
+    assert(RunConfig_FindRoamer(&parsed, 381)->state == RUN_ROAMER_RESET);
 
     // Damaged lines lose only themselves; unknown sections and keys are skipped.
     assert(RunConfig_Parse("[Gameplay]\nexpCap=hard\n[Nuzlocke]\nenabled=true\nstate=failed\ndupes=maybe\n"

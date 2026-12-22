@@ -4,6 +4,7 @@
 #include "generated/roaming_slots.h"
 
 #include "struct_defs/radar_chain_records.h"
+#include "struct_defs/roamer.h"
 
 #include "field/field_system.h"
 
@@ -29,17 +30,6 @@ typedef struct PlayerHoneyTreeStates {
     u8 lastSlatheredTree;
     HoneyTree honeyTrees[NUM_HONEY_TREES];
 } PlayerHoneyTreeStates;
-
-typedef struct Roamer {
-    int currentMapId;
-    u32 ivs;
-    u32 personality;
-    u16 species;
-    u16 currentHP;
-    u8 level;
-    u8 status;
-    u8 active;
-} Roamer;
 
 typedef struct PlayerRecentRoutes {
     int currentMapId;

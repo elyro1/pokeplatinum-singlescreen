@@ -37,7 +37,7 @@ def main():
             '-ffunction-sections', '-fdata-sections', '-c',
             str(ROOT / 'src/port/gui/gui_configPrj.cpp'), '-o', str(graphics)], cwd=build, check=True)
         test = temp / 'test.o'
-        subprocess.run(cpp + [f'-I{ROOT / "include"}', '-UNDEBUG', '-c', str(ROOT / 'tools/scripts/menu_gui_test.cpp'),
+        subprocess.run(cpp + [f'-I{ROOT / "include"}', f'-I{build}', '-UNDEBUG', '-c', str(ROOT / 'tools/scripts/menu_gui_test.cpp'),
                              '-o', str(test)], cwd=build, check=True)
         sdl = shlex.split(subprocess.check_output(['pkg-config', '--libs', 'sdl2'], text=True))
         executable = temp / 'menu-test'

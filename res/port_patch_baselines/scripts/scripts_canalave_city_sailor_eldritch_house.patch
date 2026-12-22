@@ -1,0 +1,10 @@
+# original-sha256: 3995d086afa40d1fa419cf4c2dde17ef6610e7cd5ef2f173e82aa3ff8b7bd3f2
+--- scripts_canalave_city_sailor_eldritch_house.s
++++ scripts_canalave_city_sailor_eldritch_house.s
+@@ -45,2 +44,0 @@
+-    CheckLegendaryEvent LEGENDARY_EVENT_MEMBER_CARD, VAR_RESULT
+-    GoToIfEq VAR_RESULT, TRUE, CanalaveCitySailorEldritchHouse_MemberCard
+@@ -53,3 +50,0 @@
+-
+-CanalaveCitySailorEldritchHouse_MemberCard:
+-    GoToScript SCRIPT_LEGENDARIES_MEMBER_CARD

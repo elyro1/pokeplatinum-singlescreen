@@ -27,7 +27,7 @@ static void AssertDefaults(void)
     assert(config->forgettableHMs && config->infiniteTMs && config->levelUpHeldItemEvolutions);
     assert(config->feebasWaterStoneEvolution && config->instantHoneyTrees && config->guaranteedFishing);
     assert(config->instantSpiritomb && config->regisWithoutEventRegigigas && config->gbaSlotAllGames && config->raisedRareEncounterRates && config->missingWildSpecies && config->unlimitedVitaminEVs);
-    assert(config->bpShopStarters && config->bpShopLegendaries && config->bpShopMythicals);
+    assert(config->bpShopStarters && config->mythicalEvents && config->frontierBrainMythicals && config->extraRoamers && config->hiddenLegendaries);
     assert(config->freeMoveRelearning && config->freeMoveTutors && config->mainStoryMoveTutors);
     assert(config->natureAndIVNPCs && config->unlearnedHMs && config->unlimitedGreatMarshSteps && config->disableOverworldPoisonDamage);
     assert(config->betterMunchlaxOdds && config->weekdayEventsAnyDay && config->multipleRegisteredItems);
@@ -79,8 +79,10 @@ static void TestParse(void)
                 "feebasWaterStoneEvolution=true\n"
                 "disableOverworldPoisonDamage=TRUE\n"
                 "bpShopStarters=false\n"
-                "bpShopLegendaries=false\n"
-                "bpShopMythicals=false\n"
+                "mythicalEvents=false\n"
+                "frontierBrainMythicals=false\n"
+                "extraRoamers=false\n"
+                "hiddenLegendaries=false\n"
                 "randomizedStarters=true\n"
                 "expCap=soft\n"
                 "levelCapExpBoost=true\n"
@@ -115,7 +117,7 @@ static void TestParse(void)
     assert(config->missingWildSpecies == FALSE);
     assert(config->feebasWaterStoneEvolution == TRUE);
     assert(config->disableOverworldPoisonDamage == TRUE);
-    assert(!config->bpShopStarters && !config->bpShopLegendaries && !config->bpShopMythicals);
+    assert(!config->bpShopStarters && !config->mythicalEvents && !config->frontierBrainMythicals && !config->extraRoamers && !config->hiddenLegendaries);
     assert(config->randomizedStarters == TRUE);
     assert(config->expCap == EXP_CAP_SOFT);
     assert(config->levelCapExpBoost == TRUE);
@@ -127,7 +129,7 @@ static void TestParse(void)
     assert(config->catchRateMultiplier == 10);
 
     // Removed options are ignored without affecting other defaults.
-    Parse("[Gameplay]\nfastTrainerBattleIntro=all\nfastTrainerBattleIntro=invalid\n");
+    Parse("[Gameplay]\nfastTrainerBattleIntro=all\nfastTrainerBattleIntro=invalid\nbpShopLegendaries=true\n");
     AssertDefaults();
 
     // Partial text inherits defaults. Unknown names/sections and invalid values are ignored.
@@ -264,7 +266,7 @@ static void TestActive(void)
 
 static void TestOptions(void)
 {
-    assert(GameplayConfig_OptionCount() == 50);
+    assert(GameplayConfig_OptionCount() == 52);
     GameplayConfig values;
     GameplayConfig_LoadDefaults(&values);
     unsigned int fixed = 0;

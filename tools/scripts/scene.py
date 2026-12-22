@@ -200,6 +200,26 @@ def load_map_headers(build):
     return names
 
 
+def story_setting(build, text):
+    """PLATINUM_DEBUG_STORY from names: FLAG_X[=0],VAR_X=4,ITEM_X=2,SPECIES_X,LEAD_X=100,ROAMER_X=5,postgame."""
+    kinds = {'FLAG': 'flag', 'VAR': 'var', 'ITEM': 'item', 'SPECIES': 'dex', 'LEAD': 'lead', 'ROAMER': 'roamer'}
+    headers = {'FLAG': 'vars_flags.h', 'VAR': 'vars_flags.h', 'ITEM': 'items.h', 'SPECIES': 'species.h', 'LEAD': 'species.h',
+               'ROAMER': 'species.h'}
+    entries = []
+    for entry in text.split(','):
+        name, sep, value = entry.strip().partition('=')
+        kind = name.split('_')[0]
+        if name == 'postgame':
+            entries.append(name)
+            continue
+        define = re.sub('^(LEAD|ROAMER)_', 'SPECIES_', name)
+        match = kind in kinds and re.search(rf'#define {define}\s+(\d+)', (build / 'generated' / headers[kind]).read_text())
+        if not match:
+            raise SceneError(f'bad --story entry {entry!r}: use FLAG_X[=0], VAR_X=4, ITEM_X=2, SPECIES_X, LEAD_X=100, ROAMER_X=5 or postgame')
+        entries.append(f'{kinds[kind]}:{match.group(1)}{sep}{value}')
+    return ','.join(entries)
+
+
 def load_heap_names():
     names, n = {}, 0
     text = (ROOT / 'include' / 'constants' / 'heap.h').read_text()
@@ -582,6 +602,8 @@ def game_env(args):
         env['SDL_VIDEODRIVER'] = 'offscreen'
     if args.map:
         env['PLATINUM_DEBUG_MAP'] = args.map
+    if args.story:
+        env['PLATINUM_DEBUG_STORY'] = args.story
     if args.wild:
         env['PLATINUM_DEBUG_WILD'] = args.wild
     if args.trainer:
@@ -644,9 +666,9 @@ def build_run_file(args):
     return sections
 
 
-def prepare_run_dir(run, runtime_src, exe, save, inis, run_file=None):
+def prepare_run_dir(run, runtime_src, exe, save, inis, run_file=None, bw2=True):
     for entry in runtime_src.iterdir():
-        if PRIVATE.match(entry.name):
+        if PRIVATE.match(entry.name) or (entry.name == 'bw2' and not bw2):
             continue
         (run / entry.name).symlink_to(entry.resolve())
     (run / 'autosave').mkdir()
@@ -687,6 +709,9 @@ def build_parser():
     p.add_argument('--save', default='1', help='slot number of <build>/pokeplatinum/saveN.bin, a file name there, '
                    'a path, or none (default: 1)')
     p.add_argument('--map', help='PLATINUM_DEBUG_MAP header:x:z')
+    p.add_argument('--no-bw2', action='store_true', help='leave out the extracted BW2 assets, to check the fallbacks')
+    p.add_argument('--story', help='changes to the loaded save, by name: FLAG_X[=0],VAR_X=4,ITEM_X=2,SPECIES_X '
+                   '(caught),LEAD_X=100 (first party Pokemon),ROAMER_X=5 (its route),postgame')
     p.add_argument('--wild', help='PLATINUM_DEBUG_WILD species:level')
     p.add_argument('--trainer', help='PLATINUM_DEBUG_TRAINER id[,id]')
     p.add_argument('--clock', help='HH:MM or YYYY-MM-DDTHH:MM for PLATINUM_FIXED_CLOCK')
@@ -730,6 +755,8 @@ def main(argv=None):
         args = p.parse_args(argv)
         build = args.build.resolve()
         MAP_HEADERS.update(load_map_headers(build))
+        if args.story:
+            args.story = story_setting(build, args.story)
         runtime_src = build / 'pokeplatinum'
         if args.asan and args.exe is None:
             args.exe = ROOT / 'build_linux_asan' / 'main'
@@ -771,7 +798,7 @@ def main(argv=None):
     out.mkdir(parents=True, exist_ok=True)
     run = Path(tempfile.mkdtemp(prefix='platinum-scene-'))
     try:
-        prepare_run_dir(run, runtime_src, exe, save, inis, run_file)
+        prepare_run_dir(run, runtime_src, exe, save, inis, run_file, not args.no_bw2)
         config_text, settings = effective_settings(run, env)
         (out / 'settings.ini').write_text(config_text)
         if run_file is not None:

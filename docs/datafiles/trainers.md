@@ -259,7 +259,8 @@ if the bag can hold the entire quantity.
 Iris appears only when the BW2 extraction contains the battle archives, sound
 archive, and overworld archive `a/0/4/8`. Without them, a Platinum Picnicker
 appears on the ledge and comments on the quiet spot; she does not offer Iris's
-battle. The logical NPC ID stays in field saves, so the selection also applies
+battle, but with `mythicalEvents` she gives the Azure Flute once Dialga, Palkia and
+Giratina are caught. The logical NPC ID stays in field saves, so the selection also applies
 when loading a save made on this map.
 
 Use the existing **Select BW2 ROM / Re-extract BW2 ROM** action to extract the

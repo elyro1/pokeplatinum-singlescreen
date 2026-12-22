@@ -94,8 +94,10 @@ typedef struct {
     BOOL feebasWaterStoneEvolution;
     BOOL disableOverworldPoisonDamage;
     BOOL bpShopStarters; // The Battle Frontier attendant sells the Gen 1-4 starters for BP.
-    BOOL bpShopLegendaries; // ... and the legendaries Platinum has no encounter for.
-    BOOL bpShopMythicals; // ... and Mew, Celebi, Jirachi, Deoxys and Manaphy.
+    BOOL mythicalEvents; // Darkrai, Shaymin and Arceus without Mystery Gift (see legendaries.h, also for the next three).
+    BOOL frontierBrainMythicals; // Each Frontier gold print comes with a mythical.
+    BOOL extraRoamers; // Raikou, Entei, Suicune, then Latias and Latios roam after the legendary birds.
+    BOOL hiddenLegendaries; // Lugia, Ho-Oh, Groudon, Kyogre, Rayquaza and Mewtwo wait in Sinnoh.
     BOOL randomizedStarters; // Each type's starter line comes from Gen 1-4, fixed per save by the trainer ID.
     BOOL shuffledGymLeaders; // Gyms host a permutation of the leaders (per trainer ID), teams scaled by badge count.
     BOOL randomizedTrainers; // Trainers' Pokemon follow the wild species mapping (not leaders, Elite Four, Cynthia).

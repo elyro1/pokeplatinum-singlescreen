@@ -1,0 +1,193 @@
+{
+  "key": 31340,
+  "messages": [
+    {
+      "id": "Legendaries_Text_MemberCard",
+      "en_US": [
+        "Thank you! We can’t thank you\n",
+        "enough! Please, take this.\r"
+      ]
+    },
+    {
+      "id": "Legendaries_Text_AboutMemberCard",
+      "en_US": [
+        "It’s for the old inn by the harbor.\n",
+        "No one has stayed there in years.\r",
+        "Our boy talks about a dark Pokémon\n",
+        "from his dream, and about that inn...\r",
+        "If you go there, please be careful."
+      ]
+    },
+    {
+      "id": "Legendaries_Text_OaksLetter",
+      "en_US": [
+        "Rowan: Ah, {STRVAR_1 3, 0, 0}.\n",
+        "You’ve come at the right time.\r",
+        "A letter arrived for you. It’s from\n",
+        "Professor Oak.\r"
+      ]
+    },
+    {
+      "id": "Legendaries_Text_AboutOaksLetter",
+      "en_US": [
+        "He asks you to come to the far end\n",
+        "of Route 224, by the white rock.\r",
+        "He wouldn’t write without good reason.\n",
+        "Go and see for yourself!"
+      ]
+    },
+    {
+      "id": "Legendaries_Text_AzureFlute",
+      "en_US": [
+        "Oh? DIALGA, PALKIA, and GIRATINA...\n",
+        "You’ve caught all three?!\r",
+        "Then this should be yours. I found it\n",
+        "in the ruins, but it won’t play for me.\r"
+      ]
+    },
+    {
+      "id": "Legendaries_Text_AboutAzureFlute",
+      "en_US": [
+        "They say its sound can be heard in\n",
+        "the heavens, if it’s played at the\f",
+        "Spear Pillar."
+      ]
+    },
+    {
+      "id": "Legendaries_Text_BrainTower",
+      "en_US": [
+        "There is one more thing. Tower Tycoon\n",
+        "Palmer left a Pokémon for you.\r"
+      ]
+    },
+    {
+      "id": "Legendaries_Text_BrainHall",
+      "en_US": [
+        "There is one more thing. Hall Matron\n",
+        "Argenta left a Pokémon for you.\r"
+      ]
+    },
+    {
+      "id": "Legendaries_Text_BrainArcade",
+      "en_US": [
+        "There is one more thing. Arcade Star\n",
+        "Dahlia left a Pokémon for you.\r"
+      ]
+    },
+    {
+      "id": "Legendaries_Text_BrainFactory",
+      "en_US": [
+        "There is one more thing. Factory Head\n",
+        "Thorton left a Pokémon for you.\r"
+      ]
+    },
+    {
+      "id": "Legendaries_Text_BrainCastle",
+      "en_US": [
+        "There is one more thing. Castle Valet\n",
+        "Darach left a Pokémon for you.\r"
+      ]
+    },
+    {
+      "id": "Legendaries_Text_OwedGifts",
+      "en_US": [
+        "The Frontier Brains left something\n",
+        "with us for you, {STRVAR_1 3, 0, 0}.\r"
+      ]
+    },
+    {
+      "id": "Legendaries_Text_ReceivedPokemon",
+      "en_US": "{STRVAR_1 3, 0, 0} received {STRVAR_1 2, 1, 0}!"
+    },
+    {
+      "id": "Legendaries_Text_SentToPC",
+      "en_US": [
+        "There was no room in the party, so\n",
+        "{STRVAR_1 2, 1, 0} was sent to the PC.\r"
+      ]
+    },
+    {
+      "id": "Legendaries_Text_KeptForLater",
+      "en_US": [
+        "But your party and your PC are full.\r",
+        "The Exchange Service Corner will\n",
+        "keep the Pokémon for you.\r"
+      ]
+    },
+    {
+      "id": "Legendaries_Text_NoRoom",
+      "en_US": [
+        "But your party and your PC are full.\n",
+        "Please make some room first."
+      ]
+    },
+    {
+      "id": "Legendaries_Text_EnjoyThem",
+      "en_US": "Please take good care of them!"
+    },
+    {
+      "id": "Legendaries_Text_BeastsRoam",
+      "en_US": [
+        "Oak: Say, I’ve had news from all\n",
+        "over Sinnoh again.\r",
+        "People have seen RAIKOU, ENTEI, and\n",
+        "SUICUNE racing across the land!\r",
+        "They come from Johto, and they never\n",
+        "stay in one place for long.\r",
+        "Keep an eye on your Pokétch’s map!"
+      ]
+    },
+    {
+      "id": "Legendaries_Text_LatisRoam",
+      "en_US": [
+        "Oak: Say, I’ve had news from all\n",
+        "over Sinnoh again.\r",
+        "People have seen LATIAS and LATIOS\n",
+        "flying by faster than a jet!\r",
+        "They come from Hoenn, and they are\n",
+        "every bit as hard to find.\r",
+        "Keep an eye on your Pokétch’s map!"
+      ]
+    },
+    {
+      "id": "Legendaries_Text_RoamersReturn",
+      "en_US": [
+        "Oak: The legendary Pokémon that got\n",
+        "away from you have been seen again!\r",
+        "You have another chance.\n",
+        "Don’t let it slip by!"
+      ]
+    },
+    {
+      "id": "Legendaries_Text_LugiaCry",
+      "en_US": "Gyaaaas!"
+    },
+    {
+      "id": "Legendaries_Text_HoOhCry",
+      "en_US": "Shaoooh!"
+    },
+    {
+      "id": "Legendaries_Text_GroudonCry",
+      "en_US": "Grraaaah!"
+    },
+    {
+      "id": "Legendaries_Text_KyogreCry",
+      "en_US": "Gyaaoooh!"
+    },
+    {
+      "id": "Legendaries_Text_RayquazaCry",
+      "en_US": "Kiryariryaaaa!"
+    },
+    {
+      "id": "Legendaries_Text_MewtwoCry",
+      "en_US": "Mew...!"
+    },
+    {
+      "id": "Legendaries_Text_Disappeared",
+      "en_US": [
+        "{STRVAR_1 2, 0, 0} disappeared\n",
+        "somewhere..."
+      ]
+    }
+  ]
+}

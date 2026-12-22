@@ -1051,6 +1051,7 @@ port_c += files(
     'port/gameplay/registered_items.c',
     'port/gameplay/party_pc.c',
     'port/gameplay/bp_shop_mons.c',
+    'port/gameplay/legendaries.c',
     'port/gameplay/gym_leader_shuffle.c',
     'port/gameplay/wild_randomizer.c',
     'port/gameplay/trainer_randomizer.c',

@@ -6,6 +6,8 @@
 #include "struct_defs/radar_chain_records.h"
 #include "struct_defs/special_encounter.h"
 
+#include "port/gameplay/run_config.h"
+
 #include "math_util.h"
 #include "roaming_pokemon.h"
 #include "savedata.h"
@@ -149,21 +151,35 @@ int SpecialEncounter_GetPlayerPreviousMap(SpecialEncounter *speEnc)
     return speEnc->recentRoutes.previousMapId;
 }
 
+// The save holds ROAMING_SLOT_MAX roamers. The slots after it (extraRoamers) live in the run file.
+static RunRoamer *GetExtraRoamer(const u8 slot)
+{
+    GF_ASSERT(slot >= ROAMING_SLOT_MAX && slot < ROAMING_SLOT_TOTAL);
+    return &RunConfig_Get()->roamers[slot - ROAMING_SLOT_MAX];
+}
+
 u8 SpecialEncounter_GetRoamerRouteIndex(SpecialEncounter *speEnc, const u8 roamerId)
 {
-    GF_ASSERT(roamerId < ROAMING_SLOT_MAX);
+    if (roamerId >= ROAMING_SLOT_MAX) {
+        return GetExtraRoamer(roamerId)->routeIndex;
+    }
     return speEnc->roamerRouteIndexes[roamerId];
 }
 
 void SpecialEncounter_SetRoamerRouteIndex(SpecialEncounter *speEnc, const u8 roamerId, const u8 routeIndex)
 {
-    GF_ASSERT(roamerId < ROAMING_SLOT_MAX);
+    if (roamerId >= ROAMING_SLOT_MAX) {
+        GetExtraRoamer(roamerId)->routeIndex = routeIndex;
+        return;
+    }
     speEnc->roamerRouteIndexes[roamerId] = routeIndex;
 }
 
 u8 SpecialEncounter_IsRoamerActive(SpecialEncounter *speEnc, const u8 slot)
 {
-    GF_ASSERT(slot < ROAMING_SLOT_MAX);
+    if (slot >= ROAMING_SLOT_MAX) {
+        return GameplayConfig_Get()->extraRoamers && GetExtraRoamer(slot)->roamer.active;
+    }
     return speEnc->roamers[slot].active;
 }
 
@@ -174,7 +190,11 @@ void SpecialEncounter_ZeroRoamerData(Roamer **roamer)
 
 Roamer *SpecialEncounter_GetRoamer(SpecialEncounter *speEnc, const u8 slot)
 {
-    GF_ASSERT(slot < ROAMING_SLOT_MAX);
+    if (slot >= ROAMING_SLOT_MAX) {
+        RunRoamer *extra = GetExtraRoamer(slot);
+        extra->roamer.currentMapId = RoamingPokemon_GetRouteFromId(extra->routeIndex); // Not in the run file
+        return &extra->roamer;
+    }
     return &(speEnc->roamers[slot]);
 }
 

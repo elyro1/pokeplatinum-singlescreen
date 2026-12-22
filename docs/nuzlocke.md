@@ -28,6 +28,9 @@ stays DS-compatible. The run file holds:
 - `[Nuzlocke]`: `enabled`, `dupes`, `state` (`active` or `failed`) and `ballsObtained`.
 - `[Areas]`: one line per used area, by location name ID: `20=caught:399` or `50=failed`.
 - `[Dead]`: `personality-OT ID` (both hex) of each Pokémon that fainted (`fainted`) or was an ineligible gift (`ineligible`).
+- `[Roamers]`: Raikou, Entei, Suicune, Latias and Latios ([`extraRoamers`](gameplay_config.md#boolean-options)) by species ID:
+  `243=roaming:route:IVs:personality:level:HP:status` (IVs and personality in hex), or `caught`, `defeated` (until the next
+  League win) or `reset` (Oak sends it out again). A line that can't be read counts as `reset`.
 - `[RegisteredItems]`: item IDs on Y besides the one in the save, in order ([`multipleRegisteredItems`](gameplay_config.md#boolean-options)).
 
 The game writes the run file whenever it writes the save, and only then: quitting without saving rolls both back
@@ -54,6 +57,7 @@ the Trophy Garden, static encounters and roamers all count.
 **Gifts** count like catches, with no gift clause. In an open area, a gift or egg uses the area up. In a used area it is
 still handed over, so scripts go on, but it is ineligible and goes to the Graveyard. Day-Care eggs count for Solaceon
 Town, where they are handed over. The starter comes before the first Poké Balls, so it never counts.
+Pokémon from the BP shop and the Frontier Brains don't count either.
 
 **Dupes clause.** In an open area, a wild encounter of an evolution line the player already owns (party or PC) or
 caught in an area is rolled again with the normal slot rates, up to 16 times; then it stands. Static encounters and

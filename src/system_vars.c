@@ -4,6 +4,8 @@
 #include "generated/map_headers.h"
 #include "generated/species.h"
 
+#include "port/gameplay/legendaries.h"
+
 #include "field_overworld_state.h"
 #include "location.h"
 #include "math_util.h"
@@ -160,6 +162,9 @@ void SystemVars_SetDistributionEventMagic(VarsFlags *varsFlags, enum Distributio
 
 BOOL SystemVars_CheckDistributionEvent(VarsFlags *varsFlags, enum DistributionEvent eventID)
 {
+    if (Legendaries_IsEventUnlocked(eventID)) {
+        return TRUE;
+    }
     return TryGetVarValue(varsFlags, VAR_DISTRIBUTION_EVENT_DARKRAI + eventID) == GetDistributionEventMagicNumber(eventID);
 }
 
@@ -534,6 +539,10 @@ void SystemVars_SetRoamingSpeciesState(VarsFlags *varsFlags, u16 species, u16 st
 
     case SPECIES_ARTICUNO:
         SetRoamingArticunoState(varsFlags, state);
+        break;
+
+    default:
+        Legendaries_SetRoamerState(species, state);
         break;
     }
 }

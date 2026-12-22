@@ -12,6 +12,8 @@
 #include "data/field/hidden_items.h"
 #include "field/field_system.h"
 
+#include "port/gameplay/legendaries.h"
+
 #include "field_script_context.h"
 #include "field_task.h"
 #include "heap.h"
@@ -31,6 +33,7 @@
 
 // clang-format off
 #define SCRIPT_RANGE_TABLE(Entry) \
+    Entry(SCRIPT_ID_OFFSET_LEGENDARIES,                    scripts_legendaries,                    TEXT_BANK_LEGENDARIES) \
     Entry(SCRIPT_ID_OFFSET_SCRATCH_OFF_CARDS,              scripts_scratch_off_cards,              TEXT_BANK_SCRATCH_OFF_CARDS) \
     Entry(SCRIPT_ID_OFFSET_BATTLE_FRONTIER_RECORDS,        scripts_battle_frontier_records,        TEXT_BANK_BATTLE_FRONTIER_RECORDS) \
     Entry(SCRIPT_ID_OFFSET_POKEMON_CENTER_DAILY_TRAINERS,  scripts_pokemon_center_daily_trainers,  TEXT_BANK_POKEMON_CENTER_DAILY_TRAINERS) \
@@ -233,6 +236,14 @@ static void ScriptContext_LoadAndStart(FieldSystem *fieldSystem, ScriptContext *
     ScriptContext_Start(ctx, ctx->scripts);
     ScriptContext_JumpToOffsetID(ctx, offsetID);
     ScriptContext_SetTask(ctx, fieldSystem->task);
+}
+
+void ScriptContext_GoToScript(ScriptContext *ctx, u16 scriptID)
+{
+    MessageLoader_Free(ctx->loader);
+    Heap_Free((void *)ctx->scripts);
+    ctx->stackPointer = 0;
+    ScriptContext_LoadAndStart(ctx->fieldSystem, ctx, scriptID, 0);
 }
 
 static u16 ScriptContext_LoadAndOffsetID(FieldSystem *fieldSystem, ScriptContext *ctx, u16 scriptID)
@@ -739,6 +750,8 @@ void FieldSystem_RunScript(FieldSystem *fieldSystem, u16 scriptID)
 
 BOOL FieldSystem_RunInitScript(FieldSystem *fieldSystem, u8 initScriptType)
 {
+    Legendaries_OnInitScript(fieldSystem, initScriptType);
+
     const u8 *initScriptBytes = MapHeaderData_GetInitScriptBytes(fieldSystem);
 
     if (initScriptBytes == NULL) {

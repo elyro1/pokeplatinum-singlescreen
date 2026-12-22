@@ -17,6 +17,14 @@
 #include "overlay006/wild_encounters.h"
 #include "constants/battle.h"
 #include "constants/heap.h"
+#include "bag.h"
+#include "heap.h"
+#include "pokedex.h"
+#include "port/gameplay/run_config.h"
+#include "roaming_pokemon.h"
+#include "script_manager.h"
+#include "system_flags.h"
+#include "vars_flags.h"
 #include "game_options.h"
 #include "save_player.h"
 #include "party.h"
@@ -310,8 +318,61 @@ static void DebugTrapFrame(FieldSystem *fieldSystem)
     }
 }
 
+// PLATINUM_DEBUG_STORY: comma-separated flag:ID[=0], var:ID=VALUE, item:ID=COUNT, dex:SPECIES (caught), lead:SPECIES=LEVEL (replaces
+// the first party Pokemon), roamer:SPECIES=ROUTE (moves an extraRoamers roamer that is already out; enum
+// RoamerRouteIndex) and postgame (League beaten, National Dex). scene.py --story takes names instead.
+static void DebugStory(FieldSystem *fieldSystem)
+{
+    const char *setting = getenv("PLATINUM_DEBUG_STORY");
+    SaveData *saveData = fieldSystem->saveData;
+
+    while (setting != NULL && *setting != '\0') {
+        unsigned id, value = 1;
+
+        if (sscanf(setting, "flag:%u=%u", &id, &value) >= 1 && id < NUM_FLAGS) {
+            if (value) {
+                FieldSystem_SetFlag(fieldSystem, id);
+            } else {
+                FieldSystem_ClearFlag(fieldSystem, id);
+            }
+        } else if (sscanf(setting, "var:%u=%u", &id, &value) == 2 && FieldSystem_GetVarPointer(fieldSystem, id) != NULL) {
+            *FieldSystem_GetVarPointer(fieldSystem, id) = value;
+        } else if (sscanf(setting, "item:%u=%u", &id, &value) >= 1 && id > 0 && id < MAX_ITEMS) {
+            u32 have = Bag_GetItemQuantity(SaveData_GetBag(saveData), id, HEAP_ID_FIELD2);
+            if (value > have) {
+                Bag_TryAddItem(SaveData_GetBag(saveData), id, value - have, HEAP_ID_FIELD2);
+            } else if (value < have) {
+                Bag_TryRemoveItem(SaveData_GetBag(saveData), id, have - value, HEAP_ID_FIELD2);
+            }
+        } else if (sscanf(setting, "dex:%u", &id) == 1 && id > 0 && id <= NATIONAL_DEX_COUNT) {
+            Pokemon *mon = Pokemon_New(HEAP_ID_FIELD2);
+            Pokemon_InitWith(mon, id, 50, INIT_IVS_RANDOM, FALSE, 0, OTID_NOT_SET, 0);
+            Pokedex_Capture(SaveData_GetPokedex(saveData), mon);
+            Heap_Free(mon);
+        } else if (sscanf(setting, "lead:%u=%u", &id, &value) == 2 && id > 0 && id <= NATIONAL_DEX_COUNT && value > 0
+            && value <= MAX_POKEMON_LEVEL) {
+            Pokemon_InitWith(Party_GetPokemonBySlotIndex(SaveData_GetParty(saveData), 0), id, value, INIT_IVS_RANDOM, FALSE, 0, OTID_NOT_SET, 0);
+        } else if (sscanf(setting, "roamer:%u=%u", &id, &value) == 2 && RunConfig_FindRoamer(RunConfig_Get(), id) != NULL && value < RI_MAX) {
+            RunConfig_FindRoamer(RunConfig_Get(), id)->routeIndex = value;
+        } else if (strncmp(setting, "postgame", 8) == 0) {
+            SystemFlag_SetGameCompleted(SaveData_GetVarsFlags(saveData));
+            Pokedex_ObtainNationalDex(SaveData_GetPokedex(saveData));
+        } else {
+            fprintf(stderr, "[debug-story] can't read: %s\n", setting);
+        }
+        setting = strchr(setting, ',');
+        setting = setting != NULL ? setting + 1 : NULL;
+    }
+}
+
 void DEBUG_FieldFrame(FieldSystem *fieldSystem)
 {
+    static BOOL sStoryDone;
+    if (!sStoryDone && fieldSystem->runningFieldMap) {
+        sStoryDone = TRUE;
+        DebugStory(fieldSystem);
+    }
+
     // Optional destination for reproducible follower/transition tests. Like the
     // map-jump debug panel, this changes runtime position only until saving.
     const char *mapSetting = getenv("PLATINUM_DEBUG_MAP");

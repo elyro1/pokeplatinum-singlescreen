@@ -13,6 +13,7 @@
 #include "struct_defs/hall_of_fame_display_data.h"
 
 #include "field/field_system.h"
+#include "port/gameplay/legendaries.h"
 #include "savedata/save_table.h"
 
 #include "bg_window.h"
@@ -212,6 +213,7 @@ void ClearGame(FieldTask *task)
     SystemFlag_SetCommunicationClubAccessible(varsFlags);
     SystemFlag_SetGameCompleted(varsFlags);
     TrainerInfo_SetMainStoryCleared(trainerInfo);
+    Legendaries_OnLeagueCleared(fieldSystem->saveData);
 
     gameRecords = SaveData_GetGameRecords(fieldSystem->saveData);
 

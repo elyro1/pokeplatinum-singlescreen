@@ -869,7 +869,7 @@ ScriptCommand(SCRCMD_GETNICKNAMEMODE,                                     ScrCmd
 
 ScriptCommand(SCRCMD_GETPLAYERSTARTERGIFTSPECIES,                         ScrCmd_GetPlayerStarterGiftSpecies)
 
-ScriptCommand(SCRCMD_CHECKBPSHOPMONGROUP,                                 ScrCmd_CheckBPShopMonGroup)
+ScriptCommand(SCRCMD_CHECKBPSHOPMONS,                                     ScrCmd_CheckBPShopMons)
 ScriptCommand(SCRCMD_ADDBPSHOPMONENTRIES,                                 ScrCmd_AddBPShopMonEntries)
 ScriptCommand(SCRCMD_GETBPSHOPMON,                                        ScrCmd_GetBPShopMon)
 ScriptCommand(SCRCMD_GIVEBPSHOPMON,                                       ScrCmd_GiveBPShopMon)
@@ -878,6 +878,14 @@ ScriptCommand(SCRCMD_POKEMARTFRONTIERBUYLIST,                             ScrCmd
 ScriptCommand(SCRCMD_SETPARTYMONNATURE,                                    ScrCmd_SetPartyMonNature)
 ScriptCommand(SCRCMD_SETPARTYMONOPTIMALIVS,                                ScrCmd_SetPartyMonOptimalIVs)
 ScriptCommand(SCRCMD_CHECKNATUREANDIVNPCS,                                 ScrCmd_CheckNatureAndIVNPCs)
+
+ScriptCommand(SCRCMD_GOTOSCRIPT,                                           ScrCmd_GoToScript)
+ScriptCommand(SCRCMD_CHECKLEGENDARYEVENT,                                  ScrCmd_CheckLegendaryEvent)
+ScriptCommand(SCRCMD_GIVEBRAINGIFT,                                        ScrCmd_GiveBrainGift)
+ScriptCommand(SCRCMD_SENDOUTROAMERS,                                       ScrCmd_SendOutRoamers)
+ScriptCommand(SCRCMD_GETHIDDENLEGENDARY,                                   ScrCmd_GetHiddenLegendary)
+ScriptCommand(SCRCMD_STARTHIDDENLEGENDARYBATTLE,                           ScrCmd_StartHiddenLegendaryBattle)
+ScriptCommand(SCRCMD_FINISHHIDDENLEGENDARYBATTLE,                          ScrCmd_FinishHiddenLegendaryBattle)
 
 // clang-format on
 

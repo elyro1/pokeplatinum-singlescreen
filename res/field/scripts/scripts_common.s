@@ -1707,8 +1707,13 @@ CommonScript_CheckObtainedAllGoldPrints:
     End
 
 CommonScript_CheckObtainedAllGoldPrintsEnd:
+    CheckLegendaryEvent LEGENDARY_EVENT_BRAIN_GIFT_HERE, VAR_RESULT
+    GoToIfEq VAR_RESULT, TRUE, CommonScript_BrainGift
     ReturnCommonScript
     End
+
+CommonScript_BrainGift:
+    GoToScript SCRIPT_LEGENDARIES_BRAIN_GIFT
 
 CommonScript_GriseousOrbCouldNotBeRemoved:
     Message CommonStrings_Text_GriseousOrbCouldNotBeRemoved

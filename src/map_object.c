@@ -28,6 +28,10 @@
 #include "map_object_move.h"
 #include "narc.h"
 #include "overworld_pokemon.h"
+#include "overworld_pokemon_assets.h"
+#ifdef SDK_PORT
+#include "port/assets/follower_assets.h"
+#endif
 #include "overworld_encounters.h"
 #include "script_manager.h"
 #include "sys_task.h"
@@ -1434,6 +1438,12 @@ u32 MapObject_GetGraphicsID(const MapObject *mapObj)
 #endif
         return OBJ_EVENT_GFX_PICNICKER;
     }
+#ifdef SDK_PORT
+    // The hidden legendaries' sprites come from the BW2 ROM. Followers don't appear at all without it.
+    if (OverworldPokemonAssets_IsGraphicsID(mapObj->graphicsID) && !FollowerAssets_Ready()) {
+        return OBJ_EVENT_GFX_POKEBALL;
+    }
+#endif
     return mapObj->graphicsID;
 }
 

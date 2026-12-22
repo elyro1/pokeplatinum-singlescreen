@@ -12,6 +12,7 @@
 #include "generated/trainer_classes.h"
 
 #include "overlay005/encounter_effect.h"
+#include "port/gameplay/gameplay_config.h"
 
 #include "field_battle_data_transfer.h"
 #include "party.h"
@@ -349,6 +350,27 @@ static u32 EncEffects_WildPokemonEffect(Party *wildParty, int mapHeaderID)
     case SPECIES_ZAPDOS:
         if (mapHeaderID != ZONE_ID_PAL_PARK) {
             result = ENCEFF_KANTO_BIRDS;
+        }
+        break;
+    // extraRoamers
+    case SPECIES_RAIKOU:
+    case SPECIES_ENTEI:
+    case SPECIES_SUICUNE:
+    case SPECIES_LATIAS:
+    case SPECIES_LATIOS:
+        if (mapHeaderID != ZONE_ID_PAL_PARK && GameplayConfig_Get()->extraRoamers) {
+            result = ENCEFF_KANTO_BIRDS;
+        }
+        break;
+    // hiddenLegendaries
+    case SPECIES_LUGIA:
+    case SPECIES_HO_OH:
+    case SPECIES_GROUDON:
+    case SPECIES_KYOGRE:
+    case SPECIES_RAYQUAZA:
+    case SPECIES_MEWTWO:
+        if (mapHeaderID != ZONE_ID_PAL_PARK && GameplayConfig_Get()->hiddenLegendaries) {
+            result = ENCEFF_MINOR_LEGENDARIES;
         }
         break;
     default:

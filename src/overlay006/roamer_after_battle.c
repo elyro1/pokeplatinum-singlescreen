@@ -64,7 +64,7 @@ static void MoveRoamersOffMap(SpecialEncounter *speEnc, const int currentMap)
     int roamerMap;
     u8 i;
 
-    for (i = 0; i < ROAMING_SLOT_MAX; i++) {
+    for (i = 0; i < ROAMING_SLOT_TOTAL; i++) {
         if (SpecialEncounter_IsRoamerActive(speEnc, i)) {
             roamerMap = RoamingPokemon_GetRouteFromId(SpecialEncounter_GetRoamerRouteIndex(speEnc, i));
 
@@ -80,7 +80,7 @@ static Roamer *GetBattledRoamer(SpecialEncounter *speEnc, const int species)
     u8 i;
     Roamer *roamer;
 
-    for (i = 0; i < ROAMING_SLOT_MAX; i++) {
+    for (i = 0; i < ROAMING_SLOT_TOTAL; i++) {
         if (SpecialEncounter_IsRoamerActive(speEnc, i)) {
             roamer = SpecialEncounter_GetRoamer(speEnc, i);
 

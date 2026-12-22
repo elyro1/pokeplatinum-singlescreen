@@ -151,7 +151,7 @@ bridge snapshot of that frame:
   story flags the gym runners use.
 - `run`: the loaded save's run settings: Nuzlocke `nuzlocke`, `failed`, `balls`, the current `area` with `area_state` (0 open,
   1 caught, 2 failed) and `area_species`, `dead`, `ineligible` and `balls_blocked` (in a battle), plus the rules
-  `wild_randomizer` and `exp_cap`.
+  `wild_randomizer` and `exp_cap`. `roamers`: `[state, route, HP]` of Raikou, Entei, Suicune, Latias and Latios.
 
 `--trace` writes every frame's raw snapshot to `trace.jsonl`.
 
@@ -173,6 +173,8 @@ It exits non-zero when the game crashed or timed out, a step failed, or a shot i
 | --- | --- |
 | `--save N` / `--save FILE` / `--save none` | Loads `<build>/pokeplatinum/saveN.bin`, a file there (`aasave1.bin`) or any path, copied to the run dir's `save1.bin`. Default `1`. `none` starts with no save (pair with `--no-boot`) |
 | `--map H:X:Z` | `PLATINUM_DEBUG_MAP`: header and tile, see `build_linux/generated/map_headers.h` |
+| `--no-bw2` | Leaves the extracted BW2 assets out of the run dir, to check the fallbacks |
+| `--story ENTRY[,ENTRY]` | Changes the loaded save before the `--map` warp: `FLAG_X[=0]`, `VAR_X=4`, `ITEM_X=2`, `SPECIES_X` (marks it caught in the Pokédex), `LEAD_X=100` (that species at that level replaces the first party Pokémon), `ROAMER_X=5` (puts an extra roamer from the run file on that route, numbered as in `include/roaming_pokemon.h`; loading a save moves them) and `postgame` (League beaten, National Dex). Names are from `generated/` |
 | `--wild S:L`, `--trainer ID[,ID]` | Debug wild or trainer battle |
 | `--clock HH:MM` or `--clock YYYY-MM-DDTHH:MM` | `PLATINUM_FIXED_CLOCK`, so lighting and shadows repeat between runs. Without it the real clock is used |
 | `--wide` | 2160x1000 window. Widescreen-only bugs don't show in the default 1024x768 |

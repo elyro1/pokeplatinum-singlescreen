@@ -279,25 +279,6 @@
       "en_US": "EXIT"
     },
     {
-      "id": "BattleFrontier_Text_MenuStarters",
-      "en_US": "STARTERS"
-    },
-    {
-      "id": "BattleFrontier_Text_MenuLegendaries",
-      "en_US": "LEGENDARIES"
-    },
-    {
-      "id": "BattleFrontier_Text_MenuMythicals",
-      "en_US": "MYTHICALS"
-    },
-    {
-      "id": "BattleFrontier_Text_WhichKindOfPokemon",
-      "en_US": [
-        "We also trade BP for Pokémon.\n",
-        "Which kind would you like?"
-      ]
-    },
-    {
       "id": "BattleFrontier_Text_WhichPokemon",
       "en_US": "Which Pokémon would you like?"
     },

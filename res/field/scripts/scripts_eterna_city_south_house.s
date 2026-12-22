@@ -10,6 +10,8 @@ EternaCitySouthHouse_ProfOak:
     PlaySE SE_CONFIRM_sseq_3
     LockAll
     FacePlayer
+    CheckLegendaryEvent LEGENDARY_EVENT_ROAMERS, VAR_RESULT
+    GoToIfEq VAR_RESULT, TRUE, EternaCitySouthHouse_Roamers
     GoToIfSet FLAG_CAUGHT_ROAMING_LEGENDARY_BIRDS, EternaCitySouthHouse_PokedexRatingsCheckOak2
     Call EternaCitySouthHouse_CheckCaughtAllRoamingLegendaryBirds
     GoToIfEq VAR_RESULT, TRUE, EternaCitySouthHouse_CaughtAllRoamingLegendaryBirds
@@ -29,6 +31,9 @@ EternaCitySouthHouse_ProfOak:
     Message EternaCitySouthHouse_Text_PokemonThatEvolvesTradingWithUpgrade
     GoTo EternaCitySouthHouse_ActivateRoamingLegendaryBirds
     End
+
+EternaCitySouthHouse_Roamers:
+    GoToScript SCRIPT_LEGENDARIES_ROAMERS
 
 EternaCitySouthHouse_PokedexRatingsCheckOak:
     CallCommonScript 0x26E0
@@ -75,6 +80,8 @@ EternaCitySouthHouse_ReactivateRoamingArticuno:
 EternaCitySouthHouse_CaughtAllRoamingLegendaryBirds:
     Message EternaCitySouthHouse_Text_YouveCaughtLegendaryBirds
     SetFlag FLAG_CAUGHT_ROAMING_LEGENDARY_BIRDS
+    CheckLegendaryEvent LEGENDARY_EVENT_ROAMERS, VAR_RESULT
+    GoToIfEq VAR_RESULT, TRUE, EternaCitySouthHouse_Roamers
     CallCommonScript 0x26E1
     End
 

@@ -17,7 +17,7 @@ BUILD = None
 
 def args_for(*pairs):
     a = argparse.Namespace(no_boot=False, until=None, user_ini=False, wide=False, set=[], visible=False, map=None,
-                           wild=None, trainer=None, clock=None, asan=False, env=[])
+                           wild=None, trainer=None, story=None, clock=None, asan=False, env=[])
     for k, v in pairs:
         setattr(a, k, v)
     return a

@@ -147,15 +147,21 @@ BattleFrontier_AttendantSouthwest:
     PlaySE SE_CONFIRM_sseq_3
     LockAll
     FacePlayer
+    CheckLegendaryEvent LEGENDARY_EVENT_BRAIN_GIFT, VAR_RESULT
+    GoToIfEq VAR_RESULT, TRUE, BattleFrontier_OwedGifts
     Message BattleFrontier_Text_TradeBPForPrizes
-    CheckBPShopMonGroup BP_SHOP_MON_ANY_GROUP, VAR_RESULT
+    CheckBPShopMons VAR_RESULT
     GoToIfEq VAR_RESULT, TRUE, BattleFrontier_ItemsOrPokemon
     CloseMessageWithoutErasing
     PokeMartFrontier MART_FRONTIER_ID_EXCHANGE_SERVICE_CORNER_LEFT
     ReleaseAll
     End
 
-@ bpShopStarters/Legendaries/Mythicals
+@ Mythicals for gold prints that weren't handed over
+BattleFrontier_OwedGifts:
+    GoToScript SCRIPT_LEGENDARIES_OWED_GIFTS
+
+@ bpShopStarters
 BattleFrontier_ItemsOrPokemon:
     InitLocalTextMenu 31, 9, 0, VAR_RESULT
     SetMenuXOriginToRight
@@ -175,30 +181,16 @@ BattleFrontier_ExchangeItems:
 
 BattleFrontier_ExchangePokemon:
     ShowBattlePoints 1, 1
-BattleFrontier_PokemonGroupMenu:
-    Message BattleFrontier_Text_WhichKindOfPokemon
-    InitLocalTextMenu 31, 9, 0, VAR_RESULT
-    SetMenuXOriginToRight
-    CheckBPShopMonGroup BP_SHOP_MON_STARTERS, VAR_0x8008
-    CallIfEq VAR_0x8008, TRUE, BattleFrontier_AddStartersEntry
-    CheckBPShopMonGroup BP_SHOP_MON_LEGENDARIES, VAR_0x8008
-    CallIfEq VAR_0x8008, TRUE, BattleFrontier_AddLegendariesEntry
-    CheckBPShopMonGroup BP_SHOP_MON_MYTHICALS, VAR_0x8008
-    CallIfEq VAR_0x8008, TRUE, BattleFrontier_AddMythicalsEntry
-    AddMenuEntryImm BattleFrontier_Text_MenuExit, BP_SHOP_MON_GROUP_COUNT
-    ShowMenu
-    GoToIfGe VAR_RESULT, BP_SHOP_MON_GROUP_COUNT, BattleFrontier_HideBPPleaseComeAgain
-    SetVar VAR_0x8004, VAR_RESULT
 BattleFrontier_PokemonListMenu:
     Message BattleFrontier_Text_WhichPokemon
     InitGlobalTextListMenu 31, 1, 0, VAR_RESULT
     SetMenuXOriginToRight
-    AddBPShopMonEntries VAR_0x8004, MenuEntries_Text_UnusedPrizeExchange_Prize
+    AddBPShopMonEntries MenuEntries_Text_UnusedPrizeExchange_Prize
     AddListMenuEntry MenuEntries_Text_UnusedPrizeExchange_NoThanks, 100
     ShowListMenu
-    GoToIfGe VAR_RESULT, 100, BattleFrontier_PokemonGroupMenu
+    GoToIfGe VAR_RESULT, 100, BattleFrontier_HideBPPleaseComeAgain
     SetVar VAR_0x8005, VAR_RESULT
-    GetBPShopMon VAR_0x8004, VAR_0x8005, VAR_0x8006, VAR_0x8007
+    GetBPShopMon VAR_0x8005, VAR_0x8006, VAR_0x8007
     BufferSpeciesNameFromVar 0, VAR_0x8006, 0, 0
     BufferVarPaddingDigits 1, VAR_0x8007, PADDING_MODE_NONE, 3
     Message BattleFrontier_Text_YouveChosenPokemon
@@ -208,7 +200,7 @@ BattleFrontier_PokemonListMenu:
     GoToIfEq VAR_RESULT, FALSE, BattleFrontier_NotEnoughBPForPokemon
     GetPartyCount VAR_RESULT
     GoToIfEq VAR_RESULT, 6, BattleFrontier_NoRoomForPokemon
-    GiveBPShopMon VAR_0x8004, VAR_0x8005, VAR_RESULT
+    GiveBPShopMon VAR_0x8005, VAR_RESULT
     GoToIfEq VAR_RESULT, FALSE, BattleFrontier_NoRoomForPokemon
     RemoveBattlePoints VAR_0x8007
     UpdateBPDisplay
@@ -237,18 +229,6 @@ BattleFrontier_NicknamePokemon:
 
 BattleFrontier_IncrementRecordPokemonNicknamed:
     IncrementGameRecord RECORD_POKEMON_NICKNAMED
-    Return
-
-BattleFrontier_AddStartersEntry:
-    AddMenuEntryImm BattleFrontier_Text_MenuStarters, BP_SHOP_MON_STARTERS
-    Return
-
-BattleFrontier_AddLegendariesEntry:
-    AddMenuEntryImm BattleFrontier_Text_MenuLegendaries, BP_SHOP_MON_LEGENDARIES
-    Return
-
-BattleFrontier_AddMythicalsEntry:
-    AddMenuEntryImm BattleFrontier_Text_MenuMythicals, BP_SHOP_MON_MYTHICALS
     Return
 
 BattleFrontier_NotEnoughBPForPokemon:

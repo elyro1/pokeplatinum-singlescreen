@@ -536,6 +536,12 @@ static void Snapshot(void)
         } else {
             fprintf(sWrite, ",\"run\":null");
         }
+        fprintf(sWrite, ",\"roamers\":[");
+        for (int i = 0; i < RUN_ROAMER_COUNT; i++) {
+            const RunRoamer *roamer = &RunConfig_Get()->roamers[i];
+            fprintf(sWrite, "%s[%d,%u,%u]", i ? "," : "", roamer->state, roamer->routeIndex, roamer->roamer.currentHP);
+        }
+        fprintf(sWrite, "]");
         Bag *bag = SaveData_GetBag(f->saveData);
         fprintf(sWrite, ",\"registered\":%u,\"option_frame\":%d", Bag_GetRegisteredItem(bag), Options_Frame(SaveData_GetOptions(f->saveData)));
         if (sFixture == 2) {

@@ -5,6 +5,7 @@
 
 #include "applications/poketch/marking_map/graphics.h"
 #include "applications/poketch/poketch_system.h"
+#include "port/visuals/widescreen.h"
 
 #include "bg_window.h"
 #include "heap.h"
@@ -24,7 +25,7 @@ typedef struct {
     MarkingMapGraphics *graphics;
     PoketchSystem *poketchSys;
     Poketch *poketch;
-    Roamer *roamers[ROAMING_SLOT_MAX];
+    Roamer *roamers[ROAMING_SLOT_TOTAL];
     u8 markerOrder[NUM_MARKING_MAP_ICONS];
     u8 roamerLookups;
 } PoketchMarkingMap;
@@ -115,9 +116,15 @@ static BOOL Init(PoketchMarkingMap *appData, PoketchSystem *poketchSys, BgConfig
 
     SpecialEncounter *speEnc = SaveData_GetSpecialEncounters(PoketchSystem_GetSaveData(poketchSys));
 
-    for (i = 0; i < ROAMING_SLOT_MAX; i++) {
+    for (i = 0; i < ROAMING_SLOT_TOTAL; i++) {
         appData->roamers[i] = SpecialEncounter_GetRoamer(speEnc, i);
-        appData->mapData.roamerData[i].isActive = Roamer_GetData(appData->roamers[i], ROAMER_DATA_ACTIVE);
+        appData->mapData.roamerData[i].isActive = SpecialEncounter_IsRoamerActive(speEnc, i);
+#ifdef SDK_PORT
+        // The icons normally appear after five steps, but nobody walks while the Poketch fills the only screen
+        if (Widescreen_IsSingleScreen() && appData->mapData.roamerData[i].isActive) {
+            appData->mapData.roamerData[i].mapID = Roamer_GetData(appData->roamers[i], ROAMER_DATA_MAP_ID);
+        }
+#endif
         appData->roamerLookups = 0;
     }
 
@@ -316,9 +323,11 @@ static BOOL CheckPositionsUpdated(PoketchMarkingMap *appData)
         }
 
         if (++appData->roamerLookups >= 5) {
-            for (int i = 0; i < ROAMING_SLOT_MAX; i++) {
+            SpecialEncounter *speEnc = SaveData_GetSpecialEncounters(PoketchSystem_GetSaveData(appData->poketchSys));
+
+            for (int i = 0; i < ROAMING_SLOT_TOTAL; i++) {
                 if (appData->mapData.roamerData[i].isActive == FALSE) {
-                    appData->mapData.roamerData[i].isActive = Roamer_GetData(appData->roamers[i], ROAMER_DATA_ACTIVE);
+                    appData->mapData.roamerData[i].isActive = SpecialEncounter_IsRoamerActive(speEnc, i);
 
                     if (appData->mapData.roamerData[i].isActive) {
                         updated = TRUE;

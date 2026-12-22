@@ -42,12 +42,17 @@ CanalaveCitySailorEldritchHouse_Unused:
     Return
 
 CanalaveCitySailorEldritchHouse_PokefanF:
+    CheckLegendaryEvent LEGENDARY_EVENT_MEMBER_CARD, VAR_RESULT
+    GoToIfEq VAR_RESULT, TRUE, CanalaveCitySailorEldritchHouse_MemberCard
     SetVar VAR_0x8008, VAR_LUNAR_WING_EVENT_STATE
     GoToIfEq VAR_0x8008, 1, CanalaveCitySailorEldritchHouse_WeFeelFrustrated
     GoToIfEq VAR_0x8008, 2, CanalaveCitySailorEldritchHouse_WeFeelFrustrated
     GoToIfEq VAR_0x8008, 3, CanalaveCitySailorEldritchHouse_CantThankYouEnough
     NPCMessage CanalaveCitySailorEldritchHouse_Text_TooMuchEnergy
     End
+
+CanalaveCitySailorEldritchHouse_MemberCard:
+    GoToScript SCRIPT_LEGENDARIES_MEMBER_CARD
 
 CanalaveCitySailorEldritchHouse_WeFeelFrustrated:
     NPCMessage CanalaveCitySailorEldritchHouse_Text_WeFeelFrustrated

@@ -49,7 +49,12 @@ SandgemTownLab_IncreaseExitedDistortionWorldState:
     SetVar VAR_EXITED_DISTORTION_WORLD_STATE, 3
     Return
 
+SandgemTownLab_OaksLetter:
+    GoToScript SCRIPT_LEGENDARIES_OAKS_LETTER
+
 SandgemTownLab_ProfRowanReactToPokedex:
+    CheckLegendaryEvent LEGENDARY_EVENT_OAKS_LETTER, VAR_RESULT
+    GoToIfEq VAR_RESULT, TRUE, SandgemTownLab_OaksLetter
     GetNationalDexEnabled VAR_RESULT
     GoToIfEq VAR_RESULT, TRUE, SandgemTownLab_ManyMorePokemon
     GoToIfUnset FLAG_FIRST_ARRIVAL_ETERNA_CITY, SandgemTownLab_CheckShouldRatePokedex

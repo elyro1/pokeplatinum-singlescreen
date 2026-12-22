@@ -188,7 +188,7 @@ void RoamingPokemon_MoveToRandomMap(SpecialEncounter *speEnc, const u8 roamerSlo
 // Used when Teleporting/Flying
 void RoamingPokemon_RandomizeAllLocations(SpecialEncounter *speEnc)
 {
-    for (u8 i = 0; i < ROAMING_SLOT_MAX; i++) {
+    for (u8 i = 0; i < ROAMING_SLOT_TOTAL; i++) {
         if (SpecialEncounter_IsRoamerActive(speEnc, i)) {
             RoamingPokemon_MoveToRandomMap(speEnc, i);
         }
@@ -198,7 +198,7 @@ void RoamingPokemon_RandomizeAllLocations(SpecialEncounter *speEnc)
 // Moves all Roamers. For each, it has a 1/16 chance to randomize its location. Otherwise, it will move to a nearby route.
 void RoamingPokemon_MoveAllLocations(SpecialEncounter *specialEncounter)
 {
-    for (u8 i = 0; i < ROAMING_SLOT_MAX; i++) {
+    for (u8 i = 0; i < ROAMING_SLOT_TOTAL; i++) {
         if (SpecialEncounter_IsRoamerActive(specialEncounter, i)) {
             if (LCRNG_RandMod(16) == 0) {
                 RoamingPokemon_MoveToRandomMap(specialEncounter, i);
@@ -221,7 +221,7 @@ int RoamingPokemon_GetRouteFromId(const u8 routeId)
 BOOL RoamingPokemon_AnyRoamersActive(SpecialEncounter *speEnc)
 {
 
-    for (u8 i = 0; i < ROAMING_SLOT_MAX; i++) {
+    for (u8 i = 0; i < ROAMING_SLOT_TOTAL; i++) {
         if (SpecialEncounter_IsRoamerActive(speEnc, i)) {
             return TRUE;
         }
@@ -274,6 +274,26 @@ void RoamingPokemon_ActivateSlot(SaveData *saveData, const u8 slot)
         break;
     case ROAMING_SLOT_ARTICUNO:
         species = SPECIES_ARTICUNO;
+        level = 60;
+        break;
+    case ROAMING_SLOT_RAIKOU:
+        species = SPECIES_RAIKOU;
+        level = 60;
+        break;
+    case ROAMING_SLOT_ENTEI:
+        species = SPECIES_ENTEI;
+        level = 60;
+        break;
+    case ROAMING_SLOT_SUICUNE:
+        species = SPECIES_SUICUNE;
+        level = 60;
+        break;
+    case ROAMING_SLOT_LATIAS:
+        species = SPECIES_LATIAS;
+        level = 60;
+        break;
+    case ROAMING_SLOT_LATIOS:
+        species = SPECIES_LATIOS;
         level = 60;
         break;
     default:

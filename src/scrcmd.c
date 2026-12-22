@@ -211,6 +211,7 @@
 #include "unk_020494DC.h"
 #include "unk_0204AEE8.h"
 #include "unk_020528D0.h"
+#include "unk_02054884.h"
 #include "unk_020559DC.h"
 #include "unk_0205749C.h"
 #include "unk_0205B33C.h"
@@ -235,6 +236,7 @@
 #include "port/visuals/scripted_npc_scene.h"
 #include "port/gameplay/bp_shop_mons.h"
 #include "port/gameplay/gameplay_config.h"
+#include "port/gameplay/legendaries.h"
 #include "port/gameplay/weekday_events.h"
 #include "port/gameplay/starter_randomizer.h"
 #include "port/gameplay/wild_randomizer.h"
@@ -253,7 +255,14 @@ static BOOL ScrCmd_CheckInstantSpiritomb(ScriptContext *ctx);
 static BOOL ScrCmd_CheckIrisAssets(ScriptContext *ctx);
 static BOOL ScrCmd_GetNicknameMode(ScriptContext *ctx);
 static BOOL ScrCmd_GetPlayerStarterGiftSpecies(ScriptContext *ctx);
-static BOOL ScrCmd_CheckBPShopMonGroup(ScriptContext *ctx);
+static BOOL ScrCmd_CheckBPShopMons(ScriptContext *ctx);
+static BOOL ScrCmd_GoToScript(ScriptContext *ctx);
+static BOOL ScrCmd_CheckLegendaryEvent(ScriptContext *ctx);
+static BOOL ScrCmd_GiveBrainGift(ScriptContext *ctx);
+static BOOL ScrCmd_SendOutRoamers(ScriptContext *ctx);
+static BOOL ScrCmd_GetHiddenLegendary(ScriptContext *ctx);
+static BOOL ScrCmd_StartHiddenLegendaryBattle(ScriptContext *ctx);
+static BOOL ScrCmd_FinishHiddenLegendaryBattle(ScriptContext *ctx);
 static BOOL ScrCmd_AddBPShopMonEntries(ScriptContext *ctx);
 static BOOL ScrCmd_GetBPShopMon(ScriptContext *ctx);
 static BOOL ScrCmd_GiveBPShopMon(ScriptContext *ctx);
@@ -822,28 +831,26 @@ static BOOL ScrCmd_GetPlayerStarterGiftSpecies(ScriptContext *ctx)
     return FALSE;
 }
 
-static BOOL ScrCmd_CheckBPShopMonGroup(ScriptContext *ctx)
+static BOOL ScrCmd_CheckBPShopMons(ScriptContext *ctx)
 {
-    u16 group = ScriptContext_GetVar(ctx);
     u16 *dest = ScriptContext_GetVarPointer(ctx);
-    *dest = BPShopMons_GroupEnabled(GameplayConfig_Get(), group);
+    *dest = GameplayConfig_Get()->bpShopStarters;
     return FALSE;
 }
 
 // Each entry formats entryStringID with the species name in buffer 0 and the price in buffer 1;
-// its list index is the species' index in the group.
+// its list index is the species' index.
 static BOOL ScrCmd_AddBPShopMonEntries(ScriptContext *ctx)
 {
     FieldMenuManager **fieldMenuMan = FieldSystem_GetScriptMemberPtr(ctx->fieldSystem, SCRIPT_MANAGER_FIELD_MENU_MANAGER);
     StringTemplate **template = FieldSystem_GetScriptMemberPtr(ctx->fieldSystem, SCRIPT_MANAGER_STR_TEMPLATE);
-    u16 group = ScriptContext_GetVar(ctx);
     u16 entryStringID = ScriptContext_GetVar(ctx);
-    u16 price = BPShopMons_Price(GameplayConfig_Get(), group);
+    u16 price = BPShopMons_Price(GameplayConfig_Get());
     MessageLoader *speciesNames = MessageLoader_Init(MSG_LOADER_LOAD_ON_DEMAND, NARC_INDEX_MSGDATA__PL_MSG, TEXT_BANK_SPECIES_NAME, HEAP_ID_FIELD3);
     String *name = String_Init(32, HEAP_ID_FIELD3);
 
-    for (u32 i = 0; i < BPShopMons_Count(group); i++) {
-        MessageLoader_GetString(speciesNames, BPShopMons_Species(group, i), name);
+    for (u32 i = 0; i < BPShopMons_Count(); i++) {
+        MessageLoader_GetString(speciesNames, BPShopMons_Species(i), name);
         StringTemplate_SetString(*template, 0, name, 0, FALSE, GAME_LANGUAGE);
         StringTemplate_SetNumber(*template, 1, price, 3, PADDING_MODE_SPACES, CHARSET_MODE_EN);
         FieldMenuManager_AddListMenuEntry(*fieldMenuMan, entryStringID, LIST_MENU_ENTRY_NO_ALT_TEXT, i);
@@ -856,48 +863,80 @@ static BOOL ScrCmd_AddBPShopMonEntries(ScriptContext *ctx)
 
 static BOOL ScrCmd_GetBPShopMon(ScriptContext *ctx)
 {
-    u16 group = ScriptContext_GetVar(ctx);
     u16 index = ScriptContext_GetVar(ctx);
     u16 *species = ScriptContext_GetVarPointer(ctx);
     u16 *price = ScriptContext_GetVarPointer(ctx);
 
-    *species = BPShopMons_Species(group, index);
-    *price = BPShopMons_Price(GameplayConfig_Get(), group);
+    *species = BPShopMons_Species(index);
+    *price = BPShopMons_Price(GameplayConfig_Get());
     return FALSE;
 }
 
-// Like GivePokemon, plus the fateful encounter flag for mythicals.
 static BOOL ScrCmd_GiveBPShopMon(ScriptContext *ctx)
 {
     SaveData *saveData = ctx->fieldSystem->saveData;
-    u16 group = ScriptContext_GetVar(ctx);
-    u16 index = ScriptContext_GetVar(ctx);
+    u16 species = BPShopMons_Species(ScriptContext_GetVar(ctx));
     u16 *success = ScriptContext_GetVarPointer(ctx);
-    u16 species = BPShopMons_Species(group, index);
-    TrainerInfo *trainerInfo = SaveData_GetTrainerInfo(saveData);
 
-    *success = FALSE;
-    if (species == SPECIES_NONE) {
-        return FALSE;
-    }
+    *success = species != SPECIES_NONE
+        && Pokemon_GiveMonFromScript(HEAP_ID_FIELD2, saveData, species, BP_SHOP_MON_LEVEL, ITEM_NONE, MapHeader_GetMapLabelTextID(ctx->fieldSystem->location->mapHeaderID), TERRAIN_MAX);
+    return FALSE;
+}
 
-    Pokemon *mon = Pokemon_New(HEAP_ID_FIELD2);
-    Pokemon_Init(mon);
-    Pokemon_InitWith(mon, species, BPShopMons_Level(group), INIT_IVS_RANDOM, FALSE, 0, OTID_NOT_SET, 0);
-    Pokemon_SetCatchData(mon, trainerInfo, ITEM_POKE_BALL, MapHeader_GetMapLabelTextID(ctx->fieldSystem->location->mapHeaderID), TERRAIN_MAX, HEAP_ID_FIELD2);
-    Pokemon_ApplyShinyRolls(mon, TrainerInfo_ID(trainerInfo));
+static BOOL ScrCmd_GoToScript(ScriptContext *ctx)
+{
+    ScriptContext_GoToScript(ctx, ScriptContext_ReadHalfWord(ctx));
+    return FALSE;
+}
 
-    if (BPShopMons_IsFateful(group)) {
-        u8 fateful = TRUE;
-        Pokemon_SetValue(mon, MON_DATA_FATEFUL_ENCOUNTER, &fateful);
-    }
+static BOOL ScrCmd_CheckLegendaryEvent(ScriptContext *ctx)
+{
+    u16 event = ScriptContext_GetVar(ctx);
+    u16 *dest = ScriptContext_GetVarPointer(ctx);
+    *dest = Legendaries_CheckEvent(ctx->fieldSystem, event);
+    return FALSE;
+}
 
-    *success = Party_AddPokemon(SaveData_GetParty(saveData), mon);
-    if (*success) {
-        SaveData_UpdateCatchRecords(saveData, mon);
-    }
+static BOOL ScrCmd_GiveBrainGift(ScriptContext *ctx)
+{
+    BOOL hereOnly = ScriptContext_GetVar(ctx) == LEGENDARY_EVENT_BRAIN_GIFT_HERE;
+    u16 *species = ScriptContext_GetVarPointer(ctx);
+    u16 *dest = ScriptContext_GetVarPointer(ctx);
 
-    Heap_Free(mon);
+    *species = Legendaries_NextBrainGift(ctx->fieldSystem, hereOnly);
+    *dest = *species == SPECIES_NONE ? BRAIN_GIFT_NO_ROOM : Legendaries_GiveBrainGift(ctx->fieldSystem, *species);
+    return FALSE;
+}
+
+static BOOL ScrCmd_SendOutRoamers(ScriptContext *ctx)
+{
+    u16 *dest = ScriptContext_GetVarPointer(ctx);
+    *dest = Legendaries_SendOutRoamers(ctx->fieldSystem);
+    return FALSE;
+}
+
+static BOOL ScrCmd_GetHiddenLegendary(ScriptContext *ctx)
+{
+    u16 *dest = ScriptContext_GetVarPointer(ctx);
+    *dest = Legendaries_HiddenSpecies(ctx->fieldSystem);
+    return FALSE;
+}
+
+static BOOL ScrCmd_StartHiddenLegendaryBattle(ScriptContext *ctx)
+{
+    int *resultMask = FieldSystem_GetScriptMemberPtr(ctx->fieldSystem, SCRIPT_MANAGER_BATTLE_RESULT);
+    u16 localID = ScriptContext_GetVar(ctx);
+    u8 level = ScriptContext_GetVar(ctx);
+
+    Legendaries_StartHiddenBattle(ctx->task, localID, level, resultMask);
+    return TRUE;
+}
+
+static BOOL ScrCmd_FinishHiddenLegendaryBattle(ScriptContext *ctx)
+{
+    int *resultMask = FieldSystem_GetScriptMemberPtr(ctx->fieldSystem, SCRIPT_MANAGER_BATTLE_RESULT);
+    u16 *dest = ScriptContext_GetVarPointer(ctx);
+    *dest = Legendaries_FinishHiddenBattle(ctx->fieldSystem, *resultMask);
     return FALSE;
 }
 

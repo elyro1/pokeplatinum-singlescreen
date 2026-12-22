@@ -102,7 +102,7 @@ static void SetupSprites(MarkingMapGraphics *graphics, const MarkingMapData *map
         }
     }
 
-    for (int i = 0; i < ROAMING_SLOT_MAX; i++) {
+    for (int i = 0; i < ROAMING_SLOT_TOTAL; i++) {
         int positionFound = PoketchMap_GetPositionFromMapID(mapData->roamerData[i].mapID, &x, &y);
 
         animData.translation.x = x << FX32_SHIFT;
@@ -138,7 +138,7 @@ static void UnloadSprites(MarkingMapGraphics *graphics)
         }
     }
 
-    for (int i = 0; i < ROAMING_SLOT_MAX; i++) {
+    for (int i = 0; i < ROAMING_SLOT_TOTAL; i++) {
         if (graphics->roamerSprites[i]) {
             PoketchAnimation_RemoveAnimatedSprite(graphics->animMan, graphics->roamerSprites[i]);
             graphics->roamerSprites[i] = NULL;
@@ -242,7 +242,7 @@ static void Task_UpdateMap(SysTask *task, void *taskData)
         PoketchMap_GetPositionOnMap(mapData->playerX, mapData->playerY, &x, &y);
         PoketchAnimation_SetSpritePosition(graphics->playerCursorSprite, x << FX32_SHIFT, y << FX32_SHIFT);
 
-        for (u32 i = 0; i < ROAMING_SLOT_MAX; i++) {
+        for (u32 i = 0; i < ROAMING_SLOT_TOTAL; i++) {
             if (mapData->roamerData[i].isActive) {
                 if (PoketchMap_GetPositionFromMapID(mapData->roamerData[i].mapID, &x, &y)) {
                     PoketchAnimation_SetSpritePosition(graphics->roamerSprites[i], x << FX32_SHIFT, y << FX32_SHIFT);

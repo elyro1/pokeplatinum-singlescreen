@@ -196,7 +196,12 @@ IronIsland_IrisLost:
     ReleaseAll
     End
 
+IronIsland_VisitorAzureFlute:
+    GoToScript SCRIPT_LEGENDARIES_AZURE_FLUTE
+
 IronIsland_Visitor:
+    CheckLegendaryEvent LEGENDARY_EVENT_AZURE_FLUTE, VAR_RESULT
+    GoToIfEq VAR_RESULT, TRUE, IronIsland_VisitorAzureFlute
     Message IronIsland_Text_Visitor
     WaitButton
     CloseMessage

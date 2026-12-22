@@ -68,8 +68,10 @@ void GameplayConfig_LoadPreset(GameplayConfig *config, enum GameplayPreset prese
     config->missingWildSpecies = TRUE;
     config->feebasWaterStoneEvolution = TRUE;
     config->bpShopStarters = TRUE;
-    config->bpShopLegendaries = TRUE;
-    config->bpShopMythicals = TRUE;
+    config->mythicalEvents = TRUE;
+    config->frontierBrainMythicals = TRUE;
+    config->extraRoamers = TRUE;
+    config->hiddenLegendaries = TRUE;
     config->disableOverworldPoisonDamage = TRUE;
     config->levelCapExpBoost = TRUE;
     config->rareCandyRespectsCap = TRUE;
@@ -145,6 +147,10 @@ static const ConfigField sConfigFields[] = {
     FIELD(gbaSlotAllGames, CONFIG_BOOL, 1, "Games rotate daily. Encounters need the National Dex.", "GBA slot: all games", "Encounters & events"),
     FIELD(raisedRareEncounterRates, CONFIG_BOOL, 1, NULL, "Raise rare encounter rates", "Encounters & events"),
     FIELD(missingWildSpecies, CONFIG_BOOL, 1, "Takes effect in the next area.", "Add missing wild Pokemon", "Encounters & events"),
+    FIELD(mythicalEvents, CONFIG_BOOL, 1, "Darkrai, Shaymin and Arceus. Post-game only.", "Mythical events without Mystery Gift", "Encounters & events"),
+    FIELD(frontierBrainMythicals, CONFIG_BOOL, 1, "One for each Battle Frontier gold print.", "Mythicals from Frontier Brains", "Encounters & events"),
+    FIELD(extraRoamers, CONFIG_BOOL, 1, "Johto's beasts, then Latias and Latios. Ask Oak in Eterna City.", "More roaming legendaries", "Encounters & events"),
+    FIELD(hiddenLegendaries, CONFIG_BOOL, 1, "Six more to find after the National Dex.", "Hidden legendaries", "Encounters & events"),
     ENUM_FIELD(berryGrowthSpeed, sBerryGrowthSpeedNames, BERRY_GROWTH_SPEED_COUNT, NULL, "Berry growth speed", "Encounters & events"),
     ENUM_FIELD(berryYieldMultiplier, sBerryYieldMultiplierNames, BERRY_YIELD_MULTIPLIER_COUNT, NULL, "Berry yield multiplier", "Encounters & events"),
     ENUM_FIELD(feebasSpots, sFeebasSpotsNames, FEEBAS_SPOTS_COUNT, "Daily fishing tiles in Mt. Coronet.", "Feebas spots", "Encounters & events"),
@@ -158,8 +164,6 @@ static const ConfigField sConfigFields[] = {
     FIELD(multipleRegisteredItems, CONFIG_BOOL, 1, "Y opens a menu when more than one is registered.", "Register several key items", "Progression & prices"),
     FIELD(partyMenuPC, CONFIG_BOOL, 1, "Not in gyms, the League or a Nuzlocke run.", "PC boxes in the party menu", "Progression & prices"),
     FIELD(bpShopStarters, CONFIG_BOOL, 1, "Frontier shop. Base price 32 BP.", "Sell starters for BP", "Progression & prices"),
-    FIELD(bpShopLegendaries, CONFIG_BOOL, 1, "Frontier shop. Base price 100 BP.", "Sell legendaries for BP", "Progression & prices"),
-    FIELD(bpShopMythicals, CONFIG_BOOL, 1, "Frontier shop. Base price 150 BP.", "Sell mythicals for BP", "Progression & prices"),
     FIELD(disableOverworldPoisonDamage, CONFIG_BOOL, 1, NULL, "Disable walking poison damage", "Progression & prices"),
     NEW_GAME_FIELD(randomizedStarters, NULL, "Randomized starters", "Encounters & events"),
     NEW_GAME_FIELD(shuffledGymLeaders, NULL, "Shuffled gym leaders", "Battle rules"),

@@ -12,6 +12,9 @@
 
 #include "constants/battle.h"
 #include "constants/items.h"
+#include "constants/species.h"
+
+#include "roaming_pokemon.h"
 
 static RunConfig sRun;
 static BOOL sActive; // sRun holds the session's run settings
@@ -189,6 +192,74 @@ static BOOL ParseNumber(const char *text, int base, unsigned long maximum, unsig
     return TRUE;
 }
 
+static const u16 sRoamerSpecies[RUN_ROAMER_COUNT] = {
+    [ROAMING_SLOT_RAIKOU - ROAMING_SLOT_MAX] = SPECIES_RAIKOU,
+    [ROAMING_SLOT_ENTEI - ROAMING_SLOT_MAX] = SPECIES_ENTEI,
+    [ROAMING_SLOT_SUICUNE - ROAMING_SLOT_MAX] = SPECIES_SUICUNE,
+    [ROAMING_SLOT_LATIAS - ROAMING_SLOT_MAX] = SPECIES_LATIAS,
+    [ROAMING_SLOT_LATIOS - ROAMING_SLOT_MAX] = SPECIES_LATIOS,
+};
+
+RunRoamer *RunConfig_FindRoamer(RunConfig *run, u16 species)
+{
+    for (int i = 0; i < RUN_ROAMER_COUNT; i++) {
+        if (sRoamerSpecies[i] == species) {
+            return &run->roamers[i];
+        }
+    }
+    return NULL;
+}
+
+static void RunConfig_ParseRoamer(RunRoamer *roamer, u16 species, const char *value)
+{
+    static const struct {
+        u8 base;
+        unsigned long maximum;
+    } sFields[] = {
+        { 10, RI_MAX - 1 }, // Route index
+        { 16, 0xFFFFFFFFul }, // IVs
+        { 16, 0xFFFFFFFFul }, // Personality
+        { 10, 100 }, // Level
+        { 10, 0xFFFF }, // HP
+        { 10, 0xFF }, // Status
+    };
+    unsigned long fields[NELEMS(sFields)];
+    RunRoamer parsed = { 0 };
+
+    if (strcmp(value, "caught") == 0) {
+        parsed.state = RUN_ROAMER_CAUGHT;
+    } else if (strcmp(value, "defeated") == 0) {
+        parsed.state = RUN_ROAMER_DEFEATED;
+    } else if (strcmp(value, "reset") == 0) {
+        parsed.state = RUN_ROAMER_RESET;
+    } else if (strncmp(value, "roaming", 7) == 0) {
+        // The rest is only complete with every field: a roamer that lost one comes back from Oak.
+        const char *text = value + 7;
+        parsed.state = RUN_ROAMER_RESET;
+        *roamer = parsed;
+        for (size_t i = 0; i < NELEMS(sFields); i++) {
+            if (*text != ':' || !ParseNumber(text + 1, sFields[i].base, sFields[i].maximum, &fields[i], &text)) {
+                return;
+            }
+        }
+        if (*text != '\0' || fields[3] == 0 || fields[4] == 0) {
+            return;
+        }
+        parsed.state = RUN_ROAMER_ROAMING;
+        parsed.routeIndex = (u8)fields[0];
+        parsed.roamer.ivs = (u32)fields[1];
+        parsed.roamer.personality = (u32)fields[2];
+        parsed.roamer.level = (u8)fields[3];
+        parsed.roamer.currentHP = (u16)fields[4];
+        parsed.roamer.status = (u8)fields[5];
+        parsed.roamer.species = species;
+        parsed.roamer.active = TRUE;
+    } else {
+        return;
+    }
+    *roamer = parsed;
+}
+
 // Unknown keys and bad values are skipped: a damaged line loses only itself.
 static int RunConfig_IniHandler(void *user, const char *section, const char *name, const char *value, int line)
 {
@@ -241,6 +312,12 @@ static int RunConfig_IniHandler(void *user, const char *section, const char *nam
             return 1;
         }
         NuzlockeRun_AddDead(run, (u32)personality, (u32)otID, kind);
+    } else if (strcmp(section, "Roamers") == 0) {
+        unsigned long species;
+        RunRoamer *roamer = ParseNumber(name, 10, 0xFFFF, &species, NULL) ? RunConfig_FindRoamer(config, (u16)species) : NULL;
+        if (roamer != NULL) {
+            RunConfig_ParseRoamer(roamer, (u16)species, value);
+        }
     } else if (strcmp(section, "RegisteredItems") == 0) {
         // The value is only the order; items are written in order.
         unsigned long item;
@@ -300,6 +377,18 @@ void RunConfig_Write(SIM_ConfigText *text, const RunConfig *run)
     SIM_ConfigText_Printf(text, "\n[RegisteredItems]\n");
     for (int i = 0; i < run->registeredItemCount; i++) {
         SIM_ConfigText_Printf(text, "%u=%d\n", (unsigned)run->registeredItems[i], i + 2);
+    }
+    // Species: roaming:route:IVs:personality:level:HP:status, or how it ended. Left out until its wave starts.
+    SIM_ConfigText_Printf(text, "\n[Roamers]\n");
+    for (int i = 0; i < RUN_ROAMER_COUNT; i++) {
+        const RunRoamer *extra = &run->roamers[i];
+        const Roamer *roamer = &extra->roamer;
+        if (extra->state == RUN_ROAMER_ROAMING) {
+            SIM_ConfigText_Printf(text, "%u=roaming:%u:%08lx:%08lx:%u:%u:%u\n", (unsigned)sRoamerSpecies[i], (unsigned)extra->routeIndex, (unsigned long)roamer->ivs, (unsigned long)roamer->personality, (unsigned)roamer->level, (unsigned)roamer->currentHP, (unsigned)roamer->status);
+        } else if (extra->state != RUN_ROAMER_WAITING) {
+            SIM_ConfigText_Printf(text, "%u=%s\n", (unsigned)sRoamerSpecies[i], extra->state == RUN_ROAMER_CAUGHT ? "caught" : extra->state == RUN_ROAMER_DEFEATED ? "defeated"
+                                                                                                                                                                   : "reset");
+        }
     }
 }
 

@@ -5,6 +5,10 @@
 #include <simulator/config/config_check.h>
 #include <stddef.h>
 
+#include "generated/roaming_slots.h"
+
+#include "struct_defs/roamer.h"
+
 #include "port/gameplay/gameplay_config.h"
 
 #ifdef __cplusplus
@@ -48,9 +52,27 @@ typedef struct {
     RunDeadMon dead[RUN_DEAD_MAX];
 } NuzlockeRun;
 
+#define RUN_ROAMER_COUNT (ROAMING_SLOT_TOTAL - ROAMING_SLOT_MAX)
+
+enum RunRoamerState {
+    RUN_ROAMER_WAITING, // Its wave hasn't started
+    RUN_ROAMER_ROAMING,
+    RUN_ROAMER_CAUGHT,
+    RUN_ROAMER_DEFEATED,
+    RUN_ROAMER_RESET, // Defeated, and the League was beaten since: Oak sends it out again
+};
+
+// extraRoamers: the slots from ROAMING_SLOT_RAIKOU on, which the save has no room for
+typedef struct {
+    Roamer roamer; // Active only while RUN_ROAMER_ROAMING
+    u8 routeIndex; // enum RoamerRouteIndex
+    u8 state; // enum RunRoamerState
+} RunRoamer;
+
 typedef struct {
     GameplayConfig gameplay;
     NuzlockeRun nuzlocke;
+    RunRoamer roamers[RUN_ROAMER_COUNT];
     // multipleRegisteredItems: those after the save's own one (registered_items.c)
     u16 registeredItems[REGISTERED_ITEMS_EXTRA_MAX];
     u8 registeredItemCount;
@@ -58,6 +80,8 @@ typedef struct {
 
 void RunConfig_Init(RunConfig *run, const GameplayConfig *gameplay);
 BOOL RunConfig_Parse(const char *text, RunConfig *run);
+// NULL for a species that isn't one of the extra roamers
+RunRoamer *RunConfig_FindRoamer(RunConfig *run, u16 species);
 void RunConfig_Write(SIM_ConfigText *text, const RunConfig *run);
 void RunConfig_SidecarPath(const char *savePath, char *out, size_t capacity);
 // Reads a save's sidecar; FALSE when there is none or it can't be parsed.

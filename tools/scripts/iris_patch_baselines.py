@@ -9,7 +9,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SOUND = 'data/sound/pl_sound_data.sdat'
 # The end of generated/text_banks.txt: the follower dialogue, the Pokédex's metric units,
-# then the route encounters Pokétch app, the Pokétch app picker and the run setup/Nuzlocke text.
+# then the route encounters Pokétch app, the Pokétch app picker, the run setup/Nuzlocke text and the
+# legendaries' dialogue.
 APPENDED_TEXT_BANKS = (
     'following_pokemon',
     'species_weight_metric',
@@ -19,7 +20,10 @@ APPENDED_TEXT_BANKS = (
     'poketch_route_encounters',
     'poketch_app_picker',
     'nuzlocke',
+    'legendaries',
 )
+# The end of scripts.order
+APPENDED_SCRIPTS = ('scripts_legendaries',)
 # Tracked text banks that only append messages, with their retail message counts.
 APPENDED_MESSAGE_BANKS = {
     'fight_area': 52,
@@ -33,6 +37,12 @@ APPENDED_MESSAGE_BANKS = {
 APPENDED_OBJECT_EVENTS = {
     'events_fight_area': (32, 3),
     'events_iron_island': (2, 1),
+    'events_route_220': (10, 1),
+    'events_route_209_lost_tower_5f': (2, 1),
+    'events_stark_mountain_room_3': (11, 1),
+    'events_mt_coronet_b1f': (24, 1),
+    'events_spear_pillar': (6, 1),
+    'events_victory_road_1f_room_3': (0, 1),
 }
 # Only adds lines to the source; the retail member is rebuilt from the compiled script.
 IRIS_SCRIPT = 'scripts_iron_island'
@@ -89,6 +99,10 @@ def resources(build, members):
         archive = build / 'res/field/scripts/scr_seq.narc'
         scripts = members(archive.read_bytes())
         order = (ROOT / 'res/field/scripts/scripts.order').read_text().splitlines()
+        appended = len(APPENDED_SCRIPTS)
+        if len(scripts) != len(order) or tuple(order[-appended:]) != APPENDED_SCRIPTS:
+            raise ValueError('Unexpected appended script order')
+        scripts = scripts[:-appended]
         index = order.index(IRIS_SCRIPT)
         data = scripts[index]
         iris_start = 16 + struct.unpack_from('<I', data, 12)[0]

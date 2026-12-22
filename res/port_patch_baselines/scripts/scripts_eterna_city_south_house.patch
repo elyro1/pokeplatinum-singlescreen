@@ -1,0 +1,13 @@
+# original-sha256: 0323f1827b3c7adbb226a3151a05a6c27206f77134978f98d79a31b33bcddb4f
+--- scripts_eterna_city_south_house.s
++++ scripts_eterna_city_south_house.s
+@@ -13,2 +12,0 @@
+-    CheckLegendaryEvent LEGENDARY_EVENT_ROAMERS, VAR_RESULT
+-    GoToIfEq VAR_RESULT, TRUE, EternaCitySouthHouse_Roamers
+@@ -35,3 +32,0 @@
+-EternaCitySouthHouse_Roamers:
+-    GoToScript SCRIPT_LEGENDARIES_ROAMERS
+-
+@@ -83,2 +77,0 @@
+-    CheckLegendaryEvent LEGENDARY_EVENT_ROAMERS, VAR_RESULT
+-    GoToIfEq VAR_RESULT, TRUE, EternaCitySouthHouse_Roamers

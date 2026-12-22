@@ -1,6 +1,6 @@
 # original-sha256: 0b62d75792347f4ba45dcf9a0e5e1331abe9afba2b6f827298da53945473b715
---- res/field/scripts/scripts_common.s
-+++ retail/scripts_common.s
+--- scripts_common.s
++++ scripts_common.s
 @@ -1446,23 +1445,0 @@
 -    GetNextRepel VAR_0x8004
 -    GoToIfEq VAR_0x8004, ITEM_NONE, CommonScript_NoRepelsLeft
@@ -27,3 +27,10 @@
 -CommonScript_NoRepelsLeft:
 @@ -1471 +1447,0 @@
 -CommonScript_RepeatRepelEnd:
+@@ -1710,2 +1685,0 @@
+-    CheckLegendaryEvent LEGENDARY_EVENT_BRAIN_GIFT_HERE, VAR_RESULT
+-    GoToIfEq VAR_RESULT, TRUE, CommonScript_BrainGift
+@@ -1714,3 +1687,0 @@
+-
+-CommonScript_BrainGift:
+-    GoToScript SCRIPT_LEGENDARIES_BRAIN_GIFT
