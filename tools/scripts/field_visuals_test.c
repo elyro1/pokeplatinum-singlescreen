@@ -711,12 +711,15 @@ int main(void)
             beacon += props[i].prop == 223 && props[i].kind == FIELD_LIGHT_BEACON && props[i].y == 132;
         assert(beacon == 1);
         assert(FieldVisuals_HasDayEmission(MAP_HEADER_ROUTE_227) && !FieldVisuals_HasDayEmission(MAP_HEADER_JUBILIFE_CITY));
+        // Houses are homes; the Pokémon Center and the player's house aren't.
+        assert(FieldLights_IsHome(56) && FieldLights_IsHome(544) && !FieldLights_IsHome(4) && !FieldLights_IsHome(236) && !FieldLights_IsHome(-1));
         // A table with an error is rejected with its line and leaves the
         // current one in place.
         char error[160] = "";
         assert(!FieldLights_Parse("material sea water\nmaterial h_kage glow\n", error, sizeof(error)));
         assert(strstr(error, "line 2") && strstr(error, "role"));
         assert(!FieldLights_Parse("lamp street NOWHERE 0 0 0\n", error, sizeof(error)) && strstr(error, "map"));
+        assert(!FieldLights_Parse("home 1 x\n", error, sizeof(error)) && !FieldLights_Parse("home\n", error, sizeof(error)));
         assert(ROLE("h_kage") == FIELD_NIGHT_MATERIAL_SHADOW);
         // A valid table replaces it: options, map names and first-match order.
         assert(FieldLights_Parse("# test\nmaterial glass window bloom=2 intensity=0.5 map=TWINLEAF_TOWN\n"

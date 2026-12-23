@@ -48,6 +48,8 @@ const FieldNightMaterialInfo *FieldLights_Material(const char name[16], int map,
 int FieldLights_Lamps(const FieldLamp **lamps);
 int FieldLights_PropLights(const FieldPropLight **lights);
 BOOL FieldLights_HasDayEmission(int map);
+// Whether people live in this prop model, so its windows go dark at night.
+BOOL FieldLights_IsHome(int prop);
 
 // Parses a light table into the current one. Returns FALSE and leaves the
 // current table alone on errors, describing the first in error (size bytes).

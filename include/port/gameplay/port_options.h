@@ -78,6 +78,11 @@ static inline BOOL PortOptions_WildChase(void)
     return SIM_Config_prj_GetConfig()->livingWorld && SIM_Config_prj_GetConfig()->wildChase;
 }
 
+static inline BOOL PortOptions_TownNights(void)
+{
+    return SIM_Config_prj_GetConfig()->townNights;
+}
+
 // Maximum visible wild Pokémon, 0-30.
 static inline int PortOptions_OverworldEncounterLimit(void)
 {

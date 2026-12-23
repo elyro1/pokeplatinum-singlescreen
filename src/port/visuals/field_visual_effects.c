@@ -1,4 +1,5 @@
 #include "port/visuals/field_visual_effects.h"
+#include "port/gameplay/town_nights.h"
 #include "port/visuals/field_birds.h"
 
 #include <math.h>
@@ -82,6 +83,8 @@ static struct {
     float wetness; // Rain on world surfaces, fading in and out.
     float lavaPulse;
     int currentProp; // Prop model being drawn; -1 for the land mesh.
+    BOOL darkHome; // Its residents have put out the lights.
+    GXRgb windowLight;
     u32 lastFrame;
     float time;
     float beaconAngle, beaconPulse; // Lighthouse beam rotation and lantern flare.
@@ -1135,6 +1138,8 @@ void FieldVisualEffects_SetMaterial(const NNSG3dResMdl *model, int material)
             // Without lights to mirror, rain still dulls the water.
             if (role == FIELD_NIGHT_MATERIAL_WATER && !SIM_Config_prj_GetConfig()->waterEffects && sEffects.wetness <= 0)
                 mode = 0;
+            if (sEffects.darkHome && (role == FIELD_NIGHT_MATERIAL_WINDOW || role == FIELD_NIGHT_MATERIAL_SOURCE))
+                mode = 0;
             strength = sEffects.night.emissionActivation * info->intensity;
             if (role == FIELD_NIGHT_MATERIAL_LAVA)
                 strength = (0.45f + 0.25f * sEffects.night.emissionActivation) * sEffects.lavaPulse;
@@ -1217,6 +1222,14 @@ void FieldVisualEffects_RegisterProp(int modelID, const VecFx32 *position, const
         }
     }
     if (!sEffects.modelScopeActive || !sEffects.allowed || !sEffects.exterior) return;
+    sEffects.darkHome = sEffects.night.emissionActivation > 0 && FieldLights_IsHome(modelID)
+        && TownNights_IsHouseDarkNow(sEffects.owner, position->x / (16 * FX32_ONE), position->z / (16 * FX32_ONE));
+    if (sEffects.darkHome) {
+        // Only windows use this light. The game turns it yellow in the evening; this is its color after midnight.
+        sEffects.windowLight = NNS_G3dGlb.lightColor[GX_LIGHTID_2] & 0x7FFF;
+        NNS_G3dGlbLightColor(GX_LIGHTID_2, GX_RGB(0, 0, 8));
+        return;
+    }
     const FieldPropLight *lights;
     int count = FieldLights_PropLights(&lights);
     for (int i = 0; i < count; i++)
@@ -1371,6 +1384,9 @@ static void DrawNightSources(FieldSystem *field)
 void FieldVisualEffects_EndProp(void)
 {
     sEffects.currentProp = -1;
+    if (sEffects.darkHome)
+        NNS_G3dGlbLightColor(GX_LIGHTID_2, sEffects.windowLight);
+    sEffects.darkHome = FALSE;
 }
 
 void FieldVisualEffects_EndScene(void)

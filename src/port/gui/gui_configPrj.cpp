@@ -264,6 +264,9 @@ void GeneralContentsPrj()
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
             ImGui::SetTooltip("Ride the Pok\xC3\xA9" "mon itself when surfing and rock climbing instead of the original blob and rock.");
         ImGui::EndDisabled();
+        ConfigCheckBox("Towns sleep at night", &myConfig->townNights, configChanged);
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("Children go home in the evening, others later, and are back in the morning. Shops and anyone with something to give or to do stay.");
         bool monSpritesReady = BwMonSprites_Ready();
         ImGui::BeginDisabled(!monSpritesReady);
         ConfigCheckBox("BW sprites", &myConfig->bwMonSprites, configChanged, monSpritesReady);

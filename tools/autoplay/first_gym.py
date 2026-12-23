@@ -751,7 +751,7 @@ def prepare_runtime(build, output, configs=None, *, without_bw2=False):
         '[General]\nInternalResolutionScale=1\nWindowWidth=512\nWindowHeight=384\n'
         'ScreenLayout=top_only\nVsyncInterval=0\nCapFrameRate=false\n')
     (runtime / 'sim_config_prj.ini').write_text(
-        '[General]\nLivingWorld=false\n60Fps=true\nBattlePacing=Smooth\nBattleUiSpeedFix=false\nBW2BattleVisuals=false\n'
+        '[General]\nLivingWorld=false\nTownNights=false\n60Fps=true\nBattlePacing=Smooth\nBattleUiSpeedFix=false\nBW2BattleVisuals=false\n'
         'EnableAsserts=true\nBreakDebuggerOnAssert=false\n')
     for name, contents in (configs or {}).items():
         (runtime / name).write_bytes(contents)

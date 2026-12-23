@@ -8,6 +8,7 @@
 #include <simulator/g3_draw.h>
 #include <simulator/sim.h>
 #include "bwbattle/bw_adapter.h"
+#include "port/gameplay/town_nights.h"
 #include "port/visuals/field_visuals.h"
 #include "port/visuals/field_snow.h"
 #include "overlay005/model_attributes.h"
@@ -172,6 +173,7 @@ static BOOL FieldMap_Init(ApplicationManager *appMan, int *state)
 #ifdef SDK_PORT
         fieldSystem->npcSceneViewWidth = 0;
         FieldVisualEffects_ResetScene();
+        TownNights_Arrive();
 #endif
         SetVBlankCallback(NULL, NULL);
         DisableHBlank();
@@ -288,6 +290,9 @@ static BOOL FieldMap_Main(ApplicationManager *appMan, int *param1)
     if (fieldSystem->runningFieldMap) {
         OverworldPokemon_Update(fieldSystem);
         OverworldEncounters_Update(fieldSystem);
+#ifdef SDK_PORT
+        TownNights_Update(fieldSystem);
+#endif
     }
     ov5_021D134C(fieldSystem, fieldSystem->unk_C0);
     PC_PROFILE_END(fieldProfile, SIM_PROFILE_FIELD_NS);

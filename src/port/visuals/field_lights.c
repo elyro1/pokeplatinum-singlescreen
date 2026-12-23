@@ -19,6 +19,7 @@
 #define LAMP_LIMIT 128
 #define PROP_LIGHT_LIMIT 32
 #define DAY_EMISSION_LIMIT 16
+#define HOME_LIMIT 64
 
 typedef struct {
     char name[16];
@@ -31,6 +32,8 @@ typedef struct {
     FieldLamp lamps[LAMP_LIMIT];
     FieldPropLight propLights[PROP_LIGHT_LIMIT];
     int dayEmission[DAY_EMISSION_LIMIT];
+    int homes[HOME_LIMIT];
+    int homeCount;
     int materialCount, lampCount, propLightCount, dayEmissionCount;
 } Table;
 
@@ -232,6 +235,20 @@ static const char *ParsePropLight(Table *table, char **words, int count)
     return NULL;
 }
 
+static const char *ParseHome(Table *table, char **words, int count)
+{
+    if (count < 2)
+        return "home needs prop numbers";
+    for (int i = 1; i < count; i++) {
+        if (table->homeCount >= HOME_LIMIT)
+            return "too many homes";
+        if (!ParseInt(words[i], &table->homes[table->homeCount]) || table->homes[table->homeCount] < 0)
+            return "prop is a prop model number";
+        table->homeCount++;
+    }
+    return NULL;
+}
+
 BOOL FieldLights_Parse(const char *text, char *error, int size)
 {
     static Table table;
@@ -271,8 +288,10 @@ BOOL FieldLights_Parse(const char *text, char *error, int size)
                 problem = "too many day_emission maps";
             else
                 table.dayEmission[table.dayEmissionCount++] = map;
+        } else if (strcmp(words[0], "home") == 0) {
+            problem = ParseHome(&table, words, count);
         } else {
-            problem = "unknown line; expected material, lamp, prop_light or day_emission";
+            problem = "unknown line; expected material, lamp, prop_light, day_emission or home";
         }
         if (problem) {
             snprintf(error, size, "line %d: %s", lineNumber, problem);
@@ -372,6 +391,14 @@ BOOL FieldLights_HasDayEmission(int map)
         FieldLights_Reload();
     for (int i = 0; i < sTable.dayEmissionCount; i++)
         if (sTable.dayEmission[i] == map)
+            return TRUE;
+    return FALSE;
+}
+
+BOOL FieldLights_IsHome(int prop)
+{
+    for (int i = 0; i < sTable.homeCount; i++)
+        if (sTable.homes[i] == prop)
             return TRUE;
     return FALSE;
 }

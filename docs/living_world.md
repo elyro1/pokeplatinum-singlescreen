@@ -1,12 +1,13 @@
 # Living world
 
-Visible wild Pokémon have moods and bedtimes, live in herds and drink at the water, and birds cross the sky. The settings are in **Tab → General**, next to **Overworld encounters**,
-which they need (and so the BW2 sprites):
+Visible wild Pokémon have moods and bedtimes, live in herds and drink at the water, birds cross the sky, and towns grow quiet at night. The settings are in **Tab → General**, next to **Overworld encounters**,
+which the first two need (and so the BW2 sprites):
 
 | Setting | `sim_config_prj.ini` `[General]` | Default | Effect |
 | --- | --- | --- | --- |
 | Living world | `LivingWorld` | `true` | They sleep, flee, form herds and swim near the shore. Off: they only wander |
 | Wild Pokémon chase you | `WildPokemonChase` | `true` | Aggressive ones run at you |
+| Towns sleep at night | `TownNights` | `true` | Townspeople go home in the evening, and houses go dark |
 
 ## Behaviour
 
@@ -58,6 +59,33 @@ Scenery: they can't be battled, and nothing depends on them. They need **Living 
 
 The kinds, hours and rates are at the top of `src/port/visuals/field_birds.c`.
 
+## Towns at night
+
+**Towns sleep at night** needs neither the BW2 sprites nor the other settings.
+
+- **People** go home in the evening and are back in the morning. Everyone has their own time, and it varies from day to day:
+
+| Who | Leave | Return | Out all night |
+| --- | --- | --- | --- |
+| Children, prams and Pokémon out alone | 19:00–20:00 | 7:00–8:00 | none |
+| Most adults | 20:00–22:00 | 6:00–7:30 | 8% |
+| Guitarists, sailors, Black Belts, Ace Trainers and the like | 21:30–23:30 | 6:30–8:00 | 40% |
+
+- They only come and go where you can't see it. Someone you are standing next to stays until you walk away.
+- **Who stays.** Only people who do nothing but talk go home. Anyone who gives you something, sells, battles, blocks the
+  way or belongs to the story is there at any hour, as is everyone indoors and on routes. 109 people in 17 towns keep hours.
+- **Houses** put out their lights between 21:30 and 1:00 and are up again around 6:00; one in seven stays lit. Pokémon
+  Centers, Poké Marts, offices and street lamps stay on, and so does your own house.
+
+Who is out follows from the clock alone. The field part of a save lists the people on the map, as on the DS, and the port
+corrects it when loading. A save made in a town at night and moved to a DS or emulator misses those people until you leave
+the town and come back.
+
+`python3 tools/scripts/gen_town_nights.py --list` prints who stays outside and why. The script reads the towns' event and
+script files and writes `src/port/gameplay/town_nights_data.h`; run it after changing a town's people. Hours are in
+`src/port/gameplay/town_nights.c`, and the house models are the `home` lines of the
+[light table](visual_upgrades.md#the-light-table).
+
 ## Changing a species
 
 Edit the lists in `tools/scripts/gen_wild_behavior.py` and run it. It writes `src/port/gameplay/wild_behavior_data.h`;
@@ -82,4 +110,5 @@ python3 tools/scripts/scene.py --map 342:138:850 --wide --clock 12:00 --env PLAT
 python3 tools/scripts/scene.py --map 349:272:524 --wide --clock 10:30 --set prj.Cheats.DisableRandomEncounters=false --shot field+400
 ```
 
-The gym autoplay runner turns `LivingWorld` off, since a chase would interrupt its routes.
+The gym autoplay runner turns `LivingWorld` and `TownNights` off, since a chase would interrupt its routes and people
+should be where it expects them. `tools/scripts/test_town_nights.py` checks the hours and that the list of people is up to date.

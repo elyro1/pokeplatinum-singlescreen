@@ -214,7 +214,7 @@ flickering TV screen.
 #### The light table
 - File: `field_lights.txt` in the game folder. Source: `res/pc_port/field_lights.txt` (format at the top).
 - Lists: fading shadows, glowing materials, puddle ground, water, lamps in land meshes, prop lights, maps that glow by
-  day. Entries can be scoped to a map or prop.
+  day, homes whose windows [go dark at night](living_world.md#towns-at-night). Entries can be scoped to a map or prop.
 - **Developer → Reload light table** re-reads it live. Errors are shown by line and the old table stays.
 - Missing file → built-in copy. The build copies the source over when it changes.
 

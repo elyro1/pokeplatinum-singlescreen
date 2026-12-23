@@ -31,6 +31,7 @@
 #include "overworld_pokemon_assets.h"
 #ifdef SDK_PORT
 #include "port/assets/follower_assets.h"
+#include "port/gameplay/town_nights.h"
 #endif
 #include "overworld_encounters.h"
 #include "script_manager.h"
@@ -740,6 +741,13 @@ static void sub_020620C4(UnkStruct_020620C4 *param0)
     objectEvent = param0->objectEvent;
 
     do {
+#ifdef SDK_PORT
+        if (TownNights_StaysHome(fieldSystem, objectEvent)) {
+            objectEvent++;
+            param0->unk_08++;
+            continue;
+        }
+#endif
         if (ObjectEvent_HasNoScript(objectEvent) == TRUE || FieldSystem_CheckFlag(fieldSystem, objectEvent->hiddenFlag) == FALSE) {
             mapObj = MapObjectMan_AddMapObjectFromHeader(param0->mapObjMan, objectEvent, param0->unk_00);
             GF_ASSERT(mapObj != NULL);

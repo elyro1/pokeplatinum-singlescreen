@@ -53,6 +53,10 @@
 #
 # day_emission MAP
 #   Something glows by day on this map (lava), so glow and bloom run then.
+#
+# home PROP...
+#   Prop models people live in. With Towns sleep at night, each building's
+#   windows go dark late in the evening, and a few stay lit.
 
 # --- Shadows that fade at night ---
 
@@ -222,3 +226,9 @@ prop_light 223 beacon 0 132 0
 # Stark Mountain's lava sits on its outside map, at Route 227's border.
 day_emission STARK_MOUNTAIN_OUTSIDE
 day_emission ROUTE_227
+
+# Homes: houses in towns and on routes, and Jubilife's (9) and Eterna's
+# apartment blocks (20). Shops, offices and the player's own house (236),
+# where someone waits up, are not listed.
+home 9 20 22 23 25 27 38 47 48 49 56 71
+home 188 190 197 202 206 217 219 226 499 544

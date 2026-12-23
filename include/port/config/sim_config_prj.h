@@ -64,6 +64,7 @@ typedef struct {
     BOOL overworldEncounters;
     BOOL livingWorld; // Visible wild Pokemon sleep, flee and chase.
     BOOL wildChase; // Aggressive ones chase the player; needs livingWorld.
+    BOOL townNights; // Townspeople who only talk go home at night.
     int overworldEncounterCount; // Maximum visible wild Pokemon, 0-30.
     BOOL autosave; // Periodically archive progress separately from manual saves.
     BOOL pokemonFollower;

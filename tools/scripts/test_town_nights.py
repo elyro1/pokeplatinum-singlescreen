@@ -1,0 +1,28 @@
+#!/usr/bin/env python3
+"""Check who goes home at night, and when (docs/living_world.md)."""
+import argparse
+import json
+from pathlib import Path
+import shlex
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'tools/scripts'))
+
+import gen_town_nights  # noqa: E402
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--build', type=Path, default=ROOT / 'build_linux')
+build = parser.parse_args().build.resolve()
+assert gen_town_nights.OUTPUT.read_text() == gen_town_nights.generate(), \
+    'town_nights_data.h is out of date; run tools/scripts/gen_town_nights.py'
+commands = json.loads((build / 'compile_commands.json').read_text())
+flags = shlex.split(next(c for c in commands if c['file'].endswith('/port/gameplay/town_nights.c'))['command'])
+flags = flags[:flags.index('-MD')]
+with tempfile.TemporaryDirectory(prefix='town-nights-') as directory:
+    executable = Path(directory) / 'test'
+    subprocess.run(flags + ['-UNDEBUG', '-ffunction-sections', '-fdata-sections', str(ROOT / 'tools/scripts/town_nights_test.c'),
+        str(ROOT / 'src/port/gameplay/town_nights.c'), '-Wl,--gc-sections', '-o', str(executable)], cwd=build, check=True)
+    subprocess.run([str(executable)], check=True)
