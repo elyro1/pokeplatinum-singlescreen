@@ -76,7 +76,9 @@ The existing `EnvironmentalParticles` key controls the whole effect. Older setti
 - Windworks terminals, servers and generators pulse independently. Pokémon Center equipment, Mart counters and
   Galactic tanks have local light pools.
 - Fuego Ironworks has a warm palette and rising furnace sparks. The Old Chateau foyer has a shaft of moonlight.
-- Caves and mines use cooler shadows, low mist, occasional drips and light at exits leading outdoors.
+- Caves and mines use cooler shadows and low mist. Water drips from the ceiling, in some corners more than in others.
+  Drops burst on stone, where some have left small puddles. In water they throw up a bead, and rings spread to the bank.
+  Light falls in through exits leading outdoors, warm by day and pale at night, and dust drifts and glints in it.
   Oreburgh Gate 1F has brief glints on rocks. Terrain sets distinguish caves from buildings and temples.
 - Clear daylight brings moving cloud shadows to plains and coasts when the weather mist layer is free.
   Shadows keep drifting across route borders. When the region or weather changes, the tint, haze and shade

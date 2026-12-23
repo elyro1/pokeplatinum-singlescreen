@@ -11,6 +11,7 @@
 
 #include "field/field_system.h"
 #include "port/visuals/field_canopy.h"
+#include "port/visuals/field_cave.h"
 #include "port/visuals/field_dust.h"
 #include "port/visuals/field_fireflies.h"
 #include "port/visuals/field_leaves.h"
@@ -901,48 +902,7 @@ static void DrawCave(FieldSystem *field)
 {
     if (sEffects.map == MAP_HEADER_OREBURGH_GATE_1F)
         DrawMinerals(field);
-    const VecFx32 *player = PlayerAvatar_GetPos(field->playerAvatar);
-    const WarpEvent *warp;
-    for (int i = 0; (warp = MapHeaderData_GetWarpEventByIndex(field, i)) != NULL; i++) {
-        if (warp->destHeaderID >= MAP_HEADER_COUNT || !MapHeader_IsOutdoors(warp->destHeaderID)
-            || !ValidTile(field, warp->x, warp->z))
-            continue;
-        VecFx32 floor = { Fixed(warp->x * 16 + 8), player->y, Fixed(warp->z * 16 + 8) };
-        if (!FieldVisuals_WaterTileVisible(&floor, &field->npcSceneViewMatrix, &field->npcSceneProjectionMatrix)
-            || !Ground(field, &floor))
-            continue;
-        VecFx32 top = { floor.x - Fixed(12), floor.y + Fixed(47), floor.z - Fixed(5) };
-        float sun = sEffects.night.sunIntensity;
-        DrawShaft(field, top, floor, sun > 0.5f ? GX_RGB(31, 29, 22) : GX_RGB(16, 22, 31), 0.16f + 0.19f * sun);
-    }
-    // A repeatable set of drips. Avoid blocked tiles, stairs and the void.
-    int cx = PlayerAvatar_GetXPos(field->playerAvatar) / 4;
-    int cz = PlayerAvatar_GetZPos(field->playerAvatar) / 4;
-    for (int z = cz - 2; z <= cz + 2; z++) {
-        for (int x = cx - 2; x <= cx + 2; x++) {
-            u32 seed = Hash(x, z);
-            int tx = x * 4 + (seed & 3), tz = z * 4 + ((seed >> 2) & 3);
-            float t = fmodf(sEffects.time + (seed % 5000) * 0.001f, 5);
-            if (t >= 1.1f || !ValidTile(field, tx, tz))
-                continue;
-            BOOL wet = WetTile(field, tx, tz);
-            if (!wet && (!TileBehavior_IsCaveFloor(TerrainCollisionManager_GetTileBehavior(field, tx, tz))
-                || TerrainCollisionManager_CheckCollision(field, tx, tz)))
-                continue;
-            VecFx32 p = { Fixed(tx * 16 + 8), player->y, Fixed(tz * 16 + 8) };
-            if (!Ground(field, &p))
-                continue;
-            if (t < 0.4f) {
-                p.y += Fixed(23 * (1 - t * t / 0.16f));
-                BillboardPatch(field, &p, 0.52f, 1.5f, 4, t + 0.05f, GX_RGB(21, 27, 31), 52);
-            } else {
-                float age = (t - 0.4f) / 0.7f;
-                float r = 1 + age * (wet ? 8 : 4);
-                GroundPatch(&p, r, r, 2, age, GX_RGB(19, 25, 30), 53);
-            }
-            sEffects.particlesDrawn++;
-        }
-    }
+    sEffects.particlesDrawn += FieldCave_Draw(field, sEffects.time, sEffects.night.sunIntensity);
 }
 
 static void DrawSandStep(FieldSystem *field)
