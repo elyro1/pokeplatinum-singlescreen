@@ -33,6 +33,7 @@ static const char *const sEnvironmentVariables[] = {
     "PLATINUM_DEBUG_SURF",
     "PLATINUM_DEBUG_TRAINER",
     "PLATINUM_DEBUG_TRAP",
+    "PLATINUM_DEBUG_VISIBLE_WILD",
     "PLATINUM_DEBUG_WILD",
     "PLATINUM_DEBUG_WILD_KIND",
     "PLATINUM_FIXED_CLOCK",

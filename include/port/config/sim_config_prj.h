@@ -62,6 +62,8 @@ typedef struct {
     BOOL bwMonSprites; // BW2's art for the summary screen, the Pokédex and the icons, when its assets are extracted
     BOOL bw2BattleVisuals; // Show battles with Black 2 / White 2's view when its assets are extracted (docs/bwbattle.md)
     BOOL overworldEncounters;
+    BOOL livingWorld; // Visible wild Pokemon sleep, flee and chase.
+    BOOL wildChase; // Aggressive ones chase the player; needs livingWorld.
     int overworldEncounterCount; // Maximum visible wild Pokemon, 0-30.
     BOOL autosave; // Periodically archive progress separately from manual saves.
     BOOL pokemonFollower;

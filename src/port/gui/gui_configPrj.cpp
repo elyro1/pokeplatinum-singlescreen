@@ -249,6 +249,16 @@ void GeneralContentsPrj()
         bool overworldReady = FollowerAssets_Ready();
         ImGui::BeginDisabled(!overworldReady);
         ConfigCheckBox("Overworld encounters", &myConfig->overworldEncounters, configChanged, overworldReady);
+        ImGui::BeginDisabled(!myConfig->overworldEncounters);
+        ConfigCheckBox("Living world", &myConfig->livingWorld, configChanged, overworldReady);
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+            ImGui::SetTooltip("Visible wild Pok\xC3\xA9" "mon sleep at night or by day, and timid ones run away. Walk to get close; running startles them.");
+        ImGui::BeginDisabled(!myConfig->livingWorld);
+        ConfigCheckBox("Wild Pokémon chase you", &myConfig->wildChase, configChanged, overworldReady);
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+            ImGui::SetTooltip("Aggressive Pok\xC3\xA9" "mon run at you from Route 203 on. You can outrun them. A Repel or a lead 10 levels stronger keeps them away.");
+        ImGui::EndDisabled();
+        ImGui::EndDisabled();
         ConfigCheckBox("Pokémon follower", &myConfig->pokemonFollower, configChanged, overworldReady);
         ConfigCheckBox("Surf / Rock Climb mounts", &myConfig->pokemonMounts, configChanged, overworldReady);
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))

@@ -494,7 +494,11 @@ void OverworldPokemon_DrawUpdate(MapObject *mapObj)
     }
     // HG/SS keeps the same loop running at rest and while walking. Respect
     // the engine's animation/movement pause for menus, battles and scripts.
-    Billboard_AdvanceAnim(billboard, ov5_021ECD38(mapObj) ? 0 : FX32_ONE);
+    BOOL asleep = OverworldPokemon_IsAsleep(mapObj);
+    if (asleep) {
+        Billboard_SetAnimFrameNum(billboard, 0);
+    }
+    Billboard_AdvanceAnim(billboard, asleep || ov5_021ECD38(mapObj) ? 0 : FX32_ONE);
     work->unk_02 = facing;
     work->unk_03 = sub_02062A14(mapObj);
 
@@ -510,8 +514,8 @@ void OverworldPokemon_DrawUpdate(MapObject *mapObj)
             Billboard_GetAnimFrameNum(billboard) / FX32_ONE) * FX32_ONE;
     }
     Billboard_SetPos(billboard, &pos);
-    fx32 size = OverworldPokemon_GetVisualScale(mapObj);
-    VecFx32 scale = { size, size, size };
+    VecFx32 scale;
+    OverworldPokemon_GetVisualScale3(mapObj, &scale);
     Billboard_SetScale(billboard, &scale);
     ov5_021EC6C0(mapObj, billboard);
 }

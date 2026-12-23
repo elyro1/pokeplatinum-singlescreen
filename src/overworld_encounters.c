@@ -36,8 +36,18 @@
 #include "unk_020655F4.h"
 
 #ifdef SDK_PORT
+#include "generated/abilities.h"
+#include "constants/battle/condition.h"
+#include "generated/map_headers.h"
+#include "overlay005/ov5_021EB1A0.h"
+
+#include "sound_playback.h"
+#include "unk_020559DC.h"
+
+#include "port/debug/debug_field.h"
 #include "port/gameplay/nuzlocke.h"
 #include "port/gameplay/port_options.h"
+#include "port/gameplay/wild_behavior.h"
 #include "port/visuals/frame_rate.h"
 #endif
 #include "port/visuals/widescreen.h"
@@ -49,6 +59,35 @@
 // Encounter tables of connected zones, so their visible grass is populated
 // before the player enters. The player's own zone uses the map header data.
 #define ZONE_TABLE_CACHE_SIZE 4
+
+// Living world: distances in tiles, times in 30 Hz ticks.
+#define MAX_CHASERS        2
+#define CHASE_GIVE_UP      9
+#define CHASE_TICKS        (10 * 30)
+#define CHASE_LEVEL_MARGIN 10 // a lead this much stronger is left alone
+#define FLEE_STEPS         9
+#define WAKE_DISTANCE      4
+#define AWAKE_TICKS        (20 * 30)
+#define IGNORE_TICKS       (4 * 30)
+#define BATTLE_GRACE_TICKS (2 * 30)
+
+// The speech bubbles of sReactionEmoteTextures, counted from 1.
+enum WildBubble {
+    WILD_BUBBLE_PUZZLED = 8,
+    WILD_BUBBLE_ALERT = 9,
+    WILD_BUBBLE_SWEAT = 10,
+    WILD_BUBBLE_SILENT = 13,
+    WILD_BUBBLE_ASLEEP = 14,
+};
+
+enum WildState {
+    WILD_STATE_IDLE,
+    WILD_STATE_ASLEEP,
+    WILD_STATE_ALERTED, // stops and faces the player before it flees or chases
+    WILD_STATE_FLEEING,
+    WILD_STATE_CHASING,
+    WILD_STATE_RETURNING, // back to its own patch after a chase
+};
 
 typedef struct WildSprite {
     OverworldPokemonHandle handle;
@@ -65,6 +104,15 @@ typedef struct WildSprite {
     // and keeps shaking its tile. Its Pokemon is only rolled on contact.
     BOOL placeholder;
     int markerTicks;
+    enum WildState state;
+    int stateTicks;
+    int steps; // taken in this flight
+    int awakeTicks; // stays up this long after being woken
+    int ignoreTicks; // doesn't notice the player this long
+    u8 temper;
+    u8 sleepRoll;
+    struct FollowerEmote *bubble;
+    int bubbleFrame, bubbleTicks;
 } WildSprite;
 
 typedef struct ZoneTable {
@@ -80,6 +128,9 @@ typedef struct OverworldEncounterManager {
     ZoneTable tables[ZONE_TABLE_CACHE_SIZE];
     int nextTable;
     u32 nuzlockeVersion;
+    int playerX, playerZ;
+    int movingTicks, runningTicks; // counts down after the player's last step
+    int graceTicks; // no contact or chase, after a battle
 } OverworldEncounterManager;
 
 static int FrameTicks(int ticks)
@@ -105,9 +156,8 @@ static int ViewHalfWidth(void)
     return 256 / 32 + 1;
 }
 
-// Whether visible encounters may exist and spawn. Each spawn additionally needs
-// its tile's zone to have wild encounters (see ZoneEncounters).
-static BOOL Active(FieldSystem *field)
+// Whether visible encounters may exist here.
+static BOOL Allowed(FieldSystem *field)
 {
 #ifdef SDK_PORT
     if (!PortOptions_OverworldEncountersEnabled()) {
@@ -119,6 +169,17 @@ static BOOL Active(FieldSystem *field)
         || field->mapLoadType != MAP_LOAD_TYPE_OVERWORLD
         || PlayerAvatar_MapDistortionState(field->playerAvatar) != AVATAR_DISTORTION_STATE_NONE
         || SystemFlag_CheckInPalPark(SaveData_GetVarsFlags(field->saveData))) {
+        return FALSE;
+    }
+    return TRUE;
+}
+
+// Whether they also move, spawn and start battles, which pauses while the player fishes or
+// uses a field move. Each spawn additionally needs its tile's zone to have wild encounters
+// (see ZoneEncounters).
+static BOOL Active(FieldSystem *field)
+{
+    if (!Allowed(field)) {
         return FALSE;
     }
     int state = PlayerAvatar_GetPlayerState(field->playerAvatar);
@@ -141,8 +202,17 @@ static BOOL Paused(FieldSystem *field)
         || field->followingPokemonSuppression[FOLLOWING_POKEMON_SUPPRESS_FIELD_MOVE];
 }
 
+static void HideBubble(WildSprite *sprite)
+{
+#ifdef SDK_PORT
+    FollowingPokemon_FreeEmote(sprite->bubble);
+#endif
+    sprite->bubble = NULL;
+}
+
 static void RemoveSprite(FieldSystem *field, WildSprite *sprite)
 {
+    HideBubble(sprite);
     OverworldPokemon_Despawn(field, sprite->handle);
     memset(sprite, 0, sizeof(*sprite));
 }
@@ -155,6 +225,19 @@ void OverworldEncounters_Clear(FieldSystem *field)
             RemoveSprite(field, &manager->sprites[i]);
         }
         manager->spawnTicks = FrameTicks(15);
+    }
+}
+
+// Battles, the Bag and other full-screen applications close the field. The wild Pokemon stay
+// as they are, like the map's NPCs; a warp deletes them with their map-object manager.
+void OverworldEncounters_OnFieldExit(FieldSystem *field)
+{
+    OverworldEncounterManager *manager = field->overworldEncounters;
+    if (manager != NULL) {
+        for (int i = 0; i < OVERWORLD_ENCOUNTER_CAPACITY; i++) {
+            // Bubbles live on the field's heap, which goes away now.
+            HideBubble(&manager->sprites[i]);
+        }
     }
 }
 
@@ -310,6 +393,382 @@ static void UpdateMarker(FieldSystem *field, WildSprite *sprite, MapObject *obje
 }
 #endif
 
+static BOOL Offscreen(FieldSystem *field, MapObject *object, int margin)
+{
+    int dx = Abs(MapObject_GetX(object) - PlayerAvatar_GetXPos(field->playerAvatar));
+    int dz = Abs(MapObject_GetZ(object) - PlayerAvatar_GetZPos(field->playerAvatar));
+    return dx > ViewHalfWidth() + margin || dz > VIEW_HALF_HEIGHT + margin;
+}
+
+#ifdef SDK_PORT
+static void Rustle(FieldSystem *field, MapObject *object)
+{
+    int x = MapObject_GetX(object), z = MapObject_GetZ(object);
+    u8 tile = TerrainCollisionManager_GetTileBehavior(field, x, z);
+    if ((TileBehavior_IsTallGrass(tile) || TileBehavior_IsVeryTallGrass(tile)) && !Offscreen(field, object, 0)
+        && FieldEffectManager_HasRenderer(field->fieldEffMan, FIELD_EFFECT_RENDERER_13)) {
+        RadarPatch_ShakeOnce(field, x, z);
+    }
+}
+
+static void ShowBubble(FieldSystem *field, WildSprite *sprite, MapObject *object, enum WildBubble type, int ticks)
+{
+    HideBubble(sprite);
+    int shown = 0;
+    for (int i = 0; i < OVERWORLD_ENCOUNTER_CAPACITY; i++) {
+        WildSprite *other = &field->overworldEncounters->sprites[i];
+        if (other->bubble == NULL) {
+            continue;
+        }
+        shown++;
+        // One snore for a huddle, whose bubbles would cover each other.
+        MapObject *neighbor = OverworldPokemon_GetObject(field, other->handle);
+        if (type == WILD_BUBBLE_ASLEEP && neighbor != NULL
+            && Abs(MapObject_GetX(neighbor) - MapObject_GetX(object)) <= 1 && Abs(MapObject_GetZ(neighbor) - MapObject_GetZ(object)) <= 2) {
+            return;
+        }
+    }
+    if (shown >= OVERWORLD_ENCOUNTER_MAX_EMOTES || Offscreen(field, object, 0)) {
+        return;
+    }
+    sprite->bubble = FollowingPokemon_CreateEmote(object, type);
+    sprite->bubbleFrame = 0;
+    sprite->bubbleTicks = FrameTicks(ticks);
+}
+
+// Runs in menus and scripts too, so that a bubble never outlives its Pokemon.
+static void UpdateBubbles(FieldSystem *field, OverworldEncounterManager *manager)
+{
+    BOOL paused = !Active(field) || Paused(field);
+    for (int i = 0; i < OVERWORLD_ENCOUNTER_CAPACITY; i++) {
+        WildSprite *sprite = &manager->sprites[i];
+        if (sprite->bubble == NULL) {
+            continue;
+        }
+        MapObject *object = OverworldPokemon_GetObject(field, sprite->handle);
+        if (object == NULL || (!paused && --sprite->bubbleTicks <= 0)) {
+            HideBubble(sprite);
+            continue;
+        }
+        if (!paused) {
+            sprite->bubbleFrame++;
+        }
+        FollowingPokemon_UpdateEmote(sprite->bubble, object, sprite->bubbleFrame / FrameRate_Multiplier());
+    }
+}
+
+// Slips away into its grass or water. The actor shrinks and despawns by itself.
+static void LeaveSprite(FieldSystem *field, WildSprite *sprite, MapObject *object)
+{
+    HideBubble(sprite);
+    Rustle(field, object);
+    OverworldPokemon_Dismiss(field, sprite->handle);
+    memset(sprite, 0, sizeof(*sprite));
+}
+
+static void SetState(FieldSystem *field, WildSprite *sprite, enum WildState state, int ticks)
+{
+    if ((sprite->state == WILD_STATE_ASLEEP) != (state == WILD_STATE_ASLEEP)) {
+        OverworldPokemon_SetAsleep(field, sprite->handle, state == WILD_STATE_ASLEEP);
+        HideBubble(sprite);
+    }
+    sprite->state = state;
+    sprite->stateTicks = FrameTicks(ticks);
+    sprite->steps = 0;
+}
+
+static void FallAsleep(FieldSystem *field, WildSprite *sprite, MapObject *object)
+{
+    if (MapObject_GetFacingDir(object) == DIR_NORTH) {
+        MapObject_TryFace(object, DIR_SOUTH);
+    }
+    SetState(field, sprite, WILD_STATE_ASLEEP, LCRNG_RandMod(60));
+}
+
+static void WakeUp(FieldSystem *field, WildSprite *sprite, MapObject *object)
+{
+    SetState(field, sprite, WILD_STATE_IDLE, 0);
+    sprite->awakeTicks = FrameTicks(AWAKE_TICKS);
+    sprite->wanderTicks = FrameTicks(45);
+    ShowBubble(field, sprite, object, WILD_BUBBLE_PUZZLED, 30);
+}
+
+static BOOL IsBedtime(FieldSystem *field, const WildSprite *sprite)
+{
+    int species = Pokemon_GetValue((Pokemon *)&sprite->encounter.mons[0], MON_DATA_SPECIES, NULL);
+    return WildBehavior_IsBedtime(species, FieldSystem_GetTimeOfDay(field), MapHeader_IsCave(sprite->ownerMap), sprite->sleepRoll);
+}
+
+static void BeginLife(FieldSystem *field, WildSprite *sprite)
+{
+    Pokemon *mon = &sprite->encounter.mons[0];
+    MapObject *object = OverworldPokemon_GetObject(field, sprite->handle);
+    int ability = Pokemon_GetValue(mon, MON_DATA_ABILITY, NULL);
+    BOOL roamer = (sprite->encounter.battleType & BATTLE_TYPE_ROAMER) != 0;
+    sprite->temper = WildBehavior_Get(Pokemon_GetValue(mon, MON_DATA_SPECIES, NULL)).temper;
+    if (roamer || Pokemon_IsShiny(mon)) {
+        // Never lose a rare find to its own nerves.
+        sprite->temper = WILD_TEMPER_CALM;
+    }
+    sprite->sleepRoll = roamer || ability == ABILITY_INSOMNIA || ability == ABILITY_VITAL_SPIRIT
+        ? 100
+        : Pokemon_GetValue(mon, MON_DATA_PERSONALITY, NULL) % 100;
+    if (!PortOptions_LivingWorld() || object == NULL) {
+        return;
+    }
+    if (IsBedtime(field, sprite)) {
+        FallAsleep(field, sprite, object);
+    }
+    if (!Offscreen(field, object, 0)) {
+        Rustle(field, object);
+        OverworldPokemon_Appear(field, sprite->handle);
+    }
+}
+
+static void TrackPlayer(FieldSystem *field, OverworldEncounterManager *manager)
+{
+    // Longer than a walking step, so a steady walk counts as moving throughout.
+    static const int linger = 10;
+    int x = PlayerAvatar_GetXPos(field->playerAvatar), z = PlayerAvatar_GetZPos(field->playerAvatar);
+    if (manager->movingTicks > 0) {
+        manager->movingTicks--;
+    }
+    if (manager->runningTicks > 0) {
+        manager->runningTicks--;
+    }
+    if (x != manager->playerX || z != manager->playerZ) {
+        u32 action = PlayerAvatar_GetMovementAction(field->playerAvatar);
+        manager->movingTicks = FrameTicks(linger);
+        manager->runningTicks = (action >= MOVEMENT_ACTION_RUN_NORTH && action <= MOVEMENT_ACTION_RUN_EAST)
+                || PlayerAvatar_GetPlayerState(field->playerAvatar) == PLAYER_AVATAR_CYCLING
+            ? FrameTicks(linger)
+            : 0;
+        manager->playerX = x;
+        manager->playerZ = z;
+    }
+}
+
+static int PlayerDistance(FieldSystem *field, MapObject *object)
+{
+    return Abs(MapObject_GetX(object) - PlayerAvatar_GetXPos(field->playerAvatar))
+        + Abs(MapObject_GetZ(object) - PlayerAvatar_GetZPos(field->playerAvatar));
+}
+
+static int PlayerDirection(FieldSystem *field, MapObject *object)
+{
+    return GetDirectionBetweenPoints(MapObject_GetX(object), MapObject_GetZ(object),
+        PlayerAvatar_GetXPos(field->playerAvatar), PlayerAvatar_GetZPos(field->playerAvatar));
+}
+
+static BOOL SameLevel(FieldSystem *field, MapObject *object)
+{
+    MapObject *player = PlayerAvatar_GetMapObject(field->playerAvatar);
+    return Abs(MapObject_GetY(player) - MapObject_GetY(object)) < 2
+        && MapObject_IsStatusOnElevatedBridge(player) == MapObject_IsStatusOnElevatedBridge(object);
+}
+
+static BOOL CanChase(FieldSystem *field, OverworldEncounterManager *manager, WildSprite *sprite, MapObject *object)
+{
+    if (!PortOptions_WildChase() || manager->graceTicks > 0 || WildBehavior_IsPeacefulMap(sprite->ownerMap)
+        || sprite->ownerMap != field->location->mapHeaderID || !SameLevel(field, object)
+        || TileBehavior_IsSurfable(sprite->habitat) != (PlayerAvatar_GetPlayerState(field->playerAvatar) == PLAYER_AVATAR_SURFING)
+        || SystemFlag_CheckSafariGameActive(SaveData_GetVarsFlags(field->saveData))
+        || !SpecialEncounter_RepelStepsEmpty(SaveData_GetSpecialEncounters(field->saveData))) {
+        return FALSE;
+    }
+    Pokemon *lead = Party_FindFirstEligibleBattler(SaveData_GetParty(field->saveData));
+    return (int)Pokemon_GetValue(lead, MON_DATA_LEVEL, NULL)
+        < (int)Pokemon_GetValue(&sprite->encounter.mons[0], MON_DATA_LEVEL, NULL) + CHASE_LEVEL_MARGIN;
+}
+
+static BOOL TooManyChasers(OverworldEncounterManager *manager)
+{
+    int count = 0;
+    for (int i = 0; i < OVERWORLD_ENCOUNTER_CAPACITY; i++) {
+        WildSprite *sprite = &manager->sprites[i];
+        count += sprite->state == WILD_STATE_CHASING || (sprite->state == WILD_STATE_ALERTED && sprite->temper == WILD_TEMPER_AGGRESSIVE);
+    }
+    return count >= MAX_CHASERS;
+}
+
+// Outside its patch a wild Pokemon crosses any open ground of its zone, but stays on land or in
+// the water, off ledges, bridges and ice, and away from doors.
+static BOOL CanCross(FieldSystem *field, const WildSprite *sprite, MapObject *object, int dir)
+{
+    int x = MapObject_GetX(object) + MapObject_GetDxFromDir(dir);
+    int z = MapObject_GetZ(object) + MapObject_GetDzFromDir(dir);
+    if (!LoadedTile(field, x, z, sprite->ownerMap)) {
+        return FALSE;
+    }
+    u8 tile = TerrainCollisionManager_GetTileBehavior(field, x, z);
+    return TileBehavior_IsSurfable(tile) == TileBehavior_IsSurfable(sprite->habitat)
+        && !TileBehavior_IsWaterfall(tile) && !TileBehavior_IsBridge(tile) && !TileBehavior_IsBridgeStart(tile)
+        && !TileBehavior_IsIce(tile) && !TileBehavior_IsDoor(tile) && !TileBehavior_IsWarpPanel(tile)
+        && !TileBehavior_IsWarpNorth(tile) && !TileBehavior_IsWarpSouth(tile)
+        && !TileBehavior_IsWarpEast(tile) && !TileBehavior_IsWarpWest(tile)
+        && !TileBehavior_IsWarpEntranceNorth(tile) && !TileBehavior_IsWarpEntranceSouth(tile)
+        && !TileBehavior_IsWarpEntranceEast(tile) && !TileBehavior_IsWarpEntranceWest(tile)
+        && !TileBehavior_IsWarpStairsEast(tile) && !TileBehavior_IsWarpStairsWest(tile)
+        && !TileBehavior_IsJumpNorth(tile) && !TileBehavior_IsJumpSouth(tile)
+        && !TileBehavior_IsJumpEast(tile) && !TileBehavior_IsJumpWest(tile)
+        && sub_02063E94(object, x, MapObject_GetY(object), z, dir) == MAP_OBJ_COLLISION_NONE;
+}
+
+static void TakeStep(WildSprite *sprite, MapObject *object, int dir, enum MovementAction north)
+{
+    LocalMapObj_SetAnimationCode(object, north + dir);
+    sprite->stepping = TRUE;
+}
+
+static BOOL StepToward(FieldSystem *field, WildSprite *sprite, MapObject *object, int x, int z)
+{
+    int dx = x - MapObject_GetX(object), dz = z - MapObject_GetZ(object);
+    int dirs[2] = { dx < 0 ? DIR_WEST : DIR_EAST, dz < 0 ? DIR_NORTH : DIR_SOUTH };
+    int first = Abs(dz) > Abs(dx);
+    for (int i = 0; i < 2; i++) {
+        int axis = first ^ i;
+        if ((axis == 0 ? dx : dz) != 0 && CanCross(field, sprite, object, dirs[axis])) {
+            TakeStep(sprite, object, dirs[axis], MOVEMENT_ACTION_WALK_NORMAL_NORTH);
+            return TRUE;
+        }
+    }
+    return FALSE;
+}
+
+static BOOL StepAway(FieldSystem *field, WildSprite *sprite, MapObject *object)
+{
+    int px = PlayerAvatar_GetXPos(field->playerAvatar), pz = PlayerAvatar_GetZPos(field->playerAvatar);
+    int best = -1, bestScore = PlayerDistance(field, object) * 4;
+    for (int dir = DIR_NORTH; dir <= DIR_EAST; dir++) {
+        int x = MapObject_GetX(object) + MapObject_GetDxFromDir(dir);
+        int z = MapObject_GetZ(object) + MapObject_GetDzFromDir(dir);
+        // Farther is better, then straight on over a turn.
+        int score = (Abs(x - px) + Abs(z - pz)) * 4 + 2 * (dir == MapObject_GetFacingDir(object)) + LCRNG_RandMod(2);
+        if (score > bestScore && CanCross(field, sprite, object, dir)) {
+            best = dir;
+            bestScore = score;
+        }
+    }
+    if (best < 0) {
+        return FALSE;
+    }
+    TakeStep(sprite, object, best, MOVEMENT_ACTION_WALK_FAST_NORTH);
+    return TRUE;
+}
+
+static BOOL NoticesPlayer(FieldSystem *field, OverworldEncounterManager *manager, WildSprite *sprite, MapObject *object, int distance)
+{
+    int range = WildBehavior_NoticeRange(sprite->temper, manager->movingTicks > 0, manager->runningTicks > 0,
+        MapObject_GetFacingDir(object) == PlayerDirection(field, object));
+    if (distance > range || sprite->ignoreTicks > 0 || !SameLevel(field, object)) {
+        return FALSE;
+    }
+    return sprite->temper == WILD_TEMPER_TIMID || (!TooManyChasers(manager) && CanChase(field, manager, sprite, object));
+}
+
+static void UpdateLife(FieldSystem *field, OverworldEncounterManager *manager, WildSprite *sprite, MapObject *object)
+{
+    if (sprite->stepping) {
+        if (!sub_020656AC(object)) {
+            return;
+        }
+        sprite->stepping = FALSE;
+    }
+    if (MapObject_IsMovementPaused(object)) {
+        return;
+    }
+    if (sprite->awakeTicks > 0) {
+        sprite->awakeTicks--;
+    }
+    if (sprite->ignoreTicks > 0) {
+        sprite->ignoreTicks--;
+    }
+    if (sprite->stateTicks > 0) {
+        sprite->stateTicks--;
+    }
+    int distance = PlayerDistance(field, object);
+    switch (sprite->state) {
+    case WILD_STATE_ASLEEP:
+        if (!IsBedtime(field, sprite)
+            || (manager->runningTicks > 0 && distance <= WAKE_DISTANCE && LCRNG_RandMod(FrameTicks(20)) == 0)) {
+            WakeUp(field, sprite, object);
+        } else if (sprite->stateTicks == 0) {
+            ShowBubble(field, sprite, object, WILD_BUBBLE_ASLEEP, 75);
+            sprite->stateTicks = FrameTicks(120 + LCRNG_RandMod(60));
+        }
+        break;
+    case WILD_STATE_IDLE:
+        if (NoticesPlayer(field, manager, sprite, object, distance)) {
+            MapObject_TryFace(object, PlayerDirection(field, object));
+            ShowBubble(field, sprite, object, WILD_BUBBLE_ALERT, 24);
+            if (sprite->temper == WILD_TEMPER_AGGRESSIVE) {
+                Sound_PlayPokemonCry(Pokemon_GetValue(&sprite->encounter.mons[0], MON_DATA_SPECIES, NULL),
+                    Pokemon_GetValue(&sprite->encounter.mons[0], MON_DATA_FORM, NULL));
+                SetState(field, sprite, WILD_STATE_ALERTED, 20);
+            } else {
+                SetState(field, sprite, WILD_STATE_ALERTED, 10);
+            }
+        } else if (sprite->awakeTicks == 0 && distance > WAKE_DISTANCE && IsBedtime(field, sprite)) {
+            FallAsleep(field, sprite, object);
+        } else {
+            Wander(field, sprite, object);
+        }
+        break;
+    case WILD_STATE_ALERTED:
+        if (sprite->stateTicks > 0) {
+            break;
+        }
+        if (sprite->temper == WILD_TEMPER_AGGRESSIVE) {
+            SetState(field, sprite, WILD_STATE_CHASING, CHASE_TICKS);
+        } else {
+            SetState(field, sprite, WILD_STATE_FLEEING, 0);
+        }
+        break;
+    case WILD_STATE_FLEEING:
+        if (sprite->steps >= FLEE_STEPS
+            || (sprite->steps >= FLEE_STEPS / 2 && HabitatTile(field, MapObject_GetX(object), MapObject_GetZ(object), TileBehavior_IsSurfable(sprite->habitat), sprite->ownerMap))) {
+            LeaveSprite(field, sprite, object);
+        } else if (StepAway(field, sprite, object)) {
+            sprite->steps++;
+        } else {
+            // Cornered. It gives in, and the player can catch up with it.
+            ShowBubble(field, sprite, object, WILD_BUBBLE_SWEAT, 60);
+            MapObject_TryFace(object, PlayerDirection(field, object));
+            SetState(field, sprite, WILD_STATE_RETURNING, 60);
+            sprite->ignoreTicks = FrameTicks(IGNORE_TICKS);
+        }
+        break;
+    case WILD_STATE_CHASING:
+        if (sprite->stateTicks == 0 || distance > CHASE_GIVE_UP || !CanChase(field, manager, sprite, object)) {
+            ShowBubble(field, sprite, object, WILD_BUBBLE_SILENT, 45);
+            SetState(field, sprite, WILD_STATE_RETURNING, 45);
+            sprite->ignoreTicks = FrameTicks(IGNORE_TICKS);
+        } else if (distance > 0 && !StepToward(field, sprite, object, PlayerAvatar_GetXPos(field->playerAvatar), PlayerAvatar_GetZPos(field->playerAvatar))) {
+            // Something is in the way: it loses interest five times as fast.
+            sprite->stateTicks = sprite->stateTicks > 4 ? sprite->stateTicks - 4 : 0;
+        }
+        break;
+    case WILD_STATE_RETURNING:
+        if (sprite->stateTicks > 0) {
+            break;
+        }
+        if (MapObject_GetX(object) == sprite->anchorX && MapObject_GetZ(object) == sprite->anchorZ) {
+            SetState(field, sprite, WILD_STATE_IDLE, 0);
+        } else if (!StepToward(field, sprite, object, sprite->anchorX, sprite->anchorZ)) {
+            if (HabitatTile(field, MapObject_GetX(object), MapObject_GetZ(object), TileBehavior_IsSurfable(sprite->habitat), sprite->ownerMap)) {
+                // This patch is as good as the old one.
+                sprite->anchorX = MapObject_GetX(object);
+                sprite->anchorZ = MapObject_GetZ(object);
+                sprite->habitat = TerrainCollisionManager_GetTileBehavior(field, sprite->anchorX, sprite->anchorZ);
+            } else if (!Pokemon_IsShiny(&sprite->encounter.mons[0])) {
+                LeaveSprite(field, sprite, object);
+            }
+        }
+        break;
+    }
+}
+#endif
+
 static BOOL Spawn(FieldSystem *field, WildSprite *sprite, int slot)
 {
     MapObject *player = PlayerAvatar_GetMapObject(field->playerAvatar);
@@ -399,6 +858,9 @@ static BOOL Spawn(FieldSystem *field, WildSprite *sprite, int slot)
             }
         }
         Pokemon *mon = &sprite->encounter.mons[0];
+#ifdef SDK_PORT
+        DEBUG_OverrideVisibleWild(mon);
+#endif
         OverworldPokemonSpawn spawn = {
             .appearance = {
                 .species = Pokemon_GetValue(mon, MON_DATA_SPECIES, NULL),
@@ -413,8 +875,9 @@ static BOOL Spawn(FieldSystem *field, WildSprite *sprite, int slot)
             .z = z,
             .direction = LCRNG_RandMod(4),
             .movementType = MOVEMENT_TYPE_NONE,
-            .rangeX = 2,
-            .rangeZ = 2,
+            // The behaviour below keeps it in its patch.
+            .rangeX = -1,
+            .rangeZ = -1,
             .role = OVERWORLD_POKEMON_WILD,
         };
         sprite->handle = OverworldPokemon_Spawn(field, &spawn);
@@ -426,16 +889,12 @@ static BOOL Spawn(FieldSystem *field, WildSprite *sprite, int slot)
         sprite->ownerMap = zone;
         sprite->habitat = TerrainCollisionManager_GetTileBehavior(field, x, z);
         sprite->wanderTicks = FrameTicks(30 + LCRNG_RandMod(60));
+#ifdef SDK_PORT
+        BeginLife(field, sprite);
+#endif
         return TRUE;
     }
     return FALSE;
-}
-
-static BOOL Offscreen(FieldSystem *field, MapObject *object, int margin)
-{
-    int dx = Abs(MapObject_GetX(object) - PlayerAvatar_GetXPos(field->playerAvatar));
-    int dz = Abs(MapObject_GetZ(object) - PlayerAvatar_GetZPos(field->playerAvatar));
-    return dx > ViewHalfWidth() + margin || dz > VIEW_HALF_HEIGHT + margin;
 }
 
 // At the spawn limit, new spawns get room by retiring the farthest offscreen
@@ -461,7 +920,7 @@ static int FindForeignSprite(FieldSystem *field, OverworldEncounterManager *mana
 
 void OverworldEncounters_Update(FieldSystem *field)
 {
-    if (!Active(field)) {
+    if (!Allowed(field)) {
         OverworldEncounters_Clear(field);
         return;
     }
@@ -484,6 +943,7 @@ void OverworldEncounters_Update(FieldSystem *field)
             manager->tables[i].mapID = -1;
         }
         manager->context = Context(field);
+        manager->graceTicks = FrameTicks(BATTLE_GRACE_TICKS);
     }
     if (manager->context != Context(field)) {
         OverworldEncounters_Clear(field);
@@ -513,9 +973,18 @@ void OverworldEncounters_Update(FieldSystem *field)
         }
         manager->mapID = field->location->mapHeaderID;
     }
-    if (Paused(field)) {
+#ifdef SDK_PORT
+    UpdateBubbles(field, manager);
+#endif
+    if (!Active(field) || Paused(field)) {
         return;
     }
+    if (manager->graceTicks > 0) {
+        manager->graceTicks--;
+    }
+#ifdef SDK_PORT
+    TrackPlayer(field, manager);
+#endif
     int count = 0, freeSlot = -1;
     for (int i = 0; i < OVERWORLD_ENCOUNTER_CAPACITY; i++) {
         WildSprite *sprite = &manager->sprites[i];
@@ -524,15 +993,27 @@ void OverworldEncounters_Update(FieldSystem *field)
             int dx = Abs(MapObject_GetX(object) - PlayerAvatar_GetXPos(field->playerAvatar));
             int dz = Abs(MapObject_GetZ(object) - PlayerAvatar_GetZPos(field->playerAvatar));
             sprite->age++;
-            if (Offscreen(field, object, CULL_MARGIN)
-                || !LandDataManager_GetRelativeLoadedMapsQuadrantOfTile(field->landDataMan, MapObject_GetX(object), MapObject_GetZ(object), NULL)
-                || (sprite->age > FrameTicks(45 * 30) && (sprite->placeholder || !Pokemon_IsShiny(&sprite->encounter.mons[0])) && dx + dz > 2)) {
+            BOOL expired = sprite->age > FrameTicks(45 * 30)
+                && (sprite->placeholder || !Pokemon_IsShiny(&sprite->encounter.mons[0])) && dx + dz > 2;
+#ifdef SDK_PORT
+            if (expired && !sprite->placeholder && PortOptions_LivingWorld() && !Offscreen(field, object, 0)) {
+                // In plain view it leaves through the grass, once it is done with what it is doing.
+                expired = FALSE;
+                if (sprite->state == WILD_STATE_IDLE && !sprite->stepping) {
+                    LeaveSprite(field, sprite, object);
+                    continue;
+                }
+            }
+#endif
+            if (expired || Offscreen(field, object, CULL_MARGIN)
+                || !LandDataManager_GetRelativeLoadedMapsQuadrantOfTile(field->landDataMan, MapObject_GetX(object), MapObject_GetZ(object), NULL)) {
                 RemoveSprite(field, sprite);
                 object = NULL;
             }
         }
         if (object == NULL) {
             // Includes actors reclaimed by authored map events.
+            HideBubble(sprite);
             memset(sprite, 0, sizeof(*sprite));
             freeSlot = i;
         } else {
@@ -541,6 +1022,13 @@ void OverworldEncounters_Update(FieldSystem *field)
             if (sprite->placeholder) {
                 UpdateMarker(field, sprite, object);
                 continue;
+            }
+            if (PortOptions_LivingWorld()) {
+                UpdateLife(field, manager, sprite, object);
+                continue;
+            }
+            if (sprite->state != WILD_STATE_IDLE) {
+                SetState(field, sprite, WILD_STATE_IDLE, 0); // the setting was turned off
             }
 #endif
             Wander(field, sprite, object);
@@ -578,10 +1066,32 @@ void OverworldEncounters_Update(FieldSystem *field)
     manager->spawnTicks = FrameTicks(count < spawnLimit - 2 ? 15 : 90);
 }
 
+// The others stay where they are. Sprites of a roamer would be stale: it moves on or was caught.
+static void CalmAfterBattle(FieldSystem *field, OverworldEncounterManager *manager)
+{
+    for (int i = 0; i < OVERWORLD_ENCOUNTER_CAPACITY; i++) {
+        WildSprite *sprite = &manager->sprites[i];
+        if (sprite->handle == 0) {
+            continue;
+        }
+        if (sprite->encounter.battleType & BATTLE_TYPE_ROAMER) {
+            RemoveSprite(field, sprite);
+            continue;
+        }
+#ifdef SDK_PORT
+        if (sprite->state == WILD_STATE_CHASING || sprite->state == WILD_STATE_ALERTED) {
+            SetState(field, sprite, WILD_STATE_RETURNING, 0);
+        }
+        sprite->ignoreTicks = FrameTicks(IGNORE_TICKS);
+#endif
+    }
+    manager->graceTicks = FrameTicks(BATTLE_GRACE_TICKS);
+}
+
 BOOL OverworldEncounters_TryContact(FieldSystem *field)
 {
     OverworldEncounterManager *manager = field->overworldEncounters;
-    if (manager == NULL || !Active(field) || Paused(field) || GetRadarChainActive(field->chain)
+    if (manager == NULL || manager->graceTicks > 0 || !Active(field) || Paused(field) || GetRadarChainActive(field->chain)
         || manager->mapID != field->location->mapHeaderID || manager->context != Context(field)) {
         return FALSE;
     }
@@ -601,6 +1111,10 @@ BOOL OverworldEncounters_TryContact(FieldSystem *field)
             continue;
         }
         int x = MapObject_GetX(player), z = MapObject_GetZ(player);
+        // A chaser bumps into a waiting player when its step ends, not when it begins.
+        if (sprite->state == WILD_STATE_CHASING && sprite->stepping && MapObject_GetX(object) == x && MapObject_GetZ(object) == z) {
+            continue;
+        }
         if ((MapObject_GetX(object) == x && MapObject_GetZ(object) == z)
             || (sprite->stepping && MapObject_GetXPrev(object) == x && MapObject_GetZPrev(object) == z)) {
 #ifdef SDK_PORT
@@ -618,12 +1132,55 @@ BOOL OverworldEncounters_TryContact(FieldSystem *field)
                 }
             }
 #endif
+#ifdef SDK_PORT
+            if (sprite->state == WILD_STATE_ASLEEP && manager->runningTicks == 0) {
+                // Crept up on: it is still asleep for two to four turns.
+                u32 sleep = 2 + LCRNG_RandMod(3);
+                Pokemon_SetValue(&sprite->encounter.mons[0], MON_DATA_STATUS, &sleep);
+            }
+#endif
             // The battle function copies opponents before this record is
-            // cleared. Clearing all spawns also invalidates stale roamers.
+            // cleared.
             WildEncounters_StartVisibleBattle(field, &sprite->encounter);
-            OverworldEncounters_Clear(field);
+            RemoveSprite(field, sprite);
+            CalmAfterBattle(field, manager);
             return TRUE;
         }
     }
     return FALSE;
 }
+
+void OverworldEncounters_Disturb(FieldSystem *field, OverworldPokemonHandle handle)
+{
+#ifdef SDK_PORT
+    OverworldEncounterManager *manager = field->overworldEncounters;
+    for (int i = 0; manager != NULL && i < OVERWORLD_ENCOUNTER_CAPACITY; i++) {
+        WildSprite *sprite = &manager->sprites[i];
+        if (sprite->handle == handle && sprite->state == WILD_STATE_ASLEEP) {
+            WakeUp(field, sprite, OverworldPokemon_GetObject(field, handle));
+        }
+    }
+#endif
+}
+
+#ifdef SDK_PORT
+BOOL OverworldEncounters_GetSnapshot(FieldSystem *field, int slot, OverworldEncounterSnapshot *snapshot)
+{
+    OverworldEncounterManager *manager = field->overworldEncounters;
+    if (manager == NULL || slot < 0 || slot >= OVERWORLD_ENCOUNTER_CAPACITY) {
+        return FALSE;
+    }
+    WildSprite *sprite = &manager->sprites[slot];
+    MapObject *object = OverworldPokemon_GetObject(field, sprite->handle);
+    if (object == NULL || sprite->placeholder) {
+        return FALSE;
+    }
+    snapshot->species = Pokemon_GetValue(&sprite->encounter.mons[0], MON_DATA_SPECIES, NULL);
+    snapshot->level = Pokemon_GetValue(&sprite->encounter.mons[0], MON_DATA_LEVEL, NULL);
+    snapshot->personality = Pokemon_GetValue(&sprite->encounter.mons[0], MON_DATA_PERSONALITY, NULL);
+    snapshot->x = MapObject_GetX(object);
+    snapshot->z = MapObject_GetZ(object);
+    snapshot->state = sprite->state;
+    return TRUE;
+}
+#endif

@@ -4,6 +4,7 @@
 #include "constants/overworld_encounters.h"
 #include "field/field_system_decl.h"
 
+#include "overworld_pokemon.h"
 #include "pokemon.h"
 
 // Keep only the opponents between spawning and contact. Player state and battle
@@ -17,7 +18,21 @@ typedef struct OverworldEncounterPokemon {
 BOOL OverworldEncounters_ReplaceRandom(FieldSystem *fieldSystem);
 void OverworldEncounters_Update(FieldSystem *fieldSystem);
 void OverworldEncounters_Clear(FieldSystem *fieldSystem);
+void OverworldEncounters_OnFieldExit(FieldSystem *fieldSystem);
 void OverworldEncounters_Free(FieldSystem *fieldSystem);
+// The player spoke to this wild Pokemon; it wakes up.
+void OverworldEncounters_Disturb(FieldSystem *fieldSystem, OverworldPokemonHandle handle);
 BOOL OverworldEncounters_TryContact(FieldSystem *fieldSystem);
+
+#ifdef SDK_PORT
+// For the test bridge.
+typedef struct OverworldEncounterSnapshot {
+    int species, level, x, z;
+    u32 personality;
+    int state; // enum WildState: idle, asleep, alerted, fleeing, chasing, returning
+} OverworldEncounterSnapshot;
+
+BOOL OverworldEncounters_GetSnapshot(FieldSystem *fieldSystem, int slot, OverworldEncounterSnapshot *snapshot);
+#endif
 
 #endif

@@ -43,6 +43,12 @@ typedef struct OverworldPokemonSpawn {
 // after full map unload or save/load; ordinary battle/menu returns retain them.
 OverworldPokemonHandle OverworldPokemon_Spawn(FieldSystem *fieldSystem, const OverworldPokemonSpawn *spawn);
 void OverworldPokemon_Despawn(FieldSystem *fieldSystem, OverworldPokemonHandle handle);
+// Grows from nothing after spawning, and shrinks away before despawning. A dismissed actor
+// no longer collides; its handle stays valid until it is gone.
+void OverworldPokemon_Appear(FieldSystem *fieldSystem, OverworldPokemonHandle handle);
+void OverworldPokemon_Dismiss(FieldSystem *fieldSystem, OverworldPokemonHandle handle);
+// A sleeper stands still on its first frame and breathes.
+void OverworldPokemon_SetAsleep(FieldSystem *fieldSystem, OverworldPokemonHandle handle, BOOL asleep);
 MapObject *OverworldPokemon_GetObject(FieldSystem *fieldSystem, OverworldPokemonHandle handle);
 BOOL OverworldPokemon_SetAppearance(FieldSystem *fieldSystem, OverworldPokemonHandle handle, const OverworldPokemonAppearance *appearance);
 OverworldPokemonHandle FollowingPokemon_GetHandle(FieldSystem *fieldSystem);
@@ -66,6 +72,8 @@ BOOL OverworldPokemon_MakeRoom(FieldSystem *fieldSystem);
 void OverworldPokemon_Update(FieldSystem *fieldSystem);
 void OverworldPokemon_OnFieldExit(FieldSystem *fieldSystem);
 fx32 OverworldPokemon_GetVisualScale(MapObject *object);
+void OverworldPokemon_GetVisualScale3(MapObject *object, VecFx32 *scale);
+BOOL OverworldPokemon_IsAsleep(MapObject *object);
 BOOL OverworldPokemon_TryInteract(FieldSystem *fieldSystem, MapObject *object);
 BOOL FollowingPokemon_IgnoreCollision(const MapObject *a, const MapObject *b);
 void FollowingPokemon_MovementInit(MapObject *object);

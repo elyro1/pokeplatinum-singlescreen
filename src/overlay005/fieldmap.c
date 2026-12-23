@@ -215,7 +215,8 @@ static BOOL FieldMap_Init(ApplicationManager *appMan, int *state)
         ov5_021D1414();
 
         VramTransfer_New(128, HEAP_ID_FIELD1);
-        BillboardLists_Create(4, HEAP_ID_FIELD1);
+        // Each wild Pokémon's speech bubble is a list of its own.
+        BillboardLists_Create(4 + OVERWORLD_ENCOUNTER_MAX_EMOTES, HEAP_ID_FIELD1);
         Easy3D_Init(HEAP_ID_FIELD1);
 
         ov5_021D15B4();
@@ -315,7 +316,7 @@ static BOOL FieldMap_Exit(ApplicationManager *appMan, int *param1)
         UndergroundMan_CloseFieldScreens();
 #endif
         OverworldPokemon_OnFieldExit(fieldSystem);
-        OverworldEncounters_Clear(fieldSystem);
+        OverworldEncounters_OnFieldExit(fieldSystem);
 #ifdef SDK_PORT
         SIM_SetFieldWidescreen(FALSE);
 #endif

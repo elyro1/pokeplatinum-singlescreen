@@ -17,6 +17,7 @@
 #include "map_object.h"
 #include "map_object_move.h"
 #include "map_tile_behavior.h"
+#include "overworld_encounters.h"
 #include "party.h"
 #include "player_avatar.h"
 #include "pokemon.h"
@@ -35,6 +36,7 @@
 #define FOLLOW_BLOCKED_FRAMES     60
 #define FOLLOW_PARTY_CHECK_FRAMES 32
 #define AMBIENT_OBJECT_RESERVE    4
+#define SLEEP_BREATH_FRAMES       76
 
 typedef struct {
     OverworldPokemonHandle handle;
@@ -45,6 +47,8 @@ typedef struct {
     enum OverworldPokemonRole role;
     BOOL recalling;
     int effectTicks, effectDuration;
+    BOOL asleep;
+    u16 breath; // angle of the sleeper's breathing
 } PokemonActor;
 
 typedef struct {
@@ -111,6 +115,55 @@ fx32 OverworldPokemon_GetVisualScale(MapObject *object)
     return FX32_ONE * ticks / actor->effectDuration;
 }
 
+void OverworldPokemon_GetVisualScale3(MapObject *object, VecFx32 *scale)
+{
+    fx32 size = OverworldPokemon_GetVisualScale(object);
+    VEC_Set(scale, size, size, size);
+    PokemonActor *actor = FindActor(MapObject_FieldSystem(object), MapObject_GetPokemonActorHandle(object));
+    if (actor != NULL && actor->asleep) {
+        // The chest rises: taller by up to 6%, a little narrower.
+        fx32 breath = FX_SinIdx(actor->breath);
+        scale->y += FX_Mul(size, breath * 6 / 100);
+        scale->x -= FX_Mul(size, breath * 2 / 100);
+    }
+}
+
+BOOL OverworldPokemon_IsAsleep(MapObject *object)
+{
+    PokemonActor *actor = FindActor(MapObject_FieldSystem(object), MapObject_GetPokemonActorHandle(object));
+    return actor != NULL && actor->asleep;
+}
+
+void OverworldPokemon_SetAsleep(FieldSystem *fieldSystem, OverworldPokemonHandle handle, BOOL asleep)
+{
+    PokemonActor *actor = FindActor(fieldSystem, handle);
+    if (actor != NULL) {
+        actor->asleep = asleep;
+        actor->breath = 0;
+    }
+}
+
+void OverworldPokemon_Appear(FieldSystem *fieldSystem, OverworldPokemonHandle handle)
+{
+    PokemonActor *actor = FindActor(fieldSystem, handle);
+    if (actor != NULL) {
+        actor->effectTicks = actor->effectDuration = EffectDuration();
+        // Drawn at full size when it was spawned; redraw it before this frame shows.
+        OverworldPokemon_DrawUpdate(actor->object);
+    }
+}
+
+void OverworldPokemon_Dismiss(FieldSystem *fieldSystem, OverworldPokemonHandle handle)
+{
+    PokemonActor *actor = FindActor(fieldSystem, handle);
+    if (actor != NULL) {
+        actor->recalling = TRUE;
+        actor->effectTicks = actor->effectDuration = EffectDuration();
+        MapObject_SetStatusFlagOn(actor->object, MAP_OBJ_STATUS_18);
+        MapObject_SetPauseMovementOn(actor->object);
+    }
+}
+
 static void RecallFollower(FieldSystem *fieldSystem)
 {
     OverworldPokemonManager *manager = fieldSystem->overworldPokemon;
@@ -132,11 +185,18 @@ static void UpdateEffects(FieldSystem *fieldSystem, BOOL allowed)
     OverworldPokemonManager *manager = fieldSystem->overworldPokemon;
     for (int i = 0; i < OVERWORLD_POKEMON_MAX_ACTORS; i++) {
         PokemonActor *actor = &manager->actors[i];
-        if (actor->handle == 0 || actor->effectTicks == 0) {
+        if (actor->handle == 0) {
+            continue;
+        }
+        if (actor->asleep) {
+            // One breath takes about two and a half seconds.
+            actor->breath += 0x10000 / (SLEEP_BREATH_FRAMES * EffectDuration() / 8);
+        }
+        if (actor->effectTicks == 0) {
             continue;
         }
         actor->effectTicks--;
-        if (actor->recalling && (actor->effectTicks == 0 || allowed)) {
+        if (actor->recalling && (actor->effectTicks == 0 || (allowed && actor->role == OVERWORLD_POKEMON_PARTY_FOLLOWER))) {
             OverworldPokemon_Despawn(fieldSystem, actor->handle);
         }
     }
@@ -198,7 +258,8 @@ OverworldPokemonHandle OverworldPokemon_Spawn(FieldSystem *fieldSystem, const Ov
     int slotIndex = 0;
     for (int i = 0; i < OVERWORLD_POKEMON_MAX_ACTORS; i++) {
         PokemonActor *actor = &manager->actors[i];
-        if (actor->handle != 0 && actor->role == spawn->role
+        // A wild Pokémon on its way out no longer holds its slot.
+        if (actor->handle != 0 && actor->role == spawn->role && !(actor->recalling && actor->role == OVERWORLD_POKEMON_WILD)
             && actor->ownerMap == spawn->ownerMap && actor->ownerID == spawn->ownerID) {
             return actor->handle;
         }
@@ -745,6 +806,7 @@ BOOL OverworldPokemon_TryInteract(FieldSystem *fieldSystem, MapObject *object)
         return FollowingPokemon_StartInteraction(fieldSystem, actor->handle, fieldSystem->overworldPokemon->partySlot);
     }
     if (fieldSystem->overworldPokemon->cryCooldown == 0) {
+        OverworldEncounters_Disturb(fieldSystem, actor->handle);
         MapObject_TryFace(object, Direction_GetOpposite(PlayerAvatar_GetFacingDir(fieldSystem->playerAvatar)));
         Sound_PlayPokemonCry(actor->appearance.species, actor->appearance.form);
         fieldSystem->overworldPokemon->cryCooldown = 30;

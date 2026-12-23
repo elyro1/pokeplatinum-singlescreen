@@ -51,6 +51,7 @@ extern int fileno(FILE *stream);
 #include "map_header.h"
 #include "map_matrix.h"
 #include "map_object.h"
+#include "overworld_encounters.h"
 #include "party.h"
 #include "pc_boxes.h"
 #include "persisted_map_features.h"
@@ -639,6 +640,16 @@ static void Snapshot(void)
             while (MapObjectMan_FindObjectWithStatus(f->mapObjMan, &obj, &index, 1)) {
                 fprintf(sWrite, "%s[%u,%d,%d,%u,%d]", first ? "" : ",", MapObject_GetLocalID(obj), MapObject_GetX(obj), MapObject_GetZ(obj), MapObject_GetScript(obj), MapObject_GetY(obj));
                 first = 0;
+            }
+            fprintf(sWrite, "]");
+            fprintf(sWrite, ",\"wild\":[");
+            first = 1;
+            for (int i = 0; i < OVERWORLD_ENCOUNTER_CAPACITY; i++) {
+                OverworldEncounterSnapshot wild;
+                if (OverworldEncounters_GetSnapshot(f, i, &wild)) {
+                    fprintf(sWrite, "%s[%d,%d,%d,%d,%d,%u]", first ? "" : ",", wild.species, wild.level, wild.x, wild.z, wild.state, wild.personality);
+                    first = 0;
+                }
             }
             fprintf(sWrite, "]");
             if (f->location->mapHeaderID == MAP_HEADER_UNION_ROOM && f->unk_7C) {

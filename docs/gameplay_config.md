@@ -145,6 +145,8 @@ The nickname prompt uses the Black 2 / White 2 Pokédex backdrop when **BW2 batt
 
 **Tab → Developer → Overworld encounters → Overworld encounter count** controls the maximum number of visible wild Pokémon. It defaults to `8`, accepts `0–30`, and saves automatically as `OverworldEncounterCount` under `[Developer]` in `sim_config_prj.ini`. Changes affect new spawns immediately; existing Pokémon remain until they leave. `0` stops new spawns. Available space and map objects can limit the actual count. Overworld encounters must be enabled.
 
+How the visible Pokémon sleep, flee and chase is described in [living_world.md](living_world.md).
+
 ## Numeric options
 
 Classic Platinum uses `100`, `48`, `0`, and `1` for every other numeric option. `expCap` is described under [Level cap](#level-cap), and the berry and Feebas options under [Berries and Feebas](#berries-and-feebas).

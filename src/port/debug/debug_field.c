@@ -139,6 +139,16 @@ static BOOL FieldTask_DebugWildBattle(FieldTask *task)
     return TRUE;
 }
 
+// PLATINUM_DEBUG_VISIBLE_WILD=<species>:<level> makes every visible wild Pokemon that one.
+void DEBUG_OverrideVisibleWild(Pokemon *mon)
+{
+    const char *setting = getenv("PLATINUM_DEBUG_VISIBLE_WILD");
+    int species, level;
+    if (setting != NULL && sscanf(setting, "%d:%d", &species, &level) == 2 && species > SPECIES_NONE && species < SPECIES_EGG && level >= 1 && level <= 100) {
+        Pokemon_InitWith(mon, species, level, INIT_IVS_RANDOM, FALSE, 0, OTID_NOT_SHINY, 0);
+    }
+}
+
 // Development fixture: PLATINUM_DEBUG_OVERWORLD_POKEMON=16 (maximum 32).
 // Adjacent copies deliberately mix normal/shiny palettes and independent
 // movement. No fixture actor is written to the save's object list.
