@@ -88,6 +88,12 @@ The existing `EnvironmentalParticles` key controls the whole effect. Older setti
   takes the same light as the flowers at any time of day.
 - Gusts roll across the plains and coasts and lift leaves out of the tall grass. They tumble downwind, some looping
   once, then land and fade. The art is Razor Leaf's, read from the ROM and recolored to show against the grass.
+- Waves reach the coasts. Swells roll in from the southeast every 4.6 s and break on the rocks in the water: spray
+  shoots up, drops and mist drift off with the wind, and a ring of foam spreads and dissolves. Cliffs and sea walls get
+  smaller splashes. On beaches some waves run past the game's own surf line, further up the sand in some places than in
+  others, and leave it wet. They follow the surf animation's timing. The sea is roughest on Routes 223, 224, 226 and 230
+  and around Sunyshore, and calm in the harbors of Canalave and Snowpoint. Rain, which only Route 213 gets, makes the
+  waves bigger. Rivers and lakes stay still. The spray is Brine's, read from the ROM.
 - In forests the leaves drop from the trees by day, swinging down to the forest floor. Fireflies come out at dusk,
   most of them over tall grass. They flash as they wander, light the ground below and feed the bloom. Snowflakes and rain splashes follow the weather.
 - Effects use world coordinates and a separate visual clock. They consume no gameplay randomness.

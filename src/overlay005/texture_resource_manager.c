@@ -68,6 +68,26 @@ FieldTextureManager *TextureResourceManager_CreateOnHeap(enum HeapID heapID)
 {
     return TextureResourceManager_Alloc(heapID);
 }
+
+float TextureResourceManager_GetAnimationStep(const FieldTextureManager *textureManager, const char *name)
+{
+    if (textureManager == NULL) {
+        return -1;
+    }
+
+    for (int slotIndex = 0; slotIndex < MAX_TEXTURE_KEYS; slotIndex++) {
+        const TextureSlot *textureSlot = &textureManager->textureSlots[slotIndex];
+
+        if (textureSlot->narcData == NULL || textureSlot->animationData == NULL || strncmp(textureSlot->animationData->name, name, 16) != 0) {
+            continue;
+        }
+
+        int duration = (textureSlot->animationData->animationData[textureSlot->currentFrame][1] + 1) * FrameRate_Multiplier();
+        return textureSlot->currentFrame + textureSlot->frameCounter / (float)duration;
+    }
+
+    return -1;
+}
 #endif
 
 int TextureResourceManager_LoadTexture(FieldTextureManager *textureManager, NNSG3dResTex *textureResource)

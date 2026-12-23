@@ -7,7 +7,7 @@
 #include "player_avatar.h"
 #include "terrain_collision_manager.h"
 
-// Shared by particles that live among the scenery: leaves and fireflies.
+// Shared by particles that live among the scenery.
 
 #define TAU 6.28318531f
 // Local vertices are scaled up so the whole view fits G3's fx16 range.
@@ -48,6 +48,28 @@ static inline BOOL PointVisible(const FieldSystem *field, Vec3 p)
 {
     VecFx32 point = { (fx32)(p.x * FX32_ONE), (fx32)(p.y * FX32_ONE), (fx32)(p.z * FX32_ONE) };
     return FieldVisuals_WaterTileVisible(&point, &field->npcSceneViewMatrix, &field->npcSceneProjectionMatrix);
+}
+
+// The light on the land, which carries the time of day: the area's first
+// light, as the hardware adds it up. Land models are scaled up, normals
+// included, so level ground gets all of its diffuse and specular light.
+static inline Vec3 AreaLight(const FieldSystem *field)
+{
+    if (!field->areaLightMan) {
+        return (Vec3) { 1, 1, 1 };
+    }
+    const ModelAttributes *area = field->areaLightMan->areaModelAttrs;
+    float light[3];
+    for (int c = 0; c < 3; c++) {
+        int shift = 5 * c;
+        float source = ((area->lightColors[0] >> shift) & 31) / 31.0f;
+        float diffuse = ((area->diffuseReflectColor >> shift) & 31) / 31.0f;
+        float ambient = ((area->ambientReflectColor >> shift) & 31) / 31.0f;
+        float specular = ((area->specularReflectColor >> shift) & 31) / 31.0f;
+        float emission = ((area->emissionColor >> shift) & 31) / 31.0f;
+        light[c] = fminf(emission + source * (ambient + diffuse + specular), 1);
+    }
+    return (Vec3) { light[0], light[1], light[2] };
 }
 
 // Tiles to either side of the player that a view may reach.

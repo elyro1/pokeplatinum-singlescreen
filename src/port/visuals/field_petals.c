@@ -225,28 +225,6 @@ static BOOL KickedPetal(FieldSystem *field, const Kick *kick, int index, float t
     return PosePetal(field, *seed, &flight, time - kick->time, pose);
 }
 
-// The light on the flowers, which carries the time of day: the area's first
-// light, as the hardware adds it up. Land models are scaled up, normals
-// included, so level ground gets all of its diffuse and specular light.
-static Vec3 FlowerLight(const FieldSystem *field)
-{
-    if (!field->areaLightMan) {
-        return (Vec3) { 1, 1, 1 };
-    }
-    const ModelAttributes *area = field->areaLightMan->areaModelAttrs;
-    float light[3];
-    for (int c = 0; c < 3; c++) {
-        int shift = 5 * c;
-        float source = ((area->lightColors[0] >> shift) & 31) / 31.0f;
-        float diffuse = ((area->diffuseReflectColor >> shift) & 31) / 31.0f;
-        float ambient = ((area->ambientReflectColor >> shift) & 31) / 31.0f;
-        float specular = ((area->specularReflectColor >> shift) & 31) / 31.0f;
-        float emission = ((area->emissionColor >> shift) & 31) / 31.0f;
-        light[c] = fminf(emission + source * (ambient + diffuse + specular), 1);
-    }
-    return (Vec3) { light[0], light[1], light[2] };
-}
-
 static void DrawPetal(const TumblePose *pose, enum FieldFlower flower, Vec3 sky, const Vec3 *origin, u32 seed, int id)
 {
     // From the base of the petal to its tip, after the flowers' own colors.
@@ -370,7 +348,7 @@ int FieldPetals_Draw(FieldSystem *field, float time, float night)
     Vec3 up = { camera->_01 / (float)FX32_ONE, camera->_11 / (float)FX32_ONE, camera->_21 / (float)FX32_ONE };
     Vec3 view = { camera->_02 / (float)FX32_ONE, camera->_12 / (float)FX32_ONE, camera->_22 / (float)FX32_ONE };
     int tileX = (int)floorf(origin.x / 16), tileZ = (int)floorf(origin.z / 16), side = ViewSideTiles(field);
-    Vec3 sky = FlowerLight(field);
+    Vec3 sky = AreaLight(field);
     // Nights are calmer.
     float petals = 1 - 0.65f * night, pollen = 1 - 0.45f * night;
     int drawnPetals = 0, drawnPollen = 0;

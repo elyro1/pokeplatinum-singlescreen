@@ -16,6 +16,7 @@
 #include "port/visuals/field_leaves.h"
 #include "port/visuals/field_petals.h"
 #include "port/visuals/field_rain.h"
+#include "port/visuals/field_shore.h"
 #include "port/visuals/field_snow.h"
 #include "port/visuals/field_lights.h"
 #include "port/config/sim_config_prj.h"
@@ -1062,6 +1063,7 @@ void FieldVisualEffects_Render(FieldSystem *field)
     // Below the particles: a shaft would wash out the fireflies' glow.
     if (sEffects.canopy)
         FieldCanopy_Draw(field, FieldVisuals_GetTime(GetSecondsSinceMidnight()) / 3600.0f, sEffects.night.emissionActivation);
+    int waves = sEffects.details && sEffects.exterior ? FieldShore_Draw(field, sEffects.time, sSunWeather.rain.intensity) : 0;
     if (sSunWeather.snow.active) {
         sEffects.particlesDrawn = FieldSnow_Draw(&sSunWeather.snow, field, sEffects.time, sEffects.night.emissionActivation);
     } else if (sSunWeather.rain.intensity > 0) {
@@ -1073,6 +1075,7 @@ void FieldVisualEffects_Render(FieldSystem *field)
     } else if (sEffects.details && (sEffects.exterior || sEffects.map == MAP_HEADER_FLOAROMA_MEADOW)) {
         DrawParticles(field);
     }
+    sEffects.particlesDrawn += waves;
     if (sEffects.canopy)
         FieldCanopy_End(field);
     SetEffect(0, 0);
