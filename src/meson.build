@@ -1085,6 +1085,7 @@ port_c += files(
     'port/visuals/field_land_model.c',
     'port/visuals/field_leaves.c',
     'port/visuals/field_petals.c',
+    'port/visuals/field_puddles.c',
     'port/visuals/field_rain.c',
     'port/visuals/field_shore.c',
     'port/visuals/field_snow.c',

@@ -393,6 +393,8 @@ void FieldVisualEffects_SetScene(FieldSystem *field, BOOL allowed, BOOL details,
     SIM_SetFieldWaterReflection(outdoors && reflections && perspective);
     if (outdoors && config->weatherEffects && perspective)
         SIM_SetFieldWetness(sEffects.wetness);
+    if (sEffects.wetness > 0 && perspective)
+        FieldRain_BeginGround(&sSunWeather.rain, field, sEffects.wetness, sEffects.time, sEffects.night.emissionActivation);
     if (perspective && caveMist) {
         SIM_SetFieldMist(0.52f, 0.62f, 0.74f, 0.21f, PlayerAvatar_GetPos(field->playerAvatar)->y / (float)FX32_ONE - 3, 21);
     } else if (mist->strength > 0) {
@@ -1123,9 +1125,12 @@ void FieldVisualEffects_SetMaterial(const NNSG3dResMdl *model, int material)
         // Only explicitly named materials change; see FieldVisuals_NightMaterial.
         info = FieldVisuals_NightMaterial(name->name, sEffects.map, sEffects.currentProp);
         enum FieldNightMaterial role = info ? info->role : FIELD_NIGHT_MATERIAL_NONE;
-        if (role == FIELD_NIGHT_MATERIAL_PUDDLE_GROUND) {
+        if (role >= FIELD_NIGHT_MATERIAL_PUDDLE_GROUND && role <= FIELD_NIGHT_MATERIAL_SURF) {
             if (sEffects.wetness > 0)
-                mode = 26;
+                mode = role == FIELD_NIGHT_MATERIAL_PUDDLE_GROUND ? 26 : (role == FIELD_NIGHT_MATERIAL_POND ? 38 : 39);
+        } else if (role == FIELD_NIGHT_MATERIAL_WATER && !night) {
+            if (sEffects.wetness > 0)
+                mode = 27;
         } else if (!night) {
         } else if (SIM_Config_prj_GetConfig()->nightLighting && IsShadow(role)) {
             float shadow = role == FIELD_NIGHT_MATERIAL_SHADOW ? sEffects.night.directionalShadowStrength : sEffects.night.treeShadowStrength;
@@ -1153,7 +1158,8 @@ void FieldVisualEffects_SetMaterial(const NNSG3dResMdl *model, int material)
                 [FIELD_NIGHT_MATERIAL_WATER] = 27,
             };
             mode = modes[role];
-            if (role == FIELD_NIGHT_MATERIAL_WATER && !SIM_Config_prj_GetConfig()->waterEffects)
+            // Without lights to mirror, rain still dulls the water.
+            if (role == FIELD_NIGHT_MATERIAL_WATER && !SIM_Config_prj_GetConfig()->waterEffects && sEffects.wetness <= 0)
                 mode = 0;
             strength = sEffects.night.emissionActivation * info->intensity;
             if (role == FIELD_NIGHT_MATERIAL_LAVA)
@@ -1181,7 +1187,8 @@ BOOL FieldVisualEffects_BeginModel(NNSG3dRenderObj *model)
         const NNSG3dResName *name = NNS_G3dGetMatNameByIdx(NNS_G3dGetMat(model->resMdl), i);
         const FieldNightMaterialInfo *info = FieldVisuals_NightMaterial(name->name, sEffects.map, sEffects.currentProp);
         enum FieldNightMaterial role = info ? info->role : FIELD_NIGHT_MATERIAL_NONE;
-        if ((role == FIELD_NIGHT_MATERIAL_PUDDLE_GROUND && sEffects.wetness > 0)
+        if ((((role >= FIELD_NIGHT_MATERIAL_PUDDLE_GROUND && role <= FIELD_NIGHT_MATERIAL_SURF) || role == FIELD_NIGHT_MATERIAL_WATER)
+                && sEffects.wetness > 0)
             || (night && IsShadow(role) && SIM_Config_prj_GetConfig()->nightLighting)
             || (night && role >= FIELD_NIGHT_MATERIAL_WINDOW && SIM_Config_prj_GetConfig()->nightGlows)) {
             tagged = TRUE;

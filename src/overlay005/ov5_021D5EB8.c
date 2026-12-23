@@ -6,6 +6,7 @@
 #ifdef SDK_PORT
 #include <simulator/sim.h>
 
+#include "port/visuals/field_rain.h"
 #include "port/visuals/field_visual_effects.h"
 #include "port/visuals/field_canopy.h"
 #include "port/visuals/field_snow.h"
@@ -4726,6 +4727,19 @@ static void ov5_021DA6BC(UnkStruct_ov5_021D6FA8 *param0)
     }
 }
 
+// Fades the white overlay of a lightning flash in and out.
+static void SetLightning(UnkStruct_ov5_021DB4B8 *weather, int strength)
+{
+#ifdef SDK_PORT
+    if (FieldVisualEffects_OutdoorWeatherEnabled(weather->unk_00->fieldSystem)) {
+        // The flash lights up the land itself, with less of the overlay.
+        FieldRain_SetLightning(strength / 1000.0f);
+        strength = strength * 2 / 5;
+    }
+#endif
+    ov5_021D64E4(strength / 100, 31);
+}
+
 static void ov5_021DA748(SysTask *param0, void *param1)
 {
     UnkStruct_ov5_021DB4B8 *v0 = (UnkStruct_ov5_021DB4B8 *)param1;
@@ -4785,7 +4799,7 @@ static void ov5_021DA748(SysTask *param0, void *param1)
                     v1[1] = 2;
                 }
 
-                ov5_021D64E4(v1[7] / 100, 31);
+                SetLightning(v0, v1[7]);
                 break;
             case 2:
                 v1[7] -= v1[2];
@@ -4801,7 +4815,7 @@ static void ov5_021DA748(SysTask *param0, void *param1)
                     }
                 }
 
-                ov5_021D64E4(v1[7] / 100, 31);
+                SetLightning(v0, v1[7]);
                 break;
             }
         }

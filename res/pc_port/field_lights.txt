@@ -18,6 +18,8 @@
 #     painted_shadow  shadow disc painted into a grass tile; fades at night
 #     tree            tree atlas whose stump cells paint the tree's shadow
 #     puddle_ground   path or sand that collects puddles in rain
+#     pond            pond painted into the ground; mirrors the scene in rain
+#     surf            sand and water in one texture; the water dulls in rain
 #     window          glass that glows warm at night
 #     source          light fixture that keeps its own colors
 #     lamp            lamp mesh whose near-white glass emits
@@ -69,11 +71,18 @@ material tree2_01 tree
 
 # --- Rain ---
 
-# Ground that collects puddles: Route 215's worn path, sand paths and
-# Route 213's hotel road.
+# Ground that collects puddles: Route 215's worn path, sand paths, gravel,
+# and Route 213's beach and hotel grounds.
 material lgreen puddle_ground
 material nsand puddle_ground
 material l02_road puddle_ground
+material l02_base puddle_ground
+material beach puddle_ground
+material blueglay puddle_ground
+# Ponds painted into the ground, whose water mirrors the scene while it rains.
+material puddle_b pond
+# The edge of the sea, sand and water in one texture.
+material hamabe surf
 
 # --- Windows and signs ---
 

@@ -143,15 +143,19 @@ The existing `EnvironmentalParticles` key controls the whole effect. Older setti
   Turn off Weather effects for the original overlay.
 - The shader rebuilds each pixel's world position and normal, so effects stay put as the camera moves.
 - **Rain:**
-  - On **Routes 212 South, 213 and 215**, drops fall at different speeds and splash on the terrain.
-    Heavy rain brings stronger gusts and drifting spray. Thunderstorms add denser sheets of rain
-    and darker skies, with Platinum's original lightning and thunder.
-  - Rain fades in and out over **1.5 s** at route borders. Turning back reverses the fade.
-    Turn off Weather effects for Platinum's original rain.
-  - Ground gets darker and richer.
-  - Puddles on up-facing paths and sand (`lgreen`, `nsand`, `l02_road`), one per 16-unit tile, styled like the game's
-    own puddles, with drops landing in them.
-  - Water and real puddle tiles get drops too.
+  - On **Routes 212 South, 213 and 215**, rain falls in four layers, from drizzle far below the camera to drops right in
+    front of it, and sweeps across the view in denser and thinner sheets. Drops burst on the ground and throw up small
+    crowns of water. The land turns darker and bluer.
+  - Heavy rain brings stronger gusts and drifting spray. Thunderstorms are denser and darker still, and lightning lights
+    up the land and the puddles, with less of the original white flash over it.
+  - **Puddles** gather in irregular hollows on level paths, sand and paving (`puddle_ground` in
+    `res/pc_port/field_lights.txt`). They mirror the clouds and whatever stands behind them: characters, trees, rocks and
+    signs. Drops leave rings in them, and so do your steps, which also splash. The ponds on Route 212 (`pond`) mirror too.
+  - The mirror is drawn like the game's own reflections, turned over at the feet, because the camera looks down too
+    steeply for a true one. It uses the last frame's picture, so things outside the view are missing from it.
+  - The sea takes on the gray of the clouds, and water catches rings from the drops.
+  - Rain fades in and out over **1.5 s** at route borders. Turning back reverses the fade. Puddles stay until the ground
+    has dried. Turn off Weather effects for Platinum's original rain.
   - Wetting/drying takes **4.5 s** when you cross a weather border.
 - **Mist** (low, settles in hollows):
   - Snow regions: drifting snow (more while it snows).

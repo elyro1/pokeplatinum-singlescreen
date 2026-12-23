@@ -47,6 +47,8 @@ static const struct {
     { "painted_shadow", FIELD_NIGHT_MATERIAL_PAINTED_SHADOW },
     { "tree", FIELD_NIGHT_MATERIAL_TREE },
     { "puddle_ground", FIELD_NIGHT_MATERIAL_PUDDLE_GROUND },
+    { "pond", FIELD_NIGHT_MATERIAL_POND },
+    { "surf", FIELD_NIGHT_MATERIAL_SURF },
     { "window", FIELD_NIGHT_MATERIAL_WINDOW },
     { "source", FIELD_NIGHT_MATERIAL_SOURCE },
     { "lamp", FIELD_NIGHT_MATERIAL_LAMP },

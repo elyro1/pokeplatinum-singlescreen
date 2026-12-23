@@ -691,6 +691,8 @@ int main(void)
         assert(noon == 0);
     }
     assert(ROLE("lgreen_lm3") == FIELD_NIGHT_MATERIAL_PUDDLE_GROUND && ROLE("nsand") == FIELD_NIGHT_MATERIAL_PUDDLE_GROUND);
+    assert(ROLE("beach") == FIELD_NIGHT_MATERIAL_PUDDLE_GROUND && ROLE("puddle_b") == FIELD_NIGHT_MATERIAL_POND);
+    assert(ROLE("hamabe") == FIELD_NIGHT_MATERIAL_SURF);
     assert(ROLE("ngrass_lm3") == FIELD_NIGHT_MATERIAL_NONE);
     // The light table: without field_lights.txt in the test's folder the
     // built-in copy is used; lamps, prop lights and day maps come from it.

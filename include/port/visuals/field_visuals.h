@@ -63,6 +63,8 @@ enum FieldNightMaterial {
     FIELD_NIGHT_MATERIAL_PAINTED_SHADOW, // Shadow disc painted into an opaque ground tile; fades at night.
     FIELD_NIGHT_MATERIAL_TREE, // Tree atlas whose stump cells paint the tree's shadow; it fades at night.
     FIELD_NIGHT_MATERIAL_PUDDLE_GROUND, // Paths and sand that collect puddles in rain.
+    FIELD_NIGHT_MATERIAL_POND, // Ponds painted into the ground; they mirror the scene in rain.
+    FIELD_NIGHT_MATERIAL_SURF, // Sand and water in one texture; the water dulls in rain.
     FIELD_NIGHT_MATERIAL_WINDOW, // Glass that glows warm at night.
     FIELD_NIGHT_MATERIAL_SOURCE, // Light fixture that keeps its own colors.
     FIELD_NIGHT_MATERIAL_LAMP, // Lamp mesh whose bright glass emits.
