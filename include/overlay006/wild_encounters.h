@@ -58,7 +58,11 @@ BOOL WildEncounters_TryWildEncounter(FieldSystem *fieldSystem);
 BOOL WildEncounters_TryRadarEncounter(FieldSystem *fieldSystem);
 // Generates a visible Pokemon for tile x,z of zone mapID from that zone's table,
 // which may be a connected neighbor of the player's zone.
-BOOL WildEncounters_GenerateVisiblePokemon(FieldSystem *fieldSystem, int x, int z, enum MapHeaderID mapID, WildEncounters *encounterData, OverworldEncounterPokemon *encounter);
+// The species a tile of this zone can hold right now and their odds in percent. Both arrays have
+// room for MAX_GRASS_ENCOUNTERS; returns the number of slots, 0 without encounters.
+int WildEncounters_ListVisible(FieldSystem *fieldSystem, enum MapHeaderID mapID, const WildEncounters *encounterData, BOOL water, u16 *species, u8 *odds);
+// species limits the result to one of the table's, SPECIES_NONE to any.
+BOOL WildEncounters_GenerateVisiblePokemon(FieldSystem *fieldSystem, int x, int z, enum MapHeaderID mapID, WildEncounters *encounterData, u16 species, OverworldEncounterPokemon *encounter);
 void WildEncounters_StartVisibleBattle(FieldSystem *fieldSystem, const OverworldEncounterPokemon *encounter);
 BOOL WildEncounters_TryFishingEncounter(FieldSystem *fieldSystem, enum EncounterFishingRodType fishingRodType, FieldBattleDTO **param2);
 BOOL WildEncounters_TrySweetScentEncounter(FieldSystem *fieldSystem, FieldTask *param1);

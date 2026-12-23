@@ -647,7 +647,7 @@ static void Snapshot(void)
             for (int i = 0; i < OVERWORLD_ENCOUNTER_CAPACITY; i++) {
                 OverworldEncounterSnapshot wild;
                 if (OverworldEncounters_GetSnapshot(f, i, &wild)) {
-                    fprintf(sWrite, "%s[%d,%d,%d,%d,%d,%u]", first ? "" : ",", wild.species, wild.level, wild.x, wild.z, wild.state, wild.personality);
+                    fprintf(sWrite, "%s[%d,%d,%d,%d,%d,%u,%u]", first ? "" : ",", wild.species, wild.level, wild.x, wild.z, wild.state, wild.personality, wild.herd);
                     first = 0;
                 }
             }

@@ -1055,6 +1055,7 @@ port_c += files(
     'port/gameplay/gym_leader_shuffle.c',
     'port/gameplay/wild_randomizer.c',
     'port/gameplay/wild_behavior.c',
+    'port/gameplay/wild_herds.c',
     'port/gameplay/trainer_randomizer.c',
     'port/gameplay/world_seed.c',
     'port/gameplay/spoiler_log.c',

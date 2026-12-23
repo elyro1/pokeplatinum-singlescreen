@@ -7,5 +7,7 @@
 // beaches. Storm runs from 0 to 1. Returns the number of splashes and washes
 // drawn.
 int FieldShore_Draw(FieldSystem *field, float time, float storm);
+// Whether the deep water of this map is the sea; elsewhere it is a river or a lake.
+BOOL FieldShore_IsCoast(int map);
 
 #endif

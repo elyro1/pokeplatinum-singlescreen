@@ -236,11 +236,49 @@ static void WildEncounters_ReplaceTrophyGardenEncounters(FieldSystem *fieldSyste
     }
 }
 
+// The grass slots as they are now: by time of day, swarm, dual-slot game and so on.
+static void FillGrassTable(FieldSystem *fieldSystem, enum MapHeaderID mapID, const WildEncounters *encounterData, BOOL withPartner, EncounterSlot *encounterTable)
+{
+    for (int i = 0; i < MAX_GRASS_ENCOUNTERS; i++) {
+        encounterTable[i].species = encounterData->grassEncounters.encounters[i].species;
+        encounterTable[i].maxLevel = encounterData->grassEncounters.encounters[i].level;
+        encounterTable[i].minLevel = encounterData->grassEncounters.encounters[i].level;
+    }
+
+    BOOL nationalDexObtained = Pokedex_IsNationalDexObtained(SaveData_GetPokedex(FieldSystem_GetSaveData(fieldSystem)));
+
+    WildEncounters_ReplaceTimedEncounters(encounterData, &encounterTable[2].species, &encounterTable[3].species);
+    WildEncounters_ReplaceSwarmEncounters(fieldSystem, mapID, encounterData, &encounterTable[0].species, &encounterTable[1].species);
+    WildEncounters_ReplaceTrophyGardenEncounters(fieldSystem, mapID, nationalDexObtained, &encounterTable[6].species, &encounterTable[7].species);
+    WildEncounters_ReplaceDualSlotEncounters(encounterData, nationalDexObtained, &encounterTable[8].species, &encounterTable[9].species);
+
+    if (!withPartner) {
+        WildEncounters_ReplaceGreatMarshDailyEncounters(fieldSystem, mapID, SystemFlag_CheckSafariGameActive(SaveData_GetVarsFlags(fieldSystem->saveData)), nationalDexObtained, encounterTable);
+    }
+}
+
+// Fills every slot with one of the species' own, so that its levels stay those of the table.
+static BOOL KeepOnlySpecies(EncounterSlot *encounterTable, int slots, u16 species)
+{
+    EncounterSlot own[MAX_GRASS_ENCOUNTERS];
+    int count = 0;
+    for (int i = 0; i < slots; i++) {
+        if (encounterTable[i].species == species) {
+            own[count++] = encounterTable[i];
+        }
+    }
+    for (int i = 0; count != 0 && i < slots; i++) {
+        encounterTable[i] = own[LCRNG_RandMod(count)];
+    }
+    return count != 0;
+}
+
 // Visible spawns use the same slot, level, ability, form and personality rules
 // as stepping encounters, but do not roll a battle or mutate a Radar chain.
 // mapID and encounterData name the zone the tile belongs to, which for visible
-// spawns can be a connected neighbor of the player's zone.
-static FieldBattleDTO *GenerateWalkingEncounter(FieldSystem *fieldSystem, int playerX, int playerZ, enum MapHeaderID mapID, WildEncounters *encounterData, BOOL visible, BOOL radarOnly)
+// spawns can be a connected neighbor of the player's zone. species limits the
+// result to one of the table's species (a herd), SPECIES_NONE to any.
+static FieldBattleDTO *GenerateWalkingEncounter(FieldSystem *fieldSystem, int playerX, int playerZ, enum MapHeaderID mapID, WildEncounters *encounterData, BOOL visible, BOOL radarOnly, u16 species)
 {
     FieldBattleDTO *battleParams;
     Pokemon *firstPartyMon;
@@ -307,7 +345,7 @@ static FieldBattleDTO *GenerateWalkingEncounter(FieldSystem *fieldSystem, int pl
 
     // Roamers can't appear in Poke Radar patches or double battles. A roamer's
     // route is only tracked for the player's zone; it moves when they leave.
-    if (!withPartner && !radarData.isRadarEncounter && mapID == fieldSystem->location->mapHeaderID) {
+    if (!withPartner && !radarData.isRadarEncounter && species == SPECIES_NONE && mapID == fieldSystem->location->mapHeaderID) {
         Roamer *roamer;
 
         if (TryEncounterRoamer(fieldSystem, &roamer)) {
@@ -333,22 +371,13 @@ static FieldBattleDTO *GenerateWalkingEncounter(FieldSystem *fieldSystem, int pl
     FieldBattleDTO_Init(battleParams, fieldSystem);
 
     if (encounterType == ENCOUNTER_TYPE_GRASS) {
-        for (int i = 0; i < MAX_GRASS_ENCOUNTERS; i++) {
-            encounterTable[i].species = encounterData->grassEncounters.encounters[i].species;
-            encounterTable[i].maxLevel = encounterData->grassEncounters.encounters[i].level;
-            encounterTable[i].minLevel = encounterData->grassEncounters.encounters[i].level;
+        FillGrassTable(fieldSystem, mapID, encounterData, withPartner, encounterTable);
+        if (species != SPECIES_NONE && !KeepOnlySpecies(encounterTable, MAX_GRASS_ENCOUNTERS, species)) {
+            FieldBattleDTO_Free(battleParams);
+            return NULL;
         }
 
-        BOOL nationalDexObtained = Pokedex_IsNationalDexObtained(SaveData_GetPokedex(FieldSystem_GetSaveData(fieldSystem)));
-
-        WildEncounters_ReplaceTimedEncounters(encounterData, &encounterTable[2].species, &encounterTable[3].species);
-        WildEncounters_ReplaceSwarmEncounters(fieldSystem, mapID, encounterData, &encounterTable[0].species, &encounterTable[1].species);
-        WildEncounters_ReplaceTrophyGardenEncounters(fieldSystem, mapID, nationalDexObtained, &encounterTable[6].species, &encounterTable[7].species);
-        WildEncounters_ReplaceDualSlotEncounters(encounterData, nationalDexObtained, &encounterTable[8].species, &encounterTable[9].species);
-
         if (!withPartner) {
-            WildEncounters_ReplaceGreatMarshDailyEncounters(fieldSystem, mapID, safariGameActive, nationalDexObtained, encounterTable);
-
             encounterSuccess = visible
                 ? TryGenerateWildMon(firstPartyMon, 0xff, &encounterFieldParams, encounterTable, ENCOUNTER_TYPE_GRASS, BATTLER_ENEMY_1, battleParams)
                 : TryGenerateGrassEncounter_WithRadar(fieldSystem, firstPartyMon, battleParams, encounterData, encounterTable, &encounterFieldParams, &radarData);
@@ -362,6 +391,11 @@ static FieldBattleDTO *GenerateWalkingEncounter(FieldSystem *fieldSystem, int pl
             encounterTable[i].species = encounterData->surfEncounters.encounters[i].species;
             encounterTable[i].maxLevel = encounterData->surfEncounters.encounters[i].maxLevel;
             encounterTable[i].minLevel = encounterData->surfEncounters.encounters[i].minLevel;
+        }
+
+        if (species != SPECIES_NONE && !KeepOnlySpecies(encounterTable, MAX_WATER_ENCOUNTERS, species)) {
+            FieldBattleDTO_Free(battleParams);
+            return NULL;
         }
 
         encounterSuccess = TryGenerateSurfEncounter(fieldSystem, firstPartyMon, battleParams, encounterTable, &encounterFieldParams);
@@ -388,7 +422,7 @@ static FieldBattleDTO *GenerateWalkingEncounter(FieldSystem *fieldSystem, int pl
 
 BOOL WildEncounters_TryWildEncounter(FieldSystem *fieldSystem)
 {
-    FieldBattleDTO *dto = GenerateWalkingEncounter(fieldSystem, PlayerAvatar_GetXPos(fieldSystem->playerAvatar), PlayerAvatar_GetZPos(fieldSystem->playerAvatar), fieldSystem->location->mapHeaderID, MapHeaderData_GetWildEncounters(fieldSystem), FALSE, FALSE);
+    FieldBattleDTO *dto = GenerateWalkingEncounter(fieldSystem, PlayerAvatar_GetXPos(fieldSystem->playerAvatar), PlayerAvatar_GetZPos(fieldSystem->playerAvatar), fieldSystem->location->mapHeaderID, MapHeaderData_GetWildEncounters(fieldSystem), FALSE, FALSE, SPECIES_NONE);
     if (dto == NULL) {
         return FALSE;
     }
@@ -402,7 +436,7 @@ BOOL WildEncounters_TryWildEncounter(FieldSystem *fieldSystem)
 
 BOOL WildEncounters_TryRadarEncounter(FieldSystem *fieldSystem)
 {
-    FieldBattleDTO *dto = GenerateWalkingEncounter(fieldSystem, PlayerAvatar_GetXPos(fieldSystem->playerAvatar), PlayerAvatar_GetZPos(fieldSystem->playerAvatar), fieldSystem->location->mapHeaderID, MapHeaderData_GetWildEncounters(fieldSystem), FALSE, TRUE);
+    FieldBattleDTO *dto = GenerateWalkingEncounter(fieldSystem, PlayerAvatar_GetXPos(fieldSystem->playerAvatar), PlayerAvatar_GetZPos(fieldSystem->playerAvatar), fieldSystem->location->mapHeaderID, MapHeaderData_GetWildEncounters(fieldSystem), FALSE, TRUE, SPECIES_NONE);
     if (dto == NULL) {
         return FALSE;
     }
@@ -411,12 +445,32 @@ BOOL WildEncounters_TryRadarEncounter(FieldSystem *fieldSystem)
     return TRUE;
 }
 
-BOOL WildEncounters_GenerateVisiblePokemon(FieldSystem *fieldSystem, int x, int z, enum MapHeaderID mapID, WildEncounters *encounterData, OverworldEncounterPokemon *encounter)
+int WildEncounters_ListVisible(FieldSystem *fieldSystem, enum MapHeaderID mapID, const WildEncounters *encounterData, BOOL water, u16 *species, u8 *odds)
+{
+    // GetGroundEncounterSlot and GetWaterEncounterSlot, in percent.
+    static const u8 grassOdds[MAX_GRASS_ENCOUNTERS] = { 20, 20, 10, 10, 10, 10, 5, 5, 4, 4, 1, 1 };
+    static const u8 waterOdds[MAX_WATER_ENCOUNTERS] = { 60, 30, 5, 4, 1 };
+    EncounterSlot table[MAX_GRASS_ENCOUNTERS];
+    int count = water ? MAX_WATER_ENCOUNTERS : MAX_GRASS_ENCOUNTERS;
+    if ((water ? encounterData->surfEncounters.encounterRate : encounterData->grassEncounters.encounterRate) == 0) {
+        return 0;
+    }
+    if (!water) {
+        FillGrassTable(fieldSystem, mapID, encounterData, SystemFlag_CheckHasPartner(SaveData_GetVarsFlags(fieldSystem->saveData)), table);
+    }
+    for (int i = 0; i < count; i++) {
+        species[i] = water ? encounterData->surfEncounters.encounters[i].species : table[i].species;
+        odds[i] = water ? waterOdds[i] : grassOdds[i];
+    }
+    return count;
+}
+
+BOOL WildEncounters_GenerateVisiblePokemon(FieldSystem *fieldSystem, int x, int z, enum MapHeaderID mapID, WildEncounters *encounterData, u16 species, OverworldEncounterPokemon *encounter)
 {
     if (Party_GetCurrentCount(SaveData_GetParty(fieldSystem->saveData)) == 0) {
         return FALSE;
     }
-    FieldBattleDTO *dto = GenerateWalkingEncounter(fieldSystem, x, z, mapID, encounterData, TRUE, FALSE);
+    FieldBattleDTO *dto = GenerateWalkingEncounter(fieldSystem, x, z, mapID, encounterData, TRUE, FALSE, species);
     if (dto == NULL) {
         return FALSE;
     }

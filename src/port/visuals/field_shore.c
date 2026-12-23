@@ -168,6 +168,11 @@ static float MapSurf(int map)
     }
 }
 
+BOOL FieldShore_IsCoast(int map)
+{
+    return MapSurf(map) > 0;
+}
+
 static float ChunkSurf(const FieldSystem *field, int chunkX, int chunkZ)
 {
     int width = MapMatrix_GetWidth(field->mapMatrix), height = MapMatrix_GetHeight(field->mapMatrix);

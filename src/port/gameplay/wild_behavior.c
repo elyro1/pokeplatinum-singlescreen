@@ -8,7 +8,7 @@
 WildBehavior WildBehavior_Get(int species)
 {
     if (species <= SPECIES_NONE || species >= (int)(sizeof(sBehaviors) / sizeof(sBehaviors[0]))) {
-        return (WildBehavior) { WILD_TEMPER_CALM, WILD_HOURS_ALWAYS };
+        return (WildBehavior) { WILD_TEMPER_CALM, WILD_HOURS_ALWAYS, species, 0, FALSE };
     }
     return sBehaviors[species];
 }

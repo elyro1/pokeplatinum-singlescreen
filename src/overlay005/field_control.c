@@ -281,7 +281,8 @@ BOOL FieldInput_Process(const FieldInput *input, FieldSystem *fieldSystem)
             validInteraction = sub_0203CA40(fieldSystem, &object);
         }
 
-        if (validInteraction == TRUE) {
+        // A swimmer is out of reach from the shore; the water in front of it still is not.
+        if (validInteraction == TRUE && !OverworldPokemon_IsAcrossShore(fieldSystem, object)) {
             if (OverworldPokemon_TryInteract(fieldSystem, object)) {
                 return TRUE;
             }

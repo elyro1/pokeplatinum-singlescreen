@@ -49,6 +49,9 @@ void OverworldPokemon_Appear(FieldSystem *fieldSystem, OverworldPokemonHandle ha
 void OverworldPokemon_Dismiss(FieldSystem *fieldSystem, OverworldPokemonHandle handle);
 // A sleeper stands still on its first frame and breathes.
 void OverworldPokemon_SetAsleep(FieldSystem *fieldSystem, OverworldPokemonHandle handle, BOOL asleep);
+// Dips its head twice; takes OVERWORLD_POKEMON_SIP_TICKS at 30 Hz with the pause after it.
+#define OVERWORLD_POKEMON_SIP_TICKS 50
+void OverworldPokemon_Sip(FieldSystem *fieldSystem, OverworldPokemonHandle handle);
 MapObject *OverworldPokemon_GetObject(FieldSystem *fieldSystem, OverworldPokemonHandle handle);
 BOOL OverworldPokemon_SetAppearance(FieldSystem *fieldSystem, OverworldPokemonHandle handle, const OverworldPokemonAppearance *appearance);
 OverworldPokemonHandle FollowingPokemon_GetHandle(FieldSystem *fieldSystem);
@@ -75,6 +78,8 @@ fx32 OverworldPokemon_GetVisualScale(MapObject *object);
 void OverworldPokemon_GetVisualScale3(MapObject *object, VecFx32 *scale);
 BOOL OverworldPokemon_IsAsleep(MapObject *object);
 BOOL OverworldPokemon_TryInteract(FieldSystem *fieldSystem, MapObject *object);
+// Whether this is a wild Pokemon in the water while the player is on land.
+BOOL OverworldPokemon_IsAcrossShore(FieldSystem *fieldSystem, MapObject *object);
 BOOL FollowingPokemon_IgnoreCollision(const MapObject *a, const MapObject *b);
 void FollowingPokemon_MovementInit(MapObject *object);
 void FollowingPokemon_MovementUpdate(MapObject *object);

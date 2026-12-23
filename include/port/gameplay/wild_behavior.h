@@ -23,6 +23,9 @@ enum WildHours {
 typedef struct WildBehavior {
     u8 temper;
     u8 hours;
+    u16 line; // first species of its evolution line
+    u8 stage; // evolutions since then
+    u8 herd; // lives in groups
 } WildBehavior;
 
 WildBehavior WildBehavior_Get(int species);

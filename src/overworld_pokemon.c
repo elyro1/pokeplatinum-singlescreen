@@ -37,6 +37,7 @@
 #define FOLLOW_PARTY_CHECK_FRAMES 32
 #define AMBIENT_OBJECT_RESERVE    4
 #define SLEEP_BREATH_FRAMES       76
+#define SIP_FRAMES                30
 
 typedef struct {
     OverworldPokemonHandle handle;
@@ -49,6 +50,7 @@ typedef struct {
     int effectTicks, effectDuration;
     BOOL asleep;
     u16 breath; // angle of the sleeper's breathing
+    int sipTicks;
 } PokemonActor;
 
 typedef struct {
@@ -125,6 +127,10 @@ void OverworldPokemon_GetVisualScale3(MapObject *object, VecFx32 *scale)
         fx32 breath = FX_SinIdx(actor->breath);
         scale->y += FX_Mul(size, breath * 6 / 100);
         scale->x -= FX_Mul(size, breath * 2 / 100);
+    } else if (actor != NULL && actor->sipTicks > 0) {
+        // Two half waves: down, up, down, up.
+        fx32 dip = FX_SinIdx((u16)(0x10000 * actor->sipTicks / (SIP_FRAMES * EffectDuration() / 8)));
+        scale->y -= FX_Mul(size, (dip < 0 ? -dip : dip) * 14 / 100);
     }
 }
 
@@ -140,6 +146,14 @@ void OverworldPokemon_SetAsleep(FieldSystem *fieldSystem, OverworldPokemonHandle
     if (actor != NULL) {
         actor->asleep = asleep;
         actor->breath = 0;
+    }
+}
+
+void OverworldPokemon_Sip(FieldSystem *fieldSystem, OverworldPokemonHandle handle)
+{
+    PokemonActor *actor = FindActor(fieldSystem, handle);
+    if (actor != NULL) {
+        actor->sipTicks = SIP_FRAMES * EffectDuration() / 8;
     }
 }
 
@@ -191,6 +205,9 @@ static void UpdateEffects(FieldSystem *fieldSystem, BOOL allowed)
         if (actor->asleep) {
             // One breath takes about two and a half seconds.
             actor->breath += 0x10000 / (SLEEP_BREATH_FRAMES * EffectDuration() / 8);
+        }
+        if (actor->sipTicks > 0) {
+            actor->sipTicks--;
         }
         if (actor->effectTicks == 0) {
             continue;
@@ -789,6 +806,14 @@ BOOL FollowingPokemon_IgnoreCollision(const MapObject *a, const MapObject *b)
     }
     return (aType == MOVEMENT_TYPE_PLAYER && bType == MOVEMENT_TYPE_FOLLOW_PARTY_POKEMON)
         || (bType == MOVEMENT_TYPE_PLAYER && aType == MOVEMENT_TYPE_FOLLOW_PARTY_POKEMON);
+}
+
+BOOL OverworldPokemon_IsAcrossShore(FieldSystem *fieldSystem, MapObject *object)
+{
+    PokemonActor *actor = FindActor(fieldSystem, MapObject_GetPokemonActorHandle(object));
+    return actor != NULL && actor->role == OVERWORLD_POKEMON_WILD
+        && PlayerAvatar_GetPlayerState(fieldSystem->playerAvatar) != PLAYER_AVATAR_SURFING
+        && TileBehavior_IsSurfable(TerrainCollisionManager_GetTileBehavior(fieldSystem, MapObject_GetX(object), MapObject_GetZ(object)));
 }
 
 BOOL OverworldPokemon_TryInteract(FieldSystem *fieldSystem, MapObject *object)
