@@ -22,7 +22,7 @@
 #define CHUNK_TILES 32
 #define ROCK_LIMIT  64
 #define SURF_LIMIT  128
-#define SEA_LEVEL   8
+#define SEA_LEVEL   FIELD_SEA_LEVEL
 #define LAND_LEVEL  16
 
 enum TileKind {

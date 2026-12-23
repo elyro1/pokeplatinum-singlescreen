@@ -1,6 +1,6 @@
 # Living world
 
-Visible wild Pokémon have moods and bedtimes, live in herds and drink at the water. The settings are in **Tab → General**, next to **Overworld encounters**,
+Visible wild Pokémon have moods and bedtimes, live in herds and drink at the water, and birds cross the sky. The settings are in **Tab → General**, next to **Overworld encounters**,
 which they need (and so the BW2 sprites):
 
 | Setting | `sim_config_prj.ini` `[General]` | Default | Effect |
@@ -43,6 +43,21 @@ only the one you fought is gone. After a battle nothing bothers you for two seco
 
 In a Nuzlocke run, an area's hidden first encounter doesn't move or react. Nothing here is written to the save.
 
+## Birds
+
+Scenery: they can't be battled, and nothing depends on them. They need **Living world**, with what that needs, and
+**Environmental details** (Tab → Graphics).
+
+- **Overhead.** Every minute or so a flock crosses the view, with its shadow on the land or water when the sun is out and **Character cast shadows** is on.
+  Staravia, often behind a Staraptor, fly by day, Swablu now and then, Wingull and Pelipper at the coast, Drifblim at dawn and dusk, Zubat and Noctowl
+  at night.
+- **On the ground.** Groups of Starly peck at open, level ground, more often in towns; Murkrow at dusk and at night.
+  They take off when a runner comes within 5 tiles, a walker within 3, or anybody else gets close.
+  Stand still nearby and they stay. A place they left stays empty until you have been far away or the two-hour block ends.
+- None fly in rain, snow, sandstorms or fog, or under a forest canopy.
+
+The kinds, hours and rates are at the top of `src/port/visuals/field_birds.c`.
+
 ## Changing a species
 
 Edit the lists in `tools/scripts/gen_wild_behavior.py` and run it. It writes `src/port/gameplay/wild_behavior_data.h`;
@@ -61,6 +76,8 @@ python3 tools/scripts/scene.py --map 347:217:628 --wide --clock 23:00 --set prj.
   --env PLATINUM_DEBUG_VISIBLE_WILD=399:5 --shot field+360
 python3 tools/scripts/scene.py --map 347:217:628 --wide --clock 14:00 --set prj.Cheats.DisableRandomEncounters=false \
   --env PLATINUM_DEBUG_VISIBLE_WILD=404:50 --shot field+223 --shot battle_menu
+# Staravia cross every 14 seconds; Starly peck on the path to the left
+python3 tools/scripts/scene.py --map 342:138:850 --wide --clock 12:00 --env PLATINUM_DEBUG_BIRDS=397 --shot field+150
 # Route 205 North: a pond with swimmers and usually a herd; other hours give other herds
 python3 tools/scripts/scene.py --map 349:272:524 --wide --clock 10:30 --set prj.Cheats.DisableRandomEncounters=false --shot field+400
 ```

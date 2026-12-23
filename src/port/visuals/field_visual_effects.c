@@ -1,4 +1,5 @@
 #include "port/visuals/field_visual_effects.h"
+#include "port/visuals/field_birds.h"
 
 #include <math.h>
 #include <nitro.h>
@@ -1033,6 +1034,19 @@ void FieldVisualEffects_Render(FieldSystem *field)
         DrawCave(field);
     } else if (sEffects.details && (sEffects.exterior || sEffects.map == MAP_HEADER_FLOAROMA_MEADOW)) {
         DrawParticles(field);
+    }
+    if (sEffects.details && sEffects.exterior && !sEffects.canopy) {
+        BOOL calm = !sSunWeather.snow.active && sSunWeather.rain.intensity <= 0 && sSunWeather.dust.intensity <= 0
+            && (sEffects.weather == OVERWORLD_WEATHER_CLEAR || sEffects.weather == OVERWORLD_WEATHER_CLOUDY
+                || sEffects.weather == OVERWORLD_WEATHER_CLEAR_8 || sEffects.weather == OVERWORLD_WEATHER_CLEAR_13);
+        float sun = config->nightLighting ? sEffects.night.sunIntensity : 1;
+        FieldBirdsScene birds = {
+            .time = sEffects.time,
+            .region = sEffects.region,
+            .calm = calm,
+            .shadow = config->castShadows ? 0.32f * sun * sSunWeather.clear : 0,
+        };
+        scenery += FieldBirds_Draw(field, &birds);
     }
     sEffects.particlesDrawn += scenery;
     if (sEffects.canopy)

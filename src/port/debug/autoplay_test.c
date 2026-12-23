@@ -26,6 +26,7 @@ extern int fileno(FILE *stream);
 #include "bwbattle/bw_adapter.h"
 #include "bwbattle/bwbattle.h"
 #include "field/field_system.h"
+#include "port/visuals/field_birds.h"
 #include "overlay006/wild_encounters.h"
 #include "overlay008/gym_features.h"
 #include "port/config/sim_config_prj.h"
@@ -642,6 +643,14 @@ static void Snapshot(void)
                 first = 0;
             }
             fprintf(sWrite, "]");
+            FieldBirdFlock flocks[16];
+            int flockCount = FieldBirds_GetFlocks(flocks, NELEMS(flocks));
+            fprintf(sWrite, ",\"birds\":[");
+            for (int i = 0; i < flockCount; i++) {
+                const FieldBirdFlock *flock = &flocks[i];
+                fprintf(sWrite, "%s[%d,%d,%d,%d,%d,%d]", i == 0 ? "" : ",", flock->species, flock->count, flock->x, flock->z, flock->overhead, flock->startled);
+            }
+            fputc(']', sWrite);
             fprintf(sWrite, ",\"wild\":[");
             first = 1;
             for (int i = 0; i < OVERWORLD_ENCOUNTER_CAPACITY; i++) {

@@ -177,6 +177,11 @@ BOOL MapHeader_IsOutdoors(enum MapHeaderID mapHeaderID)
         || MapHeader_GetMapType(mapHeaderID) == MAP_TYPE_OUTDOORS;
 }
 
+BOOL MapHeader_IsTown(enum MapHeaderID mapHeaderID)
+{
+    return MapHeader_GetMapType(mapHeaderID) == MAP_TYPE_TOWN_CITY;
+}
+
 BOOL MapHeader_IsPokemonCenter2(enum MapHeaderID mapHeaderID)
 {
     if (MapHeader_IsPokemonCenter(mapHeaderID)) {

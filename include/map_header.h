@@ -57,6 +57,7 @@ BOOL MapHeader_IsPokemonCenter(enum MapHeaderID mapHeaderID);
 BOOL MapHeader_IsCave(enum MapHeaderID mapHeaderID);
 BOOL MapHeader_IsBuilding(enum MapHeaderID mapHeaderID);
 BOOL MapHeader_IsOutdoors(enum MapHeaderID mapHeaderID);
+BOOL MapHeader_IsTown(enum MapHeaderID mapHeaderID);
 BOOL MapHeader_IsPokemonCenter2(enum MapHeaderID mapHeaderID);
 BOOL MapHeader_IsUnionRoom(const enum MapHeaderID mapHeaderID);
 BOOL MapHeader_HasFeebasTiles(const enum MapHeaderID mapHeaderID);
