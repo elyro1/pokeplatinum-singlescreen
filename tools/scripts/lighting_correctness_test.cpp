@@ -2,6 +2,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <initializer_list>
 #include <nitro.h>
 #include <simulator/drawmsg.h>
 #include <simulator/g3_draw.h>
@@ -13,8 +14,13 @@ extern "C" void G3SIM_FlushArray()
 { }
 extern "C" void G3SIM_ReserveVerts(u32)
 { }
-extern "C" void G3SIM_AddVtx(G3SIM_Vertex_t *)
-{ }
+static G3SIM_Vertex_t sSubmitted[6];
+static int sSubmittedCount;
+extern "C" void G3SIM_AddVtx(G3SIM_Vertex_t *vertex)
+{
+    assert(sSubmittedCount < 6);
+    sSubmitted[sSubmittedCount++] = *vertex;
+}
 extern "C" void G3SIM_CollectEmitterPolygon(const G3SIM_FxVtx_t *, int)
 { }
 extern "C" void SIM_handleAssertionFailure(const char *, int, const char *)
@@ -60,8 +66,37 @@ static void DisplayListCompleted(void *arg)
     ++*static_cast<int *>(arg);
 }
 
+// Cave ledge corners take one texel for the whole triangle, right on the edge
+// between two. Interpolation must not be able to reach the neighboring texel.
+static void TestSharedTexCoord()
+{
+    s_texImageParam.textureSSize = s_texImageParam.textureTSize = 16;
+    const float t[3] = { 13, 2, 16 };
+    for (float texel : { 15.0f, 13.0f, 0.0f, -3.0f, 6.5f }) {
+        G3SIM_FxVtx_t triangle[3] = { };
+        for (int i = 0; i < 3; i++) {
+            triangle[i].x = i == 1 ? FX32_ONE / 2 : 0;
+            triangle[i].y = i == 2 ? FX32_ONE / 2 : 0;
+            triangle[i].w = FX32_ONE;
+            triangle[i].s = texel / 16;
+            triangle[i].t = t[i] / 16;
+        }
+        sSubmittedCount = 0;
+        G3SIM_SubmitPolygon(triangle, 3);
+        assert(sSubmittedCount == 3);
+        for (int i = 0; i < 3; i++) {
+            float offset = sSubmitted[i].s * 16 - texel;
+            assert(offset > 0.01f && offset < 1.0f / 16);
+            assert(sSubmitted[i].s == sSubmitted[0].s);
+            // Coordinates that vary keep their exact values.
+            assert(sSubmitted[i].t == t[i] / 16);
+        }
+    }
+}
+
 int main()
 {
+    TestSharedTexCoord();
     G3SIM_SetLightingCorrection(TRUE);
     G3SIM_MtxMode(GX_MTXMODE_POSITION_VECTOR);
     G3SIM_Identity();
@@ -163,5 +198,6 @@ int main()
         assert(displayList[0] == G3OP_COLOR && displayList[1] == GX_RGB(31, 0, 0));
     }
     puts("PASS: signed vectors, submission-time transforms, scaled models, directional specular and direct/packed shininess tables");
+    puts("PASS: a texture coordinate shared by a whole polygon stays inside its texel");
     puts("PASS: every GX submission variant reaches the real decoder before completion");
 }
