@@ -1,11 +1,12 @@
 # Living world
 
-Visible wild Pokémon have moods and bedtimes, live in herds and drink at the water, birds cross the sky, and towns grow quiet at night. The settings are in **Tab → General**, next to **Overworld encounters**,
+Visible wild Pokémon have moods and bedtimes, live in herds and drink at the water. Rare ones leave tracks, a Snorlax sleeps on
+a beach, birds cross the sky, and towns grow quiet at night. The settings are in **Tab → General**, next to **Overworld encounters**,
 which the first two need (and so the BW2 sprites):
 
 | Setting | `sim_config_prj.ini` `[General]` | Default | Effect |
 | --- | --- | --- | --- |
-| Living world | `LivingWorld` | `true` | They sleep, flee, form herds and swim near the shore. Off: they only wander |
+| Living world | `LivingWorld` | `true` | They sleep, flee, form herds, swim near the shore and leave tracks, and Snorlax is there. Off: they only wander |
 | Wild Pokémon chase you | `WildPokemonChase` | `true` | Aggressive ones run at you |
 | Towns sleep at night | `TownNights` | `true` | Townspeople go home in the evening, and houses go dark |
 
@@ -43,6 +44,33 @@ Wild Pokémon also stay where they are when you open the Bag or another full-scr
 only the one you fought is gone. After a battle nothing bothers you for two seconds. This doesn't depend on the settings.
 
 In a Nuzlocke run, an area's hidden first encounter doesn't move or react. Nothing here is written to the save.
+
+## Tracks
+
+Footprints in snow, sand or mud lead to a rare Pokémon, often one the route doesn't have otherwise. They fade toward the
+start of the trail. The Pokémon at the end sleeps at its usual hours, never flees or wanders off, and battles like any other visible one.
+
+| Where | Level | Species |
+| --- | --- | --- |
+| Route 212 South (mud) | 27 | Breloom, Lickitung, Kecleon, Tangela, Slowpoke |
+| Route 213 | 27 | Sandslash, Kangaskhan, Corphish, Krabby |
+| Routes 216 and 217, Acuity Lakefront | 36 | Absol, Ursaring, Stantler, Delibird, Piloswine |
+| Route 222 (42), Route 224 (53) | | Kingler, Kangaskhan, Sandslash, Donphan, Persian |
+| Route 228 | 53 | Marowak, Sandslash, Donphan, Kangaskhan, Gabite |
+
+- About 30% of the areas (32×32 tiles) with enough soft ground have a trail. Like herds, they follow from the world seed, the area
+  and the two-hour block. After you fought the Pokémon, its tracks lead nowhere until the block ends.
+- The prints are the Pokédex's footprint art. The wild randomizer replaces the species; ones without a footprint are skipped.
+- In a Nuzlocke run there are none where the first encounter is still open.
+
+Places, species and rates are at the top of `src/port/gameplay/wild_tracks.c`; `src/port/visuals/field_tracks.c` draws them.
+
+## Snorlax
+
+A Snorlax (Lv. 34) sleeps in the sand of Route 213, and large footprints lead to it. Press A and choose to wake it: it fights
+in its sleep, with Rest, Snore, Sleep Talk and Body Slam. It can be caught once. If you defeat it, it returns after you beat the
+League; if you run or lose, it stays. The run file remembers this ([`[Scenes]`](nuzlocke.md#run-files)), not the save.
+The wild randomizer replaces it, and in a Nuzlocke run it counts as the area's encounter. The scene is in `src/port/gameplay/wild_scenes.c`.
 
 ## Birds
 
@@ -106,6 +134,11 @@ python3 tools/scripts/scene.py --map 347:217:628 --wide --clock 14:00 --set prj.
   --env PLATINUM_DEBUG_VISIBLE_WILD=404:50 --shot field+223 --shot battle_menu
 # Staravia cross every 14 seconds; Starly peck on the path to the left
 python3 tools/scripts/scene.py --map 342:138:850 --wide --clock 12:00 --env PLATINUM_DEBUG_BIRDS=397 --shot field+150
+# Snorlax; its battle: stand below it at 373:671:821, face up and press A
+python3 tools/scripts/scene.py --map 373:671:826 --wide --clock 14:00 --shot field+90
+# Tracks in snow (PLATINUM_DEBUG_TRACKS: a trail in every area that has room), then in sand
+python3 tools/scripts/scene.py --map 383:300:402 --wide --clock 14:00 --env PLATINUM_DEBUG_TRACKS=1 --shot field+90
+python3 tools/scripts/scene.py --map 406:775:330 --wide --clock 14:00 --env PLATINUM_DEBUG_TRACKS=232 --shot field+90
 # Route 205 North: a pond with swimmers and usually a herd; other hours give other herds
 python3 tools/scripts/scene.py --map 349:272:524 --wide --clock 10:30 --set prj.Cheats.DisableRandomEncounters=false --shot field+400
 ```

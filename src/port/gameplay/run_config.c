@@ -367,6 +367,12 @@ static int RunConfig_IniHandler(void *user, const char *section, const char *nam
         if (roamer != NULL) {
             RunConfig_ParseRoamer(roamer, (u16)species, value);
         }
+    } else if (strcmp(section, "Scenes") == 0) {
+        if (strcmp(name, "snorlax") == 0) {
+            config->snorlax = strcmp(value, "caught") == 0 ? RUN_SCENE_CAUGHT
+                : strcmp(value, "defeated") == 0           ? RUN_SCENE_DEFEATED
+                                                           : RUN_SCENE_WAITING;
+        }
     } else if (strcmp(section, "RegisteredItems") == 0) {
         // The value is only the order; items are written in order.
         unsigned long item;
@@ -451,6 +457,11 @@ void RunConfig_Write(SIM_ConfigText *text, const RunConfig *run)
             SIM_ConfigText_Printf(text, "%u=%s\n", (unsigned)sRoamerSpecies[i], extra->state == RUN_ROAMER_CAUGHT ? "caught" : extra->state == RUN_ROAMER_DEFEATED ? "defeated"
                                                                                                                                                                    : "reset");
         }
+    }
+    // The sleeping Snorlax: caught or defeated; left out while it is there.
+    SIM_ConfigText_Printf(text, "\n[Scenes]\n");
+    if (run->snorlax != RUN_SCENE_WAITING) {
+        SIM_ConfigText_Printf(text, "snorlax=%s\n", run->snorlax == RUN_SCENE_CAUGHT ? "caught" : "defeated");
     }
 }
 

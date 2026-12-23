@@ -9,6 +9,7 @@
 #include <simulator/sim.h>
 #include "bwbattle/bw_adapter.h"
 #include "port/gameplay/town_nights.h"
+#include "port/gameplay/wild_scenes.h"
 #include "port/visuals/field_visuals.h"
 #include "port/visuals/field_snow.h"
 #include "overlay005/model_attributes.h"
@@ -217,8 +218,8 @@ static BOOL FieldMap_Init(ApplicationManager *appMan, int *state)
         ov5_021D1414();
 
         VramTransfer_New(128, HEAP_ID_FIELD1);
-        // Each wild Pokémon's speech bubble is a list of its own.
-        BillboardLists_Create(4 + OVERWORLD_ENCOUNTER_MAX_EMOTES, HEAP_ID_FIELD1);
+        // Each wild Pokémon's speech bubble is a list of its own, and so is the one of wild_scenes.h.
+        BillboardLists_Create(5 + OVERWORLD_ENCOUNTER_MAX_EMOTES, HEAP_ID_FIELD1);
         Easy3D_Init(HEAP_ID_FIELD1);
 
         ov5_021D15B4();
@@ -292,6 +293,7 @@ static BOOL FieldMap_Main(ApplicationManager *appMan, int *param1)
         OverworldEncounters_Update(fieldSystem);
 #ifdef SDK_PORT
         TownNights_Update(fieldSystem);
+        WildScenes_Update(fieldSystem);
 #endif
     }
     ov5_021D134C(fieldSystem, fieldSystem->unk_C0);
@@ -323,6 +325,7 @@ static BOOL FieldMap_Exit(ApplicationManager *appMan, int *param1)
         OverworldPokemon_OnFieldExit(fieldSystem);
         OverworldEncounters_OnFieldExit(fieldSystem);
 #ifdef SDK_PORT
+        WildScenes_OnFieldExit(fieldSystem);
         SIM_SetFieldWidescreen(FALSE);
 #endif
         DynamicMapFeatures_Free(fieldSystem);

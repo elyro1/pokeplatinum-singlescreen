@@ -198,6 +198,14 @@ static void TestRoamers(void)
     Legendaries_OnLeagueCleared(NULL);
     assert(!Legendaries_CheckEvent(field, LEGENDARY_EVENT_ROAMERS));
 
+    // Snorlax comes back too, unless it was caught.
+    RunConfig_Get()->snorlax = RUN_SCENE_DEFEATED;
+    Legendaries_OnLeagueCleared(NULL);
+    assert(RunConfig_Get()->snorlax == RUN_SCENE_WAITING);
+    RunConfig_Get()->snorlax = RUN_SCENE_CAUGHT;
+    Legendaries_OnLeagueCleared(NULL);
+    assert(RunConfig_Get()->snorlax == RUN_SCENE_CAUGHT);
+
     RunConfig_Get()->roamers[0].state = RUN_ROAMER_RESET;
     assert(Legendaries_CheckEvent(field, LEGENDARY_EVENT_ROAMERS));
     sConfig->extraRoamers = FALSE;

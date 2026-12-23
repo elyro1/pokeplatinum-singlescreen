@@ -887,6 +887,10 @@ ScriptCommand(SCRCMD_GETHIDDENLEGENDARY,                                   ScrCm
 ScriptCommand(SCRCMD_STARTHIDDENLEGENDARYBATTLE,                           ScrCmd_StartHiddenLegendaryBattle)
 ScriptCommand(SCRCMD_FINISHHIDDENLEGENDARYBATTLE,                          ScrCmd_FinishHiddenLegendaryBattle)
 
+ScriptCommand(SCRCMD_GETSLEEPER,                                           ScrCmd_GetSleeper)
+ScriptCommand(SCRCMD_STARTSLEEPERBATTLE,                                   ScrCmd_StartSleeperBattle)
+ScriptCommand(SCRCMD_FINISHSLEEPERBATTLE,                                  ScrCmd_FinishSleeperBattle)
+
 // clang-format on
 
 #endif // POKEPLATINUM_DATA_SCRIPTS_SCRCMD_H

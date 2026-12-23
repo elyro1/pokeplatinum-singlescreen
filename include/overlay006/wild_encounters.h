@@ -63,6 +63,10 @@ BOOL WildEncounters_TryRadarEncounter(FieldSystem *fieldSystem);
 int WildEncounters_ListVisible(FieldSystem *fieldSystem, enum MapHeaderID mapID, const WildEncounters *encounterData, BOOL water, u16 *species, u8 *odds);
 // species limits the result to one of the table's, SPECIES_NONE to any.
 BOOL WildEncounters_GenerateVisiblePokemon(FieldSystem *fieldSystem, int x, int z, enum MapHeaderID mapID, WildEncounters *encounterData, u16 species, OverworldEncounterPokemon *encounter);
+#ifdef SDK_PORT
+// One of that species and level, whatever the zone's table and the tile say.
+BOOL WildEncounters_GenerateSpecies(FieldSystem *fieldSystem, WildEncounters *encounterData, u16 species, u8 level, OverworldEncounterPokemon *encounter);
+#endif
 void WildEncounters_StartVisibleBattle(FieldSystem *fieldSystem, const OverworldEncounterPokemon *encounter);
 BOOL WildEncounters_TryFishingEncounter(FieldSystem *fieldSystem, enum EncounterFishingRodType fishingRodType, FieldBattleDTO **param2);
 BOOL WildEncounters_TrySweetScentEncounter(FieldSystem *fieldSystem, FieldTask *param1);

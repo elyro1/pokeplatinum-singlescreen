@@ -51,6 +51,7 @@
 #include "port/gameplay/port_options.h"
 #include "port/gameplay/wild_behavior.h"
 #include "port/gameplay/wild_herds.h"
+#include "port/gameplay/wild_tracks.h"
 #include "port/gameplay/world_seed.h"
 #include "port/visuals/field_shore.h"
 #include "port/visuals/frame_rate.h"
@@ -136,6 +137,7 @@ typedef struct WildSprite {
     int tripTicks; // until it moves on
     BOOL thirsty; // prefers the water to fresh grass
     int sipTicks;
+    u32 track; // WildTrail key, 0 for one that nobody's footprints lead to
 } WildSprite;
 
 typedef struct ZoneTable {
@@ -557,7 +559,7 @@ static void BeginLife(FieldSystem *field, WildSprite *sprite)
     int ability = Pokemon_GetValue(mon, MON_DATA_ABILITY, NULL);
     BOOL roamer = (sprite->encounter.battleType & BATTLE_TYPE_ROAMER) != 0;
     sprite->temper = WildBehavior_Get(Pokemon_GetValue(mon, MON_DATA_SPECIES, NULL)).temper;
-    if (roamer || Pokemon_IsShiny(mon)) {
+    if (roamer || Pokemon_IsShiny(mon) || (sprite->track != 0 && sprite->temper == WILD_TEMPER_TIMID)) {
         // Never lose a rare find to its own nerves.
         sprite->temper = WILD_TEMPER_CALM;
     }
@@ -840,6 +842,9 @@ static BOOL GoDrink(FieldSystem *field, WildSprite *sprite, MapObject *object, i
 // Loners and herd leaders go for a drink now and then; leaders also look for fresh grass.
 static BOOL TakeTrip(FieldSystem *field, WildSprite *sprite, MapObject *object)
 {
+    if (sprite->track != 0) {
+        return FALSE; // It stays where its tracks end.
+    }
     if (sprite->tripTicks > 0) {
         sprite->tripTicks--;
         return FALSE;
@@ -1058,7 +1063,7 @@ static void UpdateLife(FieldSystem *field, OverworldEncounterManager *manager, W
                 sprite->anchorX = MapObject_GetX(object);
                 sprite->anchorZ = MapObject_GetZ(object);
                 sprite->habitat = TerrainCollisionManager_GetTileBehavior(field, sprite->anchorX, sprite->anchorZ);
-            } else if (!Pokemon_IsShiny(&sprite->encounter.mons[0])) {
+            } else if (!Pokemon_IsShiny(&sprite->encounter.mons[0]) && sprite->track == 0) {
                 LeaveSprite(field, sprite, object);
             }
         }
@@ -1066,6 +1071,8 @@ static void UpdateLife(FieldSystem *field, OverworldEncounterManager *manager, W
     }
 }
 #endif
+
+static BOOL ShowWild(FieldSystem *field, WildSprite *sprite, int slot, u16 zone, int x, int y, int z);
 
 // A new wild Pokemon of this tile and zone; species as in WildEncounters_GenerateVisiblePokemon.
 static BOOL PlaceWild(FieldSystem *field, WildSprite *sprite, int slot, u16 zone, WildEncounters *table, int x, int z, u16 species)
@@ -1082,10 +1089,15 @@ static BOOL PlaceWild(FieldSystem *field, WildSprite *sprite, int slot, u16 zone
             }
         }
     }
-    Pokemon *mon = &sprite->encounter.mons[0];
 #ifdef SDK_PORT
-    DEBUG_OverrideVisibleWild(mon);
+    DEBUG_OverrideVisibleWild(&sprite->encounter.mons[0]);
 #endif
+    return ShowWild(field, sprite, slot, zone, x, MapObject_GetY(PlayerAvatar_GetMapObject(field->playerAvatar)), z);
+}
+
+static BOOL ShowWild(FieldSystem *field, WildSprite *sprite, int slot, u16 zone, int x, int y, int z)
+{
+    Pokemon *mon = &sprite->encounter.mons[0];
     OverworldPokemonSpawn spawn = {
         .appearance = {
             .species = Pokemon_GetValue(mon, MON_DATA_SPECIES, NULL),
@@ -1096,7 +1108,7 @@ static BOOL PlaceWild(FieldSystem *field, WildSprite *sprite, int slot, u16 zone
         .ownerMap = zone,
         .ownerID = slot,
         .x = x,
-        .y = MapObject_GetY(PlayerAvatar_GetMapObject(field->playerAvatar)),
+        .y = y,
         .z = z,
         .direction = LCRNG_RandMod(4),
         .movementType = MOVEMENT_TYPE_NONE,
@@ -1316,7 +1328,7 @@ static int MakeRoom(FieldSystem *field, OverworldEncounterManager *manager, int 
         for (int i = 0; pass < 2 && i < OVERWORLD_ENCOUNTER_CAPACITY && count + size > limit; i++) {
             WildSprite *sprite = &manager->sprites[i];
             MapObject *object = OverworldPokemon_GetObject(field, sprite->handle);
-            if (object == NULL || sprite->placeholder || sprite->herd != 0 || (sprite->encounter.battleType & BATTLE_TYPE_ROAMER)
+            if (object == NULL || sprite->placeholder || sprite->herd != 0 || sprite->track != 0 || (sprite->encounter.battleType & BATTLE_TYPE_ROAMER)
                 || Pokemon_IsShiny(&sprite->encounter.mons[0]) || PlayerDistance(field, object) <= 2) {
                 continue;
             }
@@ -1395,6 +1407,42 @@ static BOOL PlaceHerd(FieldSystem *field, OverworldEncounterManager *manager, u3
         }
     }
     return placed != 0;
+}
+
+// Whoever left the footprints waits at their end.
+static void SpawnTracked(FieldSystem *field, OverworldEncounterManager *manager, int limit)
+{
+    if (limit == 0 || manager->context != 0) {
+        return;
+    }
+    MapObject *player = PlayerAvatar_GetMapObject(field->playerAvatar);
+    for (int i = 0; i < WILD_TRACK_TRAILS; i++) {
+        const WildTrail *trail = WildTracks_Get(i);
+        if (trail == NULL || WildTracks_IsFound(trail->key)
+            || Abs(trail->endX - MapObject_GetX(player)) > ViewHalfWidth() + 1 || Abs(trail->endZ - MapObject_GetZ(player)) > VIEW_HALF_HEIGHT + 1
+            || !LoadedTile(field, trail->endX, trail->endZ, trail->map)) {
+            continue;
+        }
+        BOOL here = FALSE;
+        for (int j = 0; j < OVERWORLD_ENCOUNTER_CAPACITY; j++) {
+            here |= manager->sprites[j].track == trail->key;
+        }
+        int slot, y = (int)(trail->prints[trail->count - 1].y / 8);
+        if (here || (Nuzlocke_IsActive() && Nuzlocke_MapCounts(trail->map)) || !TileFree(field, NULL, trail->endX, trail->endZ, y)) {
+            continue;
+        }
+        // It comes even if the herds leave no room: nobody should follow tracks to nothing.
+        MakeRoom(field, manager, 1, limit);
+        WildEncounters *table = ZoneEncounters(field, manager, trail->map);
+        WildSprite *sprite = FreeSprite(manager, &slot);
+        if (table == NULL || sprite == NULL || !WildEncounters_GenerateSpecies(field, table, trail->species, trail->level, &sprite->encounter)) {
+            continue;
+        }
+        sprite->track = trail->key;
+        if (!ShowWild(field, sprite, slot, trail->map, trail->endX, y, trail->endZ)) {
+            memset(sprite, 0, sizeof(*sprite));
+        }
+    }
 }
 
 // A cheap look around for FindShore, which searches once the herd is there.
@@ -1539,7 +1587,7 @@ void OverworldEncounters_Update(FieldSystem *field)
             int dz = Abs(MapObject_GetZ(object) - PlayerAvatar_GetZPos(field->playerAvatar));
             sprite->age++;
             BOOL expired = sprite->age > FrameTicks(45 * 30)
-                && sprite->herd == 0 && (sprite->placeholder || !Pokemon_IsShiny(&sprite->encounter.mons[0])) && dx + dz > 2;
+                && sprite->herd == 0 && sprite->track == 0 && (sprite->placeholder || !Pokemon_IsShiny(&sprite->encounter.mons[0])) && dx + dz > 2;
 #ifdef SDK_PORT
             if (expired && !sprite->placeholder && PortOptions_LivingWorld() && !Offscreen(field, object, 0)) {
                 // In plain view it leaves through the grass, once it is done with what it is doing.
@@ -1583,6 +1631,8 @@ void OverworldEncounters_Update(FieldSystem *field)
 #ifdef SDK_PORT
     spawnLimit = PortOptions_OverworldEncounterLimit();
     if (PortOptions_LivingWorld()) {
+        WildTracks_Update(field, ViewHalfWidth() + 2, VIEW_HALF_HEIGHT + 3);
+        SpawnTracked(field, manager, spawnLimit);
         SpawnHerds(field, manager, spawnLimit);
         count = 0;
         freeSlot = -1;
@@ -1701,6 +1751,9 @@ BOOL OverworldEncounters_TryContact(FieldSystem *field)
             WildEncounters_StartVisibleBattle(field, &sprite->encounter);
 #ifdef SDK_PORT
             u32 herd = sprite->herd;
+            if (sprite->track != 0) {
+                WildTracks_SetFound(sprite->track);
+            }
 #endif
             RemoveSprite(field, sprite);
             CalmAfterBattle(field, manager);
@@ -1746,6 +1799,7 @@ BOOL OverworldEncounters_GetSnapshot(FieldSystem *field, int slot, OverworldEnco
     snapshot->z = MapObject_GetZ(object);
     snapshot->state = sprite->state;
     snapshot->herd = sprite->herd;
+    snapshot->track = sprite->track;
     return TRUE;
 }
 #endif

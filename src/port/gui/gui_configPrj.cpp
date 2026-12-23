@@ -252,7 +252,7 @@ void GeneralContentsPrj()
         ImGui::BeginDisabled(!myConfig->overworldEncounters);
         ConfigCheckBox("Living world", &myConfig->livingWorld, configChanged, overworldReady);
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-            ImGui::SetTooltip("Visible wild Pok\xC3\xA9" "mon sleep at night or by day, and timid ones run away. Birds cross the sky. Walk to get close; running startles them.");
+            ImGui::SetTooltip("Visible wild Pok\xC3\xA9" "mon sleep at night or by day, and timid ones run away. Footprints lead to rare ones. Birds cross the sky. Walk to get close; running startles them.");
         ImGui::BeginDisabled(!myConfig->livingWorld);
         ConfigCheckBox("Wild Pokémon chase you", &myConfig->wildChase, configChanged, overworldReady);
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))

@@ -37,6 +37,7 @@
 #define SCRIPT_LEGENDARIES_OWED_GIFTS  10504
 #define SCRIPT_LEGENDARIES_ROAMERS     10505
 #define SCRIPT_LEGENDARIES_HIDDEN      10506
+#define SCRIPT_LEGENDARIES_SLEEPER     10507 // port/gameplay/wild_scenes.h
 
 // CheckLegendaryEvent (port/gameplay/legendaries.h)
 #define LEGENDARY_EVENT_MEMBER_CARD     0
@@ -57,9 +58,10 @@
 #define ROAMERS_LATIS  2
 #define ROAMERS_RETURN 3 // Only the ones defeated before
 
-// FinishHiddenLegendary
+// FinishHiddenLegendaryBattle, FinishSleeperBattle
 #define HIDDEN_LEGENDARY_LOST   0
 #define HIDDEN_LEGENDARY_CAUGHT 1
 #define HIDDEN_LEGENDARY_GONE   2
+#define HIDDEN_LEGENDARY_STAYED 3 // The player ran
 
 #endif // POKEPLATINUM_CONSTANTS_SCRCMD_H

@@ -69,6 +69,13 @@ typedef struct {
     u8 state; // enum RunRoamerState
 } RunRoamer;
 
+// The Living world's one-time scenes (wild_scenes.h)
+enum RunSceneState {
+    RUN_SCENE_WAITING,
+    RUN_SCENE_CAUGHT,
+    RUN_SCENE_DEFEATED, // Back after the League
+};
+
 typedef struct {
     GameplayConfig gameplay;
     // The randomizers' seed (world_seed.h). Version 0: a run file from before seeds, played by the trainer ID.
@@ -80,6 +87,7 @@ typedef struct {
     // multipleRegisteredItems: those after the save's own one (registered_items.c)
     u16 registeredItems[REGISTERED_ITEMS_EXTRA_MAX];
     u8 registeredItemCount;
+    u8 snorlax; // enum RunSceneState
 } RunConfig;
 
 void RunConfig_Init(RunConfig *run, const GameplayConfig *gameplay);

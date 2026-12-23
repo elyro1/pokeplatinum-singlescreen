@@ -141,9 +141,10 @@ bridge snapshot of that frame:
 
 - `app_name`: the running application's main function (`FieldMap_Main`, `ApplicationMain_Battle`, `TitleScreen_Main`).
 - `field` (when the field runs): `map`, `map_name`, tile `x`/`z`, `height`, `weather` (overworld weather ID), facing `dir`, `busy`, `moving` and
-  `objects` (`[local id, x, z, script]` per NPC) and `wild` (`[species, level, x, z, state, personality, herd]` per visible wild
+  `objects` (`[local id, x, z, script]` per NPC) and `wild` (`[species, level, x, z, state, personality, herd, track]` per visible wild
   Pokémon; states: 0 idle, 1 asleep, 2 alerted, 3 fleeing, 4 chasing, 5 returning, 6 travelling,
-  7 drinking; herd 0: a loner) and `birds` (`[species, count, x, z, overhead, startled]` per flock of the scenery's birds).
+  7 drinking; herd 0: a loner; track 0: not at the end of [tracks](living_world.md#tracks)), `tracks` (`[species, level, end x, end z, start x, start z,
+  prints, found]` per trail), `snorlax` (0 there, 1 caught, 2 defeated) and `birds` (`[species, count, x, z, overhead, startled]` per flock of the scenery's birds).
 - `menu`: `kind`, `cursor`, `choices`; `text`: the last dialog line of 20 or more characters (it stays until the next
   one, so it can be stale); `ui`: the current widget of screens that report one.
 - `battle` (while choosing a command): `menu` (1–10 command menu variants, 11 move list), `cursor`, attacker and

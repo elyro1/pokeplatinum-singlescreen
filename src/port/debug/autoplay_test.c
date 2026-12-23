@@ -35,6 +35,8 @@ extern int fileno(FILE *stream);
 #include "port/gameplay/gameplay_config.h"
 #include "port/gameplay/nuzlocke.h"
 #include "port/gameplay/run_config.h"
+#include "port/gameplay/wild_scenes.h"
+#include "port/gameplay/wild_tracks.h"
 #include "port/gameplay/world_seed.h"
 #include "savedata/save_table.h"
 
@@ -656,11 +658,22 @@ static void Snapshot(void)
             for (int i = 0; i < OVERWORLD_ENCOUNTER_CAPACITY; i++) {
                 OverworldEncounterSnapshot wild;
                 if (OverworldEncounters_GetSnapshot(f, i, &wild)) {
-                    fprintf(sWrite, "%s[%d,%d,%d,%d,%d,%u,%u]", first ? "" : ",", wild.species, wild.level, wild.x, wild.z, wild.state, wild.personality, wild.herd);
+                    fprintf(sWrite, "%s[%d,%d,%d,%d,%d,%u,%u,%u]", first ? "" : ",", wild.species, wild.level, wild.x, wild.z, wild.state, wild.personality, wild.herd, wild.track);
                     first = 0;
                 }
             }
             fprintf(sWrite, "]");
+            // [species, level, end x, end z, start x, start z, prints, found]
+            fprintf(sWrite, ",\"tracks\":[");
+            first = 1;
+            for (int i = 0; i <= WILD_TRACK_TRAILS; i++) {
+                const WildTrail *trail = i < WILD_TRACK_TRAILS ? WildTracks_Get(i) : WildScenes_GetTrail();
+                if (trail != NULL) {
+                    fprintf(sWrite, "%s[%d,%d,%d,%d,%d,%d,%d,%d]", first ? "" : ",", trail->species, trail->level, trail->endX, trail->endZ, (int)(trail->prints[0].x / 16), (int)(trail->prints[0].z / 16), trail->count, WildTracks_IsFound(trail->key));
+                    first = 0;
+                }
+            }
+            fprintf(sWrite, "],\"snorlax\":%d", RunConfig_Get()->snorlax);
             if (f->location->mapHeaderID == MAP_HEADER_UNION_ROOM && f->unk_7C) {
                 fprintf(sWrite, ",\"union_partner\":%d", sub_0205B774(f->unk_7C, 0) != NULL);
             }

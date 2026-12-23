@@ -29,6 +29,7 @@
 #include "vars_flags.h"
 #ifdef SDK_PORT
 #include "port/gameplay/port_options.h"
+#include "port/gameplay/wild_scenes.h"
 #include "port/visuals/frame_rate.h"
 #endif
 
@@ -830,6 +831,11 @@ BOOL OverworldPokemon_TryInteract(FieldSystem *fieldSystem, MapObject *object)
         }
         return FollowingPokemon_StartInteraction(fieldSystem, actor->handle, fieldSystem->overworldPokemon->partySlot);
     }
+#ifdef SDK_PORT
+    if (WildScenes_TryInteract(fieldSystem, actor->handle, object)) {
+        return TRUE;
+    }
+#endif
     if (fieldSystem->overworldPokemon->cryCooldown == 0) {
         OverworldEncounters_Disturb(fieldSystem, actor->handle);
         MapObject_TryFace(object, Direction_GetOpposite(PlayerAvatar_GetFacingDir(fieldSystem->playerAvatar)));

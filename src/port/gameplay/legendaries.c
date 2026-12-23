@@ -338,6 +338,9 @@ void Legendaries_OnInitScript(FieldSystem *fieldSystem, u8 initScriptType)
 
 void Legendaries_OnLeagueCleared(SaveData *saveData)
 {
+    if (RunConfig_Get()->snorlax == RUN_SCENE_DEFEATED) {
+        RunConfig_Get()->snorlax = RUN_SCENE_WAITING;
+    }
     VarsFlags *varsFlags = SaveData_GetVarsFlags(saveData);
     for (u32 i = 0; i < NELEMS(sHiddenLegendaries); i++) {
         VarsFlags_ClearFlag(varsFlags, sHiddenLegendaries[i].defeatedFlag);

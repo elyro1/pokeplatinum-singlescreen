@@ -237,6 +237,7 @@
 #include "port/gameplay/bp_shop_mons.h"
 #include "port/gameplay/gameplay_config.h"
 #include "port/gameplay/legendaries.h"
+#include "port/gameplay/wild_scenes.h"
 #include "port/gameplay/weekday_events.h"
 #include "port/gameplay/starter_randomizer.h"
 #include "port/gameplay/wild_randomizer.h"
@@ -263,6 +264,9 @@ static BOOL ScrCmd_SendOutRoamers(ScriptContext *ctx);
 static BOOL ScrCmd_GetHiddenLegendary(ScriptContext *ctx);
 static BOOL ScrCmd_StartHiddenLegendaryBattle(ScriptContext *ctx);
 static BOOL ScrCmd_FinishHiddenLegendaryBattle(ScriptContext *ctx);
+static BOOL ScrCmd_GetSleeper(ScriptContext *ctx);
+static BOOL ScrCmd_StartSleeperBattle(ScriptContext *ctx);
+static BOOL ScrCmd_FinishSleeperBattle(ScriptContext *ctx);
 static BOOL ScrCmd_AddBPShopMonEntries(ScriptContext *ctx);
 static BOOL ScrCmd_GetBPShopMon(ScriptContext *ctx);
 static BOOL ScrCmd_GiveBPShopMon(ScriptContext *ctx);
@@ -937,6 +941,26 @@ static BOOL ScrCmd_FinishHiddenLegendaryBattle(ScriptContext *ctx)
     int *resultMask = FieldSystem_GetScriptMemberPtr(ctx->fieldSystem, SCRIPT_MANAGER_BATTLE_RESULT);
     u16 *dest = ScriptContext_GetVarPointer(ctx);
     *dest = Legendaries_FinishHiddenBattle(ctx->fieldSystem, *resultMask);
+    return FALSE;
+}
+
+static BOOL ScrCmd_GetSleeper(ScriptContext *ctx)
+{
+    u16 *dest = ScriptContext_GetVarPointer(ctx);
+    *dest = WildScenes_Species();
+    return FALSE;
+}
+
+static BOOL ScrCmd_StartSleeperBattle(ScriptContext *ctx)
+{
+    WildScenes_StartBattle(ctx->task);
+    return TRUE;
+}
+
+static BOOL ScrCmd_FinishSleeperBattle(ScriptContext *ctx)
+{
+    u16 *dest = ScriptContext_GetVarPointer(ctx);
+    *dest = WildScenes_FinishBattle();
     return FALSE;
 }
 

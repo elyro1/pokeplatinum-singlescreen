@@ -188,6 +188,28 @@
         "{STRVAR_1 2, 0, 0} disappeared\n",
         "somewhere..."
       ]
+    },
+    {
+      "id": "Legendaries_Text_Sleeper",
+      "en_US": [
+        "{STRVAR_1 2, 0, 0} is fast asleep\n",
+        "in the sand.\r",
+        "Will you try to wake it?"
+      ]
+    },
+    {
+      "id": "Legendaries_Text_SleeperShaken",
+      "en_US": [
+        "You gave it a good shake!\n",
+        "It attacked without waking up!"
+      ]
+    },
+    {
+      "id": "Legendaries_Text_SleeperGone",
+      "en_US": [
+        "{STRVAR_1 2, 0, 0} yawned, got up\n",
+        "and trudged off to sleep elsewhere."
+      ]
     }
   ]
 }

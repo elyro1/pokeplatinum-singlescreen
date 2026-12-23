@@ -588,6 +588,19 @@ void Encounter_NewVsSpeciesAtLevel(FieldTask *task, u16 species, u8 level, int *
 }
 
 #ifdef SDK_PORT
+void Encounter_NewVsSleepingSpecies(FieldTask *task, u16 species, u8 level, u32 turns, int *resultMaskPtr)
+{
+    FieldSystem *fieldSystem = FieldTask_GetFieldSystem(task);
+    FieldBattleDTO *dto = FieldBattleDTO_New(HEAP_ID_FIELD2, BATTLE_TYPE_WILD_MON);
+
+    RadarChain_Clear(fieldSystem->chain);
+    FieldBattleDTO_Init(dto, fieldSystem);
+    CreateWildMon_Scripted(fieldSystem, species, level, dto);
+    Pokemon_SetValue(Party_GetPokemonBySlotIndex(dto->parties[BATTLER_ENEMY_1], 0), MON_DATA_STATUS, &turns);
+    GameRecords_IncrementRecordValue(SaveData_GetGameRecords(fieldSystem->saveData), RECORD_WILD_BATTLES_FOUGHT);
+    StartEncounter(task, dto, EncEffects_CutInEffect(dto), EncEffects_BGM(dto), resultMaskPtr);
+}
+
 // Debug (port/debug/debug_field.c): a wild battle against that Pokemon as the Safari Zone's or Pal Park's, with balls of
 // those to throw
 void Encounter_NewDebugVsSpeciesAtLevel(FieldTask *task, u16 species, u8 level, BOOL palPark)

@@ -1407,6 +1407,27 @@ void CreateWildMon_HoneyTree(FieldSystem *fieldSystem, FieldBattleDTO *battlePar
     return;
 }
 
+#ifdef SDK_PORT
+BOOL WildEncounters_GenerateSpecies(FieldSystem *fieldSystem, WildEncounters *encounterData, u16 species, u8 level, OverworldEncounterPokemon *encounter)
+{
+    Party *party = SaveData_GetParty(fieldSystem->saveData);
+    if (Party_GetCurrentCount(party) == 0) {
+        return FALSE;
+    }
+    WildEncounters_FieldParams encounterFieldParams;
+    Pokemon *firstPartyMon = Party_GetPokemonBySlotIndex(party, 0);
+    InitEncounterFieldParams(fieldSystem, firstPartyMon, encounterData, &encounterFieldParams);
+    FieldBattleDTO *dto = FieldBattleDTO_New(HEAP_ID_FIELD2, BATTLE_TYPE_WILD_MON);
+    FieldBattleDTO_Init(dto, fieldSystem);
+    CreateWildMon(species, level, BATTLER_ENEMY_1, &encounterFieldParams, firstPartyMon, dto);
+    memset(encounter, 0, sizeof(*encounter));
+    encounter->battleType = dto->battleType;
+    Pokemon_Copy(Party_GetPokemonBySlotIndex(dto->parties[BATTLER_ENEMY_1], 0), &encounter->mons[0]);
+    FieldBattleDTO_Free(dto);
+    return TRUE;
+}
+#endif
+
 void CreateWildMon_Scripted(FieldSystem *fieldSystem, u16 species, u8 level, FieldBattleDTO *battleParams)
 {
     Party *playerParty = SaveData_GetParty(fieldSystem->saveData);

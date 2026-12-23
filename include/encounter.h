@@ -12,6 +12,8 @@ void Encounter_StartVsWild(FieldSystem *fieldSystem, FieldTask *task, FieldBattl
 void Encounter_NewVsHoneyTree(FieldTask *task, int *resultMaskPtr);
 void Encounter_NewVsSpeciesAtLevel(FieldTask *task, u16 species, u8 level, int *resultMaskPtr, BOOL isLegendary);
 #ifdef SDK_PORT
+// It stays asleep for this many turns.
+void Encounter_NewVsSleepingSpecies(FieldTask *task, u16 species, u8 level, u32 turns, int *resultMaskPtr);
 void Encounter_NewDebugVsSpeciesAtLevel(FieldTask *task, u16 species, u8 level, BOOL palPark);
 #endif
 void Encounter_NewFatefulVsSpeciesAtLevel(FieldTask *taskMan, u16 species, u8 level, int *resultMaskPtr, BOOL isLegendary);

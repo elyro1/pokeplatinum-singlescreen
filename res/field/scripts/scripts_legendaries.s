@@ -11,6 +11,7 @@
     ScriptEntry Legendaries_OwedGifts @ SCRIPT_LEGENDARIES_OWED_GIFTS
     ScriptEntry Legendaries_Roamers @ SCRIPT_LEGENDARIES_ROAMERS
     ScriptEntry Legendaries_Hidden @ SCRIPT_LEGENDARIES_HIDDEN
+    ScriptEntry Legendaries_Sleeper @ SCRIPT_LEGENDARIES_SLEEPER
     ScriptEntryEnd
 
 Legendaries_MemberCard:
@@ -175,6 +176,31 @@ Legendaries_HiddenLost:
 Legendaries_HiddenGone:
     BufferSpeciesNameFromVar 0, VAR_0x8009, 0, 0
     Message Legendaries_Text_Disappeared
+    GoTo Legendaries_WaitAndEnd
+
+@ port/gameplay/wild_scenes.h
+Legendaries_Sleeper:
+    PlaySE SE_CONFIRM_sseq_3
+    LockAll
+    GetSleeper VAR_0x8009
+    BufferSpeciesNameFromVar 0, VAR_0x8009, 0, 0
+    Message Legendaries_Text_Sleeper
+    ShowYesNoMenu VAR_RESULT
+    GoToIfEq VAR_RESULT, MENU_NO, Legendaries_End
+    Message Legendaries_Text_SleeperShaken
+    PlayCry VAR_0x8009
+    WaitCry
+    CloseMessage
+    StartSleeperBattle
+    FinishSleeperBattle VAR_RESULT
+    GoToIfEq VAR_RESULT, HIDDEN_LEGENDARY_LOST, Legendaries_HiddenLost
+    GoToIfEq VAR_RESULT, HIDDEN_LEGENDARY_GONE, Legendaries_SleeperGone
+    ReleaseAll
+    End
+
+Legendaries_SleeperGone:
+    BufferSpeciesNameFromVar 0, VAR_0x8009, 0, 0
+    Message Legendaries_Text_SleeperGone
     GoTo Legendaries_WaitAndEnd
 
 Legendaries_LugiaCry:

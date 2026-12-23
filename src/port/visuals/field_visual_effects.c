@@ -1,6 +1,7 @@
 #include "port/visuals/field_visual_effects.h"
 #include "port/gameplay/town_nights.h"
 #include "port/visuals/field_birds.h"
+#include "port/visuals/field_tracks.h"
 
 #include <math.h>
 #include <nitro.h>
@@ -1020,6 +1021,7 @@ void FieldVisualEffects_Render(FieldSystem *field)
             sEffects.ripples[i].age = 2;
         }
     }
+    int tracks = sEffects.exterior ? FieldTracks_Draw(field, config->nightLighting ? sEffects.night.sunIntensity * sSunWeather.clear : 1) : 0;
     DrawNightSources(field);
     // Below the particles: a shaft would wash out the fireflies' glow.
     if (sEffects.canopy)
@@ -1051,7 +1053,7 @@ void FieldVisualEffects_Render(FieldSystem *field)
         };
         scenery += FieldBirds_Draw(field, &birds);
     }
-    sEffects.particlesDrawn += scenery;
+    sEffects.particlesDrawn += scenery + tracks;
     if (sEffects.canopy)
         FieldCanopy_End(field);
     SetEffect(0, 0);

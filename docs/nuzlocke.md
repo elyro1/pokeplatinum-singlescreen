@@ -34,6 +34,7 @@ stays DS-compatible. The run file holds:
 - `[Roamers]`: Raikou, Entei, Suicune, Latias and Latios ([`extraRoamers`](gameplay_config.md#boolean-options)) by species ID:
   `243=roaming:route:IVs:personality:level:HP:status` (IVs and personality in hex), or `caught`, `defeated` (until the next
   League win) or `reset` (Oak sends it out again). A line that can't be read counts as `reset`.
+- `[Scenes]`: `snorlax=caught` or `defeated` (until the next League win) for the [Snorlax](living_world.md#snorlax) on Route 213.
 - `[RegisteredItems]`: item IDs on Y besides the one in the save, in order ([`multipleRegisteredItems`](gameplay_config.md#boolean-options)).
 
 The game writes the run file whenever it writes the save, and only then: quitting without saving rolls both back

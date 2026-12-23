@@ -5562,3 +5562,19 @@ _nickname_done_\@:
     .short SCRCMD_FINISHHIDDENLEGENDARYBATTLE
     .short \destVarID
     .endm
+
+    @ The Pokémon asleep on Route 213 (port/gameplay/wild_scenes.h).
+    .macro GetSleeper destVarID
+    .short SCRCMD_GETSLEEPER
+    .short \destVarID
+    .endm
+
+    .macro StartSleeperBattle
+    .short SCRCMD_STARTSLEEPERBATTLE
+    .endm
+
+    @ destVarID gets HIDDEN_LEGENDARY_*.
+    .macro FinishSleeperBattle destVarID
+    .short SCRCMD_FINISHSLEEPERBATTLE
+    .short \destVarID
+    .endm

@@ -1,11 +1,16 @@
 #include <assert.h>
+#include <math.h>
 #include <stdio.h>
+#include <string.h>
 
 #include "generated/map_headers.h"
 #include "generated/species.h"
 
 #include "port/gameplay/wild_behavior.h"
 #include "port/gameplay/wild_herds.h"
+#include "port/gameplay/wild_tracks.h"
+
+#include "res/pokemon/species_footprint_types.h"
 
 static int Sleepers(int species, enum TimeOfDay time, BOOL cave)
 {
@@ -57,8 +62,86 @@ static void TestHerds(void)
     assert(chosen > herds * 9 / 10 && evolved > chosen / 3);
 }
 
+static void TestTrail(u32 key, const WildTrackMap *map, int *trails, int *longest)
+{
+    WildTrail trail = { .cellX = 3, .cellZ = 5 }, again = { .cellX = 3, .cellZ = 5 };
+    if (!WildTracks_Lay(key, map, &trail)) {
+        return;
+    }
+    WildTracks_Lay(key, map, &again);
+    assert(memcmp(&trail, &again, sizeof(trail)) == 0);
+    (*trails)++;
+    *longest = trail.count > *longest ? trail.count : *longest;
+    int endX = trail.endX - 3 * WILD_TRACK_CELL_TILES, endZ = trail.endZ - 5 * WILD_TRACK_CELL_TILES;
+    assert(endX >= 0 && endX < 32 && endZ >= 0 && endZ < 32 && map->ground[endZ][endX] != WILD_TRACK_NO_GROUND);
+    assert(trail.count >= 6 && trail.count <= WILD_TRACK_PRINTS);
+    for (int i = 0; i < trail.count; i++) {
+        const WildTrackPrint *print = &trail.prints[i];
+        int x = (int)floorf(print->x / 16) - 3 * 32, z = (int)floorf(print->z / 16) - 5 * 32;
+        assert(x >= 0 && x < 32 && z >= 0 && z < 32 && map->ground[z][x] == print->ground && print->ground != WILD_TRACK_NO_GROUND);
+        assert(print->y == map->height[z][x]);
+        assert(fabsf(hypotf(print->headingX, print->headingZ) - 1) < 0.01f);
+    }
+    // It leads to the Pokemon, which doesn't stand on its own prints.
+    const WildTrackPrint *last = &trail.prints[trail.count - 1];
+    float distance = hypotf(last->x - trail.endX * 16 - 8, last->z - trail.endZ * 16 - 8);
+    assert(distance >= 12 && distance < 48);
+}
+
+static void TestTracks(void)
+{
+    static const u16 maps[] = {
+        MAP_HEADER_ROUTE_212_SOUTH, MAP_HEADER_ROUTE_213, MAP_HEADER_ROUTE_216, MAP_HEADER_ROUTE_217,
+        MAP_HEADER_ACUITY_LAKEFRONT, MAP_HEADER_ROUTE_222, MAP_HEADER_ROUTE_224, MAP_HEADER_ROUTE_228
+    };
+    int keys = 0, trails = 0, corridors = 0, longest = 0;
+    static WildTrackMap open, corridor, small, cliff;
+    memset(open.ground, WILD_TRACK_SNOW, sizeof(open.ground));
+    for (int i = 0; i < 32; i++) {
+        corridor.ground[16][i] = WILD_TRACK_SAND;
+        small.ground[4][i % 8] = WILD_TRACK_MUD;
+        // A ledge that nothing walks across, every ten tiles.
+        for (int x = 0; x < 32; x++) {
+            cliff.ground[i][x] = WILD_TRACK_SAND;
+            cliff.height[i][x] = i / 10 * 16;
+        }
+    }
+    for (int cell = 0; cell < 2000; cell++) {
+        u32 key = WildTracks_Key(1234, 0, cell % 40, cell / 40, 9);
+        assert(key == WildTracks_Key(1234, 0, cell % 40, cell / 40, 9));
+        if (key == 0) {
+            continue;
+        }
+        keys++;
+        TestTrail(key, &open, &trails, &longest);
+        TestTrail(key, &corridor, &corridors, &longest);
+        WildTrail trail = { 0 };
+        assert(!WildTracks_Lay(key, &small, &trail) && trail.count == 0);
+        if (WildTracks_Lay(key, &cliff, &trail)) {
+            for (int i = 0; i < trail.count; i++) {
+                assert(trail.prints[i].y == cliff.height[trail.endZ][trail.endX]);
+            }
+        }
+    }
+    assert(keys > 500 && keys < 700 && trails == keys && corridors > keys * 9 / 10 && longest <= WILD_TRACK_PRINTS);
+    for (int i = 0; i < NELEMS(maps); i++) {
+        assert(WildTracks_Species(77, maps[i], 0) != SPECIES_NONE && WildTracks_Species(77, maps[i], 6) == SPECIES_NONE);
+        for (int key = 1; key < 40; key++) {
+            for (int attempt = 0; attempt < 6; attempt++) {
+                u16 species = WildTracks_Species(key, maps[i], attempt);
+                assert(species == SPECIES_NONE || sFootprintTypes[species].hasPrint);
+            }
+        }
+    }
+    assert(WildTracks_Species(77, MAP_HEADER_ROUTE_201, 0) == SPECIES_NONE);
+    assert(!WildTracks_IsFound(77));
+    WildTracks_SetFound(77);
+    assert(WildTracks_IsFound(77));
+}
+
 int main(void)
 {
+    TestTracks();
     assert(Sleepers(SPECIES_BIDOOF, TIMEOFDAY_NIGHT, FALSE) == 75 && Sleepers(SPECIES_BIDOOF, TIMEOFDAY_LATE_NIGHT, FALSE) == 75);
     assert(Sleepers(SPECIES_BIDOOF, TIMEOFDAY_MORNING, FALSE) == 0 && Sleepers(SPECIES_BIDOOF, TIMEOFDAY_TWILIGHT, FALSE) == 0);
     assert(Sleepers(SPECIES_HOOTHOOT, TIMEOFDAY_DAY, FALSE) == 75 && Sleepers(SPECIES_HOOTHOOT, TIMEOFDAY_TWILIGHT, FALSE) == 0);

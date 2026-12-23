@@ -31,6 +31,7 @@ typedef struct OverworldEncounterSnapshot {
     u32 personality;
     int state; // enum WildState: idle, asleep, alerted, fleeing, chasing, returning, travelling, drinking
     u32 herd; // 0 for a loner
+    u32 track; // 0 unless footprints lead to it
 } OverworldEncounterSnapshot;
 
 BOOL OverworldEncounters_GetSnapshot(FieldSystem *fieldSystem, int slot, OverworldEncounterSnapshot *snapshot);
