@@ -1088,6 +1088,7 @@ port_c += files(
     'port/visuals/field_rain.c',
     'port/visuals/field_shore.c',
     'port/visuals/field_snow.c',
+    'port/visuals/field_snowdrift.c',
     'port/visuals/field_visual_effects.c',
     'port/visuals/scripted_npc_scene.c',
     'port/assets/file_commit.c',

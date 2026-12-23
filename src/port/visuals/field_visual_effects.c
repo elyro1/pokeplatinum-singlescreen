@@ -18,6 +18,7 @@
 #include "port/visuals/field_rain.h"
 #include "port/visuals/field_shore.h"
 #include "port/visuals/field_snow.h"
+#include "port/visuals/field_snowdrift.h"
 #include "port/visuals/field_lights.h"
 #include "port/config/sim_config_prj.h"
 
@@ -991,12 +992,18 @@ static void DrawParticles(FieldSystem *field)
         sEffects.particlesDrawn += FieldLeaves_Draw(field, sEffects.time, forest);
         return;
     }
+    if (!rain) {
+        BOOL snowing = sEffects.weather >= OVERWORLD_WEATHER_SNOWING && sEffects.weather <= OVERWORLD_WEATHER_BLIZZARD;
+        snowing |= sEffects.weather == OVERWORLD_WEATHER_HAILING;
+        sEffects.particlesDrawn += FieldSnowdrift_Draw(field, sEffects.time, Clamp(dark, 0, 1), snowing, 1);
+        return;
+    }
     const VecFx32 *player = PlayerAvatar_GetPos(field->playerAvatar);
     int cellX = (int)floorf(player->x / (64.0f *FX32_ONE)), cellZ = (int)floorf(player->z / (64.0f *FX32_ONE));
     for (int z = cellZ - 2; z <= cellZ + 2; z++) {
         for (int x = cellX - 2; x <= cellX + 2; x++) {
             u32 hash = Hash(x, z);
-            float phase = fmodf((hash & 1023) / 1024.0f + sEffects.time / (region == FIELD_ATMOSPHERE_SNOW ? 5 : 9), 1.0f);
+            float phase = fmodf((hash & 1023) / 1024.0f + sEffects.time / 9, 1.0f);
             VecFx32 position = { Fixed(x * 64 + 8 + ((hash >> 10) & 47) + sinf(sEffects.time + hash % 19) * 4), player->y, Fixed(z * 64 + 8 + ((hash >> 16) & 47)) };
             int tileX = (int)floorf(position.x / (16.0f * FX32_ONE));
             int tileZ = (int)floorf(position.z / (16.0f * FX32_ONE));
@@ -1008,19 +1015,7 @@ static void DrawParticles(FieldSystem *field)
             if (!Ground(field, &position)) {
                 continue;
             }
-            float halfX = 0.40f, halfY = 0.40f;
-            GXRgb color = GX_RGB(24, 23, 19);
-            if (rain) {
-                GroundPatch(&position, 1.5f + phase * 3, 1.5f + phase * 3, 2, phase, GX_RGB(21, 25, 28), 50 + hash % 13);
-                sEffects.particlesDrawn++;
-                continue;
-            }
-            if (region == FIELD_ATMOSPHERE_SNOW) {
-                position.y += Fixed(26 * (1 - phase));
-                halfX = halfY = 0.65f;
-                color = GX_RGB(29, 30, 31);
-            }
-            BillboardPatch(field, &position, halfX, halfY, 4, phase, color, 50 + hash % 13);
+            GroundPatch(&position, 1.5f + phase * 3, 1.5f + phase * 3, 2, phase, GX_RGB(21, 25, 28), 50 + hash % 13);
             sEffects.particlesDrawn++;
         }
     }
@@ -1063,8 +1058,10 @@ void FieldVisualEffects_Render(FieldSystem *field)
     // Below the particles: a shaft would wash out the fireflies' glow.
     if (sEffects.canopy)
         FieldCanopy_Draw(field, FieldVisuals_GetTime(GetSecondsSinceMidnight()) / 3600.0f, sEffects.night.emissionActivation);
-    int waves = sEffects.details && sEffects.exterior ? FieldShore_Draw(field, sEffects.time, sSunWeather.rain.intensity) : 0;
+    int scenery = sEffects.details && sEffects.exterior ? FieldShore_Draw(field, sEffects.time, sSunWeather.rain.intensity) : 0;
     if (sSunWeather.snow.active) {
+        if (sEffects.details)
+            scenery += FieldSnowdrift_Draw(field, sEffects.time, Clamp((sEffects.night.emissionActivation - 0.5f) * 2, 0, 1), TRUE, 1 - sSunWeather.snow.storm);
         sEffects.particlesDrawn = FieldSnow_Draw(&sSunWeather.snow, field, sEffects.time, sEffects.night.emissionActivation);
     } else if (sSunWeather.rain.intensity > 0) {
         sEffects.particlesDrawn = FieldRain_Draw(&sSunWeather.rain, field, sEffects.time, sEffects.night.emissionActivation);
@@ -1075,7 +1072,7 @@ void FieldVisualEffects_Render(FieldSystem *field)
     } else if (sEffects.details && (sEffects.exterior || sEffects.map == MAP_HEADER_FLOAROMA_MEADOW)) {
         DrawParticles(field);
     }
-    sEffects.particlesDrawn += waves;
+    sEffects.particlesDrawn += scenery;
     if (sEffects.canopy)
         FieldCanopy_End(field);
     SetEffect(0, 0);

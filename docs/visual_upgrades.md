@@ -94,8 +94,12 @@ The existing `EnvironmentalParticles` key controls the whole effect. Older setti
   others, and leave it wet. They follow the surf animation's timing. The sea is roughest on Routes 223, 224, 226 and 230
   and around Sunyshore, and calm in the harbors of Canalave and Snowpoint. Rain, which only Route 213 gets, makes the
   waves bigger. Rivers and lakes stay still. The spray is Brine's, read from the ROM.
+- In the snow, gusts lift glittering powder off the ground and the treetops and carry it out over ledges and water. Now and
+  then a load of snow slides off a tree, bursts on the ground and leaves a bare streak that the wind dusts over again.
+  Lake Acuity, the only snow area with clear weather, gets the most of it. While it snows on Route 216, in Snowpoint, at
+  Acuity Lakefront and on Mt. Coronet there is less, and in a blizzard none. The lumps are Avalanche's, read from the ROM.
 - In forests the leaves drop from the trees by day, swinging down to the forest floor. Fireflies come out at dusk,
-  most of them over tall grass. They flash as they wander, light the ground below and feed the bloom. Snowflakes and rain splashes follow the weather.
+  most of them over tall grass. They flash as they wander, light the ground below and feed the bloom. Rain splashes follow the weather.
 - Effects use world coordinates and a separate visual clock. They consume no gameplay randomness.
 
 ### Soft character shadows
