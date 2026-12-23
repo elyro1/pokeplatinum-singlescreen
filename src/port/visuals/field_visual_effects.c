@@ -14,6 +14,7 @@
 #include "port/visuals/field_dust.h"
 #include "port/visuals/field_fireflies.h"
 #include "port/visuals/field_leaves.h"
+#include "port/visuals/field_petals.h"
 #include "port/visuals/field_rain.h"
 #include "port/visuals/field_snow.h"
 #include "port/visuals/field_lights.h"
@@ -974,11 +975,18 @@ static void DrawParticles(FieldSystem *field)
     BOOL forest = region == FIELD_ATMOSPHERE_FOREST;
     // Fireflies come out during dusk, from 19:00, and are gone by 6:00.
     float dark = (sEffects.night.emissionActivation - 0.5f) * 2;
-    if (!rain && !meadow && forest && dark > 0) {
+    // Floaroma's flowers. They also show from the routes next to the town.
+    if (!rain) {
+        sEffects.particlesDrawn += FieldPetals_Draw(field, sEffects.time, Clamp(dark, 0, 1));
+        if (meadow) {
+            return;
+        }
+    }
+    if (!rain && forest && dark > 0) {
         sEffects.particlesDrawn += FieldFireflies_Draw(field, sEffects.time, dark);
         return;
     }
-    if (!rain && !meadow && region != FIELD_ATMOSPHERE_SNOW) {
+    if (!rain && region != FIELD_ATMOSPHERE_SNOW) {
         sEffects.particlesDrawn += FieldLeaves_Draw(field, sEffects.time, forest);
         return;
     }
@@ -1010,11 +1018,6 @@ static void DrawParticles(FieldSystem *field)
                 position.y += Fixed(26 * (1 - phase));
                 halfX = halfY = 0.65f;
                 color = GX_RGB(29, 30, 31);
-            } else if (meadow) {
-                position.x += Fixed(phase * 11);
-                position.y += Fixed(4 + phase * 11);
-                color = GX_RGB(31, 28, 12);
-                halfX = halfY = 0.65f;
             }
             BillboardPatch(field, &position, halfX, halfY, 4, phase, color, 50 + hash % 13);
             sEffects.particlesDrawn++;

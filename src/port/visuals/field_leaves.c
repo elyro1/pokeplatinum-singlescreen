@@ -3,7 +3,7 @@
 #include "constants/heap.h"
 #include "constants/narc.h"
 
-#include "field_world_particles.h"
+#include "field_tumbling.h"
 #include "heap.h"
 #include "narc.h"
 
@@ -21,65 +21,8 @@
 #define REST_SECONDS      0.9f
 #define SHED_REST_SECONDS 1.8f
 
-// Brightness of each texel, 1 for the blade; 0 where there is none.
-typedef float LeafShape[LEAF_HEIGHT][LEAF_WIDTH];
-
-static LeafShape sShapes[LEAF_SHAPES];
+static TumbleShape sShapes[LEAF_SHAPES];
 static int sShapesState; // 0 not loaded, 1 ready, -1 unreadable.
-
-typedef struct {
-    Vec3 position, along, across, normal;
-    float opacity, height;
-} LeafPose;
-
-static u32 Read32(const u8 *data, u32 offset)
-{
-    return data[offset] | data[offset + 1] << 8 | data[offset + 2] << 16 | (u32)data[offset + 3] << 24;
-}
-
-// Shrinks an A3I5 leaf. A texel takes the source tone closest to its block's
-// average rather than the average itself, which keeps the outline crisp.
-static void ShrinkLeaf(const u8 *texels, const u8 *palette, u32 colors, LeafShape shape)
-{
-    float brightest = 1;
-    for (int y = 0; y < LEAF_HEIGHT; y++) {
-        for (int x = 0; x < LEAF_WIDTH; x++) {
-            float tones[LEAF_SHRINK * LEAF_SHRINK], sum = 0;
-            int covered = 0;
-            for (int i = 0; i < LEAF_SHRINK * LEAF_SHRINK; i++) {
-                int sourceX = LEAF_LEFT + x * LEAF_SHRINK + i % LEAF_SHRINK;
-                int sourceY = LEAF_TOP + y * LEAF_SHRINK + i / LEAF_SHRINK;
-                u8 texel = texels[sourceY * 32 + sourceX];
-                u32 entry = texel & 31;
-                if ((texel >> 5) < 2 || entry >= colors) {
-                    continue;
-                }
-                // The art is all greens, so that channel is its brightness.
-                float tone = ((palette[entry * 2] | palette[entry * 2 + 1] << 8) >> 5) & 31;
-                tones[covered++] = tone;
-                sum += tone;
-            }
-            shape[y][x] = 0;
-            if (covered * 2 < LEAF_SHRINK * LEAF_SHRINK) {
-                continue;
-            }
-            float best = tones[0];
-            for (int i = 1; i < covered; i++) {
-                if (fabsf(tones[i] - sum / covered) < fabsf(best - sum / covered)) {
-                    best = tones[i];
-                }
-            }
-            // The black outline is too harsh at this size.
-            shape[y][x] = fmaxf(best, 8);
-            brightest = fmaxf(brightest, best);
-        }
-    }
-    for (int y = 0; y < LEAF_HEIGHT; y++) {
-        for (int x = 0; x < LEAF_WIDTH; x++) {
-            shape[y][x] /= brightest;
-        }
-    }
-}
 
 // The leaves are Razor Leaf's first two textures: a whole leaf and a torn one.
 static BOOL LoadShapes(void)
@@ -93,20 +36,17 @@ static BOOL LoadShapes(void)
     if (!spa) {
         return FALSE;
     }
-    const u32 texelCount = 32 * 32;
-    u32 offset = size >= 0x20 ? Read32(spa, 0x18) : size;
     int loaded = 0;
-    for (; loaded < LEAF_SHAPES && offset < size && size - offset >= 32; loaded++) {
-        u32 param = Read32(spa, offset + 4);
-        u32 palette = Read32(spa, offset + 12), paletteSize = Read32(spa, offset + 16);
-        u32 room = size - offset;
-        // 32x32, A3I5.
-        if ((param & 0xfff) != (GX_TEXFMT_A3I5 | 2 << 4 | 2 << 8) || room < 32 + texelCount
-            || palette > room || paletteSize > room - palette) {
+    for (; loaded < LEAF_SHAPES; loaded++) {
+        const u8 *palette;
+        u32 colors;
+        const u8 *texels = SpaTexture(spa, size, loaded, &palette, &colors);
+        if (!texels) {
             break;
         }
-        ShrinkLeaf(spa + offset + 32, spa + offset + palette, paletteSize / 2, sShapes[loaded]);
-        offset += Read32(spa, offset + 28);
+        sShapes[loaded] = (TumbleShape) { .width = LEAF_WIDTH, .height = LEAF_HEIGHT };
+        // The black outline is too harsh at this size.
+        ShrinkTexture(texels, palette, colors, LEAF_LEFT, LEAF_TOP, LEAF_SHRINK, 8, &sShapes[loaded]);
     }
     Heap_Free(spa);
     if (loaded == LEAF_SHAPES) {
@@ -115,35 +55,9 @@ static BOOL LoadShapes(void)
     return sShapesState > 0;
 }
 
-// Gust fronts roll across the land the way the clouds and the weather drift,
-// towards -x, with calmer spells in between.
-static float Gust(float x, float z, float time)
-{
-    float front = sinf(0.021f * x + 0.011f * z + 0.95f * time);
-    float spell = sinf(0.0047f * x - 0.006f * z + 0.23f * time + 1.3f);
-    return Smooth(-0.1f, 1, front) * (0.62f + 0.38f * spell);
-}
-
-// Whether a leaf coming down here would settle on open ground.
-static BOOL LandingHeight(FieldSystem *field, float x, float z, float hint, float *height)
-{
-    int tileX = (int)floorf(x / 16), tileZ = (int)floorf(z / 16);
-    return GroundHeight(field, x, z, hint, height) && !TerrainCollisionManager_CheckCollision(field, tileX, tileZ)
-        && !TileBehavior_IsSurfable(TileBehavior(field, tileX, tileZ));
-}
-
-static void OrientLeaf(LeafPose *pose, float yaw, float pitch, float roll)
-{
-    float cy = cosf(yaw), sy = sinf(yaw), cp = cosf(pitch), sp = sinf(pitch), cr = cosf(roll), sr = sinf(roll);
-    Vec3 up = { -cy * sp, cp, -sy * sp };
-    pose->along = (Vec3) { cy * cp, sp, sy * cp };
-    pose->across = (Vec3) { -sy * cr + up.x * sr, up.y * sr, cy * cr + up.z * sr };
-    pose->normal = (Vec3) { up.x * cr + sy * sr, up.y * cr, up.z * cr - cy * sr };
-}
-
 // A leaf's flight depends only on its seed and age, so it holds its course
 // as the camera moves. FALSE once it is gone.
-static BOOL PoseBlownLeaf(FieldSystem *field, u32 seed, float startX, float startZ, float hint, float age, float gust, LeafPose *pose)
+static BOOL PoseBlownLeaf(FieldSystem *field, u32 seed, float startX, float startZ, float hint, float age, float gust, TumblePose *pose)
 {
     float flight = 2.5f + 1.7f * Random(seed, 1);
     if (age >= flight + REST_SECONDS) {
@@ -187,7 +101,7 @@ static BOOL PoseBlownLeaf(FieldSystem *field, u32 seed, float startX, float star
     float roll = 0.5f * TAU * turns * (1 - powf(1 - u, 1.4f)) * (Random(seed, 11) < 0.5f ? -1 : 1);
     float pitch = airborne * 0.85f * sinf(swing + 1);
     float yaw = TAU * Random(seed, 12) + 2.4f * (Random(seed, 13) - 0.5f) * flight * u + airborne * 0.4f * sinf(swing * 0.6f);
-    OrientLeaf(pose, yaw, pitch, roll);
+    OrientTumble(pose, yaw, pitch, roll);
 
     pose->opacity = Smooth(0, 0.18f, age);
     // Over water, trees and ledges it blows away rather than landing.
@@ -197,7 +111,7 @@ static BOOL PoseBlownLeaf(FieldSystem *field, u32 seed, float startX, float star
 
 // A leaf shed by a tree in still air: it swings from side to side on the way
 // down, tilting into each swing, and lies on the forest floor for a while.
-static BOOL PoseShedLeaf(FieldSystem *field, u32 seed, float startX, float startZ, float hint, float age, LeafPose *pose)
+static BOOL PoseShedLeaf(FieldSystem *field, u32 seed, float startX, float startZ, float hint, float age, TumblePose *pose)
 {
     float flight = 4.5f + 2 * Random(seed, 1);
     if (age >= flight + SHED_REST_SECONDS) {
@@ -226,91 +140,39 @@ static BOOL PoseShedLeaf(FieldSystem *field, u32 seed, float startX, float start
         roll = 0.5f * TAU * (4 + floorf(4 * Random(seed, 10))) * u;
     }
     float yaw = TAU * Random(seed, 11) + 1.8f * (Random(seed, 12) - 0.5f) * flight * u;
-    OrientLeaf(pose, yaw, airborne * 0.5f * cosf(swing), roll);
+    OrientTumble(pose, yaw, airborne * 0.5f * cosf(swing), roll);
     pose->opacity = Smooth(0, 0.5f, age) * (1 - Smooth(flight + SHED_REST_SECONDS * 0.5f, flight + SHED_REST_SECONDS, age));
     return pose->opacity > 0.03f;
 }
 
-static float Dot(Vec3 a, Vec3 b)
-{
-    return a.x * b.x + a.y * b.y + a.z * b.z;
-}
-
-// Edge-on, a leaf thins out to a broken line. Hold it a little open to the
-// camera; the turn passes too fast to notice.
-static void KeepOpen(LeafPose *pose, Vec3 view)
-{
-    const float least = 0.5f;
-    float facing = Dot(pose->normal, view);
-    if (fabsf(facing) >= least) {
-        return;
-    }
-    float push = (facing < 0 ? -least : least) - facing;
-    Vec3 n = { pose->normal.x + push * view.x, pose->normal.y + push * view.y, pose->normal.z + push * view.z };
-    float length = sqrtf(Dot(n, n));
-    n = (Vec3) { n.x / length, n.y / length, n.z / length };
-    Vec3 along = pose->along;
-    float lean = Dot(along, n);
-    along = (Vec3) { along.x - lean * n.x, along.y - lean * n.y, along.z - lean * n.z };
-    length = sqrtf(Dot(along, along));
-    along = (Vec3) { along.x / length, along.y / length, along.z / length };
-    pose->normal = n;
-    pose->along = along;
-    pose->across = (Vec3) { along.y * n.z - along.z * n.y, along.z * n.x - along.x * n.z, along.x * n.y - along.y * n.x };
-}
-
-static void DrawShadow(const LeafPose *pose, const Vec3 *origin, float ground, int id)
-{
-    // Wider and fainter the higher the leaf flies.
-    float radius = 2.2f + 0.05f * pose->height;
-    SIM_SetFieldEffect(1, pose->opacity * 0.42f / (1 + 0.035f * pose->height));
-    G3_PolygonAttr(GX_LIGHTMASK_NONE, GX_POLYGONMODE_MODULATE, GX_CULL_NONE, id, 30, GX_POLYGON_ATTR_MISC_FOG);
-    G3_Color(GX_RGB(0, 3, 2));
-    G3_Begin(GX_BEGIN_QUADS);
-    WorldQuad(origin, (Vec3) { pose->position.x, ground + 0.2f, pose->position.z }, (Vec3) { radius, 0, 0 }, (Vec3) { 0, 0, radius });
-    G3_End();
-}
-
-static int Shade(float value)
-{
-    return value > 31 ? 31 : (int)(value + 0.5f);
-}
-
-static void DrawLeaf(const LeafPose *pose, const Vec3 *origin, u32 seed, int id)
+static void DrawLeaf(const TumblePose *pose, const Vec3 *origin, u32 seed, int id)
 {
     // Lighter and yellower than the art, whose green vanishes against the
     // tall grass. The last one has turned gold and is rare.
     static const float colors[][3] = { { 22, 30, 9 }, { 26, 31, 10 }, { 17, 29, 9 }, { 31, 26, 9 } };
     const float *color = colors[(int)(Random(seed, 20) * 3.3f)];
-    const float (*shape)[LEAF_WIDTH] = sShapes[Random(seed, 21) < 0.25f];
+    const TumbleShape *shape = &sShapes[Random(seed, 21) < 0.25f];
     // Catches the northwest sun as it turns; the underside is paler.
     float facing = -0.42f * pose->normal.x + 0.80f * pose->normal.y - 0.42f * pose->normal.z;
     float light = 0.92f + 0.22f * fabsf(facing);
     float pale = facing < 0 ? 2.5f : 0;
 
-    SIM_SetFieldEffect(0, 0);
-    int alpha = (int)(pose->opacity * 31 + 0.5f);
-    G3_PolygonAttr(GX_LIGHTMASK_NONE, GX_POLYGONMODE_MODULATE, GX_CULL_NONE, id, alpha < 1 ? 1 : alpha, GX_POLYGON_ATTR_MISC_FOG);
-    G3_Begin(GX_BEGIN_QUADS);
-    for (int y = 0; y < LEAF_HEIGHT; y++) {
-        for (int x = 0; x < LEAF_WIDTH; x++) {
-            float tone = shape[y][x] * light;
+    BeginTumbleTexels(pose, id);
+    for (int y = 0; y < shape->height; y++) {
+        for (int x = 0; x < shape->width; x++) {
+            float tone = shape->tones[y][x] * light;
             if (tone <= 0) {
                 continue;
             }
             G3_Color(GX_RGB(Shade((color[0] + pale) * tone), Shade(color[1] * tone), Shade((color[2] + pale) * tone)));
-            const int corners[4][2] = { { 0, 0 }, { 1, 0 }, { 1, 1 }, { 0, 1 } };
-            for (int i = 0; i < 4; i++) {
-                float across = x + corners[i][0] - LEAF_WIDTH * 0.5f, along = y + corners[i][1] - LEAF_HEIGHT * 0.5f;
-                WorldVertex(origin, pose->position.x + across * pose->across.x + along * pose->along.x, pose->position.y + across * pose->across.y + along * pose->along.y, pose->position.z + across * pose->across.z + along * pose->along.z);
-            }
+            DrawTumbleTexel(pose, shape, origin, x, y);
         }
     }
     G3_End();
 }
 
 // Rolls this tile's dice for the current cycle and places its leaf, if any.
-static BOOL TileLeaf(FieldSystem *field, int x, int z, float time, float hint, BOOL forest, u32 *seed, LeafPose *pose)
+static BOOL TileLeaf(FieldSystem *field, int x, int z, float time, float hint, BOOL forest, u32 *seed, TumblePose *pose)
 {
     u8 behavior = TileBehavior(field, x, z);
     if (behavior == 255) {
@@ -350,7 +212,7 @@ int FieldLeaves_Draw(FieldSystem *field, float time, BOOL forest)
     for (int z = tileZ - 14; z <= tileZ + 10; z++) {
         for (int x = tileX - side; x <= tileX + side + 10 && drawn < LEAF_LIMIT; x++) {
             u32 seed;
-            LeafPose pose;
+            TumblePose pose;
             if (!TileLeaf(field, x, z, time, origin.y, forest, &seed, &pose) || !PointVisible(field, pose.position)) {
                 continue;
             }
@@ -358,7 +220,7 @@ int FieldLeaves_Draw(FieldSystem *field, float time, BOOL forest)
             int id = 50 + drawn % 13;
             float ground;
             if (GroundHeight(field, pose.position.x, pose.position.z, origin.y, &ground) && ground < pose.position.y) {
-                DrawShadow(&pose, &origin, ground, id);
+                DrawTumbleShadow(&pose, &origin, ground, 1, id);
             }
             DrawLeaf(&pose, &origin, seed, id);
             drawn++;

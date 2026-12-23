@@ -81,7 +81,11 @@ The existing `EnvironmentalParticles` key controls the whole effect. Older setti
 - Clear daylight brings moving cloud shadows to plains and coasts when the weather mist layer is free.
   Shadows keep drifting across route borders. When the region or weather changes, the tint, haze and shade
   blend over **1.5 s**, even if you turn back midway.
-  Walking on sand kicks up dust. Floaroma Meadow has drifting pollen.
+  Walking on sand kicks up dust.
+- Petals come off the flowers of Floaroma Town and Floaroma Meadow, each in the color of the flower it left. Gusts carry
+  them downwind until they settle on the ground or on other flowers, and walking or running through the flowers kicks up
+  more. Pollen drifts up and glints, gold by day and pale at night. The petal is Petal Dance's, read from the ROM, and
+  takes the same light as the flowers at any time of day.
 - Gusts roll across the plains and coasts and lift leaves out of the tall grass. They tumble downwind, some looping
   once, then land and fade. The art is Razor Leaf's, read from the ROM and recolored to show against the grass.
 - In forests the leaves drop from the trees by day, swinging down to the forest floor. Fireflies come out at dusk,
