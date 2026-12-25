@@ -40,7 +40,7 @@ void BerryPatches_Init(BerryPatch *patches, enum HeapID heapID, const u16 *initP
 {
     BerryGrowthData *growthData = BerryGrowthData_Init(heapID);
 
-    for (int i = 0; i < MAX_BERRY_PATCHES || i < initSize; i++) {
+    for (int i = 0; i < MAX_BERRY_PATCHES && i < initSize; i++) {
         ZeroBerryPatch(&patches[i]);
 
         patches[i].berryID = initPatches[i * 2] - FIRST_BERRY_IDX + 1;
