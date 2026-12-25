@@ -25,5 +25,5 @@ with tempfile.TemporaryDirectory(prefix='wild-behavior-') as directory:
     executable = Path(directory) / 'test'
     subprocess.run(flags + ['-UNDEBUG', '-ffunction-sections', '-fdata-sections', str(ROOT / 'tools/scripts/wild_behavior_test.c'),
         str(ROOT / 'src/port/gameplay/wild_behavior.c'), str(ROOT / 'src/port/gameplay/wild_herds.c'),
-        str(ROOT / 'src/port/gameplay/wild_tracks.c'), '-Wl,--gc-sections', '-lm', '-o', str(executable)], cwd=build, check=True)
+        str(ROOT / 'src/port/gameplay/wild_tracks.c'), str(ROOT / 'src/port/gameplay/wild_visitors.c'), '-Wl,--gc-sections', '-lm', '-o', str(executable)], cwd=build, check=True)
     subprocess.run([str(executable)], check=True)

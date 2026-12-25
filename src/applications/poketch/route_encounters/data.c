@@ -135,6 +135,11 @@ void RouteEncounters_BuildList(const WildEncounters *encounters, enum RouteEncou
     int species[MAX_GRASS_ENCOUNTERS];
     int count = GetMethodSpecies(encounters, method, timeOfDay, gbaPair, species);
 
+    RouteEncounters_BuildSpeciesList(species, count, hasSeen, hasCaught, context, list);
+}
+
+void RouteEncounters_BuildSpeciesList(const int *species, int count, RouteEncounterDexCheck hasSeen, RouteEncounterDexCheck hasCaught, void *context, RouteEncounterList *list)
+{
     memset(list, 0, sizeof(*list));
 
     for (int i = 0; i < count; i++) {

@@ -32,11 +32,14 @@ extern int fileno(FILE *stream);
 #include "port/config/sim_config_prj.h"
 #include "port/debug/autoplay_test.h"
 #include "port/debug/debug_field.h"
+#include "map_header.h"
+#include "map_header_data.h"
 #include "port/gameplay/gameplay_config.h"
 #include "port/gameplay/nuzlocke.h"
 #include "port/gameplay/run_config.h"
 #include "port/gameplay/wild_scenes.h"
 #include "port/gameplay/wild_tracks.h"
+#include "port/gameplay/wild_visitors.h"
 #include "port/gameplay/world_seed.h"
 #include "savedata/save_table.h"
 
@@ -674,6 +677,20 @@ static void Snapshot(void)
                 }
             }
             fprintf(sWrite, "],\"snorlax\":%d", RunConfig_Get()->snorlax);
+            // Species that visit the zone now: on land, on water
+            fprintf(sWrite, ",\"visitors\":[");
+            for (int water = FALSE; water <= TRUE; water++) {
+                WildVisitors visitors = { 0 };
+                if (MapHeader_HasWildEncounters(f->location->mapHeaderID)) {
+                    WildVisitors_Now(f, f->location->mapHeaderID, MapHeaderData_GetWildEncounters(f), water, &visitors);
+                }
+                fprintf(sWrite, water ? ",[" : "[");
+                for (int i = 0; i < visitors.count; i++) {
+                    fprintf(sWrite, "%s%u", i ? "," : "", visitors.species[i]);
+                }
+                fprintf(sWrite, "]");
+            }
+            fprintf(sWrite, "]");
             if (f->location->mapHeaderID == MAP_HEADER_UNION_ROOM && f->unk_7C) {
                 fprintf(sWrite, ",\"union_partner\":%d", sub_0205B774(f->unk_7C, 0) != NULL);
             }

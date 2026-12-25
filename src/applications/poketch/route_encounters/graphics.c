@@ -384,6 +384,8 @@ static int MethodTitle(const RouteEncountersView *view)
         return PoketchRouteEncounters_Text_GoodRod;
     case ROUTE_ENCOUNTER_METHOD_SUPER_ROD:
         return PoketchRouteEncounters_Text_SuperRod;
+    case ROUTE_ENCOUNTER_METHOD_VISITORS:
+        return PoketchRouteEncounters_Text_Visitors;
     default:
         return -1;
     }

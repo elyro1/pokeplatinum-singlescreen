@@ -17,6 +17,7 @@ enum RouteEncounterMethod {
     ROUTE_ENCOUNTER_METHOD_OLD_ROD,
     ROUTE_ENCOUNTER_METHOD_GOOD_ROD,
     ROUTE_ENCOUNTER_METHOD_SUPER_ROD,
+    ROUTE_ENCOUNTER_METHOD_VISITORS, // Not in the table: port/gameplay/wild_visitors.h
     ROUTE_ENCOUNTER_METHOD_COUNT,
 };
 
@@ -42,5 +43,7 @@ enum RouteEncounterMethod RouteEncounters_StepMethod(u32 methods, enum RouteEnco
 // Unique species in slot order. Walking slots 2 and 3 follow timeOfDay like the encounter code;
 // with a gbaPair, walking slots 8 and 9 move to the GBA slot method.
 void RouteEncounters_BuildList(const WildEncounters *encounters, enum RouteEncounterMethod method, enum TimeOfDay timeOfDay, const int *gbaPair, RouteEncounterDexCheck hasSeen, RouteEncounterDexCheck hasCaught, void *context, RouteEncounterList *list);
+// The same for a given list of species.
+void RouteEncounters_BuildSpeciesList(const int *species, int count, RouteEncounterDexCheck hasSeen, RouteEncounterDexCheck hasCaught, void *context, RouteEncounterList *list);
 
 #endif // POKEPLATINUM_POKETCH_ROUTE_ENCOUNTERS_DATA_H

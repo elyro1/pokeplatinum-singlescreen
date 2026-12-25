@@ -64,10 +64,13 @@ void WildHerd_HomeTile(u32 key, int cellX, int cellZ, int attempt, int *x, int *
 
 BOOL WildHerd_ChooseSpecies(u32 key, const u16 *species, const u8 *odds, int count, u16 *leader, u16 *member)
 {
-    int picked = SPECIES_NONE;
+    int picked = SPECIES_NONE, sum = 0; // 100 for a table, more with visitors
+    for (int i = 0; i < count; i++) {
+        sum += odds[i];
+    }
     // A slot of a loner twice in a row leaves the cell empty: herds are rarer where few species form them.
-    for (int attempt = 0; attempt < 2 && picked == SPECIES_NONE; attempt++) {
-        int roll = Roll(key, 0x200 + attempt, 100);
+    for (int attempt = 0; sum != 0 && attempt < 2 && picked == SPECIES_NONE; attempt++) {
+        int roll = Roll(key, 0x200 + attempt, sum);
         for (int i = 0; i < count; i++) {
             roll -= odds[i];
             if (roll < 0) {

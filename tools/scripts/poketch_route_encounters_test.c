@@ -131,6 +131,7 @@ static void TestMethods(void)
     data.superRodEncounters.encounters[4].species = SPECIES_GYARADOS;
 
     u32 methods = RouteEncounters_AvailableMethods(&data, NULL);
+    assert(RouteEncounters_StepMethod(methods | 1 << ROUTE_ENCOUNTER_METHOD_VISITORS, ROUTE_ENCOUNTER_METHOD_WALK, -1) == ROUTE_ENCOUNTER_METHOD_VISITORS);
     assert(methods == ((1 << ROUTE_ENCOUNTER_METHOD_WALK) | (1 << ROUTE_ENCOUNTER_METHOD_SURF) | (1 << ROUTE_ENCOUNTER_METHOD_SUPER_ROD)));
 
     assert(RouteEncounters_StepMethod(methods, ROUTE_ENCOUNTER_METHOD_WALK, 1) == ROUTE_ENCOUNTER_METHOD_SURF);

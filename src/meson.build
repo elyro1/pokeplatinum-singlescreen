@@ -1059,6 +1059,7 @@ port_c += files(
     'port/gameplay/wild_herds.c',
     'port/gameplay/wild_scenes.c',
     'port/gameplay/wild_tracks.c',
+    'port/gameplay/wild_visitors.c',
     'port/gameplay/trainer_randomizer.c',
     'port/gameplay/world_seed.c',
     'port/gameplay/spoiler_log.c',

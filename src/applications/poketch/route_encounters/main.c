@@ -25,6 +25,7 @@
 
 #ifdef SDK_PORT
 #include "port/gameplay/nuzlocke.h"
+#include "port/gameplay/wild_visitors.h"
 
 #include "res/text/bank/nuzlocke.h"
 #endif
@@ -106,6 +107,21 @@ static void SetNuzlockeStatus(RouteEncountersView *view)
 }
 #endif
 
+#ifdef SDK_PORT
+static int ListVisitors(FieldSystem *fieldSystem, const WildEncounters *encounters, int *species)
+{
+    int count = 0;
+    for (int water = FALSE; water <= TRUE; water++) {
+        WildVisitors visitors;
+        WildVisitors_Now(fieldSystem, fieldSystem->location->mapHeaderID, encounters, water, &visitors);
+        for (int i = 0; i < visitors.count; i++) {
+            species[count++] = visitors.species[i];
+        }
+    }
+    return count;
+}
+#endif
+
 static void BuildView(PoketchRouteEncounters *appData, RouteEncountersView *view, enum RouteEncounterMethod preferredMethod)
 {
     FieldSystem *fieldSystem = PoketchSystem_GetFieldSystem(appData->poketchSys);
@@ -126,6 +142,13 @@ static void BuildView(PoketchRouteEncounters *appData, RouteEncountersView *view
     SetNuzlockeStatus(view);
 #endif
     view->methods = MapHeader_HasWildEncounters(mapHeaderID) ? RouteEncounters_AvailableMethods(encounters, gbaPair) : 0;
+#ifdef SDK_PORT
+    int visitors[2 * WILD_VISITOR_MAX];
+    int visitorCount = view->methods != 0 ? ListVisitors(fieldSystem, encounters, visitors) : 0;
+    if (visitorCount != 0) {
+        view->methods |= 1 << ROUTE_ENCOUNTER_METHOD_VISITORS;
+    }
+#endif
     view->method = preferredMethod;
 
     if (view->methods == 0) {
@@ -137,6 +160,12 @@ static void BuildView(PoketchRouteEncounters *appData, RouteEncountersView *view
         view->method = RouteEncounters_StepMethod(view->methods, ROUTE_ENCOUNTER_METHOD_COUNT - 1, 1);
     }
 
+#ifdef SDK_PORT
+    if (view->method == ROUTE_ENCOUNTER_METHOD_VISITORS) {
+        RouteEncounters_BuildSpeciesList(visitors, visitorCount, HasSeen, HasCaught, pokedex, &view->list);
+        return;
+    }
+#endif
     RouteEncounters_BuildList(encounters, view->method, GetTimeOfDay(), gbaPair, HasSeen, HasCaught, pokedex, &view->list);
 }
 

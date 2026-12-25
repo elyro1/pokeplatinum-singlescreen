@@ -52,6 +52,10 @@
     {
       "id": "PoketchRouteEncounters_Text_GBALeafGreen",
       "en_US": "GBA: LEAFGREEN"
+    },
+    {
+      "id": "PoketchRouteEncounters_Text_Visitors",
+      "en_US": "VISITORS TODAY"
     }
   ]
 }

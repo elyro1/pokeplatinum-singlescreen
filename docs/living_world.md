@@ -1,12 +1,12 @@
 # Living world
 
-Visible wild Pokémon have moods and bedtimes, live in herds and drink at the water. Rare ones leave tracks, a Snorlax sleeps on
+Visible wild Pokémon have moods and bedtimes, live in herds and drink at the water. Some come with the season or the weather. Rare ones leave tracks, a Snorlax sleeps on
 a beach, birds cross the sky, and towns grow quiet at night. The settings are in **Tab → General**, next to **Overworld encounters**,
 which the first two need (and so the BW2 sprites):
 
 | Setting | `sim_config_prj.ini` `[General]` | Default | Effect |
 | --- | --- | --- | --- |
-| Living world | `LivingWorld` | `true` | They sleep, flee, form herds, swim near the shore and leave tracks, and Snorlax is there. Off: they only wander |
+| Living world | `LivingWorld` | `true` | They sleep, flee, form herds, swim near the shore and leave tracks, visitors come, and Snorlax is there. Off: they only wander |
 | Wild Pokémon chase you | `WildPokemonChase` | `true` | Aggressive ones run at you |
 | Towns sleep at night | `TownNights` | `true` | Townspeople go home in the evening, and houses go dark |
 
@@ -44,6 +44,24 @@ Wild Pokémon also stay where they are when you open the Bag or another full-scr
 only the one you fought is gone. After a battle nothing bothers you for two seconds. This doesn't depend on the settings.
 
 In a Nuzlocke run, an area's hidden first encounter doesn't move or react. Nothing here is written to the save.
+
+## Visitors
+
+The season and the weather bring Pokémon that aren't in a route's table: Hoppip in spring, Volbeat on summer nights,
+Teddiursa in autumn, Swinub in winter; Lotad and Castform in rain, Electrike in thunderstorms, Shuppet in fog.
+
+- **Who.** Each outdoor route has up to two visitors for the season and one for its weather, and one on the water. They follow from the world
+  seed, the route and the date, so tomorrow others come. Some only come by day or by night (18:00–4:00).
+- **How many.** About one in seven on a clear route, more in special weather. They also come as herds.
+- **Which form.** They have the route's levels and are evolved to match. A route's own species don't visit it.
+- **Pokétch.** The last page of the wild Pokémon app, **Visitors today**, lists them, with "?" for those you haven't seen.
+- **Seasons** follow the clock: spring from March, summer from June, autumn from September, winter from December.
+- **Weather** is the game's own. It changes by date only on Routes 212 South, 213 and 216, at Acuity Lakefront and in Snowpoint
+  City; elsewhere it is always the same.
+- The wild randomizer replaces them. In a Nuzlocke run they wait until the route's first encounter is over. Caves, most towns, the Great Marsh,
+  the Trophy Garden and invisible encounters (steps, fishing, the Poké Radar, Sweet Scent) have none.
+
+Species, habitats and odds are at the top of `src/port/gameplay/wild_visitors.c`.
 
 ## Tracks
 
@@ -139,6 +157,9 @@ python3 tools/scripts/scene.py --map 373:671:826 --wide --clock 14:00 --shot fie
 # Tracks in snow (PLATINUM_DEBUG_TRACKS: a trail in every area that has room), then in sand
 python3 tools/scripts/scene.py --map 383:300:402 --wide --clock 14:00 --env PLATINUM_DEBUG_TRACKS=1 --shot field+90
 python3 tools/scripts/scene.py --map 406:775:330 --wide --clock 14:00 --env PLATINUM_DEBUG_TRACKS=232 --shot field+90
+# Visitors only, on a spring day on Route 203
+python3 tools/scripts/scene.py --map 344:228:748 --wide --clock 2026-04-12T12:00 --set prj.Cheats.DisableRandomEncounters=false \
+  --env PLATINUM_DEBUG_VISITORS=1 --shot field+400
 # Route 205 North: a pond with swimmers and usually a herd; other hours give other herds
 python3 tools/scripts/scene.py --map 349:272:524 --wide --clock 10:30 --set prj.Cheats.DisableRandomEncounters=false --shot field+400
 ```

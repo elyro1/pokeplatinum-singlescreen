@@ -3,12 +3,14 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "constants/overworld_weather.h"
 #include "generated/map_headers.h"
 #include "generated/species.h"
 
 #include "port/gameplay/wild_behavior.h"
 #include "port/gameplay/wild_herds.h"
 #include "port/gameplay/wild_tracks.h"
+#include "port/gameplay/wild_visitors.h"
 
 #include "res/pokemon/species_footprint_types.h"
 
@@ -139,8 +141,83 @@ static void TestTracks(void)
     assert(WildTracks_IsFound(77));
 }
 
+static u16 Same(u32 seed, u16 species, u8 level)
+{
+    return species;
+}
+
+static BOOL Visits(WildVisitorQuery query, u16 species)
+{
+    for (query.day = 0; query.day < 200; query.day++) {
+        WildVisitors visitors;
+        WildVisitors_List(&query, &visitors);
+        for (int i = 0; i < visitors.count; i++) {
+            if (visitors.species[i] == species) {
+                return TRUE;
+            }
+        }
+    }
+    return FALSE;
+}
+
+static void TestVisitors(void)
+{
+    assert(WildVisitors_Season(12) == WILD_SEASON_WINTER && WildVisitors_Season(2) == WILD_SEASON_WINTER);
+    assert(WildVisitors_Season(3) == WILD_SEASON_SPRING && WildVisitors_Season(8) == WILD_SEASON_SUMMER && WildVisitors_Season(11) == WILD_SEASON_AUTUMN);
+
+    static const u16 residents[] = { SPECIES_BIDOOF, SPECIES_NONE, SPECIES_JUMPLUFF };
+    WildVisitorQuery query = { .seed = 9, .map = MAP_HEADER_ROUTE_209, .month = 4, .hour = 12, .level = 18, .residents = residents, .residentCount = 3, .fit = Same };
+    assert(Visits(query, SPECIES_MAREEP) && !Visits(query, SPECIES_HOPPIP)); // Jumpluff's line lives there
+    assert(Visits(query, SPECIES_LEDYBA) && !Visits(query, SPECIES_SWINUB));
+    query.hour = 22;
+    assert(!Visits(query, SPECIES_LEDYBA));
+    query.month = 7;
+    assert(Visits(query, SPECIES_VOLBEAT) && Visits(query, SPECIES_TAUROS));
+    query.level = 5;
+    assert(!Visits(query, SPECIES_TAUROS));
+    query.month = 1;
+    assert(Visits(query, SPECIES_SWINUB) && !Visits(query, SPECIES_ELECTRIKE) && !Visits(query, SPECIES_CASTFORM));
+    query.weather = OVERWORLD_WEATHER_THUNDERSTORM;
+    assert(Visits(query, SPECIES_ELECTRIKE));
+    query.water = TRUE;
+    assert(Visits(query, SPECIES_SEEL) && !Visits(query, SPECIES_ELECTRIKE));
+
+    int changes = 0;
+    u16 last = SPECIES_NONE;
+    for (query.map = 0; query.map < MAP_HEADER_COUNT; query.map++) {
+        for (int month = 1; month <= 12; month++) {
+            for (int day = 0; day < 20; day++) {
+                query.month = month;
+                query.day = day;
+                query.water = day & 1;
+                query.weather = day % 17;
+                WildVisitors visitors, again;
+                WildVisitors_List(&query, &visitors);
+                WildVisitors_List(&query, &again);
+                assert(memcmp(&visitors, &again, sizeof(visitors)) == 0 && visitors.count <= WILD_VISITOR_MAX);
+                for (int i = 0; i < visitors.count; i++) {
+                    assert(visitors.species[i] != SPECIES_NONE && visitors.odds[i] != 0);
+                    for (int j = 0; j < i; j++) {
+                        assert(WildBehavior_Get(visitors.species[i]).line != WildBehavior_Get(visitors.species[j]).line);
+                    }
+                }
+                if (visitors.count != 0) {
+                    changes += visitors.species[0] != last;
+                    last = visitors.species[0];
+                }
+            }
+        }
+    }
+    assert(changes > 1000);
+    query.map = MAP_HEADER_OLD_CHATEAU;
+    WildVisitors none;
+    WildVisitors_List(&query, &none);
+    assert(none.count == 0);
+}
+
 int main(void)
 {
+    TestVisitors();
     TestTracks();
     assert(Sleepers(SPECIES_BIDOOF, TIMEOFDAY_NIGHT, FALSE) == 75 && Sleepers(SPECIES_BIDOOF, TIMEOFDAY_LATE_NIGHT, FALSE) == 75);
     assert(Sleepers(SPECIES_BIDOOF, TIMEOFDAY_MORNING, FALSE) == 0 && Sleepers(SPECIES_BIDOOF, TIMEOFDAY_TWILIGHT, FALSE) == 0);

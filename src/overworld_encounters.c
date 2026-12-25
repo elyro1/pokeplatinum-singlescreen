@@ -52,6 +52,7 @@
 #include "port/gameplay/wild_behavior.h"
 #include "port/gameplay/wild_herds.h"
 #include "port/gameplay/wild_tracks.h"
+#include "port/gameplay/wild_visitors.h"
 #include "port/gameplay/world_seed.h"
 #include "port/visuals/field_shore.h"
 #include "port/visuals/frame_rate.h"
@@ -1074,6 +1075,36 @@ static void UpdateLife(FieldSystem *field, OverworldEncounterManager *manager, W
 
 static BOOL ShowWild(FieldSystem *field, WildSprite *sprite, int slot, u16 zone, int x, int y, int z);
 
+#ifdef SDK_PORT
+static BOOL PlaceVisitor(FieldSystem *field, WildSprite *sprite, int slot, u16 zone, WildEncounters *table, int x, int z, u16 species, u8 level)
+{
+    BOOL water = TileBehavior_IsSurfable(TerrainCollisionManager_GetTileBehavior(field, x, z));
+    return WildEncounters_GenerateSpecies(field, table, species, WildVisitors_Level(field, table, water, species, level), &sprite->encounter)
+        && ShowWild(field, sprite, slot, zone, x, MapObject_GetY(PlayerAvatar_GetMapObject(field->playerAvatar)), z);
+}
+
+// One of the visitors, by their odds against the table's; SPECIES_NONE for the table.
+static u16 RollVisitor(const WildVisitors *visitors)
+{
+    int total = 100;
+    for (int i = 0; i < visitors->count; i++) {
+        total += visitors->odds[i];
+    }
+    int roll = LCRNG_RandMod(total);
+    BOOL only = visitors->count != 0 && visitors->odds[0] == 255; // PLATINUM_DEBUG_VISITORS
+    if (only) {
+        return visitors->species[roll % visitors->count];
+    }
+    for (int i = 0; i < visitors->count; i++) {
+        roll -= visitors->odds[i];
+        if (roll < 0) {
+            return visitors->species[i];
+        }
+    }
+    return SPECIES_NONE;
+}
+#endif
+
 // A new wild Pokemon of this tile and zone; species as in WildEncounters_GenerateVisiblePokemon.
 static BOOL PlaceWild(FieldSystem *field, WildSprite *sprite, int slot, u16 zone, WildEncounters *table, int x, int z, u16 species)
 {
@@ -1231,6 +1262,16 @@ static BOOL Spawn(FieldSystem *field, WildSprite *sprite, int slot)
             return TRUE;
         }
 #endif
+#ifdef SDK_PORT
+        if (field->overworldEncounters->context == 0) {
+            WildVisitors visitors;
+            WildVisitors_Now(field, zone, table, water, &visitors);
+            u16 visitor = RollVisitor(&visitors);
+            if (visitor != SPECIES_NONE) {
+                return PlaceVisitor(field, sprite, slot, zone, table, x, z, visitor, visitors.level);
+            }
+        }
+#endif
         return PlaceWild(field, sprite, slot, zone, table, x, z, SPECIES_NONE);
     }
     return FALSE;
@@ -1360,10 +1401,20 @@ static WildSprite *FreeSprite(OverworldEncounterManager *manager, int *slot)
 
 static BOOL PlaceHerd(FieldSystem *field, OverworldEncounterManager *manager, u32 key, u16 zone, WildEncounters *table, int homeX, int homeZ, int limit)
 {
-    u16 species[MAX_GRASS_ENCOUNTERS], leader, member;
-    u8 odds[MAX_GRASS_ENCOUNTERS];
+    u16 species[MAX_GRASS_ENCOUNTERS + WILD_VISITOR_MAX], leader, member;
+    u8 odds[MAX_GRASS_ENCOUNTERS + WILD_VISITOR_MAX];
     BOOL water = TileBehavior_IsSurfable(TerrainCollisionManager_GetTileBehavior(field, homeX, homeZ));
     int count = WildEncounters_ListVisible(field, zone, table, water, species, odds);
+    WildVisitors visitors;
+    WildVisitors_Now(field, zone, table, water, &visitors);
+    if (visitors.count != 0 && visitors.odds[0] == 255) {
+        count = 0; // PLATINUM_DEBUG_VISITORS
+    }
+    for (int i = 0; i < visitors.count; i++) {
+        species[count + i] = visitors.species[i];
+        odds[count + i] = visitors.odds[i];
+    }
+    count += visitors.count;
     // At most half of what may be visible.
     int size = WildHerd_Size(key, limit / 2);
     if (size == 0 || !WildHerd_ChooseSpecies(key, species, odds, count, &leader, &member)) {
@@ -1375,6 +1426,10 @@ static BOOL PlaceHerd(FieldSystem *field, OverworldEncounterManager *manager, u3
     size = MakeRoom(field, manager, size, limit);
     if (size < WILD_HERD_MIN) {
         return FALSE;
+    }
+    BOOL visiting = FALSE;
+    for (int i = 0; i < visitors.count; i++) {
+        visiting |= visitors.species[i] == member;
     }
     MapObject *player = PlayerAvatar_GetMapObject(field->playerAvatar);
     int placed = 0;
@@ -1392,7 +1447,8 @@ static BOOL PlaceHerd(FieldSystem *field, OverworldEncounterManager *manager, u3
                 }
                 sprite->herd = key;
                 sprite->rank = placed;
-                if (!PlaceWild(field, sprite, slot, zone, table, x, z, placed == 0 ? leader : member)) {
+                if (visiting ? !PlaceVisitor(field, sprite, slot, zone, table, x, z, member, visitors.level)
+                             : !PlaceWild(field, sprite, slot, zone, table, x, z, placed == 0 ? leader : member)) {
                     memset(sprite, 0, sizeof(*sprite));
                     continue;
                 }
