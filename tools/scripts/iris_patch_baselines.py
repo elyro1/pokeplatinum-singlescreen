@@ -9,8 +9,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SOUND = 'data/sound/pl_sound_data.sdat'
 # The end of generated/text_banks.txt: the follower dialogue, the Pokédex's metric units,
-# then the route encounters Pokétch app, the Pokétch app picker, the run setup/Nuzlocke text and the
-# legendaries' dialogue.
+# then the route encounters Pokétch app, the Pokétch app picker, the run setup/Nuzlocke text, the
+# legendaries' dialogue and the travellers'.
 APPENDED_TEXT_BANKS = (
     'following_pokemon',
     'species_weight_metric',
@@ -21,9 +21,10 @@ APPENDED_TEXT_BANKS = (
     'poketch_app_picker',
     'nuzlocke',
     'legendaries',
+    'travellers',
 )
 # The end of scripts.order
-APPENDED_SCRIPTS = ('scripts_legendaries',)
+APPENDED_SCRIPTS = ('scripts_legendaries', 'scripts_travellers')
 # Tracked text banks that only append messages, with their retail message counts.
 APPENDED_MESSAGE_BANKS = {
     'fight_area': 52,

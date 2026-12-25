@@ -237,6 +237,7 @@
 #include "port/gameplay/bp_shop_mons.h"
 #include "port/gameplay/gameplay_config.h"
 #include "port/gameplay/legendaries.h"
+#include "port/gameplay/travellers.h"
 #include "port/gameplay/wild_scenes.h"
 #include "port/gameplay/weekday_events.h"
 #include "port/gameplay/starter_randomizer.h"
@@ -267,6 +268,7 @@ static BOOL ScrCmd_FinishHiddenLegendaryBattle(ScriptContext *ctx);
 static BOOL ScrCmd_GetSleeper(ScriptContext *ctx);
 static BOOL ScrCmd_StartSleeperBattle(ScriptContext *ctx);
 static BOOL ScrCmd_FinishSleeperBattle(ScriptContext *ctx);
+static BOOL ScrCmd_GetTravellerLine(ScriptContext *ctx);
 static BOOL ScrCmd_AddBPShopMonEntries(ScriptContext *ctx);
 static BOOL ScrCmd_GetBPShopMon(ScriptContext *ctx);
 static BOOL ScrCmd_GiveBPShopMon(ScriptContext *ctx);
@@ -961,6 +963,15 @@ static BOOL ScrCmd_FinishSleeperBattle(ScriptContext *ctx)
 {
     u16 *dest = ScriptContext_GetVarPointer(ctx);
     *dest = WildScenes_FinishBattle();
+    return FALSE;
+}
+
+static BOOL ScrCmd_GetTravellerLine(ScriptContext *ctx)
+{
+    MapObject **object = FieldSystem_GetScriptMemberPtr(ctx->fieldSystem, SCRIPT_MANAGER_TARGET_OBJECT);
+    StringTemplate **names = FieldSystem_GetScriptMemberPtr(ctx->fieldSystem, SCRIPT_MANAGER_STR_TEMPLATE);
+    u16 *dest = ScriptContext_GetVarPointer(ctx);
+    *dest = Travellers_Talk(ctx->fieldSystem, *object, *names);
     return FALSE;
 }
 

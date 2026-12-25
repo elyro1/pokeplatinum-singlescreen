@@ -83,6 +83,16 @@ static inline BOOL PortOptions_TownNights(void)
     return SIM_Config_prj_GetConfig()->townNights;
 }
 
+static inline BOOL PortOptions_TownRoutines(void)
+{
+    return SIM_Config_prj_GetConfig()->townRoutines;
+}
+
+static inline BOOL PortOptions_Travellers(void)
+{
+    return SIM_Config_prj_GetConfig()->travellers;
+}
+
 // Maximum visible wild Pokémon, 0-30.
 static inline int PortOptions_OverworldEncounterLimit(void)
 {

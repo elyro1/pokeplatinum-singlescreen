@@ -891,6 +891,8 @@ ScriptCommand(SCRCMD_GETSLEEPER,                                           ScrCm
 ScriptCommand(SCRCMD_STARTSLEEPERBATTLE,                                   ScrCmd_StartSleeperBattle)
 ScriptCommand(SCRCMD_FINISHSLEEPERBATTLE,                                  ScrCmd_FinishSleeperBattle)
 
+ScriptCommand(SCRCMD_GETTRAVELLERLINE,                                     ScrCmd_GetTravellerLine)
+
 // clang-format on
 
 #endif // POKEPLATINUM_DATA_SCRIPTS_SCRCMD_H

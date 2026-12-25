@@ -33,6 +33,7 @@
 
 // clang-format off
 #define SCRIPT_RANGE_TABLE(Entry) \
+    Entry(SCRIPT_ID_OFFSET_TRAVELLERS,                     scripts_travellers,                     TEXT_BANK_TRAVELLERS) \
     Entry(SCRIPT_ID_OFFSET_LEGENDARIES,                    scripts_legendaries,                    TEXT_BANK_LEGENDARIES) \
     Entry(SCRIPT_ID_OFFSET_SCRATCH_OFF_CARDS,              scripts_scratch_off_cards,              TEXT_BANK_SCRATCH_OFF_CARDS) \
     Entry(SCRIPT_ID_OFFSET_BATTLE_FRONTIER_RECORDS,        scripts_battle_frontier_records,        TEXT_BANK_BATTLE_FRONTIER_RECORDS) \

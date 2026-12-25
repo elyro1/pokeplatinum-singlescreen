@@ -37,6 +37,7 @@ extern int fileno(FILE *stream);
 #include "port/gameplay/gameplay_config.h"
 #include "port/gameplay/nuzlocke.h"
 #include "port/gameplay/run_config.h"
+#include "port/gameplay/travellers.h"
 #include "port/gameplay/wild_scenes.h"
 #include "port/gameplay/wild_tracks.h"
 #include "port/gameplay/wild_visitors.h"
@@ -68,6 +69,7 @@ extern int fileno(FILE *stream);
 #include "save_player.h"
 #include "savedata_misc.h"
 #include "system_flags.h"
+#include "system_data.h"
 #include "terrain_collision_manager.h"
 #include "trainer_info.h"
 #include "tv_segment.h"
@@ -677,6 +679,19 @@ static void Snapshot(void)
                 }
             }
             fprintf(sWrite, "],\"snorlax\":%d", RunConfig_Get()->snorlax);
+            const GameTime *now = SaveData_GetGameTime(f->saveData);
+            fprintf(sWrite, ",\"clock\":[%d,%d,%d]", now->time.hour, now->time.minute, now->time.second);
+            // [road, back, kind, partner, x, z, resting]
+            fprintf(sWrite, ",\"travellers\":[");
+            first = 1;
+            for (int i = 0; i < TRAVELLERS_MAX; i++) {
+                TravellerSnapshot traveller;
+                if (Travellers_GetSnapshot(f, i, &traveller)) {
+                    fprintf(sWrite, "%s[%d,%d,%d,%d,%d,%d,%d]", first ? "" : ",", traveller.road, traveller.back, traveller.kind, traveller.partner, traveller.x, traveller.z, traveller.resting);
+                    first = 0;
+                }
+            }
+            fprintf(sWrite, "]");
             // Species that visit the zone now: on land, on water
             fprintf(sWrite, ",\"visitors\":[");
             for (int water = FALSE; water <= TRUE; water++) {

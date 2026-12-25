@@ -131,6 +131,8 @@ static int IniHandler(void* user, const char* section, const char* name,
     if (MATCH("General", "LivingWorld")) SET_BOOL(config->livingWorld);
     if (MATCH("General", "WildPokemonChase")) SET_BOOL(config->wildChase);
     if (MATCH("General", "TownNights")) SET_BOOL(config->townNights);
+    if (MATCH("General", "TownRoutines")) SET_BOOL(config->townRoutines);
+    if (MATCH("General", "Travellers")) SET_BOOL(config->travellers);
     if (MATCH("General", "PokemonFollower")) SET_BOOL(config->pokemonFollower);
     if (MATCH("General", "PokemonMounts")) SET_BOOL(config->pokemonMounts);
     if(MATCH("General", "EnableAsserts")) {
@@ -265,6 +267,8 @@ void SIM_Config_prj_LoadDefaults(SIM_Config_prj_type * aConfig)
   aConfig->livingWorld = TRUE;
   aConfig->wildChase = TRUE;
   aConfig->townNights = TRUE;
+  aConfig->townRoutines = TRUE;
+  aConfig->travellers = TRUE;
   aConfig->overworldEncounterCount = OVERWORLD_ENCOUNTER_DEFAULT_COUNT;
   aConfig->autosave = TRUE;
   aConfig->pokemonFollower = TRUE;
@@ -353,6 +357,8 @@ static void WriteConfig(SIM_ConfigText *configFile, const SIM_Config_prj_type *a
     SIM_ConfigText_Printf(configFile, "LivingWorld=%s\n", BoolToString(aConfig->livingWorld));
     SIM_ConfigText_Printf(configFile, "WildPokemonChase=%s\n", BoolToString(aConfig->wildChase));
     SIM_ConfigText_Printf(configFile, "TownNights=%s\n", BoolToString(aConfig->townNights));
+    SIM_ConfigText_Printf(configFile, "TownRoutines=%s\n", BoolToString(aConfig->townRoutines));
+    SIM_ConfigText_Printf(configFile, "Travellers=%s\n", BoolToString(aConfig->travellers));
     SIM_ConfigText_Printf(configFile, "PokemonFollower=%s\n", BoolToString(aConfig->pokemonFollower));
     SIM_ConfigText_Printf(configFile, "PokemonMounts=%s\n", BoolToString(aConfig->pokemonMounts));
     SIM_ConfigText_Printf(configFile, "EnableAsserts=%s\n", BoolToString(aConfig->enableAsserts));

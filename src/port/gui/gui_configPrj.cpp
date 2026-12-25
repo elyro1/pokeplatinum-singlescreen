@@ -267,6 +267,12 @@ void GeneralContentsPrj()
         ConfigCheckBox("Towns sleep at night", &myConfig->townNights, configChanged);
         if (ImGui::IsItemHovered())
             ImGui::SetTooltip("Children go home in the evening, others later, and are back in the morning. Shops and anyone with something to give or to do stay.");
+        ConfigCheckBox("Townspeople walk about", &myConfig->townRoutines, configChanged);
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("Townspeople who only talk meet elsewhere in town in the mornings and evenings, and walk there and home.");
+        ConfigCheckBox("Travellers on the roads", &myConfig->travellers, configChanged);
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("People walk from town to town, more by day than by night. Some bring a Pok\xC3\xA9" "mon. Talk to them for news of rare ones.");
         bool monSpritesReady = BwMonSprites_Ready();
         ImGui::BeginDisabled(!monSpritesReady);
         ConfigCheckBox("BW sprites", &myConfig->bwMonSprites, configChanged, monSpritesReady);

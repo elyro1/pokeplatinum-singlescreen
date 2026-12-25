@@ -1,7 +1,7 @@
 # Living world
 
 Visible wild Pokémon have moods and bedtimes, live in herds and drink at the water. Some come with the season or the weather. Rare ones leave tracks, a Snorlax sleeps on
-a beach, birds cross the sky, and towns grow quiet at night. The settings are in **Tab → General**, next to **Overworld encounters**,
+a beach, birds cross the sky, townspeople keep hours, and travellers walk the roads. The settings are in **Tab → General**, next to **Overworld encounters**,
 which the first two need (and so the BW2 sprites):
 
 | Setting | `sim_config_prj.ini` `[General]` | Default | Effect |
@@ -9,6 +9,8 @@ which the first two need (and so the BW2 sprites):
 | Living world | `LivingWorld` | `true` | They sleep, flee, form herds, swim near the shore and leave tracks, visitors come, and Snorlax is there. Off: they only wander |
 | Wild Pokémon chase you | `WildPokemonChase` | `true` | Aggressive ones run at you |
 | Towns sleep at night | `TownNights` | `true` | Townspeople go home in the evening, and houses go dark |
+| Townspeople walk about | `TownRoutines` | `true` | They meet elsewhere in town in the mornings and evenings, and walk there and home |
+| Travellers on the roads | `Travellers` | `true` | People walk from town to town |
 
 ## Behaviour
 
@@ -117,7 +119,8 @@ The kinds, hours and rates are at the top of `src/port/visuals/field_birds.c`.
 | Most adults | 20:00–22:00 | 6:00–7:30 | 8% |
 | Guitarists, sailors, Black Belts, Ace Trainers and the like | 21:30–23:30 | 6:30–8:00 | 40% |
 
-- They only come and go where you can't see it. Someone you are standing next to stays until you walk away.
+- They come and go where you can't see it. With **Townspeople walk about**, whoever you can see walks to a house
+  door and goes in, and comes out of it in the morning. Without it, someone you are standing next to stays until you walk away.
 - **Who stays.** Only people who do nothing but talk go home. Anyone who gives you something, sells, battles, blocks the
   way or belongs to the story is there at any hour, as is everyone indoors and on routes. 109 people in 17 towns keep hours.
 - **Houses** put out their lights between 21:30 and 1:00 and are up again around 6:00; one in seven stays lit. Pokémon
@@ -126,6 +129,49 @@ The kinds, hours and rates are at the top of `src/port/visuals/field_birds.c`.
 Who is out follows from the clock alone. The field part of a save lists the people on the map, as on the DS, and the port
 corrects it when loading. A save made in a town at night and moved to a DS or emulator misses those people until you leave
 the town and come back.
+
+## Townspeople's day
+
+**Townspeople walk about** gives the same 109 people places to meet. It needs neither the BW2 sprites nor the other settings.
+
+- **Morning**, from the time they come out until 9:30–10:30, and **evening**, from 16:30–18:00 until they go home: about seven
+  in ten go somewhere else in town. Two may stand and talk, one may look out over the water, others look around. Who goes
+  where changes every day. The rest stay at their usual place.
+- **By day** everyone is where the original game has them.
+- **On the way** they walk around you and each other. Whoever finds the way blocked for three seconds walks through, so nobody can lock you in.
+- **Who doesn't.** 27 people keep to their usual place and only go home at night, out of sight: groups that belong together, such as prams and the boys
+  with their DS, and people who talk about what is next to them.
+
+Like the hours, the places follow from the date and time. On the DS, someone saved elsewhere in town stands there until you leave
+the town and come back.
+
+`python3 tools/scripts/gen_town_nights.py --spots ETERNA_CITY` draws a town's meeting places. The script picks them: open ground
+that people can pass on every side, away from doors, signs, script triggers and the travellers' road. People who shouldn't move are listed at
+its top (`SETTLED`). `python3 tools/scripts/test_town_nights.py --at 2026-04-12T18:30` prints who is elsewhere at that time.
+
+## Travellers
+
+**Travellers on the roads**: people walk from town to town. It needs no other setting. With the BW2 sprites, about half bring a
+Pokémon that walks behind them.
+
+- **Roads.** Thirteen, all on foot: Twinleaf–Sandgem–Jubilife, Jubilife–Oreburgh, Jubilife–Floaroma–Eterna, Eterna–Celestic,
+  Hearthome–Mt. Coronet, Hearthome–Solaceon–Veilstone, Veilstone–Pastoria, Veilstone–Sunyshore, Snowpoint–Mt. Coronet
+  and Fight Area–Survival Area. Travellers use the doors, gates and caves on the way. Roads that need a bike, a boat or an HM have none.
+- **Timetable.** At most one person sets out every two and a half minutes on each road and in each direction: 85% of the time from 7:00 to 18:00,
+  50% around 6:00 and until 21:00, 15% at night. They stop here and there, more often by the water. Date and time alone decide who is where, so
+  you can walk ahead and meet the same person again. Children and older people don't set out at night; police officers only do then.
+- **Near you.** Up to four are in the world at once. The others exist only as a timetable.
+- **Talk to them** for where they are going, or news: they may have seen a [visitor](#visitors) on the road behind them, if **Living world** is on.
+  They don't battle.
+
+Nothing is saved. Roads are at the top of `tools/scripts/gen_travellers.py`, which finds the way and writes
+`src/port/gameplay/travellers_data.h`; run it after changing a route's terrain, doors or people. Who travels, with which Pokémon and how often is at the
+top of `src/port/gameplay/travellers.c`, what they say in `res/text/travellers.json`. `python3 tools/scripts/test_travellers.py --at 2026-04-12T12:00`
+prints where everybody is at that time.
+
+`src/port/gameplay/people_walk.c` moves both townspeople and travellers: finding a way, steps and doors.
+
+## Changing who keeps hours
 
 `python3 tools/scripts/gen_town_nights.py --list` prints who stays outside and why. The script reads the towns' event and
 script files and writes `src/port/gameplay/town_nights_data.h`; run it after changing a town's people. Hours are in
@@ -160,9 +206,14 @@ python3 tools/scripts/scene.py --map 406:775:330 --wide --clock 14:00 --env PLAT
 # Visitors only, on a spring day on Route 203
 python3 tools/scripts/scene.py --map 344:228:748 --wide --clock 2026-04-12T12:00 --set prj.Cheats.DisableRandomEncounters=false \
   --env PLATINUM_DEBUG_VISITORS=1 --shot field+400
+# An angler and a Buizel walk into Jubilife's Pokémon Center
+python3 tools/scripts/scene.py --map 3:183:779 --wide --clock 2026-04-12T09:34 --shot field+130 --shot field+230
+# Two people have met in Jubilife in the evening
+python3 tools/scripts/scene.py --map 3:172:757 --wide --clock 2026-04-12T18:05 --shot field+20
 # Route 205 North: a pond with swimmers and usually a herd; other hours give other herds
 python3 tools/scripts/scene.py --map 349:272:524 --wide --clock 10:30 --set prj.Cheats.DisableRandomEncounters=false --shot field+400
 ```
 
-The gym autoplay runner turns `LivingWorld` and `TownNights` off, since a chase would interrupt its routes and people
-should be where it expects them. `tools/scripts/test_town_nights.py` checks the hours and that the list of people is up to date.
+The gym autoplay runner turns `LivingWorld`, `TownNights`, `TownRoutines` and `Travellers` off, since a chase would interrupt its routes and people
+should be where it expects them. `tools/scripts/test_town_nights.py` checks the hours, the meeting places and that the list of people is up to date,
+`tools/scripts/test_travellers.py` the same for the roads and their timetable. `PLATINUM_FIXED_CLOCK` (`--clock`) stops the clock: people walk on, but nobody new sets out.

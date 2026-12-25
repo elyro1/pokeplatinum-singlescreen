@@ -2,6 +2,7 @@
 
 #include <assert.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 #include "generated/map_headers.h"
 
@@ -73,6 +74,40 @@ static void Companions(void)
     assert(!TownNights_IsListed(MAP_HEADER_ROUTE_201, 0));
 }
 
+// Mornings and evenings elsewhere, the day at the usual place, and never two people at one spot.
+static void Places(void)
+{
+    int meeting = 0, people = 0, pairs = 0;
+    for (int map = 0; map < 600; map++) {
+        for (int day = 1; day < 30; day++) {
+            for (int minute = 0; minute < AT(24, 0); minute += 30) {
+                TownPlace places[64];
+                for (int id = 0; id < 64; id++) {
+                    places[id] = TownNights_GetPlace(map, id, day, minute);
+                    if (!TownNights_IsListed(map, id)) {
+                        assert(places[id].kind == TOWN_PLACE_USUAL);
+                        continue;
+                    }
+                    assert(places[id].kind != TOWN_PLACE_HOME && (minute < AT(10, 30) || minute >= AT(16, 30) || places[id].kind == TOWN_PLACE_USUAL));
+                    people += minute == AT(18, 0) || minute == AT(9, 0);
+                    if (places[id].kind != TOWN_PLACE_SPOT) {
+                        continue;
+                    }
+                    meeting += minute == AT(18, 0) || minute == AT(9, 0);
+                    for (int other = 0; other < id; other++) {
+                        if (TownNights_IsListed(map, other) && places[other].kind == TOWN_PLACE_SPOT) {
+                            assert(places[other].x != places[id].x || places[other].z != places[id].z);
+                            pairs += minute == AT(18, 0) && places[other].z == places[id].z && abs(places[other].x - places[id].x) == 1;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    printf("%.0f%% meet elsewhere in the mornings and evenings, %d pairs per evening\n", 100.0f * meeting / people, pairs / 29);
+    assert(meeting > people / 3 && pairs > 10 * 29);
+}
+
 static void Houses(void)
 {
     int dark = 0;
@@ -87,11 +122,32 @@ static void Houses(void)
     assert(dark > 800 && dark < 900);
 }
 
-int main(void)
+// Who isn't at their usual place at a time: day (days since 2000-01-01) and minute
+static void Timetable(int day, int minute)
 {
+    static const char *const sDirs[] = { "north", "south", "west", "east", "around" };
+    for (int map = 0; map < 600; map++) {
+        for (int id = 0; id < 64; id++) {
+            TownPlace place = TownNights_GetPlace(map, id, day, minute);
+            if (TownNights_IsHome(map, id, day, minute)) {
+                printf("map %d person %d at home\n", map, id);
+            } else if (place.kind == TOWN_PLACE_SPOT) {
+                printf("map %d person %d at %d,%d looking %s\n", map, id, place.x, place.z, sDirs[place.dir]);
+            }
+        }
+    }
+}
+
+int main(int argc, char **argv)
+{
+    if (argc == 3) {
+        Timetable(atoi(argv[1]), atoi(argv[2]));
+        return 0;
+    }
     Towns();
     Evenings();
     Companions();
+    Places();
     Houses();
     puts("town nights test: ok");
     return 0;

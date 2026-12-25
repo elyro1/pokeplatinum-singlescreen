@@ -10,7 +10,7 @@
 
 typedef u32 OverworldPokemonHandle;
 #define OVERWORLD_POKEMON_NO_HANDLE  0
-#define OVERWORLD_POKEMON_MAX_ACTORS 33
+#define OVERWORLD_POKEMON_MAX_ACTORS 37
 
 enum OverworldPokemonRole {
     OVERWORLD_POKEMON_WORLD,

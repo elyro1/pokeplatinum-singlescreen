@@ -711,7 +711,7 @@ static BOOL FieldTask_WaitForAnimation(FieldTask *task)
     return FALSE;
 }
 
-void DoorAnimation_FindDoorAndLoad(FieldSystem *fieldSystem, const int x, const int z, const u8 tag)
+BOOL DoorAnimation_TryFindDoorAndLoad(FieldSystem *fieldSystem, const int x, const int z, const u8 tag)
 {
     BOOL doorFound;
     MapProp *door;
@@ -752,9 +752,15 @@ void DoorAnimation_FindDoorAndLoad(FieldSystem *fieldSystem, const int x, const 
         texture = AreaDataManager_GetMapPropTexture(fieldSystem->areaDataManager);
 
         MapPropOneShotAnimationManager_LoadPropAnimations(fieldSystem->mapPropAnimMan, fieldSystem->mapPropOneShotAnimMan, tag, doorModelID, MapProp_GetRenderObj(door), MapProp_GetModel(door), texture, animationCount, 1, FALSE);
-    } else {
-        GF_ASSERT(FALSE);
     }
+
+    return doorFound;
+}
+
+void DoorAnimation_FindDoorAndLoad(FieldSystem *fieldSystem, const int x, const int z, const u8 tag)
+{
+    BOOL doorFound = DoorAnimation_TryFindDoorAndLoad(fieldSystem, x, z, tag);
+    GF_ASSERT(doorFound);
 }
 
 void DoorAnimation_PlayOpenAnimation(FieldSystem *fieldSystem, const u8 tag)

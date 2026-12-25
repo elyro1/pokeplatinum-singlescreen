@@ -5578,3 +5578,9 @@ _nickname_done_\@:
     .short SCRCMD_FINISHSLEEPERBATTLE
     .short \destVarID
     .endm
+
+    @ What the traveller spoken to says (port/gameplay/travellers.h): destVarID gets the message; names are buffered.
+    .macro GetTravellerLine destVarID
+    .short SCRCMD_GETTRAVELLERLINE
+    .short \destVarID
+    .endm

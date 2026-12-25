@@ -39,6 +39,9 @@
 #define SCRIPT_LEGENDARIES_HIDDEN      10506
 #define SCRIPT_LEGENDARIES_SLEEPER     10507 // port/gameplay/wild_scenes.h
 
+// Entry of scripts_travellers.s (SCRIPT_ID_OFFSET_TRAVELLERS)
+#define SCRIPT_TRAVELLERS_TALK 10550 // port/gameplay/travellers.h
+
 // CheckLegendaryEvent (port/gameplay/legendaries.h)
 #define LEGENDARY_EVENT_MEMBER_CARD     0
 #define LEGENDARY_EVENT_OAKS_LETTER     1

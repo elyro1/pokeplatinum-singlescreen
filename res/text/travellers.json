@@ -1,0 +1,218 @@
+{
+  "key": 31341,
+  "messages": [
+    {
+      "id": "Travellers_Text_Any1",
+      "en_US": [
+        "I’m on my way to\n",
+        "{STRVAR_1 4, 0, 0}.\r",
+        "It’s a fine road, as long as you\n",
+        "keep out of the tall grass."
+      ]
+    },
+    {
+      "id": "Travellers_Text_Any2",
+      "en_US": [
+        "I left {STRVAR_1 4, 1, 0}\n",
+        "a while ago.\r",
+        "I should be in {STRVAR_1 4, 0, 0}\n",
+        "before long."
+      ]
+    },
+    {
+      "id": "Travellers_Text_Any3",
+      "en_US": [
+        "Hello there! Are you going to\n",
+        "{STRVAR_1 4, 0, 0}, too?\r",
+        "Then we may meet again."
+      ]
+    },
+    {
+      "id": "Travellers_Text_Any4",
+      "en_US": [
+        "The bus? What bus? In Sinnoh,\n",
+        "you use your own two feet!"
+      ]
+    },
+    {
+      "id": "Travellers_Text_Any5",
+      "en_US": [
+        "I have family in\n",
+        "{STRVAR_1 4, 0, 0}.\r",
+        "I walk over whenever I can."
+      ]
+    },
+    {
+      "id": "Travellers_Text_Any6",
+      "en_US": [
+        "You meet all sorts of people\n",
+        "on the road.\r",
+        "That’s why I never take the short\n",
+        "way."
+      ]
+    },
+    {
+      "id": "Travellers_Text_Night",
+      "en_US": [
+        "It’s late, but the road is quiet.\r",
+        "I’ll sleep when I get to\n",
+        "{STRVAR_1 4, 0, 0}."
+      ]
+    },
+    {
+      "id": "Travellers_Text_Rest",
+      "en_US": [
+        "Phew! I’m just catching my breath.\r",
+        "It’s still a way to\n",
+        "{STRVAR_1 4, 0, 0}."
+      ]
+    },
+    {
+      "id": "Travellers_Text_Partner1",
+      "en_US": [
+        "My {STRVAR_1 0, 2, 0} and I are going\n",
+        "to {STRVAR_1 4, 0, 0}.\r",
+        "It never gets tired. I do!"
+      ]
+    },
+    {
+      "id": "Travellers_Text_Partner2",
+      "en_US": [
+        "Don’t mind my {STRVAR_1 0, 2, 0}.\n",
+        "It greets everyone we meet!"
+      ]
+    },
+    {
+      "id": "Travellers_Text_Rumour1",
+      "en_US": [
+        "I came through {STRVAR_1 4, 1, 0}.\r",
+        "I saw {STRVAR_1 0, 2, 0} there!\n",
+        "You don’t see that every day."
+      ]
+    },
+    {
+      "id": "Travellers_Text_Rumour2",
+      "en_US": [
+        "Have you been to {STRVAR_1 4, 1, 0}\n",
+        "today?\r",
+        "Somebody told me {STRVAR_1 0, 2, 0}\n",
+        "has turned up there."
+      ]
+    },
+    {
+      "id": "Travellers_Text_Hiker1",
+      "en_US": [
+        "Other people see a mountain\n",
+        "in the way.\r",
+        "I see the way!"
+      ]
+    },
+    {
+      "id": "Travellers_Text_Hiker2",
+      "en_US": [
+        "From {STRVAR_1 4, 1, 0}\n",
+        "to {STRVAR_1 4, 0, 0} on foot!\r",
+        "My boots have walked it a hundred\n",
+        "times."
+      ]
+    },
+    {
+      "id": "Travellers_Text_Jogger1",
+      "en_US": [
+        "Huff, puff... Can’t stop!\n",
+        "{STRVAR_1 4, 0, 0}, here I come!"
+      ]
+    },
+    {
+      "id": "Travellers_Text_Jogger2",
+      "en_US": [
+        "Huff, puff... I run from\n",
+        "{STRVAR_1 4, 1, 0}\nto {STRVAR_1 4, 0, 0}.\r",
+        "And then I run back!"
+      ]
+    },
+    {
+      "id": "Travellers_Text_Trainer1",
+      "en_US": [
+        "I’m going to {STRVAR_1 4, 0, 0}\n",
+        "to train.\r",
+        "No battle today, though.\n",
+        "My team needs its rest."
+      ]
+    },
+    {
+      "id": "Travellers_Text_Trainer2",
+      "en_US": [
+        "You look like a Trainer, too.\r",
+        "If you go by {STRVAR_1 4, 1, 0},\n",
+        "make sure your team is healthy."
+      ]
+    },
+    {
+      "id": "Travellers_Text_Child1",
+      "en_US": [
+        "I’m going to {STRVAR_1 4, 0, 0}\n",
+        "all on my own!\r",
+        "I promised to be there before dark."
+      ]
+    },
+    {
+      "id": "Travellers_Text_Child2",
+      "en_US": [
+        "I counted my steps from\n",
+        "{STRVAR_1 4, 1, 0}!\r",
+        "Now you made me lose count..."
+      ]
+    },
+    {
+      "id": "Travellers_Text_Elder1",
+      "en_US": [
+        "A walk to {STRVAR_1 4, 0, 0}\n",
+        "keeps me young.\r",
+        "No need to hurry, my dear."
+      ]
+    },
+    {
+      "id": "Travellers_Text_Elder2",
+      "en_US": [
+        "When I was your age, there was\n",
+        "no road here at all.\r",
+        "We had to walk around the trees!"
+      ]
+    },
+    {
+      "id": "Travellers_Text_Police1",
+      "en_US": [
+        "Good evening. I’m on patrol.\r",
+        "Everything has been quiet since\n",
+        "{STRVAR_1 4, 1, 0}."
+      ]
+    },
+    {
+      "id": "Travellers_Text_Police2",
+      "en_US": [
+        "It’s late to be out alone.\r",
+        "Keep a Pokémon at your side,\n",
+        "will you?"
+      ]
+    },
+    {
+      "id": "Travellers_Text_Snow1",
+      "en_US": [
+        "Brrr! The snow gets deep\n",
+        "around here.\r",
+        "Walk where others have walked.\n",
+        "It’s easier on the legs."
+      ]
+    },
+    {
+      "id": "Travellers_Text_Snow2",
+      "en_US": [
+        "I’m on my way to\n",
+        "{STRVAR_1 4, 0, 0}.\r",
+        "I can already feel my toes\n",
+        "freezing!"
+      ]
+    }
+  ]
+}
