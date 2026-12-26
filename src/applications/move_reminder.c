@@ -128,14 +128,20 @@ static void MoveReminder_DrawLabelText(MoveReminderController *controller);
 static void MoveReminder_InitListMenu(MoveReminderController *controller);
 static void MoveReminder_FreeListMenu(MoveReminderController *controller);
 #ifdef SDK_BUILD_ARM
+typedef u32 MenuIndex;
+#else
+typedef u64 MenuIndex; // MENU_CANCEL needs all 64 bits
+#endif
+
+#ifdef SDK_BUILD_ARM
 static void MoveReminder_ListMenuCursorCallback(ListMenu *menu, u32 move, u8 onInit);
 static void MoveReminder_ListMenuPrintCallback(ListMenu *menu, u32 move, u8 yOffset);
 #else
 static void MoveReminder_ListMenuCursorCallback(ListMenu *menu, u64 move, u8 onInit);
 static void MoveReminder_ListMenuPrintCallback(ListMenu *menu, u64 move, u8 yOffset);
 #endif
-static void MoveReminder_DrawBattleMovesText(MoveReminderController *controller, u32 move);
-static void MoveReminder_DrawContestMovesText(MoveReminderController *controller, u32 move);
+static void MoveReminder_DrawBattleMovesText(MoveReminderController *controller, MenuIndex move);
+static void MoveReminder_DrawContestMovesText(MoveReminderController *controller, MenuIndex move);
 static void MoveReminder_DrawAppealPointHearts(MoveReminderController *controller, u16 move);
 static void MoveReminder_SetStringTemplate(MoveReminderController *controller, u32 str);
 static void MoveReminder_SetMessageBoxText(MoveReminderController *controller, u32 str);
@@ -1154,7 +1160,7 @@ static void MoveReminder_ListMenuPrintCallback(ListMenu *menu, u64 index, u8 yOf
     return;
 }
 
-static void MoveReminder_DrawBattleMovesText(MoveReminderController *controller, u32 move)
+static void MoveReminder_DrawBattleMovesText(MoveReminderController *controller, MenuIndex move)
 {
     Window_FillTilemap(&controller->windows[MOVE_REMINDER_WIN_MOVE_BATTLE_DESCRIPTION], 0);
     Window_FillTilemap(&controller->windows[MOVE_REMINDER_WIN_MOVE_POWER], 0);
@@ -1207,7 +1213,7 @@ static void MoveReminder_DrawBattleMovesText(MoveReminderController *controller,
     Window_ScheduleCopyToVRAM(&controller->windows[MOVE_REMINDER_WIN_MOVE_PP]);
 }
 
-static void MoveReminder_DrawContestMovesText(MoveReminderController *controller, u32 move)
+static void MoveReminder_DrawContestMovesText(MoveReminderController *controller, MenuIndex move)
 {
     Window_FillTilemap(&controller->windows[MOVE_REMINDER_WIN_MOVE_CONTEST_DESCRIPTION], 0);
 
