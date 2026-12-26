@@ -206,6 +206,13 @@ typedef struct {
     #endif
 } UnkStruct_ov5_021DA8A0;
 
+// What ov5_021DA748 keeps
+    #ifdef SDK_BUILD_ARM
+typedef s32 LightningData[10];
+    #else
+typedef s64 LightningData[10];
+    #endif
+
 typedef struct {
     UnkStruct_ov5_021D7480 unk_00;
     UnkStruct_ov5_021D7308 unk_30;
@@ -773,7 +780,7 @@ static UnkStruct_ov5_021D69B8 Unk_ov5_02201D78[31] = {
     { 0xffff, 0x6, sizeof(UnkStruct_ov5_021D879C), NULL, NULL, 0x0, 0x0, NULL, ov5_021DAEC0 },
     { 0xffff, 0x6, sizeof(UnkStruct_ov5_021D879C), NULL, NULL, 0x0, 0x0, NULL, ov5_021DAD38 },
     { 0xffff, 0x7, sizeof(UnkStruct_ov5_021DB04C), NULL, NULL, 0x0, 0x0, NULL, ov5_021DB04C },
-    { 0xffff, 0x4, (sizeof(int) * 10), NULL, NULL, 0x0, 0x0, NULL, ov5_021DA748 },
+    { 0xffff, 0x4, sizeof(LightningData), NULL, NULL, 0x0, 0x0, NULL, ov5_021DA748 },
     { 0xffff, 0xffff, sizeof(UnkStruct_ov5_021D84D4), NULL, NULL, 0x0, 0x0, NULL, ov5_021D84D4 },
     { 0xffff, 0xffff, sizeof(UnkStruct_ov5_021D84D4), NULL, NULL, 0x0, 0x0, NULL, ov5_021D8638 },
     { 0xffff, 0x2, (sizeof(int) * 10), NULL, NULL, 0x0, 0x0, NULL, ov5_021D97E8 },
