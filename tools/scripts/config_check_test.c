@@ -137,6 +137,10 @@ static void CheckSimConfig(void)
     SIM_Config_LoadDefaults(&config);
     assert(config.netSettings.mode == SIM_NET_AUTOMATIC);
     assert(!config.layeredFS);
+    assert(!config.shaderPack[0] && !config.shaderFullScreen && config.shaderLiveReload);
+    strcpy(config.shaderPack, "Example pack");
+    config.shaderFullScreen = TRUE;
+    config.shaderLiveReload = FALSE;
     config.layeredFS = TRUE;
     config.netSettings.mode = SIM_NET_LOCAL;
     strcpy(config.netSettings.serverIp, "10.0.0.7");
@@ -150,6 +154,7 @@ static void CheckSimConfig(void)
     assert(SIM_Config_LoadConfigFile(&loaded) && SIM_ConfigCheck_WarningCount() == warnings);
     assert(loaded.netSettings.mode == SIM_NET_LOCAL);
     assert(loaded.layeredFS);
+    assert(!strcmp(loaded.shaderPack, "Example pack") && loaded.shaderFullScreen && !loaded.shaderLiveReload);
     // Written to [LAN] but used to be read from [Net]
     assert(strcmp(loaded.netSettings.serverIp, "10.0.0.7") == 0);
     // Alarm_Second used to overwrite the minute
@@ -183,6 +188,14 @@ static void CheckSimConfig(void)
     assert(strstr(PrintedLine(printed, "WindowWidth"), "; sim_config.ini:5"));
     assert(strstr(PrintedLine(printed, "MasterVolume"), "; default (sim_config.ini:2 has an invalid value)"));
     assert(strstr(PrintedLine(printed, "ServerIp"), "; sim_config.ini:7 (from [Net])"));
+
+    Write("sim_config.ini", "[Shaders]\nPack=../escape\nTarget=Both\nLiveReload=1\n");
+    warnings = SIM_ConfigCheck_WarningCount();
+    SIM_Config_LoadDefaults(&loaded);
+    assert(SIM_Config_LoadConfigFile(&loaded) && SIM_ConfigCheck_WarningCount() == warnings + 3);
+    assert(!loaded.shaderPack[0] && !loaded.shaderFullScreen && loaded.shaderLiveReload);
+    assert(!SIM_Config_ValidShaderPack("..") && !SIM_Config_ValidShaderPack("dir\\name"));
+    assert(!SIM_Config_ValidShaderPack("C:drive") && !SIM_Config_ValidShaderPack("test ; comment"));
 }
 
 // A hand-edited run file reports what it ignores; the other sections are the game's own.

@@ -153,7 +153,7 @@ Out of the box: one screen, 60 FPS, Smooth battle pacing, Fast text, Fast HP/EXP
 | Page | What's there |
 | --- | --- |
 | **General** | Fullscreen, menu scale, master volume, [GBA Slot-2](#pal-park-migration), ROM info, BW2 battle visuals |
-| **Graphics** | Internal resolution, VSync, frame cap, lighting, atmosphere, shadows, water, weather, bloom, BW2 Arena Upgrade |
+| **Graphics** | Internal resolution, VSync, frame cap, [shader packs](docs/shader_packs.md), lighting, atmosphere, shadows, water, weather, bloom, BW2 Arena Upgrade |
 | **Speed & text** | Fast-forward speed, fast wild intros (BW2), battle pacing, text speed, HP/EXP bar speed, low-HP beep toggle, Improved Pokétch, party Pokédex shortcut, single-screen bag |
 | **Controls** | Keyboard and controller mappings, touch cursor, directions, deadzone, PC shortcuts |
 | **Gameplay** | The loaded save's gameplay rules |
@@ -173,6 +173,17 @@ Out of the box: one screen, 60 FPS, Smooth battle pacing, Fast text, Fast HP/EXP
 LayeredFS is off by default. The switch is stored as `Enabled` in `[Mods]` in `sim_config.ini`. The game reads folder order and checkboxes from `mods.csv`. New folders start checked and appear alphabetically below saved entries. Uncheck **Enable mods** and restart to return to the original files.
 
 Only whole files read through NitroFS can be replaced. If a replacement is missing, the game tries the next mod and then the base file. For a NARC archive, use a complete archive compatible with this port's patches. Extraction, startup patching, saves and settings stay separate from the mod folders.
+
+</details>
+
+<details>
+<summary>Shader packs</summary>
+
+Choose **Tab → Graphics → Create example pack** to try Sunprint. It adds bands of light to scenery, sharpens edges and warms highlights. The game writes editable GLSL files to `shaderpacks/Sunprint/` beside the executable. To install another trusted pack, put its folder under `shaderpacks/` and open the **Shader pack** list.
+
+**3D world** keeps menus, dialogue and character sprites clear. **Whole screen** applies post-processing to the game UI too. **Live reload** previews saved edits. If a shader fails, the game returns to the built-in shaders and displays the error under **Graphics**. Select **Built-in** to turn packs off.
+
+See [Writing shader packs](docs/shader_packs.md) for the file format, examples and troubleshooting.
 
 </details>
 

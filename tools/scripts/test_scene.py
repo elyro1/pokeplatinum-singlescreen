@@ -150,10 +150,24 @@ class SetupTests(unittest.TestCase):
 
     def test_private_files_are_not_linked(self):
         for name in ('main', 'save1.bin', 'aasave1.bin', 'save2.bin.lock', 'save2.bak', 'sim_config.ini', 'imgui.ini', 'log.txt',
-                     'log.prev.txt', 'DbgLog.txt', 'autosave', 'ctrdg', 'save1.bin.slot2.tmp', 'save1.bin.slot2-1.bak', 'story-test.ppm'):
+                     'log.prev.txt', 'DbgLog.txt', 'autosave', 'ctrdg', 'shaderpacks', 'save1.bin.slot2.tmp', 'save1.bin.slot2-1.bak', 'story-test.ppm'):
             self.assertTrue(scene.PRIVATE.match(name), name)
         for name in ('arc', 'data', 'bw2', 'field_lights.txt', 'firmware.bin', 'header.bin'):
             self.assertFalse(scene.PRIVATE.match(name), name)
+
+    def test_shader_pack_copy(self):
+        with tempfile.TemporaryDirectory() as d:
+            src, run = Path(d) / 'src', Path(d) / 'run'
+            pack = src / 'shaderpacks/Example'
+            pack.mkdir(parents=True)
+            (pack / 'post.glsl').write_text('original')
+            (pack / 'material.glsl').symlink_to(pack / 'post.glsl')
+            (pack / 'extra').write_text('ignored')
+            scene.copy_shader_pack(run, src, {'sim_config.ini': {'Shaders': {'Pack': 'Example'}}})
+            copied = run / 'shaderpacks/Example'
+            self.assertEqual(list(copied.iterdir()), [copied / 'post.glsl'])
+            (copied / 'post.glsl').write_text('modified')
+            self.assertEqual((pack / 'post.glsl').read_text(), 'original')
 
     def test_print_config(self):
         out = ('; sim_config.ini\n[General]\nCapFrameRate=true                 ; sim_config.ini:3\n\n'
