@@ -93,6 +93,11 @@ static inline BOOL PortOptions_Travellers(void)
     return SIM_Config_prj_GetConfig()->travellers;
 }
 
+static inline BOOL PortOptions_MovingWeather(void)
+{
+    return SIM_Config_prj_GetConfig()->movingWeather;
+}
+
 // Maximum visible wild Pokémon, 0-30.
 static inline int PortOptions_OverworldEncounterLimit(void)
 {

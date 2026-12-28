@@ -104,6 +104,10 @@
     {
       "id": "PoketchAppPicker_Text_RouteEncounters",
       "en_US": "WILD POKéMON"
+    },
+    {
+      "id": "PoketchAppPicker_Text_WeatherForecast",
+      "en_US": "WEATHER"
     }
   ]
 }

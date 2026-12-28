@@ -61,6 +61,7 @@ FS_EXTERN_OVERLAY(poketch_pokemon_history);
 FS_EXTERN_OVERLAY(poketch_unused_4);
 #ifdef SDK_PORT
 FS_EXTERN_OVERLAY(poketch_route_encounters);
+FS_EXTERN_OVERLAY(poketch_weather_forecast);
 #endif
 
 static PoketchSystem *PoketchSystem_GetFromFieldSystem(void);
@@ -127,6 +128,7 @@ static void (*PoketchOverlayLoadFunctions[])(void) = {
     PoketchAppStaticInit_Stopwatch,
     PoketchAppStaticInit_AlarmClock,
     PoketchAppStaticInit_RouteEncounters,
+    PoketchAppStaticInit_WeatherForecast,
 };
 #endif
 
@@ -162,6 +164,7 @@ static const struct {
     { POKETCH_APPID_POKEMONHISTORY, FS_OVERLAY_ID(poketch_pokemon_history) },
 #ifdef SDK_PORT
     { POKETCH_APPID_ROUTEENCOUNTERS, FS_OVERLAY_ID(poketch_route_encounters) },
+    { POKETCH_APPID_WEATHERFORECAST, FS_OVERLAY_ID(poketch_weather_forecast) },
 #endif
 };
 

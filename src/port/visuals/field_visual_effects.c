@@ -1,3 +1,4 @@
+#include "port/gameplay/moving_weather.h"
 #include "port/visuals/field_visual_effects.h"
 #include "port/gameplay/town_nights.h"
 #include "port/visuals/field_birds.h"
@@ -350,7 +351,7 @@ void FieldVisualEffects_SetScene(FieldSystem *field, BOOL allowed, BOOL details,
     BOOL caveMist = sEffects.details && sEffects.cave && weather != OVERWORLD_WEATHER_SLOW_ASHFALL;
     BOOL snow = outdoors && weather >= OVERWORLD_WEATHER_SNOWING && weather <= OVERWORLD_WEATHER_BLIZZARD && FieldSnow_Enabled(field);
     BOOL weatherEnabled = outdoors && FieldVisualEffects_OutdoorWeatherEnabled(field);
-    BOOL dry = sunTarget || weather == OVERWORLD_WEATHER_CLOUDY;
+    BOOL dry = sunTarget || weather == OVERWORLD_WEATHER_CLOUDY || MovingWeather_IsLightFog(field->location->mapHeaderID, weather);
     BOOL rainScene = weatherEnabled && (wetTarget || dry);
     FieldRain_Update(&sSunWeather.rain, continuousOutdoors && rainScene, rainScene ? weather : OVERWORLD_WEATHER_CLEAR,
         sEffects.time + delta, delta);

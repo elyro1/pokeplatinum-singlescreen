@@ -167,6 +167,7 @@ void PoketchAppStaticInit_TrainerCounter();
 void PoketchAppStaticInit_PokemonHistory();
 void PoketchAppStaticInit_Calendar();
 void PoketchAppStaticInit_RouteEncounters();
+void PoketchAppStaticInit_WeatherForecast();
 #endif
 
 void PoketchSystem_Create(FieldSystem *fieldSystem, PoketchSystem **poketchSys, SaveData *saveData, BgConfig *bgl, NNSG2dOamManagerInstance *oamManager);

@@ -31,7 +31,9 @@
 #include "narc.h"
 #include "render_oam.h"
 #include "render_view.h"
+#include "sound.h"
 #include "sound_playback.h"
+#include "sound_system.h"
 #include "sprite.h"
 #include "sprite_resource.h"
 #include "sprite_transfer.h"
@@ -773,7 +775,11 @@ static UnkStruct_ov5_021D69B8 Unk_ov5_02201D78[31] = {
     { 0xffff, 0x6, sizeof(UnkStruct_ov5_021D879C), NULL, NULL, 0x0, 0x0, NULL, ov5_021DAEC0 },
     { 0xffff, 0x6, sizeof(UnkStruct_ov5_021D879C), NULL, NULL, 0x0, 0x0, NULL, ov5_021DAD38 },
     { 0xffff, 0x7, sizeof(UnkStruct_ov5_021DB04C), NULL, NULL, 0x0, 0x0, NULL, ov5_021DB04C },
-    { 0xffff, 0x4, (sizeof(int) * 10), NULL, NULL, 0x0, 0x0, NULL, ov5_021DA748 },
+    #ifdef SDK_BUILD_ARM
+    { 0xffff, 0x4, (sizeof(s32) * 10), NULL, NULL, 0x0, 0x0, NULL, ov5_021DA748 },
+    #else
+    { 0xffff, 0x4, (sizeof(s64) * 10), NULL, NULL, 0x0, 0x0, NULL, ov5_021DA748 },
+    #endif
     { 0xffff, 0xffff, sizeof(UnkStruct_ov5_021D84D4), NULL, NULL, 0x0, 0x0, NULL, ov5_021D84D4 },
     { 0xffff, 0xffff, sizeof(UnkStruct_ov5_021D84D4), NULL, NULL, 0x0, 0x0, NULL, ov5_021D8638 },
     { 0xffff, 0x2, (sizeof(int) * 10), NULL, NULL, 0x0, 0x0, NULL, ov5_021D97E8 },
@@ -1685,7 +1691,15 @@ static void ov5_021D6FF0(UnkStruct_ov5_021D6FA8 *param0, UnkFuncPtr_ov5_021D6FF0
 
 static void ov5_021D700C(UnkStruct_ov5_021DB4B8 *param0)
 {
-    return;
+#ifdef SDK_PORT
+    // A change of music stops every sound effect. Behind doors it comes after the weather has started,
+    // so rain would stay silent there. Start it again, but not over a battle's or a cutscene's sounds.
+    const u8 *scene = SoundSystem_GetParam(SOUND_SYSTEM_PARAM_MAIN_SCENE);
+
+    if (param0->unk_B9C == 1 && *scene == SOUND_SCENE_FIELD && !Sound_IsSequencePlaying(param0->unk_BA0)) {
+        Sound_PlayEffect(param0->unk_BA0);
+    }
+#endif
 }
 
 static VecFx32 ov5_021D7010(UnkStruct_ov5_021D6FA8 *param0)

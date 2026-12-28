@@ -11,7 +11,7 @@
 
 // Townspeople who only talk go home in the evening and are back in the morning (Towns sleep at night), and meet
 // elsewhere in town before and after the day (Townspeople walk about); see docs/living_world.md. Who, when
-// and where is a matter of the clock alone; nothing is saved.
+// and where is a matter of the clock alone; nothing is saved. When it rains they hurry home (Moving weather).
 
 // Rules. Day is any running number of the date, minute that of the day.
 BOOL TownNights_IsListed(int map, int localID);

@@ -10,6 +10,7 @@
 #include "bwbattle/bw_adapter.h"
 #include "port/gameplay/people_walk.h"
 #include "port/gameplay/town_nights.h"
+#include "port/gameplay/moving_weather.h"
 #include "port/gameplay/travellers.h"
 #include "port/gameplay/wild_scenes.h"
 #include "port/visuals/field_visuals.h"
@@ -176,6 +177,7 @@ static BOOL FieldMap_Init(ApplicationManager *appMan, int *state)
 #ifdef SDK_PORT
         fieldSystem->npcSceneViewWidth = 0;
         FieldVisualEffects_ResetScene();
+        MovingWeather_Arrive(fieldSystem);
         TownNights_Arrive();
         Travellers_Arrive();
 #endif
@@ -250,6 +252,9 @@ static BOOL FieldMap_Init(ApplicationManager *appMan, int *state)
 
         if (fieldSystem->unk_04->unk_0C != NULL) {
             u16 weather = FieldOverworldState_GetWeather(SaveData_GetFieldOverworldState(fieldSystem->saveData));
+#ifdef SDK_PORT
+            weather = MovingWeather_Overlay(fieldSystem->location->mapHeaderID, weather);
+#endif
             ov5_021D5F24(fieldSystem->unk_04->unk_0C, weather);
         }
 
@@ -295,6 +300,7 @@ static BOOL FieldMap_Main(ApplicationManager *appMan, int *param1)
         OverworldPokemon_Update(fieldSystem);
         OverworldEncounters_Update(fieldSystem);
 #ifdef SDK_PORT
+        MovingWeather_Update(fieldSystem);
         TownNights_Update(fieldSystem);
         Travellers_Update(fieldSystem);
         PeopleWalk_UpdateDoor(fieldSystem);
@@ -515,8 +521,12 @@ static BOOL FieldMap_ChangeZone(FieldSystem *fieldSystem)
     PC_PROFILE_END(zoneProfile, SIM_PROFILE_ZONE_NS);
 
     if (fieldSystem->unk_04->unk_0C != NULL) {
+#ifdef SDK_PORT
+        ov5_021D5F7C(fieldSystem->unk_04->unk_0C, MovingWeather_Overlay(newMapHeaderID, FieldOverworldState_GetWeather(fieldState)));
+#else
         ov5_021D5F7C(
             fieldSystem->unk_04->unk_0C, FieldOverworldState_GetWeather(fieldState));
+#endif
     }
 
     int oldMapLabelTextID = MapHeader_GetMapLabelTextID(oldMapHeaderID);
@@ -779,6 +789,8 @@ static void FieldMap_ApplyVisualEnhancements(FieldSystem *fieldSystem)
     // exact visibility. UI composition happens after this world-only pass.
     BOOL ordinaryWeather = FieldVisuals_IsOrdinaryWeather(weather)
         || (weather == OVERWORLD_WEATHER_BLIZZARD && FieldSnow_Enabled(fieldSystem));
+    BOOL lightFog = MovingWeather_IsLightFog(map, weather);
+    ordinaryWeather |= MovingWeather_Overlay(map, weather) != weather;
     enum FieldAtmosphereRegion region = cave ? FIELD_ATMOSPHERE_CAVE : FIELD_ATMOSPHERE_PLAIN;
     switch (map) {
     case MAP_HEADER_ETERNA_FOREST:
@@ -838,7 +850,7 @@ static void FieldMap_ApplyVisualEnhancements(FieldSystem *fieldSystem)
     } else {
         FieldVisuals_IdentityGrade(&environment.grade);
     }
-    if (ordinaryScene && (outdoors || cave) && FieldVisuals_RegionalAtmosphereEnabled() && ordinaryWeather
+    if (ordinaryScene && (outdoors || cave) && (FieldVisuals_RegionalAtmosphereEnabled() || lightFog) && ordinaryWeather
         && !FogManager_IsEnabled(fieldSystem->fogMan)
         && fieldSystem->camera->projection == CAMERA_PROJECTION_PERSPECTIVE) {
         FieldVisuals_Atmosphere(region, weather, seconds, FieldVisuals_EnhancedDayNightEnabled(), environment.haze, &environment.hazeStrength);

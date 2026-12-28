@@ -273,6 +273,9 @@ void GeneralContentsPrj()
         ConfigCheckBox("Travellers on the roads", &myConfig->travellers, configChanged);
         if (ImGui::IsItemHovered())
             ImGui::SetTooltip("People walk from town to town, more by day than by night. Some bring a Pok\xC3\xA9" "mon. Talk to them for news of rare ones.");
+        ConfigCheckBox("Moving weather", &myConfig->movingWeather, configChanged);
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("Rain, snow, thunderstorms and fog drift across Sinnoh, by date and time. They count in battle, but not before the first Gym, and fog never does. The Pok\xC3\xA9" "tch gets a forecast.");
         bool monSpritesReady = BwMonSprites_Ready();
         ImGui::BeginDisabled(!monSpritesReady);
         ConfigCheckBox("BW sprites", &myConfig->bwMonSprites, configChanged, monSpritesReady);

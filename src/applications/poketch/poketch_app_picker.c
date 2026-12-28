@@ -24,8 +24,8 @@
 #define BASE_TILE     1
 #define COLUMN_WIDTH  (WINDOW_WIDTH * 8 / 2)
 // FONT_SYSTEM capitals only ink rows 3-12 of the 16px cell, and glyph pixels in
-// color 0 are skipped, so rows can overlap: 13 rows (every app) fit unscrolled.
-#define ROW_HEIGHT    12
+// color 0 are skipped, so rows can overlap: 14 rows (every app) fit unscrolled.
+#define ROW_HEIGHT    11
 #define GLYPH_TOP     3
 
 #define COLOR_DARK   1

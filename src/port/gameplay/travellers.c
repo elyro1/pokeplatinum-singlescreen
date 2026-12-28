@@ -5,6 +5,7 @@
 
 #include "constants/field/map.h"
 #include "constants/field/map_load.h"
+#include "constants/overworld_weather.h"
 #include "constants/scrcmd.h"
 #include "generated/map_headers.h"
 #include "generated/movement_types.h"
@@ -13,11 +14,13 @@
 
 #include "field/field_system.h"
 
+#include "port/gameplay/moving_weather.h"
 #include "port/gameplay/people_walk.h"
 #include "port/gameplay/port_options.h"
 #include "port/gameplay/wild_visitors.h"
 #include "port/visuals/frame_rate.h"
 
+#include "field_overworld_weather.h"
 #include "field_task.h"
 #include "heap.h"
 #include "map_header.h"
@@ -123,6 +126,7 @@ static const TravelKind sKinds[] = {
 #define REST_SECONDS_MIN 12
 #define REST_SECONDS     18 // More at most
 #define PARTNER_PERCENT  50
+#define WEATHER_TALK_PERCENT 60 // Of those who have weather to talk about
 
 #define SPAWN_X       26 // Tiles from the player
 #define SPAWN_Z       22
@@ -819,6 +823,69 @@ static u16 FindRumour(FieldSystem *field, const Walker *walker, u16 *map)
     return SPECIES_NONE;
 }
 
+static BOOL IsBadWeather(int weather)
+{
+    return weather == OVERWORLD_WEATHER_FOG || (weather >= OVERWORLD_WEATHER_RAINING && weather <= OVERWORLD_WEATHER_BLIZZARD);
+}
+
+// The nearest place with bad weather on the rest of their road, or on what they have walked of it.
+static int FindBadWeather(FieldSystem *field, const Walker *walker, BOOL ahead, u16 *map)
+{
+    int direction = ahead ? 1 : -1, legs = sRoads[walker->trip.road].legs;
+    for (int leg = walker->leg; leg >= 0 && leg < legs; leg += direction) {
+        int last = Travellers_LegSteps(walker->trip.road, walker->trip.back, leg);
+        for (int step = leg == walker->leg ? walker->step : ahead ? 0 : last; step >= 0 && step <= last; step += 16 * direction) {
+            int x, z;
+            Travellers_GetTile(walker->trip.road, walker->trip.back, leg, step, &x, &z);
+            *map = MapMatrix_GetMapHeaderIDAtCoords(field->mapMatrix, x / MAP_TILES_COUNT_X, z / MAP_TILES_COUNT_Z);
+            // Not where you are standing, and what is always so is no news.
+            if (*map == field->location->mapHeaderID || !MovingWeather_Covers(*map)) {
+                continue;
+            }
+            int weather = FieldSystem_GetWeather(field, *map);
+            if (IsBadWeather(weather) && weather != MapHeader_GetWeatherType(*map)) {
+                return weather;
+            }
+        }
+    }
+    return OVERWORLD_WEATHER_CLEAR;
+}
+
+static u16 TalkAboutWeather(FieldSystem *field, const Walker *walker, u32 roll, StringTemplate *names)
+{
+    u16 here = field->location->mapHeaderID, map;
+    if (!PortOptions_MovingWeather() || !MovingWeather_Covers(here) || IsSnowRoad(walker->trip.road)) {
+        return 0xFFFF;
+    }
+    int now = FieldSystem_GetWeather(field, here);
+    int behind = FindBadWeather(field, walker, FALSE, &map);
+    if (IsBadWeather(now) && (behind == OVERWORLD_WEATHER_CLEAR || roll & 0x200)) {
+        return now == OVERWORLD_WEATHER_FOG ? Travellers_Text_HereFog
+            : MovingWeather_IsWet(now)      ? Travellers_Text_HereWet
+                                            : Travellers_Text_HereSnow;
+    }
+    if (behind != OVERWORLD_WEATHER_CLEAR) {
+        SetPlace(names, 1, map);
+        return behind == OVERWORLD_WEATHER_FOG         ? Travellers_Text_BehindFog
+            : behind == OVERWORLD_WEATHER_THUNDERSTORM ? Travellers_Text_BehindStorm
+            : MovingWeather_IsWet(behind)              ? Travellers_Text_BehindRain
+                                                       : Travellers_Text_BehindSnow;
+    }
+    for (int minutes = 30; minutes <= 120; minutes += 30) {
+        int soon = FieldSystem_GetWeatherAhead(field, here, minutes * 60);
+        if (IsBadWeather(soon) && soon != OVERWORLD_WEATHER_FOG) {
+            return soon == OVERWORLD_WEATHER_THUNDERSTORM ? Travellers_Text_SoonStorm
+                : MovingWeather_IsWet(soon)               ? Travellers_Text_SoonRain
+                                                          : Travellers_Text_SoonSnow;
+        }
+    }
+    if (FindBadWeather(field, walker, TRUE, &map) != OVERWORLD_WEATHER_CLEAR) {
+        SetPlace(names, 1, map);
+        return Travellers_Text_AheadBad;
+    }
+    return 0xFFFF;
+}
+
 u16 Travellers_Talk(FieldSystem *field, const MapObject *object, StringTemplate *names)
 {
     static const u16 sGeneral[] = {
@@ -847,6 +914,10 @@ u16 Travellers_Talk(FieldSystem *field, const MapObject *object, StringTemplate 
     SetPlace(names, 0, Travellers_Destination(trip));
     SetPlace(names, 1, sRoads[trip->road].ends[trip->back ? 1 : 0]);
 
+    u16 warning = Mix(roll, 6) % 100 < WEATHER_TALK_PERCENT ? TalkAboutWeather(field, walker, roll, names) : 0xFFFF;
+    if (warning != 0xFFFF) {
+        return warning;
+    }
     u16 map, rumour = roll % 100 < 40 ? FindRumour(field, walker, &map) : SPECIES_NONE;
     if (rumour != SPECIES_NONE) {
         SetPlace(names, 1, map);

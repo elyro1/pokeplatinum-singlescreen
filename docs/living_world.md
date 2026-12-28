@@ -1,7 +1,7 @@
 # Living world
 
 Visible wild Pokémon have moods and bedtimes, live in herds and drink at the water. Some come with the season or the weather. Rare ones leave tracks, a Snorlax sleeps on
-a beach, birds cross the sky, townspeople keep hours, and travellers walk the roads. The settings are in **Tab → General**, next to **Overworld encounters**,
+a beach, birds cross the sky, townspeople keep hours, travellers walk the roads, and the weather drifts across the region. The settings are in **Tab → General**, next to **Overworld encounters**,
 which the first two need (and so the BW2 sprites):
 
 | Setting | `sim_config_prj.ini` `[General]` | Default | Effect |
@@ -11,6 +11,7 @@ which the first two need (and so the BW2 sprites):
 | Towns sleep at night | `TownNights` | `true` | Townspeople go home in the evening, and houses go dark |
 | Townspeople walk about | `TownRoutines` | `true` | They meet elsewhere in town in the mornings and evenings, and walk there and home |
 | Travellers on the roads | `Travellers` | `true` | People walk from town to town |
+| Moving weather | `MovingWeather` | `true` | Rain, snow, thunderstorms and fog cross Sinnoh, and the Pokétch forecasts them |
 
 ## Behaviour
 
@@ -58,8 +59,8 @@ Teddiursa in autumn, Swinub in winter; Lotad and Castform in rain, Electrike in 
 - **Which form.** They have the route's levels and are evolved to match. A route's own species don't visit it.
 - **Pokétch.** The last page of the wild Pokémon app, **Visitors today**, lists them, with "?" for those you haven't seen.
 - **Seasons** follow the clock: spring from March, summer from June, autumn from September, winter from December.
-- **Weather** is the game's own. It changes by date only on Routes 212 South, 213 and 216, at Acuity Lakefront and in Snowpoint
-  City; elsewhere it is always the same.
+- **Weather** is whatever it is on the route at the moment, so [moving weather](#moving-weather) brings its visitors everywhere. Without it
+  the weather changes by date only on Routes 212 South, 213 and 216, at Acuity Lakefront and in Snowpoint City.
 - The wild randomizer replaces them. In a Nuzlocke run they wait until the route's first encounter is over. Caves, most towns, the Great Marsh,
   the Trophy Garden and invisible encounters (steps, fishing, the Poké Radar, Sweet Scent) have none.
 
@@ -161,7 +162,8 @@ Pokémon that walks behind them.
   50% around 6:00 and until 21:00, 15% at night. They stop here and there, more often by the water. Date and time alone decide who is where, so
   you can walk ahead and meet the same person again. Children and older people don't set out at night; police officers only do then.
 - **Near you.** Up to four are in the world at once. The others exist only as a timetable.
-- **Talk to them** for where they are going, or news: they may have seen a [visitor](#visitors) on the road behind them, if **Living world** is on.
+- **Talk to them** for where they are going, or news: they may have seen a [visitor](#visitors) on the road behind them, if **Living world** is on,
+  or tell you of [bad weather](#moving-weather) behind them, ahead of them or on its way.
   They don't battle.
 
 Nothing is saved. Roads are at the top of `tools/scripts/gen_travellers.py`, which finds the way and writes
@@ -170,6 +172,41 @@ top of `src/port/gameplay/travellers.c`, what they say in `res/text/travellers.j
 prints where everybody is at that time.
 
 `src/port/gameplay/people_walk.c` moves both townspeople and travellers: finding a way, steps and doors.
+
+## Moving weather
+
+**Moving weather**: areas of rain, snow, thunderstorms and fog cross Sinnoh from west to east. It needs no other setting.
+
+- **Fronts.** One sets out about every three hours and takes half a day to a day to cross. Clouds surround it, and the worst is in the middle. Rain
+  is most common, thunderstorms come mostly in summer, fog in autumn, snow in winter. A route is clear about 60% of the time and cloudy 18%.
+- **Fog** falls at 21:00 and lifts at 10:00. The port draws it as drifting mist that you can see through; without **Weather effects** (Tab → Graphics)
+  those places are merely cloudy. Route 210 keeps the original fog, which needs Defog.
+- **High up** (Routes 208 and 211, Celestic Town) rain turns to snow from November to February. On Routes 226, 229 and 230 and at the Resort Area it never snows.
+- **A place's own weather** stays: it always rains on Route 215 and snows on Route 216, and a front only makes it worse. Ash, sandstorms and
+  blizzards never change. The five places with a weather calendar keep it, with fronts on top.
+- **Left out**: the lakes, Routes 217, 227 and 228, Stark Mountain, and the islands and paths of the event Pokémon.
+- **You see it change** while you are there.
+
+It rains and hails in battle too, as in the original, with limits:
+
+| Where | Outside | In battle |
+| --- | --- | --- |
+| Before the first Gym: Twinleaf to Oreburgh, Routes 201–204 South, 207 and 219 | At most plain rain or light snow | Nothing |
+| West of Mt. Coronet: Floaroma to Eterna, Routes 204 North to 206 and 211 West | Anything | Rain, but no hail |
+| Elsewhere | Anything | Rain and hail |
+
+Moving fog never lowers accuracy. Weather that belongs to a place counts as it always did.
+
+- **Townspeople** hurry home when it rains or snows hard, each after up to 75 seconds, and come back out afterwards. A few adults don't mind,
+  and in Snowpoint City nobody does. This needs **Townspeople walk about**. People who never go home at night stay here too.
+- **Forecast.** The Pokétch gets a **Weather** app after the retail apps: the map of Sinnoh with a mark wherever there is weather. Tap the screen, or
+  press A/Left/Right in the Pokétch menu, to look 1, 2, 3, 4, 6, 9 and 12 hours ahead. At the bottom it says what the weather will be where you are.
+  The app is never written to the save. The forecast is always right.
+
+Date and time alone decide the weather, so it is the same in every save, and nothing about it is stored. The save's own weather field follows it, as on the DS.
+Odds, places and limits are at the top of `src/port/gameplay/moving_weather.c`, the app is `src/applications/poketch/weather_forecast/main.c`.
+`python3 tools/scripts/test_moving_weather.py --at 2026-07-12T12:00` prints the weather everywhere at that time; with `--find storm` it lists when and
+where there are thunderstorms in the two weeks from then.
 
 ## Changing who keeps hours
 
@@ -210,10 +247,17 @@ python3 tools/scripts/scene.py --map 344:228:748 --wide --clock 2026-04-12T12:00
 python3 tools/scripts/scene.py --map 3:183:779 --wide --clock 2026-04-12T09:34 --shot field+130 --shot field+230
 # Two people have met in Jubilife in the evening
 python3 tools/scripts/scene.py --map 3:172:757 --wide --clock 2026-04-12T18:05 --shot field+20
+# A thunderstorm on Route 209, and the forecast app (this save has every app; from Dot Artist it is four up in the picker)
+python3 tools/scripts/scene.py --map 356:560:700 --wide --clock 2026-07-12T12:00 --shot field+100
+python3 tools/scripts/scene.py --save 2 --map 356:560:700 --wide --clock 2026-07-12T12:00 --key field+90:x --key field+130:down --key field+140:down \
+  --key field+150:down --key field+170:a --key field+260:y --key field+330:up --key field+340:up --key field+350:up --key field+360:up \
+  --key field+370:a --shot field+470
+# Rain sets in after ten seconds, and people in Jubilife go home
+python3 tools/scripts/scene.py --map 3:173:761 --wide --clock 14:00 --env PLATINUM_DEBUG_WEATHER=0,0,2,2,2,2 --shot field+150 --shot field+680
 # Route 205 North: a pond with swimmers and usually a herd; other hours give other herds
 python3 tools/scripts/scene.py --map 349:272:524 --wide --clock 10:30 --set prj.Cheats.DisableRandomEncounters=false --shot field+400
 ```
 
-The gym autoplay runner turns `LivingWorld`, `TownNights`, `TownRoutines` and `Travellers` off, since a chase would interrupt its routes and people
+The gym autoplay runner turns `LivingWorld`, `TownNights`, `TownRoutines`, `Travellers` and `MovingWeather` off, since a chase would interrupt its routes and people
 should be where it expects them. `tools/scripts/test_town_nights.py` checks the hours, the meeting places and that the list of people is up to date,
-`tools/scripts/test_travellers.py` the same for the roads and their timetable. `PLATINUM_FIXED_CLOCK` (`--clock`) stops the clock: people walk on, but nobody new sets out.
+`tools/scripts/test_travellers.py` the same for the roads and their timetable, `tools/scripts/test_moving_weather.py` how often each weather comes and the limits. `PLATINUM_FIXED_CLOCK` (`--clock`) stops the clock: people walk on, but nobody new sets out.

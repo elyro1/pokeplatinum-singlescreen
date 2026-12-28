@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SOUND = 'data/sound/pl_sound_data.sdat'
 # The end of generated/text_banks.txt: the follower dialogue, the Pokédex's metric units,
 # then the route encounters Pokétch app, the Pokétch app picker, the run setup/Nuzlocke text, the
-# legendaries' dialogue and the travellers'.
+# legendaries' dialogue, the travellers' and the weather forecast's.
 APPENDED_TEXT_BANKS = (
     'following_pokemon',
     'species_weight_metric',
@@ -22,6 +22,7 @@ APPENDED_TEXT_BANKS = (
     'nuzlocke',
     'legendaries',
     'travellers',
+    'poketch_weather_forecast',
 )
 # The end of scripts.order
 APPENDED_SCRIPTS = ('scripts_legendaries', 'scripts_travellers')

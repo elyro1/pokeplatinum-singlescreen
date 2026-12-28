@@ -13,6 +13,15 @@
 #include "system_data.h"
 #include "unk_020559DC.h"
 
+#ifdef SDK_PORT
+#include <stdlib.h>
+
+#include "port/gameplay/moving_weather.h"
+#include "port/gameplay/port_options.h"
+
+#include "system.h"
+#endif
+
 // clang-format off
 static const u8 sYearlyWeather[DAY_OF_YEAR_COUNT][OVERWORLD_WEATHER_YEARLY_COUNT] = {
     // January                  Route 212 (South)               Route 213                  Route 216                     Acuity Lakefront              Snowpoint City
@@ -396,7 +405,12 @@ static const u8 sYearlyWeather[DAY_OF_YEAR_COUNT][OVERWORLD_WEATHER_YEARLY_COUNT
 };
 // clang-format on
 
+#ifdef SDK_PORT
+// The map's own weather, on the day of the given time.
+static int GetOwnWeather(FieldSystem *fieldSystem, int mapHeaderID, int secondsAhead)
+#else
 int FieldSystem_GetWeather(FieldSystem *fieldSystem, int mapHeaderID)
+#endif
 {
     int weather = MapHeader_GetWeatherType(mapHeaderID);
 
@@ -412,6 +426,10 @@ int FieldSystem_GetWeather(FieldSystem *fieldSystem, int mapHeaderID)
     if ((gameTime->date.month > MONTH_FEB) && !IsLeapYear(gameTime->date.year)) {
         dayOfYear++;
     }
+#ifdef SDK_PORT
+    int seconds = gameTime->time.hour * 3600 + gameTime->time.minute * 60 + gameTime->time.second + secondsAhead;
+    dayOfYear = (dayOfYear + DAY_OF_YEAR_COUNT - 1 + (seconds + 24 * 3600) / (24 * 3600)) % DAY_OF_YEAR_COUNT;
+#endif
 
     if (FieldSystem_HasPenalty(fieldSystem)) {
         dayOfYear = DAY_OF_YEAR_JAN_02 - 1;
@@ -422,3 +440,53 @@ int FieldSystem_GetWeather(FieldSystem *fieldSystem, int mapHeaderID)
 
     return weather;
 }
+
+#ifdef SDK_PORT
+// PLATINUM_DEBUG_WEATHER=<weather>[,<weather>...]: wherever weather can move, these take turns every 5 seconds,
+// from when the field first shows.
+static int GetDebugWeather(void)
+{
+    static int weathers[8], count = -1;
+
+    if (count < 0) {
+        const char *value = getenv("PLATINUM_DEBUG_WEATHER");
+        count = 0;
+        while (value != NULL && *value != '\0' && count < NELEMS(weathers)) {
+            char *end;
+            weathers[count++] = strtol(value, &end, 10) % OVERWORLD_WEATHER_23;
+            value = *end == ',' ? end + 1 : NULL;
+        }
+    }
+
+    if (count == 0) {
+        return -1;
+    }
+
+    static OSTick start;
+
+    if (start == 0) {
+        start = OS_GetTick();
+    }
+
+    return weathers[OS_TicksToSeconds(OS_GetTick() - start) / 5 % count];
+}
+
+int FieldSystem_GetWeatherAhead(FieldSystem *fieldSystem, int mapHeaderID, int secondsAhead)
+{
+    int weather = GetOwnWeather(fieldSystem, mapHeaderID, secondsAhead);
+
+    if (!MovingWeather_Covers(mapHeaderID)) {
+        return weather;
+    }
+    if (GetDebugWeather() >= 0) {
+        return GetDebugWeather();
+    }
+
+    return PortOptions_MovingWeather() ? MovingWeather_OnMap(mapHeaderID, weather, MovingWeather_Now(fieldSystem) + secondsAhead) : weather;
+}
+
+int FieldSystem_GetWeather(FieldSystem *fieldSystem, int mapHeaderID)
+{
+    return FieldSystem_GetWeatherAhead(fieldSystem, mapHeaderID, 0);
+}
+#endif

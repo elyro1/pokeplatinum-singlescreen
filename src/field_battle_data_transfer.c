@@ -59,6 +59,7 @@
 #include "res/text/bank/location_names.h"
 
 #include "port/gameplay/gameplay_config.h"
+#include "port/gameplay/moving_weather.h"
 #include "port/gameplay/starter_randomizer.h"
 
 #ifdef SDK_PORT
@@ -276,6 +277,9 @@ void FieldBattleDTO_InitFromGameState(FieldBattleDTO *dto, const FieldSystem *fi
     dto->visitedContestHall = PokemonSummaryScreen_ShowContestData(saveData);
     dto->metBebe = SystemFlag_CheckMetBebe(SaveData_GetVarsFlags(saveData));
     dto->fieldWeather = FieldOverworldState_GetWeather(fieldOverworldState);
+#ifdef SDK_PORT
+    dto->fieldWeather = MovingWeather_InBattle(mapHeaderID, MapHeader_GetWeatherType(mapHeaderID), dto->fieldWeather);
+#endif
     dto->bagCursor = bagCursor;
     dto->subscreenCursorOn = subscreenCursorOn;
     dto->poketch = SaveData_GetPoketch(saveData);

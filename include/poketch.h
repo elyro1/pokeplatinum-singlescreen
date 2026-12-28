@@ -12,10 +12,11 @@
 #define POKETCH_DOTART_SIZE_BYTES  120
 
 #ifdef SDK_PORT
-// Port-only app that is never written to appRegistry or appIndex, so saves stay
-// valid on a DS. It is listed after the retail apps while its setting is on.
+// Port-only apps that are never written to appRegistry or appIndex, so saves stay
+// valid on a DS. They are listed after the retail apps while their setting is on.
 #define POKETCH_APPID_ROUTEENCOUNTERS POKETCH_APPID_MAX
-#define POKETCH_APPID_PORT_MAX        (POKETCH_APPID_MAX + 1)
+#define POKETCH_APPID_WEATHERFORECAST (POKETCH_APPID_MAX + 1)
+#define POKETCH_APPID_PORT_MAX        (POKETCH_APPID_MAX + 2)
 #endif
 
 /** Poketch Screen colors, used in Poketch_SetScreenColor */

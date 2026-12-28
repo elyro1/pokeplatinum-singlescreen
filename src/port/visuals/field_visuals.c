@@ -299,6 +299,9 @@ void FieldVisuals_Grade(int seconds, enum FieldAtmosphereRegion region, int weat
         grade->contrast *= 0.96f;
         for (int c = 0; c < 3; c++)
             grade->shadows[c] *= rainShadows[c];
+    } else if (weather == OVERWORLD_WEATHER_FOG) {
+        grade->saturation *= 0.78f;
+        grade->contrast *= 0.94f;
     } else if (region == FIELD_ATMOSPHERE_SNOW) {
         // Snow light stays crisp and slightly cool.
         static const float snowHighlights[3] = { 0.98f, 1.00f, 1.03f };
@@ -447,6 +450,10 @@ void FieldVisuals_GroundMist(enum FieldAtmosphereRegion region, int weather, int
     if (weather >= OVERWORLD_WEATHER_RAINING && weather <= OVERWORLD_WEATHER_THUNDERSTORM) {
         // Spray from the rain.
         *strength = fmaxf(*strength, 0.10f);
+    } else if (weather == OVERWORLD_WEATHER_FOG) {
+        // Moving fog lies in banks that people wade through.
+        *strength = 0.72f;
+        *depth = 56;
     }
 }
 
@@ -469,6 +476,11 @@ void FieldVisuals_Atmosphere(enum FieldAtmosphereRegion region, int weather, int
         color[1] = 0.64f;
         color[2] = 0.73f;
         *strength += 0.06f;
+    } else if (weather == OVERWORLD_WEATHER_FOG) {
+        color[0] = 0.84f;
+        color[1] = 0.88f;
+        color[2] = 0.92f;
+        *strength = 0.60f;
     }
     if (dayNight && region != FIELD_ATMOSPHERE_CAVE) {
         // Haze dims at night; the scene's grade supplies its tint.

@@ -30,6 +30,7 @@ typedef struct MapChangeUndergroundContext {
 } MapChangeUndergroundContext;
 
 void FieldMapChange_Set3DDisplay(FieldSystem *fieldSystem);
+int FieldMapChange_GetWeather(FieldSystem *fieldSystem, enum MapHeaderID mapHeaderID); // Without what Defog or Flash cleared
 void FieldMapChange_UpdateGameData(FieldSystem *fieldSystem, BOOL param1);
 void FieldMapChange_UpdateGameDataDistortionWorld(FieldSystem *fieldSystem, BOOL param1);
 void sub_02053494(FieldSystem *fieldSystem);

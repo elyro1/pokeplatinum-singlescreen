@@ -18,10 +18,13 @@ ALLOWED_ADDITIONS = {
     'res/graphics/following_pokemon/reactions_manifest.json': 'Source hashes for the reaction import',
     'res/text/following_pokemon.json': 'HG/SS follower dialogue',
     'res/field/scripts/scripts_legendaries.s': 'Port-written legendary encounters and gifts',
+    'res/field/scripts/scripts_travellers.s': 'Port-written talk script of the travellers',
     'res/text/legendaries.json': 'Port-written legendaries dialogue',
     'res/text/nuzlocke.json': 'Port-written run setup and Nuzlocke text',
     'res/text/poketch_app_picker.json': 'Port-written Pokétch app picker labels',
     'res/text/poketch_route_encounters.json': 'Port-written route encounters app text',
+    'res/text/poketch_weather_forecast.json': 'Port-written weather forecast app text',
+    'res/text/travellers.json': 'Port-written travellers dialogue',
     'res/trainers/data/champion_iris.json': 'Trainer definition for the Iris fight',
 }
 

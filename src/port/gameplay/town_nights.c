@@ -5,10 +5,12 @@
 
 #include "field/field_system.h"
 
+#include "port/gameplay/moving_weather.h"
 #include "port/gameplay/people_walk.h"
 #include "port/gameplay/port_options.h"
 #include "port/visuals/frame_rate.h"
 
+#include "field_overworld_weather.h"
 #include "field_task.h"
 #include "map_header.h"
 #include "map_header_data.h"
@@ -68,6 +70,8 @@ static const TownHours sHours[] = {
 #define TOWN_SPOTS     16
 #define STROLLS_MAX    6
 #define REPLAN_TICKS   30
+#define NOTICE_SECONDS 75 // Until the last one makes for home when it rains, or comes back out
+#define WET_PERCENT    15 // Of the grown-ups don't mind.
 
 enum StrollState {
     STROLL_NONE,
@@ -83,6 +87,7 @@ typedef struct Stroll {
     u8 localID;
     TownPlace goal;
     PeopleStep gait;
+    BOOL hurry;
     int length, at;
     int waitTicks;
     u8 path[PEOPLE_PATH_MAX];
@@ -249,8 +254,25 @@ BOOL TownNights_IsHouseDarkNow(FieldSystem *field, int x, int z)
     return TownNights_IsHouseDark(x, z, RTC_ConvertDateToDay(&now->date), now->time.hour * 60 + now->time.minute);
 }
 
+// Out of the rain. In Snowpoint City they are used to the weather.
+static BOOL IsShelteringNow(FieldSystem *field, int map, int localID)
+{
+    const TownPerson *person = PortOptions_MovingWeather() && PortOptions_TownRoutines() && map != MAP_HEADER_SNOWPOINT_CITY ? FindPerson(map, localID) : NULL;
+    if (person == NULL) {
+        return FALSE;
+    }
+    u32 roll = Mix(Mix(Mix('U', map), person->leader), SaveData_GetGameTime(field->saveData)->date.day);
+    if (person->role != TOWN_CHILD && roll % 100 < WET_PERCENT) {
+        return FALSE;
+    }
+    return MovingWeather_IsRough(FieldSystem_GetWeatherAhead(field, map, -(int)(Mix(roll, 'D') % NOTICE_SECONDS)));
+}
+
 static BOOL IsHomeNow(FieldSystem *field, int map, int localID)
 {
+    if (IsShelteringNow(field, map, localID)) {
+        return TRUE;
+    }
     if (!PortOptions_TownNights()) {
         return FALSE;
     }
@@ -434,6 +456,12 @@ static void UpdateStroll(FieldSystem *field, Stroll *stroll)
     if (PeopleWalk_Finish(object, &stroll->gait) == PEOPLE_STEP_BUSY) {
         return;
     }
+    if (stroll->state == STROLL_WALKING && !stroll->hurry && IsShelteringNow(field, stroll->map, stroll->localID)) {
+        // Wherever they were going, now it's home.
+        stroll->hurry = TRUE;
+        stroll->goal = PlaceNow(field, event);
+        stroll->length = stroll->at = stroll->waitTicks = 0;
+    }
     BOOL home = stroll->goal.kind == TOWN_PLACE_HOME;
     int x = MapObject_GetX(object), z = MapObject_GetZ(object), goalX = stroll->goal.x, goalZ = stroll->goal.z + home;
     BOOL unseen = !PeopleWalk_InView(field, x, z, 0) && (home || !PeopleWalk_InView(field, goalX, goalZ, 0));
@@ -455,7 +483,7 @@ static void UpdateStroll(FieldSystem *field, Stroll *stroll)
         }
         MapObject_TryFace(object, DIR_NORTH);
         if (PeopleWalk_OpenDoor(field, stroll->goal.x, stroll->goal.z)) {
-            PeopleWalk_StepThroughDoor(object, &stroll->gait, DIR_NORTH, FALSE);
+            PeopleWalk_StepThroughDoor(object, &stroll->gait, DIR_NORTH, stroll->hurry);
             stroll->state = STROLL_ENTERING;
         }
         return;
@@ -477,7 +505,7 @@ static void UpdateStroll(FieldSystem *field, Stroll *stroll)
             return;
         }
     }
-    if (PeopleWalk_Step(field, object, &stroll->gait, stroll->path[stroll->at], FALSE)) {
+    if (PeopleWalk_Step(field, object, &stroll->gait, stroll->path[stroll->at], stroll->hurry)) {
         stroll->at++;
     }
 }

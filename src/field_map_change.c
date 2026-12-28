@@ -253,6 +253,19 @@ void FieldMapChange_Set3DDisplay(FieldSystem *fieldSystem)
     gSystem.whichScreenIs3D = fieldSystem->mapLoadMode->unk_00_12;
 }
 
+int FieldMapChange_GetWeather(FieldSystem *fieldSystem, enum MapHeaderID mapHeaderID)
+{
+    VarsFlags *varsFlags = SaveData_GetVarsFlags(fieldSystem->saveData);
+    int weather = FieldSystem_GetWeather(fieldSystem, mapHeaderID);
+
+    if ((weather == OVERWORLD_WEATHER_FOG && SystemFlag_CheckDefogActive(varsFlags) == TRUE)
+        || (weather == OVERWORLD_WEATHER_DARK_FLASH && SystemFlag_CheckFlashActive(varsFlags) == TRUE)) {
+        weather = OVERWORLD_WEATHER_CLEAR;
+    }
+
+    return weather;
+}
+
 void FieldMapChange_UpdateGameData(FieldSystem *fieldSystem, BOOL noWarp)
 {
     enum MapHeaderID mapHeaderID = fieldSystem->location->mapHeaderID;
@@ -277,15 +290,7 @@ void FieldMapChange_UpdateGameData(FieldSystem *fieldSystem, BOOL noWarp)
         PersistedMapFeatures_Init(MiscSaveBlock_GetPersistedMapFeatures(fieldSystem->saveData));
     }
 
-    VarsFlags *varsFlags = SaveData_GetVarsFlags(fieldSystem->saveData);
-    u16 weather = FieldSystem_GetWeather(fieldSystem, mapHeaderID);
-
-    if ((weather == OVERWORLD_WEATHER_FOG && SystemFlag_CheckDefogActive(varsFlags) == TRUE)
-        || (weather == OVERWORLD_WEATHER_DARK_FLASH && SystemFlag_CheckFlashActive(varsFlags) == TRUE)) {
-        weather = OVERWORLD_WEATHER_CLEAR;
-    }
-
-    FieldOverworldState_SetWeather(fieldState, weather);
+    FieldOverworldState_SetWeather(fieldState, FieldMapChange_GetWeather(fieldSystem, mapHeaderID));
 
     if (noWarp) {
         int cam1 = FieldOverworldState_GetCameraType(fieldState);

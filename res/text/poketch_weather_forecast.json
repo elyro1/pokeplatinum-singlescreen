@@ -1,0 +1,61 @@
+{
+  "key": 31342,
+  "messages": [
+    {
+      "id": "PoketchWeatherForecast_Text_Now",
+      "en_US": "NOW"
+    },
+    {
+      "id": "PoketchWeatherForecast_Text_Hours",
+      "en_US": "+{STRVAR_1 50, 0, 0} H"
+    },
+    {
+      "id": "PoketchWeatherForecast_Text_Clock",
+      "en_US": "{STRVAR_1 50, 0, 0}:{STRVAR_1 50, 1, 0}"
+    },
+    {
+      "id": "PoketchWeatherForecast_Text_Clear",
+      "en_US": "CLEAR"
+    },
+    {
+      "id": "PoketchWeatherForecast_Text_Cloudy",
+      "en_US": "CLOUDY"
+    },
+    {
+      "id": "PoketchWeatherForecast_Text_Rain",
+      "en_US": "RAIN"
+    },
+    {
+      "id": "PoketchWeatherForecast_Text_HeavyRain",
+      "en_US": "HEAVY RAIN"
+    },
+    {
+      "id": "PoketchWeatherForecast_Text_Thunderstorm",
+      "en_US": "STORM"
+    },
+    {
+      "id": "PoketchWeatherForecast_Text_Snow",
+      "en_US": "SNOW"
+    },
+    {
+      "id": "PoketchWeatherForecast_Text_HeavySnow",
+      "en_US": "HEAVY SNOW"
+    },
+    {
+      "id": "PoketchWeatherForecast_Text_Blizzard",
+      "en_US": "BLIZZARD"
+    },
+    {
+      "id": "PoketchWeatherForecast_Text_Ash",
+      "en_US": "ASH"
+    },
+    {
+      "id": "PoketchWeatherForecast_Text_Sandstorm",
+      "en_US": "SANDSTORM"
+    },
+    {
+      "id": "PoketchWeatherForecast_Text_Fog",
+      "en_US": "FOG"
+    }
+  ]
+}

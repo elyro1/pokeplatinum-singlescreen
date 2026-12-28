@@ -87,17 +87,17 @@ BOOL Poketch_IsAppRegistered(Poketch *poketch, enum PoketchAppID appID)
 
 #ifdef SDK_PORT
 // Runtime only: the save keeps the last retail app in appIndex.
-static BOOL sRouteEncountersShown;
+static int sPortAppShown; // 0 for none
 
-static BOOL Poketch_RouteEncountersEnabled(void)
+static BOOL Poketch_IsPortAppEnabled(int appID)
 {
-    return PortOptions_ImprovedPoketch();
+    return appID == POKETCH_APPID_WEATHERFORECAST ? PortOptions_MovingWeather() : PortOptions_ImprovedPoketch();
 }
 
 static BOOL Poketch_IsCycleSlotUsed(const Poketch *poketch, int slot)
 {
-    if (slot == POKETCH_APPID_ROUTEENCOUNTERS) {
-        return Poketch_RouteEncountersEnabled();
+    if (slot >= POKETCH_APPID_MAX) {
+        return Poketch_IsPortAppEnabled(slot);
     }
 
     return poketch->appRegistry[slot];
@@ -122,9 +122,9 @@ static int Poketch_StepAppID(Poketch *poketch, int step)
         }
     }
 
-    sRouteEncountersShown = next == POKETCH_APPID_ROUTEENCOUNTERS;
+    sPortAppShown = next >= POKETCH_APPID_MAX ? next : 0;
 
-    if (!sRouteEncountersShown) {
+    if (sPortAppShown == 0) {
         poketch->appIndex = next;
     }
 
@@ -142,9 +142,9 @@ BOOL Poketch_SetCurrentAppID(Poketch *poketch, int appID)
         return FALSE;
     }
 
-    sRouteEncountersShown = appID == POKETCH_APPID_ROUTEENCOUNTERS;
+    sPortAppShown = appID >= POKETCH_APPID_MAX ? appID : 0;
 
-    if (!sRouteEncountersShown) {
+    if (sPortAppShown == 0) {
         poketch->appIndex = appID;
     }
 
@@ -154,12 +154,13 @@ BOOL Poketch_SetCurrentAppID(Poketch *poketch, int appID)
 
 int Poketch_VisibleAppCount(const Poketch *poketch)
 {
+    int count = poketch->appCount;
 #ifdef SDK_PORT
-    if (Poketch_RouteEncountersEnabled()) {
-        return poketch->appCount + 1;
+    for (int appID = POKETCH_APPID_MAX; appID < POKETCH_APPID_PORT_MAX; appID++) {
+        count += Poketch_IsPortAppEnabled(appID);
     }
 #endif
-    return poketch->appCount;
+    return count;
 }
 
 BOOL Poketch_RegisterApp(Poketch *poketch, enum PoketchAppID appID)
@@ -185,8 +186,8 @@ BOOL Poketch_RegisterApp(Poketch *poketch, enum PoketchAppID appID)
 enum PoketchAppID Poketch_CurrentAppID(const Poketch *poketch)
 {
 #ifdef SDK_PORT
-    if (sRouteEncountersShown && Poketch_RouteEncountersEnabled()) {
-        return POKETCH_APPID_ROUTEENCOUNTERS;
+    if (sPortAppShown != 0 && Poketch_IsPortAppEnabled(sPortAppShown)) {
+        return sPortAppShown;
     }
 #endif
     return poketch->appIndex;

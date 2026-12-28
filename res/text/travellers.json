@@ -213,6 +213,94 @@
         "I can already feel my toes\n",
         "freezing!"
       ]
+    },
+    {
+      "id": "Travellers_Text_BehindRain",
+      "en_US": [
+        "It’s raining over by\n",
+        "{STRVAR_1 4, 1, 0}!\r",
+        "My shoes are still full of water."
+      ]
+    },
+    {
+      "id": "Travellers_Text_BehindStorm",
+      "en_US": [
+        "Are you going to\n",
+        "{STRVAR_1 4, 1, 0}?\r",
+        "There’s a thunderstorm over it.\n",
+        "I ran the whole way!"
+      ]
+    },
+    {
+      "id": "Travellers_Text_BehindSnow",
+      "en_US": [
+        "You should see {STRVAR_1 4, 1, 0}\nin the snow!\r",
+        "Take something warm with you."
+      ]
+    },
+    {
+      "id": "Travellers_Text_BehindFog",
+      "en_US": [
+        "I came through {STRVAR_1 4, 1, 0}.\r",
+        "The fog is so thick there,\n",
+        "I walked into a sign. Twice."
+      ]
+    },
+    {
+      "id": "Travellers_Text_AheadBad",
+      "en_US": [
+        "They say the weather is bad\n",
+        "around {STRVAR_1 4, 1, 0}.\r",
+        "And that’s just where I’m going..."
+      ]
+    },
+    {
+      "id": "Travellers_Text_SoonRain",
+      "en_US": [
+        "See those clouds? It will rain\n",
+        "here before long.\r",
+        "I want to be in {STRVAR_1 4, 0, 0}\nby then."
+      ]
+    },
+    {
+      "id": "Travellers_Text_SoonStorm",
+      "en_US": [
+        "Can you smell it in the air?\r",
+        "A thunderstorm is on its way.\n",
+        "I wouldn’t stay out here."
+      ]
+    },
+    {
+      "id": "Travellers_Text_SoonSnow",
+      "en_US": [
+        "My knees tell me it’s going\n",
+        "to snow here soon.\r",
+        "They’re never wrong!"
+      ]
+    },
+    {
+      "id": "Travellers_Text_HereWet",
+      "en_US": [
+        "What weather!\n",
+        "I’m soaked to the skin.\r",
+        "I hope {STRVAR_1 4, 0, 0}\nhas a warm Pokémon Center."
+      ]
+    },
+    {
+      "id": "Travellers_Text_HereSnow",
+      "en_US": [
+        "Brrr! If I stop walking,\n",
+        "I’ll turn into a snowman."
+      ]
+    },
+    {
+      "id": "Travellers_Text_HereFog",
+      "en_US": [
+        "Oh! You scared me.\n",
+        "I can’t see a thing in this fog.\r",
+        "Is this still the way to\n",
+        "{STRVAR_1 4, 0, 0}?"
+      ]
     }
   ]
 }
