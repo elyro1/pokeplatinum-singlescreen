@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Test native wireless, matrix and rendering fixes in the real libntr sources."""
+"""Test build metadata, native wireless, matrix and rendering fixes in the real libntr sources."""
 import argparse
 import json
 from pathlib import Path
 import shlex
 import subprocess
+import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -27,6 +28,18 @@ def main():
     vars_flags = compiler_flags('/sim/src/sim_vars.c')
     with tempfile.TemporaryDirectory(prefix='libntr-upstream-fixes-') as directory:
         temp = Path(directory)
+        generator = ROOT / 'subprojects/libntr/gen/nitro/git_info/gen_git_info.py'
+        header = temp / 'git_info.h'
+        # A source archive has no .git. An incomplete checkout can also lack HEAD.
+        incomplete = temp / 'sdk'
+        (incomplete / '.git').mkdir(parents=True)
+        result = subprocess.run([sys.executable, generator, 'unused', header, incomplete, temp],
+                                check=True, capture_output=True)
+        assert not result.stderr, result.stderr
+        contents = header.read_text()
+        assert '#define SIM_LIBNTR_GIT_HASH "???"' in contents
+        assert '#define SIM_PROJECT_GIT_HASH "???"' in contents
+
         objects = []
         for source, flags in [
             (ROOT / 'subprojects/libntr/libraries/sim/src/g3_handler.cpp', cpp_flags),

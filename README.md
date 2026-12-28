@@ -52,11 +52,13 @@ Visual upgrades are **on by default**. Toggle them under **Tab → Graphics** ([
 | **Enter** | Start |
 | **Right Shift** | Select |
 | **Tab** | Settings and debug tools |
+| **F1** | Settings, even if you remapped Tab |
+| **+** | Swap screens in vertical, horizontal or large-screen layouts |
 | **Left Shift** (hold) | Fast-forward (5× by default) |
 | **F11** | Fullscreen |
 | **Left mouse** | Touch, where the screen supports it |
 
-**Remap:** Tab → Controls. These are fresh-install defaults; existing settings keep your old bindings.
+Remap keys under **Tab → Controls → Keyboard**. Existing settings keep your old bindings. **F1** is reserved for settings. The default **+** shortcut also works with **Shift + =** and the numeric keypad. Set `SwapScreensKey=0` under `[PAD]` in `sim_config.ini` to disable it.
 
 ### Pokétch controls
 

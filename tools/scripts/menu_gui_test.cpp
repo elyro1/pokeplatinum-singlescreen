@@ -371,17 +371,20 @@ int main() {
     std::ofstream("sim_config.ini") << "[General]\nMasterVolume=72\n";
     SIM_Config_LoadConfigFile(&config);
     assert(config.masterVolume == 72 && config.menuScalePercent == 0 && !config.pauseWhileMenuOpen);
+    assert(config.padSettings.swapScreensKey == SDLK_PLUS);
     for (const char *bad : {"-1", "99", "101", "174", "201", "nan", "150oops", "99999999999999999999999"}) {
         std::ofstream("sim_config.ini") << "[Interface]\nMenuScalePercent=" << bad << '\n';
         SIM_Config_LoadConfigFile(&config);
         assert(config.menuScalePercent == 0);
     }
     config.menuScalePercent = 175;
+    config.padSettings.swapScreensKey = SDLK_F6;
     config.pauseWhileMenuOpen = FALSE;
     SIM_Config_SaveConfigFile(&config);
     SIM_Config_LoadDefaults(&config);
     SIM_Config_LoadConfigFile(&config);
     assert(config.menuScalePercent == 175 && !config.pauseWhileMenuOpen);
+    assert(config.padSettings.swapScreensKey == SDLK_F6);
     config.pauseWhileMenuOpen = TRUE;
     SIM_Config_SaveConfigFile(&config);
     SIM_Config_LoadDefaults(&config);
@@ -402,6 +405,14 @@ int main() {
     Init(window, gl);
     assert(ImGui::GetIO().ConfigFlags & ImGuiConfigFlags_NavEnableKeyboard);
     assert(!IsEnabled() && !IsGameLogicPaused());
+    config.padSettings.guiKey = SDLK_UNKNOWN;
+    assert(!Key(SDLK_TAB) && !IsEnabled());
+    assert(Key(SDLK_F1) && IsEnabled());
+    assert(Key(SDLK_F1, true, true) && IsEnabled());
+    Key(SDLK_F1, false);
+    assert(Key(SDLK_F1) && !IsEnabled());
+    Key(SDLK_F1, false);
+    config.padSettings.guiKey = SDLK_TAB;
     assert(Key(SDLK_TAB) && IsEnabled() && !IsGameLogicPaused());
     config.pauseWhileMenuOpen = TRUE;
     assert(IsGameLogicPaused());
@@ -520,6 +531,10 @@ int main() {
     SelectPage(Page::Controls);
     Frame(); Frame();
     const int oldA = config.padSettings.aKey;
+    StartKeyboardCapture();
+    assert(Key(SDLK_F1));
+    assert(IsEnabled() && !AppPadIsCapturing() && config.padSettings.aKey == oldA);
+    Key(SDLK_F1, false);
     StartKeyboardCapture();
     assert(Key(SDLK_ESCAPE));
     assert(IsEnabled() && !AppPadIsCapturing() && config.padSettings.aKey == oldA);
