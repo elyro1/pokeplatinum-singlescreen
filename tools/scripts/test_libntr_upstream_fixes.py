@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Test native wireless completion and matrix multiplication in the real libntr sources."""
+"""Test native wireless, matrix and rendering fixes in the real libntr sources."""
 import argparse
 import json
 from pathlib import Path
@@ -30,6 +30,7 @@ def main():
         objects = []
         for source, flags in [
             (ROOT / 'subprojects/libntr/libraries/sim/src/g3_handler.cpp', cpp_flags),
+            (ROOT / 'subprojects/libntr/libraries/sim/src/sim_main.cpp', cpp_flags + ['-Dmain=SimulatorMain']),
             (ROOT / 'subprojects/libntr/libraries/wvr/src/wvr.c', c_flags),
             (ROOT / 'subprojects/libntr/libraries/sim/src/sim_vars.c', vars_flags),
             (ROOT / 'tools/scripts/libntr_upstream_fixes_test.cpp', cpp_flags),
@@ -38,7 +39,11 @@ def main():
             subprocess.run(flags + ['-c', str(source), '-o', str(obj)], cwd=build, check=True)
             objects.append(str(obj))
         executable = temp / 'test'
+        sim = build / 'subprojects/libntr/libraries/sim'
         subprocess.run([cpp_flags[0], *objects,
+                        *(str(sim / 'libsim.a.p' / name) for name in
+                          ('src_sim_crc32.c.o', 'src_sim_assert.c.o', 'src_sim_frame_profile.cpp.o')),
+                        str(sim / 'libsim_vendor.a.p/src_glad.c.o'),
                         str(build / 'subprojects/libntr/libraries/fx/libfx.a'),
                         '-Wl,--gc-sections', '-o', str(executable)], check=True)
         subprocess.run([str(executable)], check=True, timeout=30)

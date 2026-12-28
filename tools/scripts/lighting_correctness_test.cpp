@@ -100,7 +100,10 @@ int main()
     G3SIM_SetLightingCorrection(TRUE);
     G3SIM_MtxMode(GX_MTXMODE_POSITION_VECTOR);
     G3SIM_Identity();
+    G3SIM_DiffAmb(GX_RGB(31, 16, 0) | (1u << 15));
+    Expect(255, 132, 0);
     G3SIM_DiffAmb(GX_RGB(31, 31, 31));
+    Expect(255, 132, 0); // Without bit 15 only the material changes.
     G3SIM_SpecEmi(0);
     WhiteLight(Vector(-512, 0, 0));
     // Every possible signed 10-bit normal component, including values > 255.

@@ -1,4 +1,4 @@
-// Exercise the real WVR callbacks and matrix commands without a game or GL window.
+// Exercise the real WVR callbacks and graphics commands without a game or GL window.
 #include <cassert>
 #include <cstdio>
 #include <cstdlib>
@@ -8,6 +8,8 @@
 #include <nitro/wvr/common/wvr_common.h>
 #include <nitro/wvr/ARM9/wvr.h>
 #include <simulator/g3_handler.h>
+// Keep the private fog and texture paths out of the public SDK interface.
+#include "../../subprojects/libntr/libraries/sim/src/g3_draw.cpp"
 
 // Register storage is supplied by the production sim_vars.c implementation.
 extern G3SIM_MatrixStack_t s_projectionStack;
@@ -140,9 +142,66 @@ static void TestMatrices()
     }
 }
 
+static void TestFog()
+{
+    static bool uploaded;
+    glGetUniformLocation = [](GLuint, const GLchar *name) { return !strcmp(name, "fogColor") ? 1 : 0; };
+    glProgramUniform1i = [](GLuint, GLint, GLint) {};
+    glProgramUniform1fv = [](GLuint, GLint, GLsizei, const GLfloat *) {};
+    glProgramUniform4f = [](GLuint, GLint loc, GLfloat r, GLfloat g, GLfloat b, GLfloat a) {
+        assert(loc == 1 && r == 1.0f && g == 0.0f && b == 16.0f / 31.0f && a == 1.0f);
+        uploaded = true;
+    };
+    g3_fog_state_t fog = {};
+    fog.enabled = 1;
+    fog.color = GX_RGB(31, 0, 16) | (31u << 16);
+    G3SIM_ApplyFog(fog);
+    assert(uploaded);
+}
+
+static void TestTextureBanks()
+{
+    s_SIM_GXVRamTex = GX_VRAM_TEX_NONE;
+    s_SIM_GXVRamTexPltt = GX_VRAM_TEXPLTT_0123_E;
+    s_texImageParam = {};
+    s_texImageParam.textureSSize = s_texImageParam.textureTSize = 8;
+    for (auto format : { GX_TEXFMT_DIRECT, GX_TEXFMT_PLTT16, GX_TEXFMT_COMP4x4 }) {
+        s_texImageParam.textureFormat = format;
+        for (u32 offset : { 0u, 32u }) {
+            s_texImageParam.textureOffset = offset;
+            assert(G3SIM_AcquireTexture() == nullptr);
+        }
+    }
+
+    // Extended texels can be independent of VRAM, compressed indices cannot.
+    s_texImageParam.textureOffset = 0x80000;
+    s_texImageParam.textureFormat = GX_TEXFMT_COMP4x4;
+    assert(G3SIM_AcquireTexture() == nullptr);
+    s_texImageParam.textureFormat = GX_TEXFMT_DIRECT;
+    // The address fits in extended storage but the full 8x8 texture does not.
+    s_texImageParam.textureOffset = 4 * 1024 * 1024 - 8;
+    assert(G3SIM_AcquireTexture() == nullptr);
+    s_texImageParam.textureOffset = 0x80000;
+    glGenTextures = [](GLsizei, GLuint *id) { *id = 1; };
+    glActiveTexture = [](GLenum) {};
+    glBindTexture = [](GLenum, GLuint) {};
+    glTexParameteri = [](GLenum, GLenum, GLint) {};
+    glTexImage2D = [](GLenum, GLint, GLint, GLsizei, GLsizei, GLint, GLenum, GLenum, const void *) {};
+    G3Texture *extended = G3SIM_AcquireTexture();
+    assert(extended && extended->source.size() == 8 * 8 * 2);
+    s_SIM_GXVRamTex = GX_VRAM_TEX_0_A;
+    s_texImageParam.textureOffset = 32;
+    // Identical zero-filled data from a mapped bank must hit the same cache entry.
+    assert(G3SIM_AcquireTexture() == extended);
+    sGPUTextures.clear();
+    delete extended;
+}
+
 int main()
 {
     TestWireless();
     TestMatrices();
-    puts("PASS: native WVR callback arguments/completion, all matrix modes, fourth column, separate position/vector state and register readback");
+    TestFog();
+    TestTextureBanks();
+    puts("PASS: native WVR completion, matrix modes and readback, fog color, missing texture banks and extended storage");
 }

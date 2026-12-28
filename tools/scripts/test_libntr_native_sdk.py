@@ -23,7 +23,7 @@ def main():
         temp = Path(directory)
         objects = []
         for suffix in ['/mi_memory.c', '/os_arena.c', '/g2.c', '/sim_vars.c', '/g3x.c', '/snd_channel.c', '/os_message.c', '/os_system.c',
-                       '/sim/src/queue.c', '/fx_cp.c', 'test']:
+                       '/sim/src/queue.c', '/fx_cp.c', '/spi/src/tp.c', 'test']:
             entry = next(x for x in commands if x['file'].endswith('/g2.c' if suffix == 'test' else suffix))
             flags = shlex.split(entry['command'])
             flags = flags[:flags.index('-MD')]
