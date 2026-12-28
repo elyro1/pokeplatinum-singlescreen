@@ -150,7 +150,7 @@ class SetupTests(unittest.TestCase):
 
     def test_private_files_are_not_linked(self):
         for name in ('main', 'save1.bin', 'aasave1.bin', 'save2.bin.lock', 'save2.bak', 'sim_config.ini', 'imgui.ini', 'log.txt',
-                     'log.prev.txt', 'DbgLog.txt', 'autosave', 'story-test.ppm'):
+                     'log.prev.txt', 'DbgLog.txt', 'autosave', 'ctrdg', 'save1.bin.slot2.tmp', 'save1.bin.slot2-1.bak', 'story-test.ppm'):
             self.assertTrue(scene.PRIVATE.match(name), name)
         for name in ('arc', 'data', 'bw2', 'field_lights.txt', 'firmware.bin', 'header.bin'):
             self.assertFalse(scene.PRIVATE.match(name), name)

@@ -152,7 +152,7 @@ Out of the box: one screen, 60 FPS, Smooth battle pacing, Fast text, Fast HP/EXP
 
 | Page | What's there |
 | --- | --- |
-| **General** | Fullscreen, menu scale, master volume, ROM info, BW2 battle visuals |
+| **General** | Fullscreen, menu scale, master volume, [GBA Slot-2](#pal-park-migration), ROM info, BW2 battle visuals |
 | **Graphics** | Internal resolution, VSync, frame cap, lighting, atmosphere, shadows, water, weather, bloom, BW2 Arena Upgrade |
 | **Speed & text** | Fast-forward speed, fast wild intros (BW2), battle pacing, text speed, HP/EXP bar speed, low-HP beep toggle, Improved Pokétch, party Pokédex shortcut, single-screen bag |
 | **Controls** | Keyboard and controller mappings, touch cursor, directions, deadzone, PC shortcuts |
@@ -290,6 +290,17 @@ which map and position, and your settings. More in [crash reports](docs/crash_re
 
 </details>
 
+### Pal Park migration
+
+**Migration moves six Pokémon out of your GBA save.** Close any emulator using that save before starting.
+
+1. Put your Ruby, Sapphire, Emerald, FireRed or LeafGreen ROM and matching raw 128 KiB save in `ctrdg/` next to the executable. Use the same base name, for example `Emerald.gba` and `Emerald.sav`.
+2. Open **Tab → General → GBA Slot-2**, choose the ROM and restart. Choose **Empty** and restart to remove it. The selection is stored under `[Slot2]` as `Rom` in `sim_config.ini`.
+3. Highlight a Platinum slot with the National Dex and press **X** where it shows **X: Migrate**. The GBA game must match Platinum's language. On a single screen, click the box icons or use the D-pad and **A**. **L/R** switch boxes and **B** cancels. Confirm both prompts, then continue that Platinum slot and catch the six at Pal Park.
+
+The original migration restrictions apply, including the 24-hour wait. A save from another system may prompt you to adjust the clock first. The selected cartridge also takes priority over the daily GBA encounter rotation.
+
+Before transferring, the game backs up both files beside the originals with matching numbered suffixes, for example `ctrdg/Emerald.sav.slot2-1.bak` and `save2.bin.slot2-1.bak`. If either backup fails, the transfer stops. The game verifies the staged files and replaces Platinum first, then the GBA save. A crash between replacements can leave the pair out of sync. To recover, close the game and emulator, keep copies of the current files, restore **both** backups with the same number to their original names, and move any leftover `.slot2.tmp` files aside.
 
 ## Build from source
 
