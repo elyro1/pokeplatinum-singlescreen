@@ -173,9 +173,11 @@ static void Task_Main(SysTask *task, void *appData)
 
     if (friendshipChecker->state < NELEMS(stateFuncs)) {
         if (stateFuncs[friendshipChecker->state](friendshipChecker)) {
+            PoketchSystem *poketchSys = friendshipChecker->poketchSys;
+
             Free(friendshipChecker);
             SysTask_Done(task);
-            PoketchSystem_NotifyAppUnloaded(friendshipChecker->poketchSys);
+            PoketchSystem_NotifyAppUnloaded(poketchSys);
         }
     }
 }

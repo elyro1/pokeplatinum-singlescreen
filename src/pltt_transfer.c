@@ -225,7 +225,8 @@ NNSG2dImagePaletteProxy *PlttTransfer_ToggleExtPalette(int resourceID, NNSG2dIma
         return NULL;
     }
 
-    if (task->data->bExtendedPlt) {
+    // task->data may already be freed; the proxy keeps its own copy of the flag.
+    if (task->paletteProxy.bExtendedPlt) {
         NNS_G2dSetImageExtPaletteFlag(imageProxy, TRUE);
     }
 

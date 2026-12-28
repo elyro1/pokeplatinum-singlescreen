@@ -125,9 +125,11 @@ static void Task_Main(SysTask *task, void *appData)
         PoketechSystem_UpdateButtonManager(memoPad->poketchSys, memoPad->buttonManager);
 
         if (stateFuncs[memoPad->activeTask](memoPad)) {
+            PoketchSystem *poketchSys = memoPad->poketchSys;
+
             Free(memoPad);
             SysTask_Done(task);
-            PoketchSystem_NotifyAppUnloaded(memoPad->poketchSys);
+            PoketchSystem_NotifyAppUnloaded(poketchSys);
         }
     }
 }

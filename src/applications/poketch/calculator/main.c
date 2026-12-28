@@ -203,10 +203,12 @@ static void Task_Main(SysTask *task, void *appData)
 #endif
 
         if (stateFuncs[calculator->state](calculator)) {
+            PoketchSystem *poketchSys = calculator->poketchSys;
+
             Free(calculator);
             Heap_Free(calculator);
             SysTask_Done(task);
-            PoketchSystem_NotifyAppUnloaded(calculator->poketchSys);
+            PoketchSystem_NotifyAppUnloaded(poketchSys);
         }
     }
 }

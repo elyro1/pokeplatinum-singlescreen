@@ -161,22 +161,20 @@ static u32 AreaLightTemplate_New(u32 archiveID, AreaLightTemplate **templates)
     void *fileIter = fileBuffer;
     int templateCount = 0;
 
-    do {
+    // The file can end right after "EOF", so check for it without copying the line.
+    while (strncmp(fileIter, "EOF", 3) != 0) {
         fileIter = Ascii_CopyToTerminator(fileIter, lineBuffer, '\r');
-
-        if (!(lineBuffer[0] == 'E' && lineBuffer[1] == 'O' && lineBuffer[2] == 'F')) {
-            fileIter = Ascii_CopyToTerminator(fileIter, lineBuffer, '\r');
-            fileIter = Ascii_CopyToTerminator(fileIter, lineBuffer, '\r');
-            fileIter = Ascii_CopyToTerminator(fileIter, lineBuffer, '\r');
-            fileIter = Ascii_CopyToTerminator(fileIter, lineBuffer, '\r');
-            fileIter = Ascii_CopyToTerminator(fileIter, lineBuffer, '\r');
-            fileIter = Ascii_CopyToTerminator(fileIter, lineBuffer, '\r');
-            fileIter = Ascii_CopyToTerminator(fileIter, lineBuffer, '\r');
-            fileIter = Ascii_CopyToTerminator(fileIter, lineBuffer, '\r');
-            fileIter = Ascii_CopyToTerminator(fileIter, lineBuffer, '\r');
-            templateCount++;
-        }
-    } while (!(lineBuffer[0] == 'E' && lineBuffer[1] == 'O' && lineBuffer[2] == 'F'));
+        fileIter = Ascii_CopyToTerminator(fileIter, lineBuffer, '\r');
+        fileIter = Ascii_CopyToTerminator(fileIter, lineBuffer, '\r');
+        fileIter = Ascii_CopyToTerminator(fileIter, lineBuffer, '\r');
+        fileIter = Ascii_CopyToTerminator(fileIter, lineBuffer, '\r');
+        fileIter = Ascii_CopyToTerminator(fileIter, lineBuffer, '\r');
+        fileIter = Ascii_CopyToTerminator(fileIter, lineBuffer, '\r');
+        fileIter = Ascii_CopyToTerminator(fileIter, lineBuffer, '\r');
+        fileIter = Ascii_CopyToTerminator(fileIter, lineBuffer, '\r');
+        fileIter = Ascii_CopyToTerminator(fileIter, lineBuffer, '\r');
+        templateCount++;
+    }
 
     *templates = Heap_Alloc(HEAP_ID_FIELD1, sizeof(AreaLightTemplate) * templateCount);
     MI_CpuClear8(*templates, sizeof(AreaLightTemplate) * templateCount);

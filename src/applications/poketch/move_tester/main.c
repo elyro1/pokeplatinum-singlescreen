@@ -251,9 +251,11 @@ static void Task_Main(SysTask *task, void *appData)
 #endif
 
         if (stateFuncs[moveTester->state](moveTester)) {
+            PoketchSystem *poketchSys = moveTester->poketchSys;
+
             Free(moveTester);
             SysTask_Done(task);
-            PoketchSystem_NotifyAppUnloaded(moveTester->poketchSys);
+            PoketchSystem_NotifyAppUnloaded(poketchSys);
         }
     }
 }
