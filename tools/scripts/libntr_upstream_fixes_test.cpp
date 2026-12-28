@@ -189,12 +189,29 @@ static void TestTextureBanks()
     glTexImage2D = [](GLenum, GLint, GLint, GLsizei, GLsizei, GLint, GLenum, GLenum, const void *) {};
     G3Texture *extended = G3SIM_AcquireTexture();
     assert(extended && extended->source.size() == 8 * 8 * 2);
+    std::vector<SIM::G3::TextureInfo> snapshot;
+    SIM::G3::InspectTextures(snapshot);
+    assert(snapshot.size() == 1 && snapshot[0].id == extended->id);
+    assert(snapshot[0].width == 8 && snapshot[0].height == 8 && snapshot[0].format == GX_TEXFMT_DIRECT);
+    assert(snapshot[0].sourceBytes == 128 && snapshot[0].paletteBytes == 0);
+    const auto first = snapshot.front();
+    assert(first.lastUse == sTextureUse && extended->refs == 0);
     s_SIM_GXVRamTex = GX_VRAM_TEX_0_A;
     s_texImageParam.textureOffset = 32;
     // Identical zero-filled data from a mapped bank must hit the same cache entry.
     assert(G3SIM_AcquireTexture() == extended);
+    SIM::G3::InspectTextures(snapshot);
+    assert(snapshot.size() == 1 && snapshot[0].serial == first.serial && snapshot[0].lastUse > first.lastUse);
     sGPUTextures.clear();
     delete extended;
+    SIM::G3::InspectTextures(snapshot);
+    assert(snapshot.empty());
+    // The test GL driver reuses the same name after eviction.
+    G3Texture *reloaded = G3SIM_AcquireTexture();
+    SIM::G3::InspectTextures(snapshot);
+    assert(snapshot.size() == 1 && snapshot[0].id == first.id && snapshot[0].serial != first.serial);
+    sGPUTextures.clear();
+    delete reloaded;
 }
 
 int main()

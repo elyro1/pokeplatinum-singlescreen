@@ -154,7 +154,7 @@ Out of the box: one screen, 60 FPS, Smooth battle pacing, Fast text, Fast HP/EXP
 | **Cheats & tools** | Cheats, Pokétch unlocks, Pokémon/item creation, map jumping |
 | **Multiplayer** | Local discovery, manual connections, trainers and diagnostics |
 | **Mods** | LayeredFS file replacements, individual mod toggles and load order |
-| **Developer** | 30/60 FPS, screen layout and swap, frame/GPU timings, lighting previews, assertions, build info, ImGui demo |
+| **Developer** | 30/60 FPS, screen layout and swap, 3D texture cache, frame/GPU timings, lighting previews, assertions, build info, ImGui demo |
 
 <details>
 <summary>File replacement mods (LayeredFS)</summary>
@@ -167,6 +167,15 @@ Out of the box: one screen, 60 FPS, Smooth battle pacing, Fast text, Fast HP/EXP
 LayeredFS is off by default. The switch is stored as `Enabled` in `[Mods]` in `sim_config.ini`. The game reads folder order and checkboxes from `mods.csv`. New folders start checked and appear alphabetically below saved entries. Uncheck **Enable mods** and restart to return to the original files.
 
 Only whole files read through NitroFS can be replaced. If a replacement is missing, the game tries the next mod and then the base file. For a NARC archive, use a complete archive compatible with this port's patches. Extraction, startup patching, saves and settings stay separate from the mod folders.
+
+</details>
+
+<details>
+<summary>Inspecting the 3D texture cache</summary>
+
+Open **Tab → Developer → View 3D texture cache**. Select a thumbnail for a larger preview, dimensions, format, memory use and CRC32 checksums. Switch between checkerboard, dark and white backgrounds to inspect transparent pixels. Filter by DS texture format or sort by newest, largest or most recently used.
+
+The viewer shows textures held by the 3D renderer, including preloaded textures and ones from earlier scenes. Turn on **Pause while open** to hold the scene still while browsing. Press **Esc** to return to Developer or **Tab** to resume the game.
 
 </details>
 

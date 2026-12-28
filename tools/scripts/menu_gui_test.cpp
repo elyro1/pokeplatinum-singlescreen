@@ -8,6 +8,7 @@
 #include <simulator/glad/glad.h>
 #include "imgui_internal.h"
 #include "gui_internal.hpp"
+#include "texture_cache.hpp"
 #include "port/gameplay/run_config.h"
 #include "port/gameplay/spoiler_log.h"
 #include "port/gameplay/world_seed.h"
@@ -28,6 +29,14 @@ static SDL_Window *window;
 static SIM_Net_State_t netState = SIM_NET_STATE_DISCONNECTED;
 static SIM_Net_Player_t players[SIM_NET_MAX_PLAYERS];
 static bool manualBack;
+static std::vector<SIM::G3::TextureInfo> textures;
+static int inspections;
+
+void SIM::G3::InspectTextures(std::vector<TextureInfo> &entries)
+{
+    ++inspections;
+    entries = textures;
+}
 
 extern "C" {
 SIM_config_type *SIM_GetConfigPtr() { return &config; }
@@ -140,6 +149,60 @@ static void Mouse(float x, float y, bool down) {
     SDL_WarpMouseInWindow(window, (int)x, (int)y);
     SIM::GUI::ProcessEvent(&e);
     Frame();
+}
+
+static bool PreviewShows(GLuint texture) {
+    for (auto *window : ImGui::GetCurrentContext()->Windows) {
+        if (!window->Active || std::string(window->Name).find("/Preview_") == std::string::npos) continue;
+        for (const auto &cmd : window->DrawList->CmdBuffer)
+            if (cmd.ElemCount && cmd.GetTexID() == texture) return true;
+    }
+    return false;
+}
+
+static void CheckTextureViewer() {
+    using namespace SIM::GUI;
+    Capture("developer-1024");
+    assert(!inspections);
+    Mouse(320, 300, true); Mouse(320, 300, false); Frame();
+    assert(inspections && ImGui::FindWindowByName("3D texture cache")->Active);
+    Capture("cache-empty");
+    GLuint names[2];
+    glGenTextures(2, names);
+    for (int i = 0; i < 2; ++i) {
+        glBindTexture(GL_TEXTURE_2D, names[i]);
+        const unsigned char pixels[][4] = {
+            { 32, 180, 170, 255 }, { 0, 0, 0, 0 }, { 90, 155, 230, 255 }, { 245, 180, 60, 255 },
+        };
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 2, 2, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+    }
+    for (u64 n = 1; n <= 120; ++n)
+        textures.push_back({n, n, n << 32, names[n % 2], 64, n % 2 ? 32u : 64u, n % 2 ? 1u : 3u, 2048, 32});
+    Frame(); Frame();
+    Capture("cache-1024");
+    assert(PreviewShows(names[0]));
+    Mouse(220, 180, true); Mouse(220, 180, false); Frame();
+    assert(PreviewShows(names[1]));
+    textures.erase(textures.end() - 2);
+    Frame();
+    assert(PreviewShows(names[0]));
+    // Select A3I5. The previous PLTT16 selection must no longer appear in the preview.
+    Mouse(140, 88, true); Mouse(140, 88, false); Frame();
+    Key(SDLK_DOWN); Frame(); Key(SDLK_DOWN, false); Frame();
+    Key(SDLK_RETURN); Frame(); Key(SDLK_RETURN, false); Frame();
+    assert(PreviewShows(names[1]));
+    config.menuScalePercent = 200;
+    Frame(); Frame();
+    Capture("cache-compact");
+    config.menuScalePercent = 100;
+    textures.clear();
+    glDeleteTextures(2, names);
+    Frame();
+    assert(glGetError() == GL_NO_ERROR);
+    const int visits = inspections;
+    assert(Key(SDLK_ESCAPE));
+    Key(SDLK_ESCAPE, false); Frame(); Frame();
+    assert(inspections == visits && IsEnabled() && Panel()->Active);
 }
 
 static void StartKeyboardCapture() {
@@ -378,6 +441,7 @@ int main() {
     config.pauseWhileMenuOpen = FALSE;
     SelectPage(Page::Developer);
     Frame(); Frame();
+    CheckTextureViewer();
     Mouse(275, 242, true); Mouse(275, 242, false); Frame(); Frame();
     assert(IsGameLogicPaused());
     Toggle();
