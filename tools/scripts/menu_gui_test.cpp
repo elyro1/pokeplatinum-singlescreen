@@ -1,6 +1,7 @@
 // Exercise the real menu/SDL/ImGui code without loading a ROM or touching saves.
 #include <simulator/sim.h>
 #include <simulator/sim_gui.hpp>
+#include <simulator/sim_layered_fs.h>
 #include <simulator/sim_net.h>
 #include <simulator/sim_audio.h>
 #include <simulator/imgui/imgui.hpp>
@@ -18,6 +19,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -339,6 +341,22 @@ int main() {
     assert(Key(SDLK_TAB, true, true) && IsEnabled()); // Holding TAB must not flicker.
     Key(SDLK_TAB, false);
     Frame(); Frame();
+
+    std::filesystem::create_directories("mods/Autumn");
+    std::filesystem::create_directories("mods/Alternate icons");
+    SelectPage(Page::Mods);
+    Frame(); Frame();
+    Capture("mods-1024");
+    CheckPanelFits();
+    assert(!config.layeredFS);
+    Mouse(275, 138, true); Mouse(275, 138, false);
+    assert(config.layeredFS);
+    // Disable Alternate icons, then move it below Autumn.
+    Mouse(275, 350, true); Mouse(275, 350, false);
+    Mouse(940, 350, true); Mouse(940, 350, false);
+    auto mods = SIM::LayeredFS::Discover();
+    assert(mods.size() == 2 && mods[0].name == "Autumn" && mods[0].enabled);
+    assert(mods[1].name == "Alternate icons" && !mods[1].enabled);
 
     SelectPage(Page::SpeedText);
     Frame(); Frame();

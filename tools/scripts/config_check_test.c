@@ -136,6 +136,8 @@ static void CheckSimConfig(void)
 
     SIM_Config_LoadDefaults(&config);
     assert(config.netSettings.mode == SIM_NET_AUTOMATIC);
+    assert(!config.layeredFS);
+    config.layeredFS = TRUE;
     config.netSettings.mode = SIM_NET_LOCAL;
     strcpy(config.netSettings.serverIp, "10.0.0.7");
     config.osNvramConfig.ncd.alarm.minute = 12;
@@ -147,6 +149,7 @@ static void CheckSimConfig(void)
     SIM_Config_LoadDefaults(&loaded);
     assert(SIM_Config_LoadConfigFile(&loaded) && SIM_ConfigCheck_WarningCount() == warnings);
     assert(loaded.netSettings.mode == SIM_NET_LOCAL);
+    assert(loaded.layeredFS);
     // Written to [LAN] but used to be read from [Net]
     assert(strcmp(loaded.netSettings.serverIp, "10.0.0.7") == 0);
     // Alarm_Second used to overwrite the minute

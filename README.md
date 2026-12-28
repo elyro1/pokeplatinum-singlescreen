@@ -153,7 +153,22 @@ Out of the box: one screen, 60 FPS, Smooth battle pacing, Fast text, Fast HP/EXP
 | **Gameplay** | The loaded save's gameplay rules |
 | **Cheats & tools** | Cheats, Pokétch unlocks, Pokémon/item creation, map jumping |
 | **Multiplayer** | Local discovery, manual connections, trainers and diagnostics |
+| **Mods** | LayeredFS file replacements, individual mod toggles and load order |
 | **Developer** | 30/60 FPS, screen layout and swap, frame/GPU timings, lighting previews, assertions, build info, ImGui demo |
+
+<details>
+<summary>File replacement mods (LayeredFS)</summary>
+
+1. Open **Tab → Mods** and choose **Create mods folder** if needed.
+2. Put each mod in its own folder under `mods/` in the game directory. Keep the same paths as the extracted files. For example, a replacement for `graphic/pl_font.narc` goes in `mods/My Mod/graphic/pl_font.narc`.
+3. Click **Refresh folders**, turn on **Enable mods**, and check the mods you want. Use the arrows to change priority. The first enabled mod containing a file wins.
+4. Restart the game after adding, changing or removing files or editing the load order. Some archives stay in memory for the whole session.
+
+LayeredFS is off by default. The switch is stored as `Enabled` in `[Mods]` in `sim_config.ini`. The game reads folder order and checkboxes from `mods.csv`. New folders start checked and appear alphabetically below saved entries. Uncheck **Enable mods** and restart to return to the original files.
+
+Only whole files read through NitroFS can be replaced. If a replacement is missing, the game tries the next mod and then the base file. For a NARC archive, use a complete archive compatible with this port's patches. Extraction, startup patching, saves and settings stay separate from the mod folders.
+
+</details>
 
 <details>
 <summary>Speed & text options</summary>
