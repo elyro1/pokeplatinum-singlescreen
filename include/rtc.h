@@ -27,4 +27,14 @@ enum TimeOfDay GetTimeOfDay(void);
 enum TimeOfDay TimeOfDayForHour(int hour);
 s64 TimeElapsed(s64 since, s64 until);
 
+#ifdef SDK_PORT
+// The developer menu's game clock, until the game quits. It runs on from the given time unless it is stopped.
+// All of this takes effect at the next clock read, within a few frames.
+void GameClock_Set(const RTCDate *date, const RTCTime *time);
+void GameClock_Stop(BOOL stop);
+void GameClock_UseReal(void);
+BOOL GameClock_IsReal(void);
+BOOL GameClock_IsStopped(void);
+#endif
+
 #endif // POKEPLATINUM_RTC_H

@@ -7,6 +7,7 @@ void GameplayContents();
 void GraphicsContents();
 void BattleSpeedContents();
 void DeveloperContentsPrj();
+void GameClockContents();
 void CreateItemInit();
 void CreateItemContents();
 void CreateMonInit();

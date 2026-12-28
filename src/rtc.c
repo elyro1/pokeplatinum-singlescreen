@@ -22,6 +22,69 @@ static void StartRTCRead(RTCState *param0);
 
 static RTCState sRTCState;
 
+#ifdef SDK_PORT
+static struct {
+    BOOL moved;
+    BOOL stopped;
+    BOOL jump; // time is new, and offset doesn't know of it yet.
+    s64 time; // Where it stands, or jumps to
+    s64 offset; // From the real clock
+} sGameClock;
+
+static void MoveClock(RTCDate *date, RTCTime *time)
+{
+    if (!sGameClock.moved) {
+        return;
+    }
+
+    s64 now = RTC_ConvertDateTimeToSecond(date, time);
+
+    if (sGameClock.jump) {
+        sGameClock.offset = sGameClock.time - now;
+        sGameClock.jump = FALSE;
+    }
+
+    if (!sGameClock.stopped) {
+        sGameClock.time = now + sGameClock.offset;
+    }
+
+    RTC_ConvertSecondToDateTime(date, time, sGameClock.time);
+}
+
+void GameClock_Set(const RTCDate *date, const RTCTime *time)
+{
+    sGameClock.time = RTC_ConvertDateTimeToSecond(date, time);
+    sGameClock.moved = TRUE;
+    sGameClock.jump = TRUE;
+}
+
+void GameClock_Stop(BOOL stop)
+{
+    if (!sGameClock.moved) {
+        sGameClock.time = GetTimestamp();
+    }
+
+    sGameClock.stopped = stop;
+    sGameClock.moved = TRUE;
+    sGameClock.jump = TRUE; // Also when it runs again: it goes on from where it stood.
+}
+
+void GameClock_UseReal(void)
+{
+    memset(&sGameClock, 0, sizeof(sGameClock));
+}
+
+BOOL GameClock_IsReal(void)
+{
+    return !sGameClock.moved;
+}
+
+BOOL GameClock_IsStopped(void)
+{
+    return sGameClock.stopped;
+}
+#endif
+
 void InitRTC(void)
 {
     RTC_Init();
@@ -57,6 +120,9 @@ static void GetTimeCallback(RTCResult result, void *data)
     state->valid = 1;
     state->date = state->tempDate;
     state->time = state->tempTime;
+#ifdef SDK_PORT
+    MoveClock(&state->date, &state->time);
+#endif
     state->readInProgress = 0;
 }
 

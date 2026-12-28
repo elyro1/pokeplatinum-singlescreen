@@ -48,6 +48,9 @@ def main():
                         str(build / 'libport.a.p/src_port_gameplay_world_seed.c.o'),
                         str(build / 'libport.a.p/src_port_assets_file_commit.c.o'),
                         str(build / 'libport.a.p/src_port_gui_gui_gameplay.cpp.o'),
+                        str(build / 'libport.a.p/src_port_gui_gui_gameclock.cpp.o'),
+                        str(build / 'main.p/src_rtc.c.o'),
+                        str(build / 'subprojects/libntr/libraries/rtc/librtc.a.p/src_convert.c.o'),
                         str(build / 'subprojects/libntr/libraries/sim/libsim.a'),
                         '-Wl,--gc-sections', *sdl, '-ldl', '-o', str(executable)], check=True)
         env = dict(os.environ, SDL_VIDEODRIVER='offscreen', SDL_AUDIODRIVER='dummy')

@@ -1113,6 +1113,7 @@ port_c += files(
     'port/gui/sim_icon.cpp',
     'port/gui/gui_cheats.cpp',
     'port/gui/gui_configPrj.cpp',
+    'port/gui/gui_gameclock.cpp',
     'port/gui/gui_gameplay.cpp',
     'port/gui/gui_createitem.cpp',
     'port/gui/gui_createitem_utils.c',

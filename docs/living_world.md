@@ -224,6 +224,10 @@ Edit the lists in `tools/scripts/gen_wild_behavior.py` and run it. It writes `sr
 
 ## Testing
 
+**Tab → Developer → Game clock** sets the game to an exact date and time. The clock runs on from there, or stands still with **Stop the clock**,
+and **Use real clock** goes back; so does quitting. The weather, people, lights and wild Pokémon follow at once. A later day also brings what a new day brings
+(daily events, berry growth), and that stays in the save. Going back in time undoes nothing.
+
 `PLATINUM_DEBUG_VISIBLE_WILD=<species>:<level>` makes every spawn that Pokémon. State dumps list them in `field.wild`
 ([scene runs](scene_runs.md#what-a-state-dump-holds)). With a save that has a party around level 26:
 

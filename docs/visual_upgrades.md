@@ -262,7 +262,7 @@ On routes with a water background, including Route 213, battles in grass or on s
   - **Night window and lamp glow** lights the windows and street lamps in both town variants through dusk and night.
   - **Environmental details** adds pollen in meadows and forests, falling leaves in forests and fireflies as daylight fades. Dust drifts through all three caves.
 
-  BW2 samples the clock when a battle starts. To preview a different time, use **Developer → Cycle time of day** before starting the battle. The preview leaves the gameplay clock alone.
+  BW2 samples the clock when a battle starts. To preview a different time, use **Developer → Game clock** for an exact time, or **Cycle time of day** for the lighting alone, before starting the battle. That preview leaves the gameplay clock alone.
 
   **Scenery and surfaces**
 
@@ -326,6 +326,7 @@ The pixel presets use the current aspect ratio and never exceed the internal 3D 
 
 ## Debug tools (Tab → Developer)
 
+- **Game clock:** any exact date and time, for the whole game ([living_world.md](living_world.md#testing)).
 - **Cycle time of day:** Night (00:00) → Dawn (06:00) → Day (12:00) → Sunset (18:00) → Real time.
   - Cosmetic only. Saved time, encounters and clock gameplay use the real clock.
   - Resets on restart. **Use real time** snaps back.

@@ -11,6 +11,9 @@
 #include "port/gameplay/spoiler_log.h"
 #include "port/gameplay/world_seed.h"
 #include "port/config/sim_config_prj.h"
+extern "C" {
+#include "rtc.h"
+}
 
 #include <cassert>
 #include <algorithm>
@@ -26,6 +29,8 @@ static SDL_Window *window;
 static SIM_Net_State_t netState = SIM_NET_STATE_DISCONNECTED;
 static SIM_Net_Player_t players[SIM_NET_MAX_PLAYERS];
 static bool manualBack;
+static RTCDate realDate = {26, 2, 28, RTC_WEEK_SATURDAY};
+static RTCTime realTime = {23, 58, 30};
 
 extern "C" {
 SIM_config_type *SIM_GetConfigPtr() { return &config; }
@@ -54,6 +59,14 @@ BOOL SIM_Net_StartHost() { netState = SIM_NET_STATE_HOST; return TRUE; }
 BOOL SIM_Net_StartClient(char *) { netState = SIM_NET_STATE_CLIENT; return TRUE; }
 BOOL SpoilerLog_Write(char *, size_t) { return FALSE; }
 u64 OS_GetTick() { return 1; }
+void ErrorHandling_AssertFail() { std::abort(); }
+void RTC_Init() {}
+RTCResult RTC_GetDateTimeAsync(RTCDate *date, RTCTime *time, RTCCallback callback, void *arg) {
+    *date = realDate, *time = realTime;
+    callback(RTC_RESULT_SUCCESS, arg);
+    return RTC_RESULT_SUCCESS;
+}
+void FieldVisuals_ResetTimePreview() {}
 struct TrainerInfo *SaveData_GetTrainerInfo(SaveData *) { return nullptr; }
 u32 TrainerInfo_ID(const struct TrainerInfo *) { return 1; }
 }
@@ -61,10 +74,12 @@ namespace SIM::GUI {
 void GameplayContents();
 void GraphicsContents();
 void BattleSpeedContents();
+void GameClockContents();
 void ProjectPage(Page page) {
     if (page == Page::Gameplay) GameplayContents();
     if (page == Page::Graphics) GraphicsContents();
     if (page == Page::SpeedText) BattleSpeedContents();
+    if (page == Page::Developer) GameClockContents();
 }
 bool ProjectBack(Page) { if (!manualBack) return false; manualBack = false; return true; }
 }
@@ -206,6 +221,71 @@ static void CheckBarSpeedControl() {
     SIM_Config_prj_SaveConfigFile(projectConfig);
 }
 
+static void Activate(ImGuiID id) {
+    ImGui::ActivateItemByID(id);
+    Frame(); Frame();
+}
+
+static bool ClockIs(int year, int month, int day, int hour, int minute, int second) {
+    for (int i = 0; i < 12; i++) UpdateRTC(); // It reads the clock every eleventh frame.
+    RTCDate date;
+    RTCTime time;
+    GetCurrentDateTime(&date, &time);
+    return date.year == year && (int)date.month == month && (int)date.day == day && (int)time.hour == hour && (int)time.minute == minute && (int)time.second == second;
+}
+
+static void CheckGameClock() {
+    using namespace SIM::GUI;
+    SelectPage(Page::Developer);
+    Frame(); Frame();
+    ImGuiWindow *page = nullptr;
+    for (auto *candidate : ImGui::GetCurrentContext()->Windows)
+        if (candidate->Active && candidate->ParentWindow == Panel() && std::string(candidate->Name).find("/Page_") != std::string::npos)
+            page = candidate;
+    assert(page);
+    const auto step = [&](const char *row, int field, const char *button) {
+        const ImGuiID fields = page->GetID(row);
+        Activate(ImHashStr(button, 0, ImHashStr("##Value", 0, ImHashData(&field, sizeof(field), fields))));
+    };
+    ImGui::SetScrollY(page, page->ScrollMax.y);
+    Frame(); Frame();
+    Capture("game-clock");
+    assert(GameClock_IsReal() && ClockIs(26, 2, 28, 23, 58, 30));
+    // The fields start at the current time. Nothing changes before "Set clock".
+    step("Date", 1, "+");
+    step("Date", 2, "+"); step("Date", 2, "+"); step("Date", 2, "+");
+    step("Time", 0, "-");
+    assert(GameClock_IsReal() && ClockIs(26, 2, 28, 23, 58, 30));
+    Activate(page->GetID("Set clock"));
+    assert(!GameClock_IsReal() && ClockIs(26, 3, 31, 22, 58, 30));
+    // It runs on, over midnight of the real clock too.
+    realDate = {26, 3, 1, RTC_WEEK_SUNDAY}, realTime = {0, 0, 0};
+    assert(ClockIs(26, 3, 31, 23, 0, 0));
+    // February has no 31st.
+    step("Date", 1, "-");
+    Activate(page->GetID("Set clock"));
+    assert(ClockIs(26, 2, 28, 22, 58, 30));
+    Activate(page->GetID("Stop the clock"));
+    realTime.hour = 5;
+    assert(GameClock_IsStopped() && ClockIs(26, 2, 28, 22, 58, 30));
+    Activate(page->GetID("Set clock"));
+    assert(GameClock_IsStopped());
+    Activate(page->GetID("Stop the clock"));
+    assert(!GameClock_IsStopped() && ClockIs(26, 2, 28, 22, 58, 30));
+    realTime.minute = 2;
+    assert(ClockIs(26, 2, 28, 23, 0, 30));
+    Activate(page->GetID("Use real clock"));
+    assert(GameClock_IsReal() && ClockIs(26, 3, 1, 5, 2, 0));
+    // Stopping works from the real clock as well.
+    Activate(page->GetID("Stop the clock"));
+    realTime.minute = 9;
+    assert(ClockIs(26, 3, 1, 5, 2, 0));
+    Activate(page->GetID("Use real clock"));
+    assert(ClockIs(26, 3, 1, 5, 9, 0));
+    ImGui::SetScrollY(page, 0);
+    Frame(); Frame();
+}
+
 // Clicks a Gameplay page checkbox, scrolling to it first. FALSE when the mouse never reaches it.
 static bool ClickGameplayOption(const char *group, const char *name) {
     ImGuiWindow *list = nullptr;
@@ -293,6 +373,7 @@ static void CheckGameplayPage() {
 
 int main() {
     using namespace SIM::GUI;
+    InitRTC();
     GameplayConfig_Init();
     SIM_Config_prj_LoadDefaults(SIM_Config_prj_GetConfig());
     SIM_Config_LoadDefaults(&config);
@@ -344,6 +425,9 @@ int main() {
     Frame(); Frame();
     Capture("battle-speed-1024");
     CheckBarSpeedControl();
+    CheckGameClock();
+    SelectPage(Page::SpeedText);
+    Frame(); Frame();
 
     // Both pause modes and an active connection still isolate gameplay input.
     assert(Key(SDLK_z) && Key(SDLK_z, false));

@@ -322,6 +322,8 @@ void DeveloperContentsPrj()
         }
         ImGui::EndTable();
     }
+    ImGui::SeparatorText("Game clock");
+    GameClockContents();
     ImGui::SeparatorText("Overworld encounters");
     if (BeginSettings("OverworldEncounterSettings")) {
         SettingsRow("Overworld encounter count", "Maximum visible wild Pokemon at once. 0 stops new spawns; existing Pokemon remain until they leave.");
