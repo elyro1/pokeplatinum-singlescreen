@@ -26,6 +26,7 @@
 #include "port/gameplay/gym_leader_shuffle.h"
 #include "port/gameplay/starter_randomizer.h"
 #include "port/gameplay/trainer_randomizer.h"
+#include "port/gameplay/traveller_battles.h"
 
 static void TrainerData_BuildParty(FieldBattleDTO *dto, int battler, SaveData *saveData, enum HeapID heapID);
 static u16 TrainerData_PartySpecies(SaveData *saveData, SaveData *starterSave, u16 trainerID, u8 trainerClass, int slot, u16 species, u8 level);
@@ -49,13 +50,17 @@ void Trainer_Encounter(FieldBattleDTO *dto, const SaveData *saveData, enum HeapI
         if (trdata.header.trainerType == TRAINER_CLASS_RIVAL) {
             CharCode_Copy(dto->trainer[i].name, rivalName);
         } else {
-            String *trainerName = MessageLoader_GetNewString(msgLoader, dto->trainerIDs[i]);
+            String *trainerName = TravellerBattles_IsVirtual(dto->trainerIDs[i])
+                ? TravellerBattles_NewName(dto->trainerIDs[i], heapID)
+                : MessageLoader_GetNewString(msgLoader, dto->trainerIDs[i]);
             String_ToChars(trainerName, dto->trainer[i].name, TRAINER_NAME_LEN + 1);
             String_Free(trainerName);
         }
 
         u8 genderMod = TrainerClass_Gender(trdata.header.trainerType) == GENDER_FEMALE ? 120 : 136;
-        if (GymLeaderShuffle_BuildParty((SaveData *)saveData, dto->trainerIDs[i], dto->parties[i], dto->trainer[i].header.items, genderMod, heapID)) {
+        if (TravellerBattles_IsVirtual(dto->trainerIDs[i])) {
+            TravellerBattles_BuildParty(dto->parties[i], heapID);
+        } else if (GymLeaderShuffle_BuildParty((SaveData *)saveData, dto->trainerIDs[i], dto->parties[i], dto->trainer[i].header.items, genderMod, heapID)) {
             dto->trainer[i].header.partySize = Party_GetCurrentCount(dto->parties[i]);
         } else {
             TrainerData_BuildParty(dto, i, (SaveData *)saveData, heapID);
@@ -119,6 +124,10 @@ BOOL Trainer_HasMessageType(int trainerID, enum TrainerMessageType msgType, enum
     NARC *narc; // must declare up here to match
     u16 offset, data[2];
 
+    if (TravellerBattles_IsVirtual(trainerID)) {
+        return TravellerBattles_HasMessage(msgType);
+    }
+
     BOOL result = FALSE;
     int size = NARC_GetMemberSizeByIndexPair(NARC_INDEX_POKETOOL__TRMSG__TRTBL, 0);
     NARC_ReadFromMemberByIndexPair(&offset, NARC_INDEX_POKETOOL__TRMSG__TRTBLOFS, 0, trainerID * 2, 2);
@@ -148,6 +157,11 @@ void Trainer_LoadMessage(int trainerID, enum TrainerMessageType msgType, String 
     NARC *narc; // must declare up here to match
     u16 offset, data[2];
 
+    if (TravellerBattles_IsVirtual(trainerID)) {
+        TravellerBattles_LoadMessage(msgType, string, heapID);
+        return;
+    }
+
     int size = NARC_GetMemberSizeByIndexPair(NARC_INDEX_POKETOOL__TRMSG__TRTBL, 0);
     NARC_ReadFromMemberByIndexPair(&offset, NARC_INDEX_POKETOOL__TRMSG__TRTBLOFS, 0, trainerID * 2, 2);
     narc = NARC_ctor(NARC_INDEX_POKETOOL__TRMSG__TRTBL, heapID);
@@ -172,11 +186,21 @@ void Trainer_LoadMessage(int trainerID, enum TrainerMessageType msgType, String 
 
 void Trainer_Load(int trainerID, Trainer *trdata)
 {
+    if (TravellerBattles_IsVirtual(trainerID)) {
+        TravellerBattles_Load(trainerID, trdata);
+        return;
+    }
+
     NARC_ReadWholeMemberByIndexPair(trdata, NARC_INDEX_POKETOOL__TRAINER__TRDATA, trainerID);
 }
 
 void Trainer_LoadParty(int trainerID, void *trparty)
 {
+    if (TravellerBattles_IsVirtual(trainerID)) {
+        TravellerBattles_LoadParty(trparty);
+        return;
+    }
+
     NARC_ReadWholeMemberByIndexPair(trparty, NARC_INDEX_POKETOOL__TRAINER__TRPOKE, trainerID);
 }
 

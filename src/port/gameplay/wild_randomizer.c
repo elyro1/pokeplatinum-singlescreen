@@ -186,6 +186,11 @@ u16 WildRandomizer_FitToLevel(u32 seed, u16 species, u8 level)
     return species;
 }
 
+u16 WildRandomizer_Strength(u16 species)
+{
+    return species <= NATIONAL_DEX_COUNT && !sSpecies[species].excluded ? sSpecies[species].bst : 0;
+}
+
 // HMs the species or a non-trade evolution of it can learn.
 static u8 LineHMs(u16 species)
 {

@@ -301,6 +301,424 @@
         "Is this still the way to\n",
         "{STRVAR_1 4, 0, 0}?"
       ]
+    },
+    {
+      "id": "Travellers_Text_ChallengeAny",
+      "en_US": [
+        "Hello! I’m {STRVAR_1 3, 0, 0}.\n",
+        "Long roads get boring, don’t they?\r",
+        "How about a Pokémon battle?"
+      ]
+    },
+    {
+      "id": "Travellers_Text_ChallengeHiker",
+      "en_US": [
+        "Ho there! {STRVAR_1 3, 0, 0}’s the name.\n",
+        "My Pokémon are as solid as rock!\r",
+        "Do you want to test them?"
+      ]
+    },
+    {
+      "id": "Travellers_Text_ChallengeJogger",
+      "en_US": [
+        "Hi! I’m {STRVAR_1 3, 0, 0}! Don’t mind\n",
+        "me, I have to keep moving.\r",
+        "A quick battle, before I cool\n",
+        "down?"
+      ]
+    },
+    {
+      "id": "Travellers_Text_ChallengeTrainer",
+      "en_US": [
+        "I’m {STRVAR_1 3, 0, 0}. I travel to find\n",
+        "strong Trainers.\r",
+        "You look like one. Will you\n",
+        "battle me?"
+      ]
+    },
+    {
+      "id": "Travellers_Text_ChallengeChild",
+      "en_US": [
+        "I’m {STRVAR_1 3, 0, 0}! My Pokémon and I\n",
+        "walked all the way here!\r",
+        "Let’s battle! Please?"
+      ]
+    },
+    {
+      "id": "Travellers_Text_ChallengeElder",
+      "en_US": [
+        "They call me {STRVAR_1 3, 0, 0}.\n",
+        "I was battling before you were born.\r",
+        "Care to give an old Trainer\n",
+        "a match?"
+      ]
+    },
+    {
+      "id": "Travellers_Text_ChallengePolice",
+      "en_US": [
+        "Officer {STRVAR_1 3, 0, 0}, on patrol.\n",
+        "It’s a quiet night so far.\r",
+        "My Pokémon need to stay sharp.\n",
+        "Shall we battle?"
+      ]
+    },
+    {
+      "id": "Travellers_Text_ChallengeSnow",
+      "en_US": [
+        "I’m {STRVAR_1 3, 0, 0}. Brrr, this cold!\r",
+        "Nothing warms you up like a\n",
+        "battle. What do you say?"
+      ]
+    },
+    {
+      "id": "Travellers_Text_Accept",
+      "en_US": [
+        "Then let’s begin!"
+      ]
+    },
+    {
+      "id": "Travellers_Text_Decline1",
+      "en_US": [
+        "Another time, then.\n",
+        "I’m on this road a lot."
+      ]
+    },
+    {
+      "id": "Travellers_Text_Decline2",
+      "en_US": [
+        "That’s all right.\n",
+        "Have a safe trip!"
+      ]
+    },
+    {
+      "id": "Travellers_Text_DefeatAny",
+      "en_US": [
+        "You’re good!\n",
+        "Better than I thought."
+      ]
+    },
+    {
+      "id": "Travellers_Text_DefeatHiker",
+      "en_US": [
+        "You wore us down\n",
+        "like a pebble in a river!"
+      ]
+    },
+    {
+      "id": "Travellers_Text_DefeatJogger",
+      "en_US": [
+        "Phew!\n",
+        "You outran me!"
+      ]
+    },
+    {
+      "id": "Travellers_Text_DefeatTrainer",
+      "en_US": [
+        "A worthy opponent.\n",
+        "That’s why I travel."
+      ]
+    },
+    {
+      "id": "Travellers_Text_DefeatChild",
+      "en_US": [
+        "Aww!\n",
+        "We were so close!"
+      ]
+    },
+    {
+      "id": "Travellers_Text_DefeatElder",
+      "en_US": [
+        "Hoho!\n",
+        "The young ones get stronger."
+      ]
+    },
+    {
+      "id": "Travellers_Text_DefeatPolice",
+      "en_US": [
+        "You’ve got me.\n",
+        "I surrender!"
+      ]
+    },
+    {
+      "id": "Travellers_Text_DefeatSnow",
+      "en_US": [
+        "You left me\n",
+        "out in the cold!"
+      ]
+    },
+    {
+      "id": "Travellers_Text_After1",
+      "en_US": [
+        "That was fun!\r",
+        "My Pokémon and I will keep\n",
+        "training until we meet again."
+      ]
+    },
+    {
+      "id": "Travellers_Text_After2",
+      "en_US": [
+        "The next time we meet,\n",
+        "my team will be stronger.\r",
+        "Count on it!"
+      ]
+    },
+    {
+      "id": "Travellers_Text_Again1",
+      "en_US": [
+        "What a battle that was!\r",
+        "I’m still thinking about it.\n",
+        "Let’s have another one some day."
+      ]
+    },
+    {
+      "id": "Travellers_Text_Again2",
+      "en_US": [
+        "No more battles today.\n",
+        "My Pokémon have earned a rest."
+      ]
+    },
+    {
+      "id": "Travellers_Text_Gift",
+      "en_US": [
+        "Here, take this.\n",
+        "You’ve earned it."
+      ]
+    },
+    {
+      "id": "Travellers_Text_NameBodo",
+      "en_US": "Bodo"
+    },
+    {
+      "id": "Travellers_Text_NameMagnus",
+      "en_US": "Magnus"
+    },
+    {
+      "id": "Travellers_Text_NameLasse",
+      "en_US": "Lasse"
+    },
+    {
+      "id": "Travellers_Text_NameQuincy",
+      "en_US": "Quincy"
+    },
+    {
+      "id": "Travellers_Text_NameEmil",
+      "en_US": "Emil"
+    },
+    {
+      "id": "Travellers_Text_NameOtis",
+      "en_US": "Otis"
+    },
+    {
+      "id": "Travellers_Text_NameMarit",
+      "en_US": "Marit"
+    },
+    {
+      "id": "Travellers_Text_NameTilda",
+      "en_US": "Tilda"
+    },
+    {
+      "id": "Travellers_Text_NameCorvin",
+      "en_US": "Corvin"
+    },
+    {
+      "id": "Travellers_Text_NameLeandro",
+      "en_US": "Leandro"
+    },
+    {
+      "id": "Travellers_Text_NameYannick",
+      "en_US": "Yannick"
+    },
+    {
+      "id": "Travellers_Text_NameIlka",
+      "en_US": "Ilka"
+    },
+    {
+      "id": "Travellers_Text_NameRonja",
+      "en_US": "Ronja"
+    },
+    {
+      "id": "Travellers_Text_NameSelina",
+      "en_US": "Selina"
+    },
+    {
+      "id": "Travellers_Text_NameFabio",
+      "en_US": "Fabio"
+    },
+    {
+      "id": "Travellers_Text_NameIgnaz",
+      "en_US": "Ignaz"
+    },
+    {
+      "id": "Travellers_Text_NamePercy",
+      "en_US": "Percy"
+    },
+    {
+      "id": "Travellers_Text_NameAnselm",
+      "en_US": "Anselm"
+    },
+    {
+      "id": "Travellers_Text_NameTadeo",
+      "en_US": "Tadeo"
+    },
+    {
+      "id": "Travellers_Text_NameBruno",
+      "en_US": "Bruno"
+    },
+    {
+      "id": "Travellers_Text_NameKaspar",
+      "en_US": "Kaspar"
+    },
+    {
+      "id": "Travellers_Text_NameDoris",
+      "en_US": "Doris"
+    },
+    {
+      "id": "Travellers_Text_NameWilma",
+      "en_US": "Wilma"
+    },
+    {
+      "id": "Travellers_Text_NameAlaric",
+      "en_US": "Alaric"
+    },
+    {
+      "id": "Travellers_Text_NameCasimir",
+      "en_US": "Casimir"
+    },
+    {
+      "id": "Travellers_Text_NameHanno",
+      "en_US": "Hanno"
+    },
+    {
+      "id": "Travellers_Text_NameMirko",
+      "en_US": "Mirko"
+    },
+    {
+      "id": "Travellers_Text_NameClem",
+      "en_US": "Clem"
+    },
+    {
+      "id": "Travellers_Text_NameWendell",
+      "en_US": "Wendell"
+    },
+    {
+      "id": "Travellers_Text_NameDakota",
+      "en_US": "Dakota"
+    },
+    {
+      "id": "Travellers_Text_NameJunia",
+      "en_US": "Junia"
+    },
+    {
+      "id": "Travellers_Text_NameAmelie",
+      "en_US": "Amelie"
+    },
+    {
+      "id": "Travellers_Text_NameOdette",
+      "en_US": "Odette"
+    },
+    {
+      "id": "Travellers_Text_NameFinn",
+      "en_US": "Finn"
+    },
+    {
+      "id": "Travellers_Text_NameNico",
+      "en_US": "Nico"
+    },
+    {
+      "id": "Travellers_Text_NameLeni",
+      "en_US": "Leni"
+    },
+    {
+      "id": "Travellers_Text_NamePia",
+      "en_US": "Pia"
+    },
+    {
+      "id": "Travellers_Text_NameMats",
+      "en_US": "Mats"
+    },
+    {
+      "id": "Travellers_Text_NameTheo",
+      "en_US": "Theo"
+    },
+    {
+      "id": "Travellers_Text_NameFrieda",
+      "en_US": "Frieda"
+    },
+    {
+      "id": "Travellers_Text_NameNele",
+      "en_US": "Nele"
+    },
+    {
+      "id": "Travellers_Text_NameKnut",
+      "en_US": "Knut"
+    },
+    {
+      "id": "Travellers_Text_NameRaimund",
+      "en_US": "Raimund"
+    },
+    {
+      "id": "Travellers_Text_NameBalthus",
+      "en_US": "Balthus"
+    },
+    {
+      "id": "Travellers_Text_NameEgon",
+      "en_US": "Egon"
+    },
+    {
+      "id": "Travellers_Text_NameMatisse",
+      "en_US": "Matisse"
+    },
+    {
+      "id": "Travellers_Text_NameValerio",
+      "en_US": "Valerio"
+    },
+    {
+      "id": "Travellers_Text_NameGoran",
+      "en_US": "Goran"
+    },
+    {
+      "id": "Travellers_Text_NameKenta",
+      "en_US": "Kenta"
+    },
+    {
+      "id": "Travellers_Text_NameRufus",
+      "en_US": "Rufus"
+    },
+    {
+      "id": "Travellers_Text_NameViktor",
+      "en_US": "Viktor"
+    },
+    {
+      "id": "Travellers_Text_NameJoris",
+      "en_US": "Joris"
+    },
+    {
+      "id": "Travellers_Text_NameSoren",
+      "en_US": "Soren"
+    },
+    {
+      "id": "Travellers_Text_NameFreja",
+      "en_US": "Freja"
+    },
+    {
+      "id": "Travellers_Text_NameYuna",
+      "en_US": "Yuna"
+    },
+    {
+      "id": "Travellers_Text_NameAnders",
+      "en_US": "Anders"
+    },
+    {
+      "id": "Travellers_Text_NameLukka",
+      "en_US": "Lukka"
+    },
+    {
+      "id": "Travellers_Text_NameLivia",
+      "en_US": "Livia"
+    },
+    {
+      "id": "Travellers_Text_NameSolveig",
+      "en_US": "Solveig"
     }
   ]
 }

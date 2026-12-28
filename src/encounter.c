@@ -51,6 +51,7 @@
 
 #ifdef SDK_PORT
 #include "port/gameplay/nuzlocke.h"
+#include "port/gameplay/traveller_battles.h"
 #endif
 #include "vars_flags.h"
 
@@ -1020,7 +1021,8 @@ static void UpdateJournal(FieldSystem *fieldSystem, FieldBattleDTO *dto)
             JournalEntry_SaveData(fieldSystem->journalEntry, journalEntryMon, JOURNAL_MON);
         }
     } else if ((battleType & BATTLE_TYPE_TRAINER) || (battleType & BATTLE_TYPE_TAG)) {
-        if (resultMask == BATTLE_RESULT_WIN) {
+        // The journal keeps trainers by ID, and the travellers have none of the game's.
+        if (resultMask == BATTLE_RESULT_WIN && !TravellerBattles_IsVirtual(dto->trainerIDs[BATTLER_ENEMY_1])) {
             JournalEntry_CreateAndSaveEventTrainer(fieldSystem->journalEntry, fieldSystem->location->mapHeaderID, dto->trainerIDs[BATTLER_ENEMY_1], HEAP_ID_FIELD2);
         }
     }

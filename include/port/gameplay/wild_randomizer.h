@@ -33,6 +33,8 @@ BOOL WildRandomizer_LocalDexCountsAsComplete(BOOL gameCompleted);
 u16 WildRandomizer_MapSpeciesForSeed(u32 seed, const u16 *starters, u16 species, u8 level);
 u16 WildRandomizer_SourceSpeciesForSeed(u32 seed, const u16 *starters, u16 species);
 u16 WildRandomizer_FitToLevel(u32 seed, u16 species, u8 level);
+// The base stat total; 0 for the legendaries and others that are never shuffled.
+u16 WildRandomizer_Strength(u16 species);
 // Bit n set when an early grass slot offers a learner of HM0(n+1) (or a non-trade evolution of one does).
 u8 WildRandomizer_EarlyHMCoverage(u32 seed, const u16 *starters);
 

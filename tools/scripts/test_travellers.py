@@ -27,6 +27,6 @@ flags = flags[:flags.index('-MD')]
 with tempfile.TemporaryDirectory(prefix='travellers-') as directory:
     executable = Path(directory) / 'test'
     subprocess.run(flags + ['-w', '-UNDEBUG', '-ffunction-sections', '-fdata-sections', str(ROOT / 'tools/scripts/travellers_test.c'),
-        str(ROOT / 'src/port/gameplay/travellers.c'), str(ROOT / 'src/map_object_move.c'), '-Wl,--gc-sections', '-o', str(executable)], cwd=build, check=True)
+        str(ROOT / 'src/port/gameplay/travellers.c'), str(ROOT / 'src/port/gameplay/traveller_cast.c'), str(ROOT / 'src/map_object_move.c'), '-Wl,--gc-sections', '-o', str(executable)], cwd=build, check=True)
     when = [] if args.at is None else [str((args.at.date() - datetime.date(2000, 1, 1)).days), str(args.at.hour * 3600 + args.at.minute * 60 + args.at.second)]
     subprocess.run([str(executable), *when], check=True)

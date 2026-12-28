@@ -17,6 +17,8 @@
 #include "port/gameplay/moving_weather.h"
 #include "port/gameplay/people_walk.h"
 #include "port/gameplay/port_options.h"
+#include "port/gameplay/traveller_battles.h"
+#include "port/gameplay/traveller_cast.h"
 #include "port/gameplay/wild_visitors.h"
 #include "port/visuals/frame_rate.h"
 
@@ -84,40 +86,42 @@ typedef struct TravelKind {
     u16 graphicsID;
     u8 flags;
     u8 voice;
-    u16 partners[3];
 } TravelKind;
 
 static const TravelKind sKinds[] = {
-    { OBJ_EVENT_GFX_HIKER, 0, VOICE_HIKER, { SPECIES_GEODUDE, SPECIES_MACHOP, SPECIES_BIDOOF } },
-    { OBJ_EVENT_GFX_JOGGER, BY_DAY | FAST, VOICE_JOGGER, { SPECIES_STARLY, SPECIES_SHINX, SPECIES_PONYTA } },
-    { OBJ_EVENT_GFX_POKEMON_BREEDER_M, BY_DAY, VOICE_ANY, { SPECIES_BUDEW, SPECIES_HAPPINY, SPECIES_BONSLY } },
-    { OBJ_EVENT_GFX_POKEMON_BREEDER_F, BY_DAY, VOICE_ANY, { SPECIES_PACHIRISU, SPECIES_BUNEARY, SPECIES_MIME_JR } },
-    { OBJ_EVENT_GFX_ACE_TRAINER_M, 0, VOICE_TRAINER, { SPECIES_LUXIO, SPECIES_KADABRA, SPECIES_FLOATZEL } },
-    { OBJ_EVENT_GFX_ACE_TRAINER_F, 0, VOICE_TRAINER, { SPECIES_ROSELIA, SPECIES_RAPIDASH, SPECIES_GLAMEOW } },
-    { OBJ_EVENT_GFX_COLLECTOR, 0, VOICE_ANY, { SPECIES_PIKACHU, SPECIES_CLEFAIRY, SPECIES_EEVEE } },
-    { OBJ_EVENT_GFX_EXPERT_M, BY_DAY, VOICE_ELDER, { SPECIES_MEDITITE, SPECIES_PSYDUCK, SPECIES_CHINGLING } },
-    { OBJ_EVENT_GFX_EXPERT_F, BY_DAY, VOICE_ELDER, { SPECIES_GLAMEOW, SPECIES_CHINGLING, SPECIES_MEDITITE } },
-    { OBJ_EVENT_GFX_POKEFAN_M, BY_DAY, VOICE_ANY, { SPECIES_PIKACHU, SPECIES_BIDOOF, SPECIES_PSYDUCK } },
-    { OBJ_EVENT_GFX_POKEFAN_F, BY_DAY, VOICE_ANY, { SPECIES_PIKACHU, SPECIES_PACHIRISU, SPECIES_CLEFAIRY } },
-    { OBJ_EVENT_GFX_GENTLEMAN, 0, VOICE_ANY, { SPECIES_PERSIAN, SPECIES_EEVEE, SPECIES_LUXIO } },
-    { OBJ_EVENT_GFX_WORKER, 0, VOICE_ANY, { SPECIES_MACHOP, SPECIES_GEODUDE, SPECIES_MAGNEMITE } },
-    { OBJ_EVENT_GFX_RANCHER, BY_DAY, VOICE_ANY, { SPECIES_PONYTA, SPECIES_BIDOOF, SPECIES_SHINX } },
-    { OBJ_EVENT_GFX_COWGIRL, BY_DAY, VOICE_ANY, { SPECIES_PONYTA, SPECIES_BUNEARY, SPECIES_SHINX } },
-    { OBJ_EVENT_GFX_PARASOL_LADY, BY_DAY, VOICE_ANY, { SPECIES_ROSELIA, SPECIES_SHELLOS, SPECIES_CHERUBI } },
-    { OBJ_EVENT_GFX_CAMPER, BY_DAY, VOICE_CHILD, { SPECIES_SHINX, SPECIES_AIPOM, SPECIES_KRICKETOT } },
-    { OBJ_EVENT_GFX_PICNICKER, BY_DAY, VOICE_CHILD, { SPECIES_BUDEW, SPECIES_CHERUBI, SPECIES_PACHIRISU } },
-    { OBJ_EVENT_GFX_YOUNGSTER, BY_DAY, VOICE_CHILD, { SPECIES_STARLY, SPECIES_BIDOOF, SPECIES_SHINX } },
-    { OBJ_EVENT_GFX_LASS, BY_DAY, VOICE_CHILD, { SPECIES_BUNEARY, SPECIES_GLAMEOW, SPECIES_PACHIRISU } },
-    { OBJ_EVENT_GFX_FISHERMAN, 0, VOICE_ANY, { SPECIES_PSYDUCK, SPECIES_BUIZEL, SPECIES_WOOPER } },
-    { OBJ_EVENT_GFX_RUIN_MANIAC, 0, VOICE_HIKER, { SPECIES_GEODUDE, SPECIES_BRONZOR, SPECIES_UNOWN } },
-    { OBJ_EVENT_GFX_ARTIST, 0, VOICE_ANY, { SPECIES_AIPOM, SPECIES_MIME_JR, SPECIES_ROSELIA } },
-    { OBJ_EVENT_GFX_BLACK_BELT, 0, VOICE_TRAINER, { SPECIES_MACHOP, SPECIES_CROAGUNK, SPECIES_RIOLU } },
-    { OBJ_EVENT_GFX_POLICEMAN, BY_NIGHT, VOICE_POLICE, { SPECIES_GROWLITHE, SPECIES_LUXIO, SPECIES_GROWLITHE } },
-    { OBJ_EVENT_GFX_ACE_TRAINER_SNOW_M, SNOW, VOICE_SNOW, { SPECIES_SNEASEL, SPECIES_SNOVER, SPECIES_MEDITITE } },
-    { OBJ_EVENT_GFX_ACE_TRAINER_SNOW_F, SNOW, VOICE_SNOW, { SPECIES_SNORUNT, SPECIES_SWINUB, SPECIES_SNOVER } },
-    { OBJ_EVENT_GFX_SKIER_M, SNOW | BY_DAY, VOICE_SNOW, { SPECIES_SWINUB, SPECIES_SNEASEL, SPECIES_SNORUNT } },
-    { OBJ_EVENT_GFX_SKIER_F, SNOW | BY_DAY, VOICE_SNOW, { SPECIES_SNOVER, SPECIES_SNORUNT, SPECIES_SNEASEL } },
+    { OBJ_EVENT_GFX_HIKER, 0, VOICE_HIKER },
+    { OBJ_EVENT_GFX_JOGGER, BY_DAY | FAST, VOICE_JOGGER },
+    { OBJ_EVENT_GFX_POKEMON_BREEDER_M, BY_DAY, VOICE_ANY },
+    { OBJ_EVENT_GFX_POKEMON_BREEDER_F, BY_DAY, VOICE_ANY },
+    { OBJ_EVENT_GFX_ACE_TRAINER_M, 0, VOICE_TRAINER },
+    { OBJ_EVENT_GFX_ACE_TRAINER_F, 0, VOICE_TRAINER },
+    { OBJ_EVENT_GFX_COLLECTOR, 0, VOICE_ANY },
+    { OBJ_EVENT_GFX_EXPERT_M, BY_DAY, VOICE_ELDER },
+    { OBJ_EVENT_GFX_EXPERT_F, BY_DAY, VOICE_ELDER },
+    { OBJ_EVENT_GFX_POKEFAN_M, BY_DAY, VOICE_ANY },
+    { OBJ_EVENT_GFX_POKEFAN_F, BY_DAY, VOICE_ANY },
+    { OBJ_EVENT_GFX_GENTLEMAN, 0, VOICE_ANY },
+    { OBJ_EVENT_GFX_WORKER, 0, VOICE_ANY },
+    { OBJ_EVENT_GFX_RANCHER, BY_DAY, VOICE_ANY },
+    { OBJ_EVENT_GFX_COWGIRL, BY_DAY, VOICE_ANY },
+    { OBJ_EVENT_GFX_PARASOL_LADY, BY_DAY, VOICE_ANY },
+    { OBJ_EVENT_GFX_CAMPER, BY_DAY, VOICE_CHILD },
+    { OBJ_EVENT_GFX_PICNICKER, BY_DAY, VOICE_CHILD },
+    { OBJ_EVENT_GFX_YOUNGSTER, BY_DAY, VOICE_CHILD },
+    { OBJ_EVENT_GFX_LASS, BY_DAY, VOICE_CHILD },
+    { OBJ_EVENT_GFX_FISHERMAN, 0, VOICE_ANY },
+    { OBJ_EVENT_GFX_RUIN_MANIAC, 0, VOICE_HIKER },
+    { OBJ_EVENT_GFX_ARTIST, 0, VOICE_ANY },
+    { OBJ_EVENT_GFX_BLACK_BELT, 0, VOICE_TRAINER },
+    { OBJ_EVENT_GFX_POLICEMAN, BY_NIGHT, VOICE_POLICE },
+    { OBJ_EVENT_GFX_ACE_TRAINER_SNOW_M, SNOW, VOICE_SNOW },
+    { OBJ_EVENT_GFX_ACE_TRAINER_SNOW_F, SNOW, VOICE_SNOW },
+    { OBJ_EVENT_GFX_SKIER_M, SNOW | BY_DAY, VOICE_SNOW },
+    { OBJ_EVENT_GFX_SKIER_F, SNOW | BY_DAY, VOICE_SNOW },
 };
+
+// The Pokemon of those who aren't in traveller_cast.h, because they don't battle
+static const u16 sQuietPartners[] = { SPECIES_GLAMEOW, SPECIES_CHINGLING, SPECIES_MEDITITE };
 
 #define DAY_SECONDS      (24 * 60 * 60)
 #define STEP_MS          267 // What a normal step takes; a fast one takes half.
@@ -157,6 +161,7 @@ typedef struct Walker {
     int restTicks, restDir, turnTicks;
     u32 handle;
     OverworldPokemonHandle partner;
+    u16 partnerSpecies; // At the stage it has now
     BOOL partnerGone;
     PeopleStep gait, partnerGait;
     u8 detour[DETOUR_MAX];
@@ -167,6 +172,7 @@ typedef struct Walker {
 static Walker sWalkers[TRAVELLERS_MAX];
 static u32 sArrived[ARRIVED_KEYS]; // Legs done, since the clock may still have them on the way
 static int sNextArrived;
+static int sTalking; // The walker spoken to
 static FieldSystem *sOwner;
 static BOOL sArriving = TRUE;
 static int sScanTicks;
@@ -252,8 +258,9 @@ BOOL Travellers_GetTrip(int road, BOOL back, s64 slot, TravelTrip *trip)
         .roll = roll,
         .kind = fitting[Mix(roll, 'K') % count],
     };
+    trip->person = TravellerCast_Pick(sKinds[trip->kind].graphicsID, Mix(roll, 'N'));
     if (Mix(roll, 'P') % 100 < PARTNER_PERCENT) {
-        trip->partner = sKinds[trip->kind].partners[Mix(roll, 'S') % 3];
+        trip->partner = trip->person != TRAVELLER_NOBODY ? TravellerCast_Partner(trip->person) : sQuietPartners[Mix(roll, 'S') % NELEMS(sQuietPartners)];
     }
     return TRUE;
 }
@@ -416,8 +423,9 @@ static void CreatePartner(FieldSystem *field, Walker *walker, int x, int z, int 
         || !FollowerAssets_Ready()) {
         return;
     }
+    walker->partnerSpecies = walker->trip.person != TRAVELLER_NOBODY ? TravellerBattles_PartnerSpecies(field, walker->trip.person, walker->trip.roll) : walker->trip.partner;
     OverworldPokemonSpawn spawn = {
-        .appearance = { .species = walker->trip.partner },
+        .appearance = { .species = walker->partnerSpecies },
         .ownerMap = field->location->mapHeaderID,
         .ownerID = LOCAL_ID + (walker - sWalkers),
         .x = x,
@@ -662,8 +670,8 @@ static void Meet(FieldSystem *field, const TravelTrip *trip, const TravelPlace *
     for (int i = 0; i < TRAVELLERS_MAX; i++) {
         if (sWalkers[i].state == WALKER_NONE) {
             walker = walker == NULL ? &sWalkers[i] : walker;
-        } else if (sWalkers[i].key == key) {
-            return;
+        } else if (sWalkers[i].key == key || (trip->person != TRAVELLER_NOBODY && sWalkers[i].trip.person == trip->person)) {
+            return; // There is only one of each person.
         }
     }
     if (walker == NULL || WasArrived(key) || !IsNear(field, place->x, place->z) || !PeopleWalk_IsLoaded(field, place->x, place->z)) {
@@ -776,7 +784,9 @@ BOOL Travellers_GetSnapshot(FieldSystem *field, int index, TravellerSnapshot *sn
     *snapshot = (TravellerSnapshot) {
         .road = walker->trip.road,
         .kind = walker->trip.kind,
-        .partner = walker->partner != OVERWORLD_POKEMON_NO_HANDLE ? walker->trip.partner : SPECIES_NONE,
+        .person = walker->trip.person,
+        .wish = TravellerBattles_Wish(field, walker->trip.person, walker->trip.roll),
+        .partner = walker->partner != OVERWORLD_POKEMON_NO_HANDLE ? walker->partnerSpecies : SPECIES_NONE,
         .x = MapObject_GetX(object),
         .z = MapObject_GetZ(object),
         .back = walker->trip.back,
@@ -886,7 +896,18 @@ static u16 TalkAboutWeather(FieldSystem *field, const Walker *walker, u32 roll, 
     return 0xFFFF;
 }
 
-u16 Travellers_Talk(FieldSystem *field, const MapObject *object, StringTemplate *names)
+static const Walker *FindSpokenTo(const MapObject *object)
+{
+    for (int i = 0; i < TRAVELLERS_MAX; i++) {
+        if (sWalkers[i].state != WALKER_NONE && sWalkers[i].handle != 0 && sWalkers[i].handle == MapObject_GetPokemonActorHandle(object)) {
+            sTalking = i;
+            return &sWalkers[i];
+        }
+    }
+    return NULL;
+}
+
+static u16 SmallTalk(FieldSystem *field, const Walker *walker, StringTemplate *names)
 {
     static const u16 sGeneral[] = {
         Travellers_Text_Any1, Travellers_Text_Any2, Travellers_Text_Any3, Travellers_Text_Any4, Travellers_Text_Any5, Travellers_Text_Any6
@@ -900,15 +921,6 @@ u16 Travellers_Talk(FieldSystem *field, const MapObject *object, StringTemplate 
         [VOICE_POLICE] = { Travellers_Text_Police1, Travellers_Text_Police2 },
         [VOICE_SNOW] = { Travellers_Text_Snow1, Travellers_Text_Snow2 },
     };
-    const Walker *walker = NULL;
-    for (int i = 0; i < TRAVELLERS_MAX; i++) {
-        if (sWalkers[i].state != WALKER_NONE && sWalkers[i].handle != 0 && sWalkers[i].handle == MapObject_GetPokemonActorHandle(object)) {
-            walker = &sWalkers[i];
-        }
-    }
-    if (walker == NULL) {
-        return Travellers_Text_Any4;
-    }
     const TravelTrip *trip = &walker->trip;
     u32 roll = Mix(trip->roll, 'W');
     SetPlace(names, 0, Travellers_Destination(trip));
@@ -928,7 +940,7 @@ u16 Travellers_Talk(FieldSystem *field, const MapObject *object, StringTemplate 
         return Travellers_Text_Rest;
     }
     if (walker->partner != OVERWORLD_POKEMON_NO_HANDLE && Mix(roll, 2) % 3 == 0) {
-        SetSpecies(names, 2, trip->partner);
+        SetSpecies(names, 2, walker->partnerSpecies);
         return roll & 0x100 ? Travellers_Text_Partner1 : Travellers_Text_Partner2;
     }
     int voice = sKinds[trip->kind].voice;
@@ -940,4 +952,51 @@ u16 Travellers_Talk(FieldSystem *field, const MapObject *object, StringTemplate 
         return Travellers_Text_Night;
     }
     return sGeneral[Mix(roll, 5) % NELEMS(sGeneral)];
+}
+
+u16 Travellers_Talk(FieldSystem *field, const MapObject *object, StringTemplate *names, BOOL *wantsBattle)
+{
+    static const u16 sChallenges[] = {
+        [VOICE_ANY] = Travellers_Text_ChallengeAny,
+        [VOICE_HIKER] = Travellers_Text_ChallengeHiker,
+        [VOICE_JOGGER] = Travellers_Text_ChallengeJogger,
+        [VOICE_TRAINER] = Travellers_Text_ChallengeTrainer,
+        [VOICE_CHILD] = Travellers_Text_ChallengeChild,
+        [VOICE_ELDER] = Travellers_Text_ChallengeElder,
+        [VOICE_POLICE] = Travellers_Text_ChallengePolice,
+        [VOICE_SNOW] = Travellers_Text_ChallengeSnow,
+    };
+    const Walker *walker = FindSpokenTo(object);
+
+    *wantsBattle = FALSE;
+    if (walker == NULL) {
+        return Travellers_Text_Any4;
+    }
+    switch (TravellerBattles_Wish(field, walker->trip.person, walker->trip.roll)) {
+    case TRAVELLER_WANTS_BATTLE:
+        *wantsBattle = TRUE;
+        TravellerBattles_SetName(names, 0, walker->trip.person);
+        return sChallenges[sKinds[walker->trip.kind].voice];
+    case TRAVELLER_HAS_BATTLED:
+        return Mix(walker->trip.roll, 7) % 2 ? Travellers_Text_Again1 : Travellers_Text_Again2;
+    default:
+        return SmallTalk(field, walker, names);
+    }
+}
+
+u16 Travellers_PrepareBattle(FieldSystem *field)
+{
+    static const u16 sDefeats[] = {
+        [VOICE_ANY] = Travellers_Text_DefeatAny,
+        [VOICE_HIKER] = Travellers_Text_DefeatHiker,
+        [VOICE_JOGGER] = Travellers_Text_DefeatJogger,
+        [VOICE_TRAINER] = Travellers_Text_DefeatTrainer,
+        [VOICE_CHILD] = Travellers_Text_DefeatChild,
+        [VOICE_ELDER] = Travellers_Text_DefeatElder,
+        [VOICE_POLICE] = Travellers_Text_DefeatPolice,
+        [VOICE_SNOW] = Travellers_Text_DefeatSnow,
+    };
+    const TravelTrip *trip = &sWalkers[sTalking].trip;
+
+    return TravellerBattles_Prepare(field, trip->person, trip->roll, sDefeats[sKinds[trip->kind].voice]);
 }

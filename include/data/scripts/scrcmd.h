@@ -892,6 +892,8 @@ ScriptCommand(SCRCMD_STARTSLEEPERBATTLE,                                   ScrCm
 ScriptCommand(SCRCMD_FINISHSLEEPERBATTLE,                                  ScrCmd_FinishSleeperBattle)
 
 ScriptCommand(SCRCMD_GETTRAVELLERLINE,                                     ScrCmd_GetTravellerLine)
+ScriptCommand(SCRCMD_PREPARETRAVELLERBATTLE,                               ScrCmd_PrepareTravellerBattle)
+ScriptCommand(SCRCMD_FINISHTRAVELLERBATTLE,                                ScrCmd_FinishTravellerBattle)
 
 // clang-format on
 

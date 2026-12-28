@@ -11,6 +11,7 @@ which the first two need (and so the BW2 sprites):
 | Towns sleep at night | `TownNights` | `true` | Townspeople go home in the evening, and houses go dark |
 | Townspeople walk about | `TownRoutines` | `true` | They meet elsewhere in town in the mornings and evenings, and walk there and home |
 | Travellers on the roads | `Travellers` | `true` | People walk from town to town |
+| Traveller battles | `TravellerBattles` | `true` | Some of them ask for a battle |
 | Moving weather | `MovingWeather` | `true` | Rain, snow, thunderstorms and fog cross Sinnoh, and the Pokétch forecasts them |
 
 ## Behaviour
@@ -163,15 +164,43 @@ Pokémon that walks behind them.
   you can walk ahead and meet the same person again. Children and older people don't set out at night; police officers only do then.
 - **Near you.** Up to four are in the world at once. The others exist only as a timetable.
 - **Talk to them** for where they are going, or news: they may have seen a [visitor](#visitors) on the road behind them, if **Living world** is on,
-  or tell you of [bad weather](#moving-weather) behind them, ahead of them or on its way.
-  They don't battle.
+  or tell you of [bad weather](#moving-weather) behind them, ahead of them or on its way. One in three wants a [battle](#traveller-battles) instead.
 
 Nothing is saved. Roads are at the top of `tools/scripts/gen_travellers.py`, which finds the way and writes
-`src/port/gameplay/travellers_data.h`; run it after changing a route's terrain, doors or people. Who travels, with which Pokémon and how often is at the
+`src/port/gameplay/travellers_data.h`; run it after changing a route's terrain, doors or people. Who travels and how often is at the
 top of `src/port/gameplay/travellers.c`, what they say in `res/text/travellers.json`. `python3 tools/scripts/test_travellers.py --at 2026-04-12T12:00`
 prints where everybody is at that time.
 
 `src/port/gameplay/people_walk.c` moves both townspeople and travellers: finding a way, steps and doors.
+
+## Traveller battles
+
+**Traveller battles**: about one traveller in three asks for a battle when you talk to them. It needs **Travellers on the roads**. You can say no, and nobody
+challenges you from afar.
+
+- **Regulars.** The travellers are 59 people with names. You meet the same ones again and again, each with their own six Pokémon, which join and evolve
+  as you get further. The one that walks behind them is always on the team. The third is a surprise; the others fit the person.
+- **Levels.** Their strongest has the level of your highest, the others lie between your party's average and that. A [level cap](gameplay_config.md) holds for them too.
+- **Teams** follow your Badges:
+
+| Badges | Pokémon | |
+| --- | --- | --- |
+| 0 | 1–2 | |
+| 1–2 | 2–3 | |
+| 3–4 | 3 | Veterans get strong moves |
+| 5–6 | 3–4 | Veterans bring a pseudo-legendary family, and their strongest holds a Sitrus Berry |
+| 7–8 | 4–5 | Everybody has strong moves; a veteran's pseudo-legendary is the strongest |
+| League beaten | 5–6 | Eleven veterans have a legendary Pokémon, which they bring on one trip in five |
+
+- **Veterans** are the Ace Trainers, the old experts and the collectors. They also play smarter. The legendary Pokémon are birds, beasts, Regirock, Regice,
+  Registeel, Latias and Latios, one owner each.
+- **Winning** pays the usual prize money and one time in four an item. After that they don't battle again that day. **Losing** is a normal blackout.
+- The old women among the experts only talk: the game has no battle sprite for them. While somebody accompanies you, nobody asks.
+- With randomized trainers their Pokémon are mapped like every other trainer's.
+
+Nothing is saved: the day's battles are forgotten when the game quits. `tools/scripts/gen_traveller_cast.py` has the people at its top and writes
+`src/port/gameplay/traveller_cast_data.h`; `--list` prints everybody's team at three levels. Sizes and levels are in `src/port/gameplay/traveller_cast.c`; odds, moves,
+held items and gifts at the top of `src/port/gameplay/traveller_battles.c`.
 
 ## Moving weather
 
@@ -228,6 +257,8 @@ Edit the lists in `tools/scripts/gen_wild_behavior.py` and run it. It writes `sr
 and **Use real clock** goes back; so does quitting. The weather, people, lights and wild Pokémon follow at once. A later day also brings what a new day brings
 (daily events, berry growth), and that stays in the save. Going back in time undoes nothing.
 
+`PLATINUM_DEBUG_TRAVELLER_BATTLE=1` makes every traveller who can battle ask for one.
+
 `PLATINUM_DEBUG_VISIBLE_WILD=<species>:<level>` makes every spawn that Pokémon. State dumps list them in `field.wild`
 ([scene runs](scene_runs.md#what-a-state-dump-holds)). With a save that has a party around level 26:
 
@@ -251,6 +282,9 @@ python3 tools/scripts/scene.py --map 344:228:748 --wide --clock 2026-04-12T12:00
 python3 tools/scripts/scene.py --map 3:183:779 --wide --clock 2026-04-12T09:34 --shot field+130 --shot field+230
 # Two people have met in Jubilife in the evening
 python3 tools/scripts/scene.py --map 3:172:757 --wide --clock 2026-04-12T18:05 --shot field+20
+# A traveller on Route 209 who asks for a battle, has one Pokémon and gives an item
+python3 tools/scripts/scene.py --map 356:525:724 --clock 2026-04-13T09:04 --key field+5:right:62 --key field+90:up:3 --key field+110:a --key field+200:a \
+  --key field+260:a --key field+300:a --shot battle_menu
 # A thunderstorm on Route 209, and the forecast app (this save has every app; from Dot Artist it is four up in the picker)
 python3 tools/scripts/scene.py --map 356:560:700 --wide --clock 2026-07-12T12:00 --shot field+100
 python3 tools/scripts/scene.py --save 2 --map 356:560:700 --wide --clock 2026-07-12T12:00 --key field+90:x --key field+130:down --key field+140:down \
@@ -264,4 +298,4 @@ python3 tools/scripts/scene.py --map 349:272:524 --wide --clock 10:30 --set prj.
 
 The gym autoplay runner turns `LivingWorld`, `TownNights`, `TownRoutines`, `Travellers` and `MovingWeather` off, since a chase would interrupt its routes and people
 should be where it expects them. `tools/scripts/test_town_nights.py` checks the hours, the meeting places and that the list of people is up to date,
-`tools/scripts/test_travellers.py` the same for the roads and their timetable, `tools/scripts/test_moving_weather.py` how often each weather comes and the limits. `PLATINUM_FIXED_CLOCK` (`--clock`) stops the clock: people walk on, but nobody new sets out.
+`tools/scripts/test_travellers.py` the same for the roads and their timetable, `tools/scripts/test_traveller_battles.py` the teams at every stage of the game, `tools/scripts/test_moving_weather.py` how often each weather comes and the limits. `PLATINUM_FIXED_CLOCK` (`--clock`) stops the clock: people walk on, but nobody new sets out.

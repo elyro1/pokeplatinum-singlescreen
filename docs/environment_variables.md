@@ -110,6 +110,7 @@ frame), so set them before launching the game.
 | `PLATINUM_DEBUG_OVERWORLD_POKEMON` | count (1–32) | Spawns that many temporary overworld Pokémon around the player, mixing normal and shiny palettes. Aborts if one leaks into the save |
 | `PLATINUM_DEBUG_TRACKS` | species number, or `1` | Every area with enough snow, sand or mud gets [tracks](living_world.md#tracks) of that species; `1` keeps the usual species |
 | `PLATINUM_DEBUG_WEATHER` | `<weather>[,<weather>...]` | The [moving weather](living_world.md#moving-weather) everywhere it reaches, by number (`include/constants/overworld_weather.h`): 0 clear, 1 cloudy, 2–4 rain, 5–6 snow, 14 fog. Several take turns every 5 seconds |
+| `PLATINUM_DEBUG_TRAVELLER_BATTLE` | `1` | Every [traveller](living_world.md#traveller-battles) who can battle asks for one |
 | `PLATINUM_DEBUG_VISITORS` | `1` | Only [visitors](living_world.md#visitors) spawn, on routes and at hours that have any |
 | `PLATINUM_DEBUG_VISIBLE_WILD` | `<species>:<level>` | Makes every visible wild Pokémon that spawns this species and level, to test its [behaviour](living_world.md) |
 | `PLATINUM_DEBUG_FOLLOWER_TRACE` | any value | With `PLATINUM_DEBUG_OVERWORLD_POKEMON`: logs the player's and follower's positions every second |

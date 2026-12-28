@@ -687,7 +687,7 @@ static void Snapshot(void)
             for (int i = 0; i < TRAVELLERS_MAX; i++) {
                 TravellerSnapshot traveller;
                 if (Travellers_GetSnapshot(f, i, &traveller)) {
-                    fprintf(sWrite, "%s[%d,%d,%d,%d,%d,%d,%d]", first ? "" : ",", traveller.road, traveller.back, traveller.kind, traveller.partner, traveller.x, traveller.z, traveller.resting);
+                    fprintf(sWrite, "%s[%d,%d,%d,%d,%d,%d,%d,%d,%d]", first ? "" : ",", traveller.road, traveller.back, traveller.kind, traveller.partner, traveller.x, traveller.z, traveller.resting, traveller.person, traveller.wish);
                     first = 0;
                 }
             }

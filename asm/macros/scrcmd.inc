@@ -5580,7 +5580,21 @@ _nickname_done_\@:
     .endm
 
     @ What the traveller spoken to says (port/gameplay/travellers.h): destVarID gets the message; names are buffered.
-    .macro GetTravellerLine destVarID
+    @ wantsBattleVarID gets TRUE if it asks for a battle.
+    .macro GetTravellerLine destVarID, wantsBattleVarID
     .short SCRCMD_GETTRAVELLERLINE
     .short \destVarID
+    .short \wantsBattleVarID
+    .endm
+
+    @ destVarID gets the trainer ID for StartTrainerBattle.
+    .macro PrepareTravellerBattle destVarID
+    .short SCRCMD_PREPARETRAVELLERBATTLE
+    .short \destVarID
+    .endm
+
+    @ After a victory: giftVarID gets an item, or ITEM_NONE.
+    .macro FinishTravellerBattle giftVarID
+    .short SCRCMD_FINISHTRAVELLERBATTLE
+    .short \giftVarID
     .endm

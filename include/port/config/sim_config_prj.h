@@ -67,6 +67,7 @@ typedef struct {
     BOOL townNights; // Townspeople who only talk go home at night.
     BOOL townRoutines; // They meet elsewhere in town in the mornings and evenings.
     BOOL travellers; // People walk the roads between towns.
+    BOOL travellerBattles; // Some of them ask for a battle.
     BOOL movingWeather; // Rain, snow, storms and fog drift across the region.
     int overworldEncounterCount; // Maximum visible wild Pokemon, 0-30.
     BOOL autosave; // Periodically archive progress separately from manual saves.
