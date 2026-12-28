@@ -202,6 +202,15 @@ static void TestTextureBanks()
     assert(G3SIM_AcquireTexture() == extended);
     SIM::G3::InspectTextures(snapshot);
     assert(snapshot.size() == 1 && snapshot[0].serial == first.serial && snapshot[0].lastUse > first.lastUse);
+    glDrawArrays = [](GLenum mode, GLint, GLsizei count) { assert(mode == GL_TRIANGLES && count == 6); };
+    DrawTriangles(4, 6);
+    DrawTriangles(10, 6);
+    const auto stats = SIM::G3::FinishFrame();
+    assert(stats.draws == 2 && stats.triangles == 4 && stats.hits == 1 && stats.uploads == 1);
+    assert(stats.textures == 1 && stats.gpuBytes == 256 && stats.uploadedBytes == 256 && stats.sourceBytes == 128);
+    const auto idle = SIM::G3::FinishFrame();
+    assert(!idle.draws && !idle.triangles && !idle.hits && !idle.uploads && !idle.uploadedBytes);
+    assert(idle.textures == stats.textures && idle.gpuBytes == stats.gpuBytes && idle.sourceBytes == stats.sourceBytes);
     sGPUTextures.clear();
     delete extended;
     SIM::G3::InspectTextures(snapshot);
@@ -220,5 +229,5 @@ int main()
     TestMatrices();
     TestFog();
     TestTextureBanks();
-    puts("PASS: native WVR completion, matrix modes and readback, fog color, missing texture banks and extended storage");
+    puts("PASS: native WVR completion, matrix modes and readback, fog color, texture banks, extended storage and graphics statistics");
 }

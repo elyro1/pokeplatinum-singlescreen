@@ -82,6 +82,12 @@ Open the Pokétch from the in-game menu. Use **L/R** to switch apps, **Start** t
 - Saved mappings are preserved, including cleared secondary bindings.
 - Configurations without secondary bindings inherit the left-stick defaults.
 
+**Touch cursor** is off by default. Turn on **Use controller for touch** in the Controller tab. Move the right stick to aim, then click and hold the stick to tap or drag. The ring turns from blue to orange while pressed. Move the mouse to switch back after releasing.
+
+In single-screen mode the cursor appears on screens with mouse controls, including the Trainer Card and PC box panels. In dual-screen layouts it follows the touch panel, even when the screens are swapped.
+
+For other layouts, select **Move stick right** and **Move stick down** and move the stick as prompted. Bind **Touch / drag** to an unused input. **Clear** restores automatic mapping for that row. Adjust **Cursor speed** for precision and raise **Axis deadzone** if the cursor drifts.
+
 </details>
 
 <details>
@@ -149,12 +155,12 @@ Out of the box: one screen, 60 FPS, Smooth battle pacing, Fast text, Fast HP/EXP
 | **General** | Fullscreen, menu scale, master volume, ROM info, BW2 battle visuals |
 | **Graphics** | Internal resolution, VSync, frame cap, lighting, atmosphere, shadows, water, weather, bloom, BW2 Arena Upgrade |
 | **Speed & text** | Fast-forward speed, fast wild intros (BW2), battle pacing, text speed, HP/EXP bar speed, low-HP beep toggle, Improved Pokétch, party Pokédex shortcut, single-screen bag |
-| **Controls** | Keyboard and controller mappings, directions, deadzone, PC shortcuts |
+| **Controls** | Keyboard and controller mappings, touch cursor, directions, deadzone, PC shortcuts |
 | **Gameplay** | The loaded save's gameplay rules |
 | **Cheats & tools** | Cheats, Pokétch unlocks, Pokémon/item creation, map jumping |
 | **Multiplayer** | Local discovery, manual connections, trainers and diagnostics |
 | **Mods** | LayeredFS file replacements, individual mod toggles and load order |
-| **Developer** | 30/60 FPS, screen layout and swap, 3D texture cache, frame/GPU timings, lighting previews, assertions, build info, ImGui demo |
+| **Developer** | 30/60 FPS, screen layout and swap, 3D texture cache, graphics statistics, frame/GPU timings, lighting previews, assertions, build info, ImGui demo |
 
 <details>
 <summary>File replacement mods (LayeredFS)</summary>
@@ -171,7 +177,9 @@ Only whole files read through NitroFS can be replaced. If a replacement is missi
 </details>
 
 <details>
-<summary>Inspecting the 3D texture cache</summary>
+<summary>Graphics statistics and the 3D texture cache</summary>
+
+Enable **Tab → Developer → Graphics statistics overlay** to see FPS, frame time and CPU render time while playing. The overlay counts 3D draw calls, submitted triangles, texture cache hits, uploads and evictions per frame. The last line shows the cached texture count, estimated GPU storage and encoded source data size. These totals exclude other GPU resources. The overlay is off by default.
 
 Open **Tab → Developer → View 3D texture cache**. Select a thumbnail for a larger preview, dimensions, format, memory use and CRC32 checksums. Switch between checkerboard, dark and white backgrounds to inspect transparent pixels. Filter by DS texture format or sort by newest, largest or most recently used.
 

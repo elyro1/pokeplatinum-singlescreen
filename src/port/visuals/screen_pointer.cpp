@@ -22,11 +22,17 @@ void ScreenPointer_Read(ScreenPointer *pointer)
     x = SDL_clamp(x * 256 / SDL_max(1, width), 0, 255);
     y = SDL_clamp(y * 192 / SDL_max(1, height), 0, 191);
 
+    BOOL touching;
+    const bool gamepad = SIM_ReadTouchCursor(&x, &y, &touching);
+    if (gamepad) {
+        inside = true;
+        down = touching;
+    }
     pointer->pressed = down && !pointer->held && inside;
     pointer->held = down && (pointer->held || inside);
     if (gSystem.pressedKeys) {
         pointer->mouse = FALSE;
-    } else if (pointer->held || (inside && pointer->initialized && (x != pointer->x || y != pointer->y))) {
+    } else if (gamepad || pointer->held || (inside && pointer->initialized && (x != pointer->x || y != pointer->y))) {
         pointer->mouse = TRUE;
     }
     pointer->initialized = TRUE;
@@ -34,7 +40,7 @@ void ScreenPointer_Read(ScreenPointer *pointer)
     pointer->y = y;
 
     // Fullscreen single-screen mode hides the OS pointer.
-    ImGui::GetIO().MouseDrawCursor = pointer->mouse && !SIM::GUI::IsEnabled() && (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN);
+    ImGui::GetIO().MouseDrawCursor = !gamepad && pointer->mouse && !SIM::GUI::IsEnabled() && (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN);
     if (gSystem.touchHeld) {
         pointer->pressed = gSystem.touchPressed;
         pointer->held = TRUE;

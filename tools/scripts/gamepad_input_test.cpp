@@ -1,4 +1,4 @@
-#include <simulator/sim_direction_input.hpp>
+#include <simulator/sim_touch_cursor.hpp>
 #include <cassert>
 #include <cstdio>
 #include <fstream>
@@ -11,9 +11,9 @@ static void WriteConfig(const std::string &pad) {
 }
 
 int main() {
-    assert(SDL_Init(SDL_INIT_JOYSTICK | SDL_INIT_EVENTS) == 0);
+    assert(SDL_Init(SDL_INIT_GAMECONTROLLER | SDL_INIT_EVENTS) == 0);
     SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
-    const int device = SDL_JoystickAttachVirtual(SDL_JOYSTICK_TYPE_GAMECONTROLLER, 2, 16, 1);
+    const int device = SDL_JoystickAttachVirtual(SDL_JOYSTICK_TYPE_GAMECONTROLLER, 6, 16, 1);
     assert(device >= 0);
     SDL_Joystick *joy = SDL_JoystickOpen(device);
     assert(joy);
@@ -25,6 +25,9 @@ int main() {
     assert(pad.downJoyKeySecondary == (SIM_CONFIG_JOY_AXIS_PLUS_MASK | 1));
     assert(pad.leftJoyKeySecondary == SIM_CONFIG_JOY_AXIS_MINUS_MASK);
     assert(pad.rightJoyKeySecondary == SIM_CONFIG_JOY_AXIS_PLUS_MASK);
+
+    assert(!config.graphicsStats && !pad.touchCursor && pad.touchSpeed == 220);
+    assert(pad.touchRightAxis == -1 && pad.touchDownAxis == -1 && pad.touchJoyKey == -1);
 
     // Old configurations retain primary bindings and inherit stick defaults.
     WriteConfig("UpJoyKey=7\nJoyAxisDeadzone=8191");
@@ -84,10 +87,57 @@ int main() {
     assert(!JoystickBindingHeld(joy, 99, 0));
     assert((ApplyDirections(0xfffe, 0x40, 0x10) & 1) == 0); // Preserve non-direction bits.
 
+    auto button = [&](int index, bool down) {
+        assert(SDL_JoystickSetVirtualButton(joy, index, down) == 0);
+        SDL_JoystickUpdate();
+    };
+    SDL_GameController *controller = SDL_GameControllerOpen(device);
+    assert(controller);
+    TouchCursor cursor;
+    auto tick = [&](bool blocked = false) { cursor.Update(joy, controller, pad, .025f, blocked); };
+    axis(2, 32767); tick();
+    assert(!cursor.active && !cursor.down);
+    pad.touchCursor = TRUE;
+    axis(2, 0); tick();
+    pad.joyAxisDeadzone = 8191;
+    axis(2, 8191); tick();
+    assert(!cursor.active);
+    axis(2, 32767); tick();
+    assert(cursor.active && !cursor.down && cursor.x > 133 && cursor.y == 96);
+    axis(2, 0); axis(3, -32768);
+    button(SDL_CONTROLLER_BUTTON_RIGHTSTICK, true); tick();
+    assert(cursor.down && cursor.y < 96);
+    for (int i = 0; i < 50; i++) tick();
+    assert(cursor.down && cursor.y == 0);
+    tick(true); tick();
+    assert(!cursor.active && !cursor.down); // Tab or loss of focus while dragging.
+    axis(3, 0); tick();
+    assert(!cursor.down);
+    button(SDL_CONTROLLER_BUTTON_RIGHTSTICK, false); tick();
+    button(SDL_CONTROLLER_BUTTON_RIGHTSTICK, true); tick();
+    assert(cursor.down);
+    button(SDL_CONTROLLER_BUTTON_RIGHTSTICK, false); tick();
+    assert(!cursor.down && cursor.active);
+    SDL_GameControllerClose(controller);
+    controller = nullptr;
+    pad.touchJoyKey = 12;
+    pad.touchRightAxis = SIM_CONFIG_JOY_AXIS_MINUS_MASK | 3;
+    pad.touchDownAxis = SIM_CONFIG_JOY_AXIS_PLUS_MASK | 2;
+    pad.touchSpeed = 300;
+    axis(3, -32768); axis(2, 32767); button(12, true);
+    for (int i = 0; i < 60; i++) tick();
+    assert(cursor.x == 255 && cursor.y == 191 && cursor.down);
+    axis(3, 0); axis(2, 0); button(12, false); tick();
+    assert(!cursor.down);
+    pad.joyAxisDeadzone = 0;
+    config.graphicsStats = TRUE;
     SIM_Config_SaveConfigFile(&config);
     SIM_config_type loaded{};
     SIM_Config_LoadDefaults(&loaded);
     SIM_Config_LoadConfigFile(&loaded);
+    assert(loaded.graphicsStats && loaded.padSettings.touchCursor);
+    assert(loaded.padSettings.touchSpeed == 300 && loaded.padSettings.touchJoyKey == 12);
+    assert(loaded.padSettings.touchRightAxis == pad.touchRightAxis && loaded.padSettings.touchDownAxis == pad.touchDownAxis);
     assert(loaded.padSettings.joyAxisDeadzone == 0);
     assert(loaded.padSettings.upJoyKeySecondary == pad.upJoyKeySecondary);
     assert(loaded.padSettings.downJoyKeySecondary == pad.downJoyKeySecondary);
@@ -113,9 +163,11 @@ int main() {
     SIM_Config_LoadConfigFile(&loaded);
     assert(loaded.padSettings.upJoyKeySecondary == -1);
     assert(loaded.padSettings.rightJoyKeySecondary == 5);
+    button(12, true); tick(); assert(cursor.down);
     assert(SDL_JoystickDetachVirtual(device) == 0);
+    tick(); assert(!cursor.down && !cursor.active);
     assert(JoystickDirections(joy, pad) == 0);
     SDL_JoystickClose(joy);
     SDL_Quit();
-    std::puts("Gamepad input: overlap, directions, deadzones, rebinding, disconnect and config checks passed.");
+    std::puts("Gamepad input: overlap, directions, touch cursor, deadzones, rebinding, disconnect and config checks passed.");
 }

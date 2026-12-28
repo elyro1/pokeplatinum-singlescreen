@@ -32,6 +32,11 @@ static bool manualBack;
 static std::vector<SIM::G3::TextureInfo> textures;
 static int inspections;
 
+SIM::G3::GraphicsStats SIM::G3::FinishFrame()
+{
+    return { 145, 2829, 97, 3, 2, 173, 4096, 985600, 152100 };
+}
+
 void SIM::G3::InspectTextures(std::vector<TextureInfo> &entries)
 {
     ++inspections;
@@ -442,6 +447,21 @@ int main() {
     SelectPage(Page::Developer);
     Frame(); Frame();
     CheckTextureViewer();
+    assert(!config.graphicsStats);
+    Mouse(275, 345, true); Mouse(275, 345, false); Frame();
+    assert(config.graphicsStats);
+    Toggle(); Frame(); Frame();
+    auto *stats = ImGui::FindWindowByName("Graphics statistics");
+    assert(stats && stats->Active && (stats->Flags & ImGuiWindowFlags_NoMouseInputs));
+    Capture("graphics-stats");
+    config.menuScalePercent = 200;
+    Frame(); Frame();
+    assert(stats->Pos.x + stats->Size.x <= ImGui::GetMainViewport()->Size.x);
+    config.menuScalePercent = 100;
+    Enable(); Frame(); Frame();
+    assert(!stats->Active);
+    Mouse(275, 345, true); Mouse(275, 345, false); Frame();
+    assert(!config.graphicsStats);
     Mouse(275, 242, true); Mouse(275, 242, false); Frame(); Frame();
     assert(IsGameLogicPaused());
     Toggle();
@@ -451,6 +471,37 @@ int main() {
     assert(!IsGameLogicPaused());
     config.pauseWhileMenuOpen = TRUE;
 
+    SelectPage(Page::Controls);
+    Frame(); Frame();
+    auto click = [](int x, int y) {
+        Mouse(x, y, false); Frame();
+        Mouse(x, y, true); Mouse(x, y, false); Frame(); Frame();
+    };
+    click(415, 165);
+    Capture("controller");
+    click(275, 203);
+    Capture("touch");
+    assert(config.padSettings.touchCursor);
+    click(735, 332);
+    assert(AppPadIsCapturing());
+    SDL_Event bind{};
+    bind.type = SDL_JOYBUTTONDOWN;
+    bind.jbutton.button = 11;
+    assert(ProcessEvent(&bind) && AppPadIsCapturing()); // Axis capture ignores buttons.
+    bind.type = SDL_JOYAXISMOTION;
+    bind.jaxis.axis = 4;
+    bind.jaxis.value = -22000;
+    assert(ProcessEvent(&bind) && !AppPadIsCapturing());
+    assert(config.padSettings.touchRightAxis == (SIM_CONFIG_JOY_AXIS_MINUS_MASK | 4));
+    Frame(); Frame();
+    click(907, 332);
+    assert(config.padSettings.touchRightAxis == SIM_CONFIG_JOY_INVALID_KEY);
+    click(735, 287);
+    bind.type = SDL_JOYBUTTONDOWN;
+    bind.jbutton.button = 12;
+    assert(ProcessEvent(&bind) && config.padSettings.touchJoyKey == 12);
+    Frame(); Frame();
+    click(294, 165);
     const int sizes[][2] = {{1024,576}, {1280,800}, {1920,1080}, {3840,2160}};
     for (const auto &size : sizes) {
         SDL_SetWindowSize(window, size[0], size[1]);
@@ -502,5 +553,5 @@ int main() {
     assert(!ProcessEvent(&event));
     event.type = SDL_QUIT;
     assert(!ProcessEvent(&event));
-    std::puts("Menu GUI: config migration, scaling/layout, pause, network policy, capture and input ownership passed.");
+    std::puts("Menu GUI: config migration, scaling/layout, graphics overlay, touch bindings, pause and input ownership passed.");
 }
