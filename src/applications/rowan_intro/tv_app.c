@@ -372,7 +372,6 @@ static void RowanIntroTv_InitGraphics(RowanIntroTv *tv)
                 FALSE,
                 tv->heapID);
         }
-        IntroWide_SetupTv(tv->bgConfig, tv->heapID);
     }
     Graphics_LoadPalette(NARC_INDEX_DEMO__INTRO__INTRO_TV, 6, PAL_LOAD_MAIN_BG, 0, 0, tv->heapID);
     Graphics_LoadPaletteWithSrcOffset(
@@ -383,6 +382,7 @@ static void RowanIntroTv_InitGraphics(RowanIntroTv *tv)
         0x20 * 2,
         0x20 * 14,
         tv->heapID);
+    IntroWide_SetupTv(tv->bgConfig, tv->heapID);
     Font_LoadTextPalette(PAL_LOAD_MAIN_BG, PLTT_OFFSET(1), tv->heapID);
     Bg_MaskPalette(BG_LAYER_MAIN_0, 0);
     Bg_MaskPalette(BG_LAYER_SUB_0, 0);

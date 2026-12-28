@@ -16,7 +16,7 @@ void IntroWide_EndSpeech(void);
 
 // The TV's frame moves out to the view's edges and the town on it continues.
 // Begin comes before the BGs are set up; when it returns TRUE they need
-// 512-dot-wide screens. Setup follows once their graphics are loaded.
+// 512-dot-wide screens. Setup follows once their graphics and palettes are loaded.
 BOOL IntroWide_BeginTv(void);
 void IntroWide_SetupTv(BgConfig *bgConfig, enum HeapID heapID);
 void IntroWide_EndTv(void);

@@ -59,10 +59,11 @@ static int Signed10(u32 value)
 }
 
 // Walks a shape's display list.
-static void ReadShape(const u8 *list, u32 size, fx32 posScale, const char *material, FieldLandVisitor visit, void *user)
+static void ReadShape(const u8 *list, u32 size, fx32 posScale, float origin, const char *material, FieldLandVisitor visit, void *user)
 {
     const float scale = posScale / (float)FX32_ONE / FX32_ONE;
     int position[3] = { 0, 0, 0 }, primitive = 0, count = 0;
+    float u = 0, v = 0;
     FieldLandPoint points[4];
     for (u32 offset = 0; offset + 4 <= size;) {
         const u8 *commands = list + offset;
@@ -79,6 +80,10 @@ static void ReadShape(const u8 *list, u32 size, fx32 posScale, const char *mater
             case G3OP_BEGIN:
                 primitive = a & 3;
                 count = 0;
+                continue;
+            case G3OP_TEXCOORD:
+                u = (s16)a / 16.0f;
+                v = (s16)(a >> 16) / 16.0f;
                 continue;
             case G3OP_VTX_16:
                 position[0] = (s16)a;
@@ -110,8 +115,7 @@ static void ReadShape(const u8 *list, u32 size, fx32 posScale, const char *mater
             default:
                 continue;
             }
-            // Models are centered on their chunk.
-            FieldLandPoint point = { position[0] * scale + 256, position[1] * scale, position[2] * scale + 256 };
+            FieldLandPoint point = { position[0] * scale + origin, position[1] * scale, position[2] * scale + origin, u, v };
             if (primitive == GX_BEGIN_TRIANGLES || primitive == GX_BEGIN_QUADS) {
                 int corners = primitive == GX_BEGIN_TRIANGLES ? 3 : 4;
                 points[count++] = point;
@@ -136,7 +140,7 @@ static void ReadShape(const u8 *list, u32 size, fx32 posScale, const char *mater
     }
 }
 
-static void ReadModel(const NNSG3dResMdl *model, FieldLandVisitor visit, void *user)
+static void ReadModel(const NNSG3dResMdl *model, float origin, FieldLandVisitor visit, void *user)
 {
     const NNSG3dResMat *materials = NNS_G3dGetMat(model);
     const NNSG3dResShp *shapes = NNS_G3dGetShp(model);
@@ -165,7 +169,7 @@ static void ReadModel(const NNSG3dResMdl *model, FieldLandVisitor visit, void *u
         case NNS_G3D_SBC_SHP:
             if (sbc[1] < model->info.numShp) {
                 const NNSG3dResShpData *shape = NNS_G3dGetShpDataByIdx(shapes, sbc[1]);
-                ReadShape(NNS_G3dGetShpDLPtr(shape), NNS_G3dGetShpDLSize(shape), model->info.posScale, material, visit, user);
+                ReadShape(NNS_G3dGetShpDLPtr(shape), NNS_G3dGetShpDLSize(shape), model->info.posScale, origin, material, visit, user);
             }
             sbc += 2;
             break;
@@ -194,7 +198,13 @@ void FieldLandModel_Visit(int land, FieldLandVisitor visit, void *user)
     if (collision < size && props < size && modelSize >= sizeof(NNSG3dResFileHeader) && modelSize < size
         && 16 + collision + props + modelSize <= size) {
         const NNSG3dResFileHeader *header = (const NNSG3dResFileHeader *)(file + 16 + collision + props);
-        ReadModel(NNS_G3dGetMdlByIdx(NNS_G3dGetMdlSet(header), 0), visit, user);
+        // Models are centered on their chunk.
+        ReadModel(NNS_G3dGetMdlByIdx(NNS_G3dGetMdlSet(header), 0), 256, visit, user);
     }
     free(file);
+}
+
+void FieldLandModel_VisitProp(const NNSG3dResMdl *model, FieldLandVisitor visit, void *user)
+{
+    ReadModel(model, 0, visit, user);
 }

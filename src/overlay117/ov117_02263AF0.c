@@ -27,6 +27,8 @@
 #include "overlay117/struct_ov117_02266344.h"
 #include "overlay117/struct_ov117_02266F10.h"
 
+#include "port/safe_divisor.h"
+
 #include "bg_window.h"
 #include "char_transfer.h"
 #include "communication_system.h"
@@ -538,7 +540,7 @@ void ov117_02263D80(UnkStruct_ov117_02261280 *param0, BgConfig *param1, UnkStruc
 int ov117_02263DAC(UnkStruct_ov117_02261280 *param0)
 {
     UnkStruct_ov117_02263DAC *v0 = &param0->unk_1428;
-    return 100 * v0->unk_08 / v0->unk_0C;
+    return 100 * v0->unk_08 / SAFE_DIVISOR(v0->unk_0C);
 }
 
 BOOL ov117_02263DC4(UnkStruct_ov117_02261280 *param0, const UnkStruct_ov117_02264E84 *param1)

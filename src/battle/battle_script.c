@@ -83,6 +83,7 @@
 #include "port/gameplay/gym_leader_shuffle.h"
 #include "port/gameplay/level_cap.h"
 #include "port/gameplay/nuzlocke.h"
+#include "port/safe_divisor.h"
 #endif
 
 #include "res/battle/scripts/sub_seq.naix"
@@ -7250,7 +7251,7 @@ static BOOL BtlCmd_CalcGyroBallPower(BattleSystem *battleSys, BattleContext *bat
 {
     BattleScript_Iter(battleCtx, 1);
 
-    battleCtx->movePower = 1 + 25 * battleCtx->monSpeedValues[battleCtx->defender] / battleCtx->monSpeedValues[battleCtx->attacker];
+    battleCtx->movePower = 1 + 25 * battleCtx->monSpeedValues[battleCtx->defender] / SAFE_DIVISOR(battleCtx->monSpeedValues[battleCtx->attacker]);
     if (battleCtx->movePower > 150) {
         battleCtx->movePower = 150;
     }
@@ -11418,7 +11419,7 @@ static int BattleScript_CalcCatchShakes(BattleSystem *battleSys, BattleContext *
     if (catchRate >= 255) {
         shakes = BALL_3_SHAKES_SUCCESS;
     } else {
-        u32 sqrtRate = (0xFF << 16) / catchRate;
+        u32 sqrtRate = (0xFF << 16) / SAFE_DIVISOR(catchRate);
         CP_SetSqrt32(sqrtRate);
         CP_WaitSqrt();
 

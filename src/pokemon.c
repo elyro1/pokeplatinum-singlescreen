@@ -2348,6 +2348,13 @@ u8 Pokemon_GetPercentToNextLevel(Pokemon *mon)
     BOOL recrypt = Pokemon_EnterDecryptionContext(mon);
     u16 monSpecies = Pokemon_GetValue(mon, MON_DATA_SPECIES, NULL);
     u8 monLevel = Pokemon_GetValue(mon, MON_DATA_LEVEL, NULL);
+#ifdef SDK_PORT
+    // The EXP tables end at the last level, so the next level's EXP would be read past them and could make the divisor 0.
+    if (monLevel >= MAX_POKEMON_LEVEL) {
+        Pokemon_ExitDecryptionContext(mon, recrypt);
+        return 0;
+    }
+#endif
     u32 monCurrentLevelExp = Pokemon_GetSpeciesBaseExpAt(monSpecies, monLevel);
     u32 monNextLevelExp = Pokemon_GetSpeciesBaseExpAt(monSpecies, monLevel + 1);
     u32 monExp = Pokemon_GetValue(mon, MON_DATA_EXPERIENCE, NULL);

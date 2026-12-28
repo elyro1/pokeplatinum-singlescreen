@@ -267,6 +267,37 @@ static void TestQueues(void)
     SDL_WaitThread(writers[1], NULL);
 }
 
+static void TestDivider(void)
+{
+    // The hardware divides signed in every mode
+    CP_SetDiv32_32((u32)-100, 7);
+    CHECK(CP_GetDivResult32() == -14 && CP_GetDivRemainder32() == -2);
+    CP_SetDivImm32_32(100, (u32)-7);
+    CHECK(CP_GetDivResult32() == -14 && CP_GetDivRemainder32() == 2);
+    CP_SetDiv64_32((u64)-10000000000LL, 3);
+    CHECK(CP_GetDivResult64() == -3333333333LL && CP_GetDivRemainder64() == -1);
+    CP_SetDiv64_64((u64)-10000000000LL, (u64)-3LL);
+    CHECK(CP_GetDivResult64() == 3333333333LL && CP_GetDivRemainder64() == -1);
+    CHECK(FX_ModS32(-9, 8) == -1 && FX_DivS32(-9, 8) == -1);
+
+    // A divisor of 0 has a result of its own, whatever was divided before
+    CP_SetDiv32_32(6, 2);
+    CP_SetDiv32_32(7, 0);
+    CHECK(CP_GetDivResult32() == -1 && CP_GetDivRemainder32() == 7);
+    CP_SetDiv32_32((u32)-7, 0);
+    CHECK(CP_GetDivResult32() == 1 && CP_GetDivRemainder32() == -7);
+    CP_SetDiv64_64((u64)-7LL, 0);
+    CHECK(CP_GetDivResult64() == 1 && CP_GetDivRemainder64() == -7);
+    CHECK(FX_Div(6 * FX32_ONE, 2 * FX32_ONE) == 3 * FX32_ONE);
+    CHECK(FX_Div(7 * FX32_ONE, 0) == 0 && FX_Inv(0) == 0);
+
+    // The quotients that don't fit
+    CP_SetDiv32_32(0x80000000, (u32)-1);
+    CHECK((u32)CP_GetDivResult32() == 0x80000000 && CP_GetDivRemainder32() == 0);
+    CP_SetDiv64_64(0x8000000000000000ULL, (u64)-1LL);
+    CHECK((u64)CP_GetDivResult64() == 0x8000000000000000ULL && CP_GetDivRemainder64() == 0);
+}
+
 int main(void)
 {
     TestFill();
@@ -276,5 +307,6 @@ int main(void)
     TestTables();
     TestSound();
     TestQueues();
-    puts("PASS: message queues across threads, word fills, arena alignment, main/sub blend and affine registers, graphics tables/matrix readback, and all sound channels");
+    TestDivider();
+    puts("PASS: divider, message queues across threads, word fills, arena alignment, main/sub blend and affine registers, graphics tables/matrix readback, and all sound channels");
 }

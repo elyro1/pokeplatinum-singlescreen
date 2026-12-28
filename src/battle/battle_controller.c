@@ -29,6 +29,7 @@
 #include "unk_0207A6DC.h"
 #ifdef SDK_PORT
 #include "port/gameplay/battle_link_checks.h"
+#include "port/safe_divisor.h"
 #endif
 
 static void BattleController_SendLocalMessage(BattleSystem *battleSys, int recipient, int battler, void *message, u8 size);
@@ -1334,7 +1335,7 @@ void BattleController_EmitRecallMessage(BattleSystem *battleSys, BattleContext *
 
     message.command = BATTLE_COMMAND_PRINT_RECALL_MESSAGE;
     message.partySlot = partySlot;
-    message.hpPercent = (battleCtx->hpTemp - battleCtx->battleMons[1].curHP) * 100 / battleCtx->hpTemp;
+    message.hpPercent = (battleCtx->hpTemp - battleCtx->battleMons[1].curHP) * 100 / SAFE_DIVISOR(battleCtx->hpTemp);
 
     SendMessage(battleSys, COMM_RECIPIENT_CLIENT, battler, &message, sizeof(RecallMsgMessage));
 }
