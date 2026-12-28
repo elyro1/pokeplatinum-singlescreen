@@ -30,10 +30,6 @@ FUZZ_ON, FUZZ_OFF, SUPPLIES = 8, 9, 10
 UP = 0
 
 
-# Reads of the DS code past the end of a file or just after a free, which any run shows
-KNOWN = ('NNS_G2dGetUnpackedPaletteData', 'Ascii_CopyToTerminator', 'poketch')
-
-
 class Stuck(Exception):
     pass
 
@@ -460,7 +456,7 @@ def report(log, args):
         print(f'  {count}x {reason}')
     # What shows up before the first broken packet isn't about packets: bugs of the DS game, mostly.
     for (kind, where), packet in findings(log).items():
-        if not args.all and (not packet or any(word in where for word in KNOWN)):
+        if not args.all and not packet:
             continue
         asan = 'runtime error' not in kind
         failed |= asan

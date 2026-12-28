@@ -282,9 +282,11 @@ static void Task_Main(SysTask *task, void *appData)
         }
 
         if (stateFuncs[kitchenTimer->state](kitchenTimer)) {
+            PoketchSystem *poketchSys = kitchenTimer->poketchSys;
+
             Free(kitchenTimer);
             SysTask_Done(task);
-            PoketchSystem_NotifyAppUnloaded(kitchenTimer->poketchSys);
+            PoketchSystem_NotifyAppUnloaded(poketchSys);
         }
     }
 }

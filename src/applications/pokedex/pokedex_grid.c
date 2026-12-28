@@ -446,7 +446,8 @@ static void SetupWindows(PokedexGrid *grid)
     // The header text is on BG2: the first row's numbers need BG1's tile row 1.
     Window_Add(bgConfig, &grid->titleWindow, BG_LAYER_MAIN_2, 1, 0, 14, 2, POKEDEX_WIDE_PLTT, TEXT_TILES_START);
 
-    const int countLeft = 16;
+    // Right after the title: in 256 dots the counts need every tile.
+    const int countLeft = 15;
     Window_Add(bgConfig, &grid->countWindow, BG_LAYER_MAIN_2, countLeft, 0, tileWidth - countLeft, 2, POKEDEX_WIDE_PLTT, TEXT_TILES_START + 14 * 2);
 
     for (int row = 0; row < GRID_ROWS; row++) {

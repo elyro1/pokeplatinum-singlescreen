@@ -190,9 +190,11 @@ static void Task_Main(SysTask *task, void *appData)
         PoketechSystem_UpdateButtonManager(calendar->poketchSys, calendar->buttonManager);
 
         if (stateFuncs[calendar->state](calendar)) {
+            PoketchSystem *poketchSys = calendar->poketchSys;
+
             Free(calendar);
             SysTask_Done(task);
-            PoketchSystem_NotifyAppUnloaded(calendar->poketchSys);
+            PoketchSystem_NotifyAppUnloaded(poketchSys);
         }
     }
 }

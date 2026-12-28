@@ -112,9 +112,11 @@ static void Task_Main(SysTask *task, void *appData)
 
     if (coinToss->state < NELEMS(stateFuncs)) {
         if (stateFuncs[coinToss->state](coinToss)) {
+            PoketchSystem *poketchSys = coinToss->poketchSys;
+
             Free(coinToss);
             SysTask_Done(task);
-            PoketchSystem_NotifyAppUnloaded(coinToss->poketchSys);
+            PoketchSystem_NotifyAppUnloaded(poketchSys);
         }
     }
 }

@@ -88,9 +88,11 @@ static void Task_Main(SysTask *task, void *appData)
 
     if (unusedApp->state < NELEMS(stateFuncs)) {
         if (stateFuncs[unusedApp->state](unusedApp)) {
+            PoketchSystem *poketchSys = unusedApp->poketchSys;
+
             Free(unusedApp);
             SysTask_Done(task);
-            PoketchSystem_NotifyAppUnloaded(unusedApp->poketchSys);
+            PoketchSystem_NotifyAppUnloaded(poketchSys);
         }
     }
 }

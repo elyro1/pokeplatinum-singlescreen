@@ -131,9 +131,11 @@ static void Task_Main(SysTask *task, void *appData)
 
     if (dowsingMachine->state < NELEMS(stateFuncs)) {
         if (stateFuncs[dowsingMachine->state](dowsingMachine)) {
+            PoketchSystem *poketchSys = dowsingMachine->poketchSys;
+
             Free(dowsingMachine);
             SysTask_Done(task);
-            PoketchSystem_NotifyAppUnloaded(dowsingMachine->poketchSys);
+            PoketchSystem_NotifyAppUnloaded(poketchSys);
         }
     }
 }

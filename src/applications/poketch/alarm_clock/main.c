@@ -194,9 +194,11 @@ static void Task_Main(SysTask *task, void *appData)
         PoketechSystem_UpdateButtonManager(alarmClock->poketchSys, alarmClock->buttonManager);
 
         if (stateFuncs[alarmClock->state](alarmClock)) {
+            PoketchSystem *poketchSys = alarmClock->poketchSys;
+
             Free(alarmClock);
             SysTask_Done(task);
-            PoketchSystem_NotifyAppUnloaded(alarmClock->poketchSys);
+            PoketchSystem_NotifyAppUnloaded(poketchSys);
         }
     }
 }
