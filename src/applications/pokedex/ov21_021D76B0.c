@@ -144,7 +144,7 @@ void ov21_021D76B0(PokedexScreenManager *param0, PokedexApp *param1, enum HeapID
 void ov21_021D7710(PokedexScreenManager *param0)
 {
     ov21_021D77D4(param0->pageData);
-    ov21_021D77E8(param0->pageData); // should be pageGraphics?
+    ov21_021D77E8(param0->pageGraphics); // the DS game frees pageData twice here and leaks this
     ov21_021D77FC(param0->screenStates);
 }
 
