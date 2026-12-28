@@ -1,12 +1,14 @@
 // Exercise the real menu/SDL/ImGui code without loading a ROM or touching saves.
 #include <simulator/sim.h>
 #include <simulator/sim_gui.hpp>
+#include <simulator/sim_layered_fs.h>
 #include <simulator/sim_net.h>
 #include <simulator/sim_audio.h>
 #include <simulator/imgui/imgui.hpp>
 #include <simulator/glad/glad.h>
 #include "imgui_internal.h"
 #include "gui_internal.hpp"
+#include "texture_cache.hpp"
 #include "port/gameplay/run_config.h"
 #include "port/gameplay/spoiler_log.h"
 #include "port/gameplay/world_seed.h"
@@ -21,6 +23,7 @@ extern "C" {
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -31,6 +34,19 @@ static SIM_Net_Player_t players[SIM_NET_MAX_PLAYERS];
 static bool manualBack;
 static RTCDate realDate = {26, 2, 28, RTC_WEEK_SATURDAY};
 static RTCTime realTime = {23, 58, 30};
+static std::vector<SIM::G3::TextureInfo> textures;
+static int inspections;
+
+SIM::G3::GraphicsStats SIM::G3::FinishFrame()
+{
+    return { 145, 2829, 97, 3, 2, 173, 4096, 985600, 152100 };
+}
+
+void SIM::G3::InspectTextures(std::vector<TextureInfo> &entries)
+{
+    ++inspections;
+    entries = textures;
+}
 
 extern "C" {
 SIM_config_type *SIM_GetConfigPtr() { return &config; }
@@ -153,6 +169,60 @@ static void Mouse(float x, float y, bool down) {
     SDL_WarpMouseInWindow(window, (int)x, (int)y);
     SIM::GUI::ProcessEvent(&e);
     Frame();
+}
+
+static bool PreviewShows(GLuint texture) {
+    for (auto *window : ImGui::GetCurrentContext()->Windows) {
+        if (!window->Active || std::string(window->Name).find("/Preview_") == std::string::npos) continue;
+        for (const auto &cmd : window->DrawList->CmdBuffer)
+            if (cmd.ElemCount && cmd.GetTexID() == texture) return true;
+    }
+    return false;
+}
+
+static void CheckTextureViewer() {
+    using namespace SIM::GUI;
+    Capture("developer-1024");
+    assert(!inspections);
+    Mouse(320, 300, true); Mouse(320, 300, false); Frame();
+    assert(inspections && ImGui::FindWindowByName("3D texture cache")->Active);
+    Capture("cache-empty");
+    GLuint names[2];
+    glGenTextures(2, names);
+    for (int i = 0; i < 2; ++i) {
+        glBindTexture(GL_TEXTURE_2D, names[i]);
+        const unsigned char pixels[][4] = {
+            { 32, 180, 170, 255 }, { 0, 0, 0, 0 }, { 90, 155, 230, 255 }, { 245, 180, 60, 255 },
+        };
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 2, 2, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+    }
+    for (u64 n = 1; n <= 120; ++n)
+        textures.push_back({n, n, n << 32, names[n % 2], 64, n % 2 ? 32u : 64u, n % 2 ? 1u : 3u, 2048, 32});
+    Frame(); Frame();
+    Capture("cache-1024");
+    assert(PreviewShows(names[0]));
+    Mouse(220, 180, true); Mouse(220, 180, false); Frame();
+    assert(PreviewShows(names[1]));
+    textures.erase(textures.end() - 2);
+    Frame();
+    assert(PreviewShows(names[0]));
+    // Select A3I5. The previous PLTT16 selection must no longer appear in the preview.
+    Mouse(140, 88, true); Mouse(140, 88, false); Frame();
+    Key(SDLK_DOWN); Frame(); Key(SDLK_DOWN, false); Frame();
+    Key(SDLK_RETURN); Frame(); Key(SDLK_RETURN, false); Frame();
+    assert(PreviewShows(names[1]));
+    config.menuScalePercent = 200;
+    Frame(); Frame();
+    Capture("cache-compact");
+    config.menuScalePercent = 100;
+    textures.clear();
+    glDeleteTextures(2, names);
+    Frame();
+    assert(glGetError() == GL_NO_ERROR);
+    const int visits = inspections;
+    assert(Key(SDLK_ESCAPE));
+    Key(SDLK_ESCAPE, false); Frame(); Frame();
+    assert(inspections == visits && IsEnabled() && Panel()->Active);
 }
 
 static void StartKeyboardCapture() {
@@ -421,6 +491,22 @@ int main() {
     Key(SDLK_TAB, false);
     Frame(); Frame();
 
+    std::filesystem::create_directories("mods/Autumn");
+    std::filesystem::create_directories("mods/Alternate icons");
+    SelectPage(Page::Mods);
+    Frame(); Frame();
+    Capture("mods-1024");
+    CheckPanelFits();
+    assert(!config.layeredFS);
+    Mouse(275, 138, true); Mouse(275, 138, false);
+    assert(config.layeredFS);
+    // Disable Alternate icons, then move it below Autumn.
+    Mouse(275, 350, true); Mouse(275, 350, false);
+    Mouse(940, 350, true); Mouse(940, 350, false);
+    auto mods = SIM::LayeredFS::Discover();
+    assert(mods.size() == 2 && mods[0].name == "Autumn" && mods[0].enabled);
+    assert(mods[1].name == "Alternate icons" && !mods[1].enabled);
+
     SelectPage(Page::SpeedText);
     Frame(); Frame();
     Capture("battle-speed-1024");
@@ -444,6 +530,22 @@ int main() {
     config.pauseWhileMenuOpen = FALSE;
     SelectPage(Page::Developer);
     Frame(); Frame();
+    CheckTextureViewer();
+    assert(!config.graphicsStats);
+    Mouse(275, 345, true); Mouse(275, 345, false); Frame();
+    assert(config.graphicsStats);
+    Toggle(); Frame(); Frame();
+    auto *stats = ImGui::FindWindowByName("Graphics statistics");
+    assert(stats && stats->Active && (stats->Flags & ImGuiWindowFlags_NoMouseInputs));
+    Capture("graphics-stats");
+    config.menuScalePercent = 200;
+    Frame(); Frame();
+    assert(stats->Pos.x + stats->Size.x <= ImGui::GetMainViewport()->Size.x);
+    config.menuScalePercent = 100;
+    Enable(); Frame(); Frame();
+    assert(!stats->Active);
+    Mouse(275, 345, true); Mouse(275, 345, false); Frame();
+    assert(!config.graphicsStats);
     Mouse(275, 242, true); Mouse(275, 242, false); Frame(); Frame();
     assert(IsGameLogicPaused());
     Toggle();
@@ -453,6 +555,37 @@ int main() {
     assert(!IsGameLogicPaused());
     config.pauseWhileMenuOpen = TRUE;
 
+    SelectPage(Page::Controls);
+    Frame(); Frame();
+    auto click = [](int x, int y) {
+        Mouse(x, y, false); Frame();
+        Mouse(x, y, true); Mouse(x, y, false); Frame(); Frame();
+    };
+    click(415, 165);
+    Capture("controller");
+    click(275, 203);
+    Capture("touch");
+    assert(config.padSettings.touchCursor);
+    click(735, 332);
+    assert(AppPadIsCapturing());
+    SDL_Event bind{};
+    bind.type = SDL_JOYBUTTONDOWN;
+    bind.jbutton.button = 11;
+    assert(ProcessEvent(&bind) && AppPadIsCapturing()); // Axis capture ignores buttons.
+    bind.type = SDL_JOYAXISMOTION;
+    bind.jaxis.axis = 4;
+    bind.jaxis.value = -22000;
+    assert(ProcessEvent(&bind) && !AppPadIsCapturing());
+    assert(config.padSettings.touchRightAxis == (SIM_CONFIG_JOY_AXIS_MINUS_MASK | 4));
+    Frame(); Frame();
+    click(907, 332);
+    assert(config.padSettings.touchRightAxis == SIM_CONFIG_JOY_INVALID_KEY);
+    click(735, 287);
+    bind.type = SDL_JOYBUTTONDOWN;
+    bind.jbutton.button = 12;
+    assert(ProcessEvent(&bind) && config.padSettings.touchJoyKey == 12);
+    Frame(); Frame();
+    click(294, 165);
     const int sizes[][2] = {{1024,576}, {1280,800}, {1920,1080}, {3840,2160}};
     for (const auto &size : sizes) {
         SDL_SetWindowSize(window, size[0], size[1]);
@@ -504,5 +637,5 @@ int main() {
     assert(!ProcessEvent(&event));
     event.type = SDL_QUIT;
     assert(!ProcessEvent(&event));
-    std::puts("Menu GUI: config migration, scaling/layout, pause, network policy, capture and input ownership passed.");
+    std::puts("Menu GUI: config migration, scaling/layout, graphics overlay, touch bindings, pause and input ownership passed.");
 }

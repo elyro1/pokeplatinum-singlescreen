@@ -231,6 +231,7 @@ typedef struct MainMenuAppData {
     BOOL isNewGame;
 #ifdef SDK_PORT
     BOOL busySlots[3];
+    BOOL canMigrate[3];
     int deniedOption; // 0, or the option marked "In use" because its save is open elsewhere
 #endif
     BOOL newAlerts;
@@ -387,6 +388,8 @@ static BOOL ShowWFCUserInfoErasedMsg(MainMenuAppData *appData)
 
 static void DetectGBAGame(MainMenuAppData *appData)
 {
+    ResetLoadedGBACartInfo();
+    SetGBACartridgeVersion(VERSION_NONE);
     int gbaCartInfoLoadError = ov97_02235D2C(NULL);
 
     appData->agbGameType = 0;
@@ -417,9 +420,11 @@ static void DetectGBAGame(MainMenuAppData *appData)
 
     SetGBACartridgeVersion(gbaVersion);
 
+#ifndef SDK_PORT
     if (Pokedex_IsNationalDexObtained(appData->pokedex) == FALSE) {
         return;
     }
+#endif
 
     if (GBACart_GetLanguage() != gGameLanguage) {
         return;
@@ -865,6 +870,7 @@ static BOOL RenderSaveSlot(MainMenuAppData *appData, enum MainMenuOption option,
     SaveData *snapshot = Heap_AllocAtEnd(HEAP_ID_APPLICATION, sizeof(SaveData));
     MI_CpuCopy8(appData->saveData, snapshot, sizeof(SaveData));
     const char *previousPath = CARD_PortSavePath;
+    appData->canMigrate[option] = FALSE;
     appData->busySlots[option] = !PC_LockSaveSlot(option);
     if (!appData->busySlots[option]) {
         SaveData_SelectSlot(appData->saveData, option);
@@ -899,6 +905,14 @@ static BOOL RenderSaveSlot(MainMenuAppData *appData, enum MainMenuOption option,
         PrintSlotText(window, loader, template, MainMenuOptions_Text_SlotTime, 0, 2, color);
         StringTemplate_SetNumber(template, 0, Pokedex_CountSeen(dex), 3, PADDING_MODE_NONE, CHARSET_MODE_EN);
         PrintSlotText(window, loader, template, MainMenuOptions_Text_SlotPokedex, 120, 2, color);
+        if (appData->agbGameType && Pokedex_IsNationalDexObtained(dex)) {
+            static const charcode_t label[] = { CHAR_X, CHAR_COLON, CHAR_SPACE, CHAR_M, CHAR_i, CHAR_g, CHAR_r, CHAR_a, CHAR_t, CHAR_e, CHAR_EOS };
+            String *text = String_Init(NELEMS(label), HEAP_ID_MAIN_MENU);
+            String_CopyChars(text, label);
+            Text_AddPrinterWithParamsAndColor(window->window, FONT_SYSTEM, text, 54, 0, TEXT_SPEED_NO_TRANSFER, TEXT_COLOR(1, 2, 15), NULL);
+            String_Free(text);
+            appData->canMigrate[option] = TRUE;
+        }
         PrintRunTag(window);
         appData->optionApps[option] = NEXT_APP_LOAD_SAVE;
     }
@@ -1050,7 +1064,7 @@ static BOOL RenderOptions(MainMenuAppData *appData)
 
     for (i = 0; i < (sizeof(sOptions) / sizeof(MainMenuOptionTemplate)); i++) {
 #ifdef SDK_PORT
-        if (i == MAIN_MENU_OPTION_WFC_SETTINGS || i == MAIN_MENU_OPTION_WII_MSG_SETTINGS) continue;
+        if (i == MAIN_MENU_OPTION_GBA_MIGRATION || i == MAIN_MENU_OPTION_WFC_SETTINGS || i == MAIN_MENU_OPTION_WII_MSG_SETTINGS) continue;
 #endif
         MainMenuOptionTemplate *option = &sOptions[i];
 
@@ -1365,8 +1379,13 @@ static BOOL MainMenu_Main(ApplicationManager *appMan, int *state)
             }
         }
 #endif
-        if (JOY_NEW(PAD_BUTTON_A | PAD_BUTTON_B)) {
-            if (JOY_NEW(PAD_BUTTON_A)) {
+        BOOL migrate = FALSE;
+#ifdef SDK_PORT
+        migrate = appData->focusedOption <= MAIN_MENU_OPTION_SLOT_3
+            && appData->canMigrate[appData->focusedOption] && JOY_NEW(PAD_BUTTON_X);
+#endif
+        if (migrate || JOY_NEW(PAD_BUTTON_A | PAD_BUTTON_B)) {
+            if (migrate || JOY_NEW(PAD_BUTTON_A)) {
 #ifdef SDK_PORT
                 // Mystery Gift can write the current slot, so the other options need it too.
                 BOOL isSlot = appData->focusedOption <= MAIN_MENU_OPTION_SLOT_3;
@@ -1384,7 +1403,14 @@ static BOOL MainMenu_Main(ApplicationManager *appMan, int *state)
                 Sound_PlayEffect(SE_CONFIRM_sseq_3);
                 appData->nextApplication = appData->optionApps[appData->focusedOption];
 #ifdef SDK_PORT
-                if (isSlot) {
+                if (migrate) {
+                    if (!SaveData_DataExists(appData->saveData) || !Pokedex_IsNationalDexObtained(appData->pokedex)) {
+                        PC_UnlockSaveSlot();
+                        RedrawOption(appData, appData->focusedOption);
+                        break;
+                    }
+                    appData->nextApplication = NEXT_APP_GBA_MIGRATION;
+                } else if (isSlot) {
                     appData->nextApplication = SaveData_DataExists(appData->saveData) ? NEXT_APP_LOAD_SAVE : NEXT_APP_GAME_INTRO;
                 }
 #endif

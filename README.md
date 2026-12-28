@@ -82,6 +82,12 @@ Open the Pokétch from the in-game menu. Use **L/R** to switch apps, **Start** t
 - Saved mappings are preserved, including cleared secondary bindings.
 - Configurations without secondary bindings inherit the left-stick defaults.
 
+**Touch cursor** is off by default. Turn on **Use controller for touch** in the Controller tab. Move the right stick to aim, then click and hold the stick to tap or drag. The ring turns from blue to orange while pressed. Move the mouse to switch back after releasing.
+
+In single-screen mode the cursor appears on screens with mouse controls, including the Trainer Card and PC box panels. In dual-screen layouts it follows the touch panel, even when the screens are swapped.
+
+For other layouts, select **Move stick right** and **Move stick down** and move the stick as prompted. Bind **Touch / drag** to an unused input. **Clear** restores automatic mapping for that row. Adjust **Cursor speed** for precision and raise **Axis deadzone** if the cursor drifts.
+
 </details>
 
 <details>
@@ -146,14 +152,51 @@ Out of the box: one screen, 60 FPS, Smooth battle pacing, Fast text, Fast HP/EXP
 
 | Page | What's there |
 | --- | --- |
-| **General** | Fullscreen, menu scale, master volume, ROM info, BW2 battle visuals |
-| **Graphics** | Internal resolution, VSync, frame cap, lighting, atmosphere, shadows, water, weather, bloom, BW2 Arena Upgrade |
+| **General** | Fullscreen, menu scale, master volume, [GBA Slot-2](#pal-park-migration), ROM info, BW2 battle visuals |
+| **Graphics** | Internal resolution, VSync, frame cap, [shader packs](docs/shader_packs.md), lighting, atmosphere, shadows, water, weather, bloom, BW2 Arena Upgrade |
 | **Speed & text** | Fast-forward speed, fast wild intros (BW2), battle pacing, text speed, HP/EXP bar speed, low-HP beep toggle, Improved Pokétch, party Pokédex shortcut, single-screen bag |
-| **Controls** | Keyboard and controller mappings, directions, deadzone, PC shortcuts |
+| **Controls** | Keyboard and controller mappings, touch cursor, directions, deadzone, PC shortcuts |
 | **Gameplay** | The loaded save's gameplay rules |
 | **Cheats & tools** | Cheats, Pokétch unlocks, Pokémon/item creation, map jumping |
 | **Multiplayer** | Local discovery, manual connections, trainers and diagnostics |
-| **Developer** | 30/60 FPS, screen layout and swap, frame/GPU timings, lighting previews, assertions, build info, ImGui demo |
+| **Mods** | LayeredFS file replacements, individual mod toggles and load order |
+| **Developer** | 30/60 FPS, screen layout and swap, 3D texture cache, graphics statistics, frame/GPU timings, lighting previews, assertions, build info, ImGui demo |
+
+<details>
+<summary>File replacement mods (LayeredFS)</summary>
+
+1. Open **Tab → Mods** and choose **Create mods folder** if needed.
+2. Put each mod in its own folder under `mods/` in the game directory. Keep the same paths as the extracted files. For example, a replacement for `graphic/pl_font.narc` goes in `mods/My Mod/graphic/pl_font.narc`.
+3. Click **Refresh folders**, turn on **Enable mods**, and check the mods you want. Use the arrows to change priority. The first enabled mod containing a file wins.
+4. Restart the game after adding, changing or removing files or editing the load order. Some archives stay in memory for the whole session.
+
+LayeredFS is off by default. The switch is stored as `Enabled` in `[Mods]` in `sim_config.ini`. The game reads folder order and checkboxes from `mods.csv`. New folders start checked and appear alphabetically below saved entries. Uncheck **Enable mods** and restart to return to the original files.
+
+Only whole files read through NitroFS can be replaced. If a replacement is missing, the game tries the next mod and then the base file. For a NARC archive, use a complete archive compatible with this port's patches. Extraction, startup patching, saves and settings stay separate from the mod folders.
+
+</details>
+
+<details>
+<summary>Shader packs</summary>
+
+Choose **Tab → Graphics → Create example pack** to try Sunprint. It adds bands of light to scenery, sharpens edges and warms highlights. The game writes editable GLSL files to `shaderpacks/Sunprint/` beside the executable. To install another trusted pack, put its folder under `shaderpacks/` and open the **Shader pack** list.
+
+**3D world** keeps menus, dialogue and character sprites clear. **Whole screen** applies post-processing to the game UI too. **Live reload** previews saved edits. If a shader fails, the game returns to the built-in shaders and displays the error under **Graphics**. Select **Built-in** to turn packs off.
+
+See [Writing shader packs](docs/shader_packs.md) for the file format, examples and troubleshooting.
+
+</details>
+
+<details>
+<summary>Graphics statistics and the 3D texture cache</summary>
+
+Enable **Tab → Developer → Graphics statistics overlay** to see FPS, frame time and CPU render time while playing. The overlay counts 3D draw calls, submitted triangles, texture cache hits, uploads and evictions per frame. The last line shows the cached texture count, estimated GPU storage and encoded source data size. These totals exclude other GPU resources. The overlay is off by default.
+
+Open **Tab → Developer → View 3D texture cache**. Select a thumbnail for a larger preview, dimensions, format, memory use and CRC32 checksums. Switch between checkerboard, dark and white backgrounds to inspect transparent pixels. Filter by DS texture format or sort by newest, largest or most recently used.
+
+The viewer shows textures held by the 3D renderer, including preloaded textures and ones from earlier scenes. Turn on **Pause while open** to hold the scene still while browsing. Press **Esc** to return to Developer or **Tab** to resume the game.
+
+</details>
 
 <details>
 <summary>Speed & text options</summary>
@@ -258,6 +301,17 @@ which map and position, and your settings. More in [crash reports](docs/crash_re
 
 </details>
 
+### Pal Park migration
+
+**Migration moves six Pokémon out of your GBA save.** Close any emulator using that save before starting.
+
+1. Put your Ruby, Sapphire, Emerald, FireRed or LeafGreen ROM and matching raw 128 KiB save in `ctrdg/` next to the executable. Use the same base name, for example `Emerald.gba` and `Emerald.sav`.
+2. Open **Tab → General → GBA Slot-2**, choose the ROM and restart. Choose **Empty** and restart to remove it. The selection is stored under `[Slot2]` as `Rom` in `sim_config.ini`.
+3. Highlight a Platinum slot with the National Dex and press **X** where it shows **X: Migrate**. The GBA game must match Platinum's language. On a single screen, click the box icons or use the D-pad and **A**. **L/R** switch boxes and **B** cancels. Confirm both prompts, then continue that Platinum slot and catch the six at Pal Park.
+
+The original migration restrictions apply, including the 24-hour wait. A save from another system may prompt you to adjust the clock first. The selected cartridge also takes priority over the daily GBA encounter rotation.
+
+Before transferring, the game backs up both files beside the originals with matching numbered suffixes, for example `ctrdg/Emerald.sav.slot2-1.bak` and `save2.bin.slot2-1.bak`. If either backup fails, the transfer stops. The game verifies the staged files and replaces Platinum first, then the GBA save. A crash between replacements can leave the pair out of sync. To recover, close the game and emulator, keep copies of the current files, restore **both** backups with the same number to their original names, and move any leftover `.slot2.tmp` files aside.
 
 ## Build from source
 

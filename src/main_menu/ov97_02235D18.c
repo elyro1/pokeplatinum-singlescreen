@@ -1,6 +1,7 @@
 #include "main_menu/ov97_02235D18.h"
 
 #include <nitro.h>
+#include <stddef.h>
 
 #include "constants/versions.h"
 
@@ -54,16 +55,16 @@ typedef struct GBAPkmnGameHeader {
     u32 version;
     u32 language;
     u8 gameName[32];
-    const void *monFrontPics;
-    const void *monBackPics;
-    const void *monNormalPalettes;
-    const void *monShinyPalettes;
-    u8 *const *monIcons;
-    const u8 *monIconPaletteIds;
-    const void *monIconPalettes;
-    const u8 **speciesNames;
-    const u8 **moveNames;
-    const void *decorations;
+    u32 monFrontPics;
+    u32 monBackPics;
+    u32 monNormalPalettes;
+    u32 monShinyPalettes;
+    u32 monIcons;
+    u32 monIconPaletteIds;
+    u32 monIconPalettes;
+    u32 speciesNames;
+    u32 moveNames;
+    u32 decorations;
     u32 flagsOffset; // Save block 1
     u32 varsOffset; // Save block 1
     u32 pokedexOffset; // Save block 2
@@ -87,13 +88,13 @@ typedef struct GBAPkmnGameHeader {
     u32 externalEventFlagsOffset; // Save block 1
     u32 externalEventDataOffset; // Save block 1
     GBAPkmnGameHeader_sub2 unk_B8;
-    const void *speciesInfo;
-    const u8 **abilityNames;
-    const u8 **abilityDescriptions;
-    const void *items;
-    const void *moves;
-    const void *ballGraphics;
-    const void *ballPalettes;
+    u32 speciesInfo;
+    u32 abilityNames;
+    u32 abilityDescriptions;
+    u32 items;
+    u32 moves;
+    u32 ballGraphics;
+    u32 ballPalettes;
     u32 gcnLinkFlagsOffset; // Save block 2
     u32 gameClearFlag;
     u32 ribbonFlag;
@@ -106,6 +107,12 @@ typedef struct GBAPkmnGameHeader {
     // const u8 *moveDescriptions; // always NULL
     // u32 unk_100; // 0x00000000 in Emerald, 0xFFFFFFFF in FR/LG
 } GBAPkmnGameHeader;
+
+#ifdef SDK_PORT
+// ROM pointers are 32-bit addresses even on a 64-bit host.
+_Static_assert(offsetof(GBAPkmnGameHeader, saveBlock2Size) == 0x88, "GBA ROM layout");
+_Static_assert(sizeof(GBABoxPokemon) == 80 && sizeof(GBAPokemonStorage) == 0x83d0, "GBA box layout");
+#endif
 
 typedef struct {
     u32 agbGameCodeReversed;
@@ -166,7 +173,17 @@ int ov97_02235D2C(GBASaveSlot *saveSlot)
         sGBAPokemonGameHeader.flagsOffset = 4640;
         sGBAPokemonGameHeader.warpFlagsOffset = 9;
     } else {
-        CTRDG_CpuCopy32((void *)0x8000100, (void *)&sGBAPokemonGameHeader, sizeof(GBAPkmnGameHeader));
+        if (!CTRDG_CpuCopy32((void *)0x8000100, &sGBAPokemonGameHeader, sizeof(GBAPkmnGameHeader))) {
+            return 4;
+        }
+
+        // Sector checksums and copies use these lengths directly.
+        u32 block1 = sGBAPokemonGameHeader.saveBlock1Size;
+        u32 block2 = sGBAPokemonGameHeader.saveBlock2Size;
+        if (block1 <= 3 * GBA_SECTOR_DATA_SIZE || block1 > 4 * GBA_SECTOR_DATA_SIZE
+            || block2 < sizeof(GBASaveBlock2) || block2 > GBA_SECTOR_DATA_SIZE || ((block1 | block2) & 3)) {
+            return 4;
+        }
     }
 
     if (!ov97_02235D18()) {
@@ -225,7 +242,9 @@ static int ov97_02235DC8(const GBAPokemonCartInfo *cartInfo, int param1)
         u32 v2[0xc0 / 4];
         u8 *v3 = (u8 *)&(v2[0]);
 
-        CTRDG_CpuCopy32((void *)0x8000000, (void *)&(v2[0]), 0xc0);
+        if (!CTRDG_CpuCopy32((void *)0x8000000, v2, sizeof(v2))) {
+            return 4;
+        }
 
         {
             int v4;
@@ -324,6 +343,9 @@ static u16 ov97_02235F4C(int param0, void *param1, u32 *param2)
         DC_FlushRange(v3, 0x1000);
 
         if (v3->unk_FF8 == 0x8012025) {
+            if (v3->unk_FF4 >= GBA_NUM_SECTORS_PER_SLOT || (v1 && v3->unk_FFC != *param2)) {
+                return 0xff;
+            }
             v1 = 1;
             v2 = ov97_02235E7C((u32 *)v3->unk_00, GetGBASectorSize(v3->unk_FF4));
 
@@ -438,7 +460,7 @@ int ov97_022360D8()
         for (v1 = 0; v1 < 14; v1++) {
             ov97_02235EAC(v1 + Unk_ov97_0223F438 * 14, (void *)v3);
 
-            if (v3->unk_FF8 == 0x8012025) {
+            if (v3->unk_FF8 == 0x8012025 && v3->unk_FF4 < GBA_NUM_SECTORS_PER_SLOT) {
                 u16 v4 = ov97_02235E7C((u32 *)v3->unk_00, GetGBASectorSize(v3->unk_FF4));
 
                 if (v3->unk_FF6 == v4) {
@@ -454,7 +476,7 @@ int ov97_022360D8()
             }
         }
 
-        if (v2 == ((0xffffffff << 14) ^ 0xffffffff)) {
+        if (v2 == ((0xffffffff << 14) ^ 0xffffffff) && sGBASaveSlot->pokemonStorage.currentBox < GBA_MAX_PC_BOXES) {
             return 0;
         } else {
             return 4;
@@ -483,7 +505,7 @@ static void ov97_022361B0(int gbaSectorID)
 
     {
         u8 v1 = (u8)(((gbaSectorID + Unk_ov97_0223F444 + 1) % 14) + 14 * Unk_ov97_0223EC00);
-        CTRDG_WriteAndVerifyAgbFlashAsync(v1, (u8 *)v0, 4, ov97_02236244);
+        CTRDG_WriteAndVerifyAgbFlashAsync(v1, (u8 *)v0, GBA_SECTOR_SIZE, ov97_02236244);
     }
 }
 

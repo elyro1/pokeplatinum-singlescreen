@@ -392,7 +392,7 @@ void FieldVisualEffects_SetScene(FieldSystem *field, BOOL allowed, BOOL details,
         FieldCanopy_Begin(field, FieldVisuals_GetTime(GetSecondsSinceMidnight()) / 3600.0f, sEffects.night.emissionActivation);
 
     const FieldMist *mist = &visible->mist;
-    if (perspective && ((outdoors && (config->weatherEffects || reflections || shadows)) || mist->strength > 0 || caveMist)) {
+    if (perspective && ((outdoors && (config->weatherEffects || reflections || shadows)) || mist->strength > 0 || caveMist || SIM_HasMaterialShader())) {
         float matrix[9], offset[3], camera[3];
         FieldVisuals_WorldFromClip(&field->npcSceneViewMatrix, &field->npcSceneProjectionMatrix, matrix, offset, camera);
         SIM_SetFieldWorld(matrix, offset, camera, sEffects.time);

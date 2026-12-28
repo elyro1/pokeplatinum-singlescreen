@@ -3,6 +3,7 @@
 #include <nitro/snd/common/channel.h>
 #include <SDL2/SDL.h>
 #include <simulator/queue.h>
+#include <simulator/simvariables.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -298,8 +299,32 @@ static void TestDivider(void)
     CHECK((u64)CP_GetDivResult64() == 0x8000000000000000ULL && CP_GetDivRemainder64() == 0);
 }
 
+// Accept the sampling request without starting an ARM7 thread.
+int PXI_SendWordByFifo(int tag, uPtr data, BOOL err)
+{
+    CHECK(tag == PXI_FIFO_TAG_TOUCHPANEL);
+    return 0;
+}
+
+static void TestTouch(void)
+{
+    TPData ring[9] = { 0 }, point;
+    const u16 cases[][2] = { { 1, 9 }, { 4, 1 }, { 4, 9 } };
+    for (unsigned i = 0; i < sizeof(cases) / sizeof(*cases); i++) {
+        TP_RequestAutoSamplingStartAsync(0, cases[i][0], ring, cases[i][1]);
+        s_tpData = (TPData){ .x = 128, .y = 104, .touch = TP_TOUCH_ON, .validity = TP_VALIDITY_VALID };
+        TP_GetLatestRawPointInAuto(&point);
+        CHECK(point.touch == TP_TOUCH_ON && point.x == 128 && point.y == 104);
+        CHECK(point.validity == TP_VALIDITY_VALID);
+        s_tpData.touch = TP_TOUCH_OFF;
+        TP_GetLatestRawPointInAuto(&point);
+        CHECK(point.touch == TP_TOUCH_OFF);
+    }
+}
+
 int main(void)
 {
+    TestTouch();
     TestFill();
     TestArena();
     TestBlend();
@@ -308,5 +333,5 @@ int main(void)
     TestSound();
     TestQueues();
     TestDivider();
-    puts("PASS: divider, message queues across threads, word fills, arena alignment, main/sub blend and affine registers, graphics tables/matrix readback, and all sound channels");
+    puts("PASS: touch sampling, divider, message queues across threads, word fills, arena alignment, main/sub blend and affine registers, graphics tables/matrix readback, and all sound channels");
 }

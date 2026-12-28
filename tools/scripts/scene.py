@@ -81,7 +81,7 @@ INI_FILES = {'sim': 'sim_config.ini', 'prj': 'sim_config_prj.ini'}
 RUN_FILE = 'save1.bin.run.ini'
 
 # The game writes these in its working directory; never link them to the build's copies.
-PRIVATE = re.compile(r'(?i)^(main|.*\.ini|.*save.*\.(bin|bak|bin\.lock)|log.*\.txt|dbglog\.txt|autosave|crash.*|story-test\.ppm)$')
+PRIVATE = re.compile(r'(?i)^(main|.*\.ini|.*save.*\.(bin|bak|bin\.lock)|log.*\.txt|dbglog\.txt|ctrdg|shaderpacks|.*\.slot2\.tmp|autosave|crash.*|story-test\.ppm)$')
 
 # Words that start an "=" condition rather than name a shot ("--shot map=3" waits for map 3).
 CONDITION_KEYS = {'map', 'tile', 'x', 'z', 'frame'}
@@ -666,6 +666,22 @@ def build_run_file(args):
     return sections
 
 
+def copy_shader_pack(run, runtime_src, inis, source=None):
+    name = inis.get('sim_config.ini', {}).get('Shaders', {}).get('Pack')
+    if not name or Path(name).name != name or name.startswith('.'):
+        return
+    if source is None:
+        source = runtime_src / 'shaderpacks' / name
+        if source.is_symlink() or not source.is_dir():
+            return
+    folder = run / 'shaderpacks' / name
+    folder.mkdir(parents=True)
+    for stage in ('post.glsl', 'material.glsl'):
+        path = source / stage
+        if path.is_file() and not path.is_symlink():
+            shutil.copyfile(path, folder / stage)
+
+
 def prepare_run_dir(run, runtime_src, exe, save, inis, run_file=None, bw2=True):
     for entry in runtime_src.iterdir():
         if PRIVATE.match(entry.name) or (entry.name == 'bw2' and not bw2):
@@ -709,6 +725,8 @@ def build_parser():
     p.add_argument('--save', default='1', help='slot number of <build>/pokeplatinum/saveN.bin, a file name there, '
                    'a path, or none (default: 1)')
     p.add_argument('--map', help='PLATINUM_DEBUG_MAP header:x:z')
+    p.add_argument('--gba', type=Path, help='copy a Slot-2 ROM and its sibling .sav into the temporary run')
+    p.add_argument('--shader-pack', type=Path, help='copy and enable a shader pack folder in the temporary run')
     p.add_argument('--no-bw2', action='store_true', help='leave out the extracted BW2 assets, to check the fallbacks')
     p.add_argument('--story', help='changes to the loaded save, by name: FLAG_X[=0],VAR_X=4,ITEM_X=2,SPECIES_X '
                    '(caught),LEAD_X=100 (first party Pokemon),ROAMER_X=5 (its route),postgame')
@@ -770,6 +788,14 @@ def main(argv=None):
         bridge_names = None if args.frames or not exe.is_file() else app_names(exe)
         env = game_env(args)
         inis = build_ini(args, runtime_src)
+        if args.shader_pack:
+            if not args.shader_pack.is_dir():
+                raise SceneError('--shader-pack needs a folder')
+            merge(inis, {'sim_config.ini': {'Shaders': {'Pack': 'Scene'}}})
+        if args.gba:
+            if not args.gba.is_file() or not args.gba.with_suffix('.sav').is_file():
+                raise SceneError('--gba needs a ROM with a matching .sav')
+            merge(inis, {'sim_config.ini': {'Slot2': {'Rom': 'test.gba'}}})
         run_file = build_run_file(args)
         if args.save.lower() == 'none' and any(name == RUN_FILE for name, *_ in args.set):
             raise SceneError('--set gameplay... needs a save: a new game takes its rules from the setup screen')
@@ -799,6 +825,11 @@ def main(argv=None):
     run = Path(tempfile.mkdtemp(prefix='platinum-scene-'))
     try:
         prepare_run_dir(run, runtime_src, exe, save, inis, run_file, not args.no_bw2)
+        copy_shader_pack(run, runtime_src, inis, args.shader_pack)
+        if args.gba:
+            (run / 'ctrdg').mkdir()
+            shutil.copyfile(args.gba, run / 'ctrdg/test.gba')
+            shutil.copyfile(args.gba.with_suffix('.sav'), run / 'ctrdg/test.sav')
         config_text, settings = effective_settings(run, env)
         (out / 'settings.ini').write_text(config_text)
         if run_file is not None:

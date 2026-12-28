@@ -1,6 +1,15 @@
 #include <nitro.h>
 #include <string.h>
 
+#ifdef SDK_PORT
+#include <simulator/sim_ctrdg.h>
+
+#include "port/debug/autoplay_test.h"
+#endif
+
+#include "port/visuals/stylus.h"
+#include "port/visuals/widescreen.h"
+
 #include "constants/gba/global.h"
 #include "constants/gba/items.h"
 #include "constants/gba/pokemon.h"
@@ -202,6 +211,11 @@ typedef struct {
     void (*unk_12664)(void);
     String *unk_12668;
     String *unk_1266C;
+#ifdef SDK_PORT
+    const char *cardPath;
+#endif
+    ScreenStylus stylus;
+    BOOL showCursor;
 } GBAMigrator;
 
 static void ov97_02234A2C(GBAMigrator *migrator, int boxNum);
@@ -312,12 +326,21 @@ static int ov97_02233B8C(GBAMigrator *migrator)
     UnkStruct_ov97_02233B8C *v4 = &migrator->unk_E8F0;
 
     switch (v4->unk_00) {
-    case 0:
+    case 0: {
+#ifdef SDK_PORT
+        const char *temp = SIM_CTRDG_BeginSave(CARD_PortSavePath);
+        if (!temp) {
+            return 12;
+        }
+        migrator->cardPath = CARD_PortSavePath;
+        CARD_PortSavePath = temp;
+#endif
         CopySelectedMonToPalParkTransfer(migrator);
         transferData = SaveData_GetPalParkTransfer(migrator->saveData);
         PalParkTransfer_SaveTransferHistory(transferData, GetGBAPlayerTrainerId());
         v4->unk_00++;
         break;
+    }
     case 1:
         v4->unk_04 = 1 + OS_GetTick() % 120;
         v4->unk_00++;
@@ -350,7 +373,7 @@ static int ov97_02233B8C(GBAMigrator *migrator)
         v0 = ov97_02236280();
 
         if (v0 == 0) {
-            SleepUnlock(SLEEP_TYPE_SAVE_DATA);
+            SaveData_SaveStateCancel(migrator->saveData);
             return 12;
         }
 
@@ -367,7 +390,7 @@ static int ov97_02233B8C(GBAMigrator *migrator)
             v0 = ov97_022362C8();
 
             if (v0 == 8) {
-                SleepUnlock(SLEEP_TYPE_SAVE_DATA);
+                SaveData_SaveStateCancel(migrator->saveData);
                 return 12;
             }
         }
@@ -745,7 +768,7 @@ static void ov97_02234364(void)
 
 static void ov97_022343A8(GBAMigrator *migrator)
 {
-    int i, speciesGBA, isEgg, gbaVersion, form;
+    int i, speciesGBA = 0, isEgg = FALSE, gbaVersion, form = 0;
     u32 personality;
     void *v6;
     NARC *v7 = NARC_ctor(NARC_INDEX_POKETOOL__ICONGRA__PL_POKE_ICON, HEAP_ID_MIGRATE_FROM_GBA);
@@ -1444,7 +1467,7 @@ static void ov97_02234DFC(GBAMigrator *migrator)
     GXLayers_SetBanks(&v0);
     ov97_02234D28(migrator->bgConfig);
 
-    gSystem.whichScreenIs3D = DS_SCREEN_SUB;
+    gSystem.whichScreenIs3D = Widescreen_IsSingleScreen() ? DS_SCREEN_MAIN : DS_SCREEN_SUB;
 
     GXLayers_SwapDisplay();
     Text_ResetAllPrinters();
@@ -1685,6 +1708,7 @@ static void ov97_022353CC(void *param0)
 
     VramTransfer_Process();
     RenderOam_Transfer();
+    ScreenStylus_VBlank(&migrator->stylus, migrator->showCursor);
     Bg_RunScheduledUpdates(migrator->bgConfig);
 
     OS_SetIrqCheckFlag(OS_IE_V_BLANK);
@@ -1846,6 +1870,40 @@ static int GBAMigrator_Init(ApplicationManager *appMan, int *state)
 
 extern int gIgnoreCartridgeForWake;
 
+static int ReadBoxInput(GBAMigrator *migrator)
+{
+    ScreenStylus *stylus = &migrator->stylus;
+    if (!stylus->enabled) {
+        return TouchScreen_CheckRectanglePressed(migrator->touchScreenRects);
+    }
+
+    ScreenPointer_Read(&stylus->pointer);
+    if (JOY_NEW(PAD_BUTTON_B)) {
+        return GBA_MAX_MONS_PER_BOX;
+    }
+    if (JOY_NEW(PAD_BUTTON_L | PAD_BUTTON_R)) {
+        return GBA_MAX_MONS_PER_BOX + (JOY_NEW(PAD_BUTTON_L) ? 1 : 2);
+    }
+    if (stylus->pointer.pressed) {
+        StylusTouch previous = ScreenPointer_BeginTouch(&stylus->pointer);
+        int hit = TouchScreen_CheckRectanglePressed(migrator->touchScreenRects);
+        ScreenPointer_EndTouch(previous);
+        if (hit >= 0 && hit < GBA_MAX_MONS_PER_BOX) {
+            stylus->x = 14 + hit % GBA_MAX_PC_COLS * 40;
+            stylus->y = 40 + hit / GBA_MAX_PC_COLS * 24;
+        }
+        return hit;
+    }
+
+    int col = (stylus->x - 14) / 40;
+    int row = (stylus->y - 40) / 24;
+    col = (col + GBA_MAX_PC_COLS + !!JOY_NEW(PAD_KEY_RIGHT) - !!JOY_NEW(PAD_KEY_LEFT)) % GBA_MAX_PC_COLS;
+    row = (row + GBA_MAX_PC_ROWS + !!JOY_NEW(PAD_KEY_DOWN) - !!JOY_NEW(PAD_KEY_UP)) % GBA_MAX_PC_ROWS;
+    stylus->x = 14 + col * 40;
+    stylus->y = 40 + row * 24;
+    return JOY_NEW(PAD_BUTTON_A) ? row * GBA_MAX_PC_COLS + col : -1;
+}
+
 static int GBAMigrator_Main(ApplicationManager *appMan, int *state)
 {
     int boxPos, gbaMonValidity, v2;
@@ -1864,6 +1922,20 @@ static int GBAMigrator_Main(ApplicationManager *appMan, int *state)
     }
 
     migrator->unk_0C++;
+    migrator->showCursor = *state == GBA_MIGRATOR_STATE_13;
+#ifdef SDK_PORT
+    AutoplayTest_UI("gba_migration", *state, migrator->currentBox, migrator->selectedCount);
+#endif
+
+    ScreenPointer *pointer = migrator->stylus.enabled ? &migrator->stylus.pointer : NULL;
+    BOOL message = pointer && (*state == GBA_MIGRATOR_STATE_4 || *state == GBA_MIGRATOR_STATE_6
+        || *state == GBA_MIGRATOR_STATE_7 || *state == GBA_MIGRATOR_STATE_8 || *state == GBA_MIGRATOR_STATE_11
+        || *state == GBA_MIGRATOR_STATE_14 || *state == GBA_MIGRATOR_STATE_22);
+    StylusTouch previous;
+    if (message) {
+        ScreenPointer_Read(pointer);
+        previous = ScreenPointer_BeginTouch(pointer);
+    }
 
     switch (*state) {
     case GBA_MIGRATOR_STATE_0:
@@ -1879,11 +1951,10 @@ static int GBAMigrator_Main(ApplicationManager *appMan, int *state)
             } else {
                 migrator->canMigrateStatus = CANNOT_MIGRATE_GBA_PAK_READ_ERROR;
             }
+            ov97_02233B44(migrator);
         } else {
-            (void)0;
+            migrator->canMigrateStatus = CANNOT_MIGRATE_GBA_PAK_READ_ERROR;
         }
-
-        ov97_02233B44(migrator);
         *state = GBA_MIGRATOR_STATE_1;
         break;
 
@@ -1893,6 +1964,8 @@ static int GBAMigrator_Main(ApplicationManager *appMan, int *state)
         ov97_02233FA4(migrator);
         ov97_022340B0(migrator);
         ov97_0223468C(migrator);
+        ScreenStylus_Init(&migrator->stylus, 14, 40, FALSE);
+        migrator->stylus.oam = 126; // The sprite manager uses entries 0-125.
 
         SetVBlankCallback(ov97_022353CC, migrator);
         GXLayers_EngineAToggleLayers(GX_PLANEMASK_OBJ, 0);
@@ -1908,7 +1981,7 @@ static int GBAMigrator_Main(ApplicationManager *appMan, int *state)
         ov97_02234CC4(migrator, FADE_TYPE_BRIGHTNESS_IN, 3, state);
         break;
     case GBA_MIGRATOR_STATE_3:
-        boxPos = YesNoTouchMenu_ProcessInput(migrator->yesNoTouchMenu);
+        boxPos = YesNoTouchMenu_ProcessWithPointer(migrator->yesNoTouchMenu, pointer);
 
         switch (boxPos) {
         case YES_NO_TOUCH_MENU_YES:
@@ -1929,7 +2002,7 @@ static int GBAMigrator_Main(ApplicationManager *appMan, int *state)
         }
         break;
     case GBA_MIGRATOR_STATE_5:
-        boxPos = YesNoTouchMenu_ProcessInput(migrator->yesNoTouchMenu);
+        boxPos = YesNoTouchMenu_ProcessWithPointer(migrator->yesNoTouchMenu, pointer);
 
         switch (boxPos) {
         case YES_NO_TOUCH_MENU_YES:
@@ -1971,7 +2044,7 @@ static int GBAMigrator_Main(ApplicationManager *appMan, int *state)
         }
         break;
     case GBA_MIGRATOR_STATE_9:
-        boxPos = YesNoTouchMenu_ProcessInput(migrator->yesNoTouchMenu);
+        boxPos = YesNoTouchMenu_ProcessWithPointer(migrator->yesNoTouchMenu, pointer);
 
         switch (boxPos) {
         case YES_NO_TOUCH_MENU_YES:
@@ -2013,7 +2086,7 @@ static int GBAMigrator_Main(ApplicationManager *appMan, int *state)
 
         break;
     case GBA_MIGRATOR_STATE_13:
-        boxPos = TouchScreen_CheckRectanglePressed((const TouchScreenRect *)migrator->touchScreenRects);
+        boxPos = ReadBoxInput(migrator);
 
         if (boxPos != -1) {
             if (boxPos < GBA_MAX_MONS_PER_BOX) {
@@ -2087,7 +2160,7 @@ static int GBAMigrator_Main(ApplicationManager *appMan, int *state)
 
         break;
     case GBA_MIGRATOR_STATE_17:
-        boxPos = YesNoTouchMenu_ProcessInput(migrator->yesNoTouchMenu);
+        boxPos = YesNoTouchMenu_ProcessWithPointer(migrator->yesNoTouchMenu, pointer);
 
         switch (boxPos) {
         case YES_NO_TOUCH_MENU_YES:
@@ -2112,7 +2185,7 @@ static int GBAMigrator_Main(ApplicationManager *appMan, int *state)
         *state = GBA_MIGRATOR_STATE_19;
     } break;
     case GBA_MIGRATOR_STATE_19:
-        boxPos = YesNoTouchMenu_ProcessInput(migrator->yesNoTouchMenu);
+        boxPos = YesNoTouchMenu_ProcessWithPointer(migrator->yesNoTouchMenu, pointer);
 
         switch (boxPos) {
         case YES_NO_TOUCH_MENU_YES:
@@ -2138,6 +2211,18 @@ static int GBAMigrator_Main(ApplicationManager *appMan, int *state)
         v2 = ov97_02233B8C(migrator);
 
         if (v2 != 10) {
+#ifdef SDK_PORT
+            if (migrator->cardPath) {
+                BOOL ready = v2 == 11 && SaveData_Load(migrator->saveData)
+                    && GetPalParkTransferMonCount(SaveData_GetPalParkTransfer(migrator->saveData)) == CATCHING_SHOW_MONS;
+                CARD_PortSavePath = migrator->cardPath;
+                migrator->cardPath = NULL;
+                if (!SIM_CTRDG_EndSave(ready)) {
+                    SaveData_SelectSlot(migrator->saveData, CARD_PortSavePath[4] - '1');
+                    v2 = 12;
+                }
+            }
+#endif
             DestroyWaitDial(migrator->unk_E8F0.unk_08);
             Sound_PlayEffect(SEQ_SE_DP_SAVE_sseq);
 
@@ -2169,6 +2254,10 @@ static int GBAMigrator_Main(ApplicationManager *appMan, int *state)
         break;
     }
 
+    if (message) {
+        ScreenPointer_EndTouch(previous);
+    }
+
     if (migrator->unk_28 != NULL) {
         SpriteList_Update(migrator->unk_28);
     }
@@ -2182,6 +2271,7 @@ static int GBAMigrator_Exit(ApplicationManager *appMan, int *state)
 
     GBAMigrator *migrator = ApplicationManager_Data(appMan);
 
+    ScreenPointer_Hide();
     String_Free(migrator->unk_12668);
     String_Free(migrator->unk_1266C);
     Heap_Free(migrator->bgConfig);

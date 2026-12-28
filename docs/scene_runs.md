@@ -21,6 +21,10 @@ It prints the paths of the PNGs and JSONs. By default they go to `<build>/scene-
 `settings.ini` (the effective settings), `output.txt` (the game's stdout/stderr) and `log.txt`. `--out DIR` picks
 another place.
 
+## Pal Park migration test
+
+`python3 tools/scripts/test_gba_slot.py --build build_linux` checks Slot-2 flash reads and writes, verification, backup failure and interrupted saves. Add `--live /path/to/save.bin` to run a complete transfer into a temporary copy of a Platinum save with the National Dex, no pending Pal Park Pokémon and no clock adjustment required. The test generates a synthetic Emerald header and save and checks both files and both backups after migration.
+
 ## Two-game trading test
 
 Run `python3 tools/scripts/test_multiplayer.py --build build_linux --saves 1 2` with two playable
@@ -176,6 +180,8 @@ It exits non-zero when the game crashed or timed out, a step failed, or a shot i
 | --- | --- |
 | `--save N` / `--save FILE` / `--save none` | Loads `<build>/pokeplatinum/saveN.bin`, a file there (`aasave1.bin`) or any path, copied to the run dir's `save1.bin`. Default `1`. `none` starts with no save (pair with `--no-boot`) |
 | `--map H:X:Z` | `PLATINUM_DEBUG_MAP`: header and tile, see `build_linux/generated/map_headers.h` |
+| `--gba FILE.gba` | Copies the ROM and sibling `.sav` to a private `ctrdg/` and selects them for Slot-2. The normal `ctrdg/` directory is never linked. Use `--keep` to inspect both saves and their backups after a transfer. |
+| `--shader-pack DIR` | Copies the pack's two optional GLSL files into a private `shaderpacks/Scene/` and selects it. Add `--set sim.Shaders.Target=Screen` for full-screen post-processing. With `--user-ini` or `--set sim.Shaders.Pack=NAME` alone, the selected pack is copied from the build. |
 | `--no-bw2` | Leaves the extracted BW2 assets out of the run dir, to check the fallbacks |
 | `--story ENTRY[,ENTRY]` | Changes the loaded save before the `--map` warp: `FLAG_X[=0]`, `VAR_X=4`, `ITEM_X=2`, `SPECIES_X` (marks it caught in the Pokédex), `LEAD_X=100` (that species at that level replaces the first party Pokémon), `ROAMER_X=5` (puts an extra roamer from the run file on that route, numbered as in `include/roaming_pokemon.h`; loading a save moves them) and `postgame` (League beaten, National Dex). Names are from `generated/` |
 | `--wild S:L`, `--trainer ID[,ID]` | Debug wild or trainer battle |
