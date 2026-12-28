@@ -20,6 +20,8 @@
 #include "battle/trainer_ai.h"
 #include "pch/global_pch.h"
 
+#include "port/safe_divisor.h"
+
 #include "assert.h"
 #include "flags.h"
 #include "party.h"
@@ -593,7 +595,7 @@ static void AICmd_IfHPPercentLessThan(BattleSystem *battleSys, BattleContext *ba
     int targetPercent = AIScript_Read(battleCtx);
     int jump = AIScript_Read(battleCtx);
     u8 battler = AIScript_Battler(battleCtx, inBattler);
-    u32 hpPercent = battleCtx->battleMons[battler].curHP * 100 / battleCtx->battleMons[battler].maxHP;
+    u32 hpPercent = battleCtx->battleMons[battler].curHP * 100 / SAFE_DIVISOR(battleCtx->battleMons[battler].maxHP);
 
     if (hpPercent < targetPercent) {
         AIScript_Iter(battleCtx, jump);
@@ -608,7 +610,7 @@ static void AICmd_IfHPPercentGreaterThan(BattleSystem *battleSys, BattleContext 
     int targetPercent = AIScript_Read(battleCtx);
     int jump = AIScript_Read(battleCtx);
     u8 battler = AIScript_Battler(battleCtx, inBattler);
-    u32 hpPercent = battleCtx->battleMons[battler].curHP * 100 / battleCtx->battleMons[battler].maxHP;
+    u32 hpPercent = battleCtx->battleMons[battler].curHP * 100 / SAFE_DIVISOR(battleCtx->battleMons[battler].maxHP);
 
     if (hpPercent > targetPercent) {
         AIScript_Iter(battleCtx, jump);
@@ -623,7 +625,7 @@ static void AICmd_IfHPPercentEqualTo(BattleSystem *battleSys, BattleContext *bat
     int targetPercent = AIScript_Read(battleCtx);
     int jump = AIScript_Read(battleCtx);
     u8 battler = AIScript_Battler(battleCtx, inBattler);
-    u32 hpPercent = battleCtx->battleMons[battler].curHP * 100 / battleCtx->battleMons[battler].maxHP;
+    u32 hpPercent = battleCtx->battleMons[battler].curHP * 100 / SAFE_DIVISOR(battleCtx->battleMons[battler].maxHP);
 
     if (hpPercent == targetPercent) {
         AIScript_Iter(battleCtx, jump);
@@ -638,7 +640,7 @@ static void AICmd_IfHPPercentNotEqualTo(BattleSystem *battleSys, BattleContext *
     int targetPercent = AIScript_Read(battleCtx);
     int jump = AIScript_Read(battleCtx);
     u8 battler = AIScript_Battler(battleCtx, inBattler);
-    u32 hpPercent = battleCtx->battleMons[battler].curHP * 100 / battleCtx->battleMons[battler].maxHP;
+    u32 hpPercent = battleCtx->battleMons[battler].curHP * 100 / SAFE_DIVISOR(battleCtx->battleMons[battler].maxHP);
 
     if (hpPercent != targetPercent) {
         AIScript_Iter(battleCtx, jump);
@@ -2993,7 +2995,7 @@ static s32 TrainerAI_CalcDamage(BattleSystem *battleSys, BattleContext *battleCt
         break;
 
     case MOVE_GYRO_BALL:
-        power = 1 + 25 * battleCtx->monSpeedValues[AI_CONTEXT.defender] / battleCtx->monSpeedValues[attacker];
+        power = 1 + 25 * battleCtx->monSpeedValues[AI_CONTEXT.defender] / SAFE_DIVISOR(battleCtx->monSpeedValues[attacker]);
 
         if (power > 150) {
             power = 150;

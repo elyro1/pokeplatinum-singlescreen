@@ -11,6 +11,7 @@
 #include "overlay017/struct_ov17_022508E4.h"
 
 #include "port/gameplay/link_checks.h"
+#include "port/safe_divisor.h"
 
 #include "assert.h"
 #include "bg_window.h"
@@ -980,7 +981,7 @@ void ov17_02251930(Contest *param0, int param1, s16 param2[])
     }
 
     v2 = ov17_02251860(param0, param1);
-    v3 = v2 / v0[v5];
+    v3 = v2 / SAFE_DIVISOR(v0[v5]);
 
     for (v4 = 0; v4 < 4; v4++) {
         v1[v4] = v0[v4] * v3;
@@ -1052,7 +1053,7 @@ void ov17_02251A1C(UnkStruct_ov17_0224FCA0 *param0)
         v1 = param0->unk_39A.unk_3A[v2];
 
         for (v0 = 0; v0 < 4; v0++) {
-            param0->unk_39A.unk_5A[v0] = 100 * param0->unk_39A.unk_3A[v0] / v1;
+            param0->unk_39A.unk_5A[v0] = 100 * param0->unk_39A.unk_3A[v0] / SAFE_DIVISOR(v1);
         }
 
         v2 = 0;
@@ -1066,7 +1067,7 @@ void ov17_02251A1C(UnkStruct_ov17_0224FCA0 *param0)
         v1 = param0->unk_39A.unk_42[v2];
 
         for (v0 = 0; v0 < 4; v0++) {
-            param0->unk_39A.unk_62[v0] = 100 * param0->unk_39A.unk_42[v0] / v1;
+            param0->unk_39A.unk_62[v0] = 100 * param0->unk_39A.unk_42[v0] / SAFE_DIVISOR(v1);
         }
 
         v2 = 0;
@@ -1080,7 +1081,7 @@ void ov17_02251A1C(UnkStruct_ov17_0224FCA0 *param0)
         v1 = param0->unk_39A.unk_4A[v2];
 
         for (v0 = 0; v0 < 4; v0++) {
-            param0->unk_39A.unk_6A[v0] = 100 * param0->unk_39A.unk_4A[v0] / v1;
+            param0->unk_39A.unk_6A[v0] = 100 * param0->unk_39A.unk_4A[v0] / SAFE_DIVISOR(v1);
         }
     }
 

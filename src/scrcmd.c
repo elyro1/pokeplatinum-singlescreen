@@ -241,6 +241,7 @@
 #include "port/gameplay/starter_randomizer.h"
 #include "port/gameplay/wild_randomizer.h"
 #include "port/gameplay/port_options.h"
+#include "port/safe_divisor.h"
 #endif
 
 typedef struct {
@@ -5744,7 +5745,7 @@ static BOOL ScrCmd_GetRandomSeenSpecies(ScriptContext *ctx)
     u16 *destVar = ScriptContext_GetVarPointer(ctx);
 
     u16 seenSpeciesCount = Pokedex_CountSeen_Local(pokedex);
-    u16 random = LCRNG_Next() % seenSpeciesCount;
+    u16 random = LCRNG_Next() % SAFE_DIVISOR(seenSpeciesCount);
     *destVar = SPECIES_PIKACHU;
 
     for (u16 species = 1, i = 0; species <= NATIONAL_DEX_COUNT; species++) {

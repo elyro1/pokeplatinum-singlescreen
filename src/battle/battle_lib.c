@@ -32,6 +32,8 @@
 #include "battle/battle_system.h"
 #include "battle/common.h"
 
+#include "port/safe_divisor.h"
+
 #include "charcode_util.h"
 #include "comm_manager.h"
 #include "flags.h"
@@ -7079,7 +7081,7 @@ int BattleSystem_CalcMoveDamage(BattleSystem *battleSys,
             stageDivisor /= sStatStageBoosts[defenseStage].denominator;
         }
 
-        damage /= stageDivisor;
+        damage /= SAFE_DIVISOR(stageDivisor);
         damage /= 50;
 
         if ((attackerParams.statusMask & MON_CONDITION_BURN) && attackerParams.ability != ABILITY_GUTS) {
@@ -7124,7 +7126,7 @@ int BattleSystem_CalcMoveDamage(BattleSystem *battleSys,
             stageDivisor /= sStatStageBoosts[spDefenseStage].denominator;
         }
 
-        damage /= stageDivisor;
+        damage /= SAFE_DIVISOR(stageDivisor);
         damage /= 50;
 
         if ((sideConditions & SIDE_CONDITION_LIGHT_SCREEN) != FALSE

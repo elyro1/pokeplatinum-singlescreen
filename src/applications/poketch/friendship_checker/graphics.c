@@ -7,6 +7,8 @@
 #include "applications/poketch/poketch_system.h"
 #include "applications/poketch/poketch_task.h"
 
+#include "port/safe_divisor.h"
+
 #include "bg_window.h"
 #include "graphics.h"
 #include "heap.h"
@@ -834,7 +836,7 @@ static void UpdateIconPositions(FriendshipCheckerGraphics *graphics, const Frien
                     VEC_Subtract(&graphics->pokemon[slot].velocity, &graphics->pokemon[slot2].velocity, &relativeVelocity);
 
                     closingSpeed = VEC_DotProduct(&relativeVelocity, &collisionAngle);
-                    collisionTimeToHit = usedTimeSteps - ((FX32_CONST(32) - distance) / -closingSpeed);
+                    collisionTimeToHit = usedTimeSteps - ((FX32_CONST(32) - distance) / SAFE_DIVISOR(-closingSpeed));
 
                     if (collisionTimeToHit < usedTimeSteps) {
                         collisionCheckResult = TWO_ICON_COLLISION;
