@@ -32,7 +32,7 @@ void ScreenPointer_Read(ScreenPointer *pointer)
     pointer->held = down && (pointer->held || inside);
     if (gSystem.pressedKeys) {
         pointer->mouse = FALSE;
-    } else if (gamepad || pointer->held || (inside && pointer->initialized && (x != pointer->x || y != pointer->y))) {
+    } else if (pointer->held || (inside && pointer->initialized && (x != pointer->x || y != pointer->y))) {
         pointer->mouse = TRUE;
     }
     pointer->initialized = TRUE;

@@ -2,6 +2,7 @@
 """Test real simulator input and config using an SDL virtual controller (no ROM needed)."""
 import argparse
 import json
+import os
 from pathlib import Path
 import shlex
 import subprocess
@@ -39,6 +40,25 @@ def main():
                        str(build / 'subprojects/libntr/libraries/sim/libsim.a.p/src_config_config_check.c.o'),
                        '-Wl,--gc-sections', *sdl, '-o', str(executable)], check=True)
         subprocess.run([str(executable)], cwd=temp, check=True)
+        touch_cursor(build, temp, flags_for, sdl)
+
+
+def touch_cursor(build, temp, flags_for, sdl):
+    sections = ['-UNDEBUG', '-ffunction-sections', '-fdata-sections']
+    test = temp / 'touch.o'
+    # The simulator's flags find its private headers, the game's find gSystem.
+    cpp = flags_for('/sim_main.cpp')
+    game = [flag for flag in flags_for('/visuals/screen_pointer.cpp') if flag.startswith(('-I', '-isystem'))]
+    subprocess.run(cpp + game + sections + ['-Dmain=SimulatorMain',
+                   '-c', str(ROOT / 'tools/scripts/touch_cursor_test.cpp'), '-o', str(test)], cwd=build, check=True)
+    sim = build / 'subprojects/libntr/libraries/sim'
+    executable = temp / 'touch-test'
+    subprocess.run([cpp[0], str(test),
+                    *(str(sim / f'libsim_vendor.a.p/src_imgui_{name}.cpp.o') for name in
+                      ('imgui', 'imgui_draw', 'imgui_tables', 'imgui_widgets')),
+                    '-Wl,--gc-sections', *sdl, '-o', str(executable)], check=True)
+    env = dict(os.environ, SDL_VIDEODRIVER='dummy')
+    subprocess.run([str(executable)], cwd=temp, env=env, check=True, timeout=30)
 
 
 if __name__ == '__main__':
