@@ -18,6 +18,11 @@
 #include "map_header_data.h"
 #include "map_object.h"
 
+#ifdef SDK_PORT
+#include "overworld_encounters.h"
+#include "port/gameplay/wild_foraging.h"
+#endif
+
 typedef struct BerryPatchData {
     u16 growthStage;
     u16 needsUpdate;
@@ -129,6 +134,16 @@ void BerryPatchGraphics_UpdateGraphics(MapObject *mapObject)
 
     if (graphicsData->graphicsObject != NULL) {
         ov5_021EDEB4(mapObject, graphicsData->graphicsObject);
+#ifdef SDK_PORT
+        // The billboard's position is rebuilt from the unchanged patch each frame.
+        const WildForage *visit = OverworldEncounters_GetForage(MapObject_FieldSystem(mapObject));
+        if (visit && visit->berry && currentGrowthStage == BERRY_GROWTH_STAGE_FRUIT
+            && visit->x == MapObject_GetX(mapObject) && visit->z == MapObject_GetZ(mapObject)) {
+            VecFx32 pos = *Billboard_GetPos(graphicsData->graphicsObject);
+            pos.x += (fx32)(WildForaging_Shake(visit->age) * FX32_ONE);
+            Billboard_SetPos(graphicsData->graphicsObject, &pos);
+        }
+#endif
 
         if (ov5_021ECD38(mapObject) == 0) {
             Billboard_AdvanceAnim(graphicsData->graphicsObject, FX32_ONE );

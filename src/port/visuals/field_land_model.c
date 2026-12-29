@@ -1,11 +1,14 @@
 #include "port/visuals/field_land_model.h"
 
+#include <math.h>
 #include <nitro.h>
 #include <nnsys.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "constants/narc.h"
+
+#include "port/gameplay/wild_terrain.h"
 
 #include "narc.h"
 
@@ -58,6 +61,42 @@ static int Signed10(u32 value)
     return (int)((value & 0x3ff) ^ 0x200) - 0x200;
 }
 
+static BOOL DecodeVertex(u8 command, u32 a, u32 b, int position[3])
+{
+    switch (command) {
+    case G3OP_VTX_16:
+        position[0] = (s16)a;
+        position[1] = (s16)(a >> 16);
+        position[2] = (s16)b;
+        break;
+    case G3OP_VTX_10:
+        position[0] = Signed10(a) * 64;
+        position[1] = Signed10(a >> 10) * 64;
+        position[2] = Signed10(a >> 20) * 64;
+        break;
+    case G3OP_VTX_XY:
+        position[0] = (s16)a;
+        position[1] = (s16)(a >> 16);
+        break;
+    case G3OP_VTX_XZ:
+        position[0] = (s16)a;
+        position[2] = (s16)(a >> 16);
+        break;
+    case G3OP_VTX_YZ:
+        position[1] = (s16)a;
+        position[2] = (s16)(a >> 16);
+        break;
+    case G3OP_VTX_DIFF:
+        position[0] += Signed10(a);
+        position[1] += Signed10(a >> 10);
+        position[2] += Signed10(a >> 20);
+        break;
+    default:
+        return FALSE;
+    }
+    return TRUE;
+}
+
 // Walks a shape's display list.
 static void ReadShape(const u8 *list, u32 size, fx32 posScale, float origin, const char *material, FieldLandVisitor visit, void *user)
 {
@@ -85,35 +124,10 @@ static void ReadShape(const u8 *list, u32 size, fx32 posScale, float origin, con
                 u = (s16)a / 16.0f;
                 v = (s16)(a >> 16) / 16.0f;
                 continue;
-            case G3OP_VTX_16:
-                position[0] = (s16)a;
-                position[1] = (s16)(a >> 16);
-                position[2] = (s16)b;
-                break;
-            case G3OP_VTX_10:
-                position[0] = Signed10(a) * 64;
-                position[1] = Signed10(a >> 10) * 64;
-                position[2] = Signed10(a >> 20) * 64;
-                break;
-            case G3OP_VTX_XY:
-                position[0] = (s16)a;
-                position[1] = (s16)(a >> 16);
-                break;
-            case G3OP_VTX_XZ:
-                position[0] = (s16)a;
-                position[2] = (s16)(a >> 16);
-                break;
-            case G3OP_VTX_YZ:
-                position[1] = (s16)a;
-                position[2] = (s16)(a >> 16);
-                break;
-            case G3OP_VTX_DIFF:
-                position[0] += Signed10(a);
-                position[1] += Signed10(a >> 10);
-                position[2] += Signed10(a >> 20);
-                break;
             default:
-                continue;
+                if (!DecodeVertex(commands[i], a, b, position)) {
+                    continue;
+                }
             }
             FieldLandPoint point = { position[0] * scale + origin, position[1] * scale, position[2] * scale + origin, u, v };
             if (primitive == GX_BEGIN_TRIANGLES || primitive == GX_BEGIN_QUADS) {
@@ -207,4 +221,73 @@ void FieldLandModel_Visit(int land, FieldLandVisitor visit, void *user)
 void FieldLandModel_VisitProp(const NNSG3dResMdl *model, FieldLandVisitor visit, void *user)
 {
     ReadModel(model, 0, visit, user);
+}
+
+// Trees in the same row can share one shape. Expand relative vertices in a
+// temporary display list so moving one crown doesn't move the rest of the map.
+void FieldLandModel_ShakeTree(NNSG3dRS *state, const VecFx32 *tree, float shift)
+{
+    const NNSG3dResMdl *model = state->pRenderObj->resMdl;
+    if (state->currentMat >= model->info.numMat || state->c[1] >= model->info.numShp) {
+        return;
+    }
+    const NNSG3dResName *name = NNS_G3dGetMatNameByIdx(NNS_G3dGetMat(model), state->currentMat);
+    if (!WildTerrain_IsTreeMaterial(name->name) || model->info.posScale <= 0) {
+        return;
+    }
+    const NNSG3dResShpData *shape = NNS_G3dGetShpDataByIdx(state->pResShp, state->c[1]);
+    const u8 *list = NNS_G3dGetShpDLPtr(shape);
+    u32 size = NNS_G3dGetShpDLSize(shape);
+    const VecFx32 *base = NNS_G3dGlbGetBaseTrans();
+    float x = (tree->x - base->x) / (float)FX32_ONE;
+    float y = (tree->y - base->y) / (float)FX32_ONE;
+    float z = (tree->z - base->z) / (float)FX32_ONE;
+    float scale = model->info.posScale / (float)FX32_ONE / FX32_ONE;
+    u32 *copy = malloc((size_t)size * 2);
+    if (!copy) {
+        return;
+    }
+    int position[3] = { 0 };
+    u32 count = 0;
+    BOOL changed = FALSE;
+    for (u32 offset = 0; offset + 4 <= size;) {
+        const u8 *commands = list + offset;
+        offset += 4;
+        u32 group = count++;
+        copy[group] = 0;
+        for (int i = 0; i < 4; i++) {
+            u8 command = commands[i];
+            int parameters = ParameterCount(command);
+            if (parameters < 0 || offset + parameters * 4 > size) {
+                free(copy);
+                return;
+            }
+            u32 a = parameters ? Read32(list + offset) : 0;
+            u32 b = parameters > 1 ? Read32(list + offset + 4) : 0;
+            if (DecodeVertex(command, a, b, position)) {
+                float dx = position[0] * scale - x, dz = position[2] * scale - z;
+                float height = fminf(1, fmaxf(0, (position[1] * scale - y) / 30));
+                float weight = fmaxf(0, 1 - (dx * dx + dz * dz) / (29 * 29));
+                int delta = (int)roundf(shift * height * weight / scale);
+                // At a chunk boundary, keep the vertex in the signed VTX_16 range.
+                if (position[0] + delta < -32768 || position[0] + delta > 32767) {
+                    delta = 0;
+                }
+                changed |= delta != 0;
+                command = G3OP_VTX_16;
+                copy[count++] = (u16)(position[0] + delta) | ((u32)(u16)position[1] << 16);
+                copy[count++] = (u16)position[2];
+            } else {
+                memcpy(copy + count, list + offset, parameters * 4);
+                count += parameters;
+            }
+            copy[group] |= (u32)command << (8 * i);
+            offset += parameters * 4;
+        }
+    }
+    if (changed) {
+        NNS_G3dRSSetFlag(state, NNS_G3D_RSFLAG_SKIP);
+        NNS_G3dGeBufferOP_N(copy[0], copy + 1, count - 1);
+    }
+    free(copy);
 }

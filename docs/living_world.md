@@ -1,12 +1,23 @@
 # Living world
 
 Visible wild Pokémon have moods and bedtimes, live in herds and drink at the water. Some come with the season or the weather. Rare ones leave tracks, a Snorlax sleeps on
-a beach, birds cross the sky, townspeople keep hours, travellers walk the roads, and the weather drifts across the region. The settings are in **Tab → General**, next to **Overworld encounters**,
-which the first two need (and so the BW2 sprites):
+a beach, birds cross the sky, townspeople keep hours, travellers walk the roads, and the weather drifts across the region.
+Find the settings in **Tab → General**. **Living world** and its wild Pokémon options require **Overworld encounters** and the BW2 sprites.
 
 | Setting | `sim_config_prj.ini` `[General]` | Default | Effect |
 | --- | --- | --- | --- |
 | Living world | `LivingWorld` | `true` | They sleep, flee, form herds, swim near the shore and leave tracks, visitors come, and Snorlax is there. Off: they only wander |
+| Wild Pokémon habits | `WildPokemonHabits` | `true` | Species have their own ways to pass the time. A startled Abra can teleport |
+| Species-specific behaviour | `WildPokemonQuirks` | `true` | Adds individual poses, trips, calls and races to wild habits and interactions |
+| Wild Pokémon interactions | `WildPokemonInteractions` | `true` | Nearby pairs greet, play, spar, hunt or call to each other |
+| Wild Pokémon weather reactions | `WildPokemonWeather` | `true` | Some enjoy the weather and others take shelter |
+| Wild Pokémon foraging | `WildPokemonForaging` | `true` | Some look for ripe Berries or shake leaves from trees |
+| Wild Pokémon chain reactions | `WildPokemonChainReactions` | `true` | Neighbours notice a commotion and can pass it on |
+| Wild Pokémon territories | `WildPokemonTerritories` | `true` | Some species patrol a patch and warn intruders |
+| Wild Pokémon families | `WildPokemonFamilies` | `true` | Evolved herd leaders look after their young and step in when they are threatened |
+| Wild Pokémon nesting | `WildPokemonNesting` | `true` | Birds and parents gather material, build nests in tall grass and return to them |
+| Wild Pokémon feeding | `WildPokemonFeeding` | `true` | Parents bring ripe Berries home and feed their young at the nest |
+| Wild Pokémon environmental play | `WildPokemonEnvironmentalPlay` | `true` | Buizel splash in puddles, Ponyta roll in grass and Bug-types climb trees |
 | Wild Pokémon chase you | `WildPokemonChase` | `true` | Aggressive ones run at you |
 | Towns sleep at night | `TownNights` | `true` | Townspeople go home in the evening, and houses go dark |
 | Townspeople walk about | `TownRoutines` | `true` | They meet elsewhere in town in the mornings and evenings, and walk there and home |
@@ -29,6 +40,27 @@ which the first two need (and so the BW2 sprites):
 - Shiny Pokémon and roamers are always calm.
 - Only a chasing Pokémon walks into you. The others go around.
 
+## Territories
+
+Watch a Luxio pause at the corners of its patch of grass, or a Floatzel swim back and forth along a narrow bank.
+With **Wild Pokémon territories** on, lone Pokémon and herd leaders of 28 species can claim a patch.
+Luxio and Floatzel patrol up to two tiles from home in each direction. Larger guards such as Luxray and
+Gyarados range up to three. The route fits the local terrain. If fewer than three tiles fit, they wander as usual.
+Shinies, roamers and Pokémon found by following tracks keep their usual behaviour.
+
+- With **Wild Pokémon interactions** on, a guard can challenge another wild Pokémon within two steps
+  inside its patch. It faces the intruder, cries out and shows “!”. An aggressive rival of the same or a higher
+  level answers the warning and holds its ground. Others try to back away. Neither loses HP or disappears.
+  The guard tolerates its herd and earlier evolutions in its own line. Both participants get 15 seconds
+  before another challenge. With **Wild Pokémon chain reactions** on, neighbours can react to the alarm.
+- With **Wild Pokémon chase you** on, a guard that spots you inside its patch gives you 1.2 seconds to
+  leave before it starts chasing. Cross the boundary during the warning or the chase and it turns back.
+  The usual rules for Repels, level differences and peaceful routes still apply. You can still walk into
+  a guard to start a battle.
+
+Guards keep patrolling with either kind of challenge switched off. Turning off territories restores
+ordinary wandering and the usual chase range.
+
 ## Herds and water
 
 - **Herds** of 3–5 follow a leader, often an evolved form from the same route (a Bibarel with its Bidoof). They keep the same
@@ -48,6 +80,201 @@ Wild Pokémon also stay where they are when you open the Bag or another full-scr
 only the one you fought is gone. After a battle nothing bothers you for two seconds. This doesn't depend on the settings.
 
 In a Nuzlocke run, an area's hidden first encounter doesn't move or react. Nothing here is written to the save.
+
+## Family groups
+
+Look in the grass on Route 208 for a Bibarel with Bidoof or a Roselia with Budew. A family forms when
+the leader of a herd is further along the same evolution line as its young. This uses the Pokémon that
+already live there. The encounter table, levels, herd size and chance of finding an evolved Pokémon stay the same.
+
+- A parent pauses and looks back when a youngster falls behind. The young hurry to catch up.
+  With **Wild Pokémon interactions** on, a parent can call a straggler over, bow and get a hop in reply.
+  The parent gives other youngsters a turn before calling the same one again.
+- With interactions on, a nearby parent can interrupt a hunt or territorial challenge. The youngster
+  tries to move away, the parent steps in and cries out, and the intruder tries to back off.
+  With **Wild Pokémon chain reactions** on, siblings can answer a call and neighbours can notice the alarm.
+- Walk within two steps of a youngster, or run or cycle within five, and the parent can move between
+  you and the youngster. A “!” marks its warning. It then turns back to check on the youngster.
+  A Repel prevents this reaction. The warning itself cannot start a battle or turn a calm parent into a chaser.
+  Normal contact and the **Wild Pokémon chase you** rules still apply.
+
+The parent must be awake, nearby and free to help. A parent can intervene once every eight seconds.
+Shinies, roamers, tracked Pokémon and hidden encounters keep their usual behaviour.
+Switch off **Wild Pokémon families** to keep ordinary herd behaviour.
+
+## Nesting
+
+Watch a Staravia in tall grass for a few seconds. It can pick a spot, step out to gather twigs
+and carry them back. Three deliveries build up a loose pile, a woven base and a lined nest.
+If heavy rain sends the builder to shelter, it can pick up where it left off once the weather clears.
+After a short rest the builder goes out again to wander, patrol or forage. It comes back to the
+same spot to rest and tries to get home at bedtime. If you block the way, it can try again later.
+
+Starly, Pidgey, Spearow, Taillow, Wingull, Hoothoot, Murkrow, Chatot, Swablu and their evolutions
+can nest on their own. With **Wild Pokémon families** on, a Bibarel raising Bidoof also gathers
+twigs. Other parents, like Luxio raising Shinx, weave grass instead.
+
+Once the first bundle is down, the young stay close to the nest while their parent goes out.
+Walking within two steps of a nest with young nearby can draw a warning, even if the young
+are farther away. With **Wild Pokémon interactions** on, the parent can also step in when
+a hunter or an aggressive wild Pokémon approaches the nest. The usual [family rules](#family-groups)
+for Repels, warnings and battles apply.
+
+Up to two nests can share an outdoor map, at least five steps apart. Gathering leaves the grass
+and Berry plants intact. You can walk over a nest. Nests disappear with their builders and
+aren't saved. Switch off **Wild Pokémon nesting** to let young follow their parents as usual.
+
+## Feeding
+
+Look for a family nesting near ripe Berry plants, such as those on Route 221. Once the nest is
+finished, a parent with young nearby can go looking for food. Even species that don't normally
+forage can make this trip. The parent shakes a Berry loose, picks it up and carries it back to
+the nest. The Berry matches the plant and **you keep the full harvest**.
+
+The parent calls a youngster over and offers it the Berry. Watch for the youngster to lean in
+and hop after eating. Siblings take turns, skipping any that are busy or too far away. The parent
+waits at least 24 seconds before setting out for the next meal.
+
+The parent needs a clear path to a ripe plant within six walking steps. An empty plot or an
+ordinary tree can't supply a meal. If the plant is picked before the parent takes the Berry,
+it heads home empty-handed. A threat can interrupt feeding so the parent can protect the young.
+
+**Wild Pokémon feeding** needs **Wild Pokémon families**, **Wild Pokémon nesting**,
+**Wild Pokémon foraging** and **Wild Pokémon interactions**. Switching off feeding alone leaves
+ordinary foraging and family behaviour in place.
+
+## Habits and interactions
+
+Stand still near a patch of grass and watch for a few seconds. **Wild Pokémon habits** gives 60 species something to do between steps.
+Ponyta and Bidoof graze, Starly peck, Swinub dig, Buneary hop, Pachirisu dart back and forth, Machop train and Budew spin.
+Psyduck looks around in confusion, Nosepass turns north and Buizel splashes in water but dashes about on land.
+There's also **Abra**. Startle one and it can teleport two to four tiles farther away in the same patch. It's still the same Abra.
+If there isn't room, it flees as usual.
+
+**Wild Pokémon interactions** works independently of habits. Two idle neighbours on the same route, both on land or both on water,
+can take a break together. Buizel can also race a swimmer across the shoreline. Only one pair does this at a time.
+
+- Most approach and exchange bows. Young Shinx, Buneary and several other families play tag and swap who's chasing.
+- Machop and their relatives spar. Some pairs give chase, like Starly after Wurmple or Sneasel after Swinub.
+  Neither Pokémon gets hurt or disappears, and the chase can't start a battle between them.
+- Kricketot and Hoothoot families answer each other's cries from dusk until morning. Chatot can imitate another species' cry.
+
+They still notice you. Approaching, talking to one or starting a battle can break up a pair. Shinies, roamers, Pokémon at the
+end of tracks and hidden Nuzlocke encounters keep their usual behaviour. These activities use the Pokémon already present.
+
+## Species-specific behaviour
+
+Leave **Wild Pokémon habits** on for individual routines and **Wild Pokémon interactions** on for meetings.
+**Species-specific behaviour** adds the following to those settings. Switching it off keeps the original habits,
+including Abra’s teleport, and the original close-range meetings. It doesn't add encounters, change their levels
+or give out items.
+
+| Pokémon | What to watch for |
+| --- | --- |
+| Abra | An awake Abra startled by your approach can vanish and reappear two to four tiles away. Follow the rustling grass. |
+| Psyduck | Pauses mid-walk, holds its head in both hands and rocks in confusion. |
+| Sudowoodo | Stands like a tree until you get close. With weather reactions on it bolts when the rain comes. |
+| Geodude | Blends in on rocky floors and beside cliffs and boulders. Walk close, run past or press A to disturb it. |
+| Pachirisu | Darts to a tree, looks for a second trunk and sometimes runs back along the same path. |
+| Machop | Walks up to a rock for training drills. Two nearby Machop can challenge each other to a spar. |
+| Kricketot | Listen between 5 and 8 pm. At dusk a duet can carry up to six tiles. |
+| Chatot | Repeats another Pokémon’s cry. With chain reactions on it can also echo a call it overhears. |
+| Gastly | Fades and floats on a six-second cycle. It becomes fully visible up close and stays encounterable throughout. |
+| Magnemite | Drifts toward the Windworks, Ironworks or nearby street lights. During thunderstorms a group can gather away from buildings too. |
+| Clefairy | On clear nights around Mt. Coronet, neighbours come together, turn in a circle and hop under pink stars. This includes encounters inside the mountain. |
+| Delibird | In the snow, a little red parcel bounces out and sinks into the snow. |
+| Swinub | Snuffles along the ground, digs and kicks up a shower of powder. Watch the grass on Route 217. |
+| Buizel | Runs up to a freshwater bank while a swimmer comes to meet it. They race side by side for up to four tiles and go home. |
+
+Gatherings need both habits and interactions. The weather switch controls reactions to falling rain, thunder
+and snow. Snowfields still count in clear weather. A race needs room for at least two steps in both lanes.
+If you stand in the way the pair stops. Neither crosses the bank.
+
+Other species have their own routines too.
+
+- **At dusk and at night** Kricketune conducts a call, Volbeat flashes and Houndour turns north to howl.
+- **In the air** Combee traces a figure eight, Drifloon rises and drifts back down, Bronzor turns edge-on,
+  Chingling swings like a bell and Zubat circles and calls before darting away.
+- **By the water** Magikarp flops onto each side, Wooper sways and Croagunk puffs up before croaking.
+- **On land** Buneary listens and thumps its feet, Bidoof gnaws, Spinda staggers, Zigzagoon changes direction
+  in mid-dash and Meditite levitates. Shuckle draws in, Pikachu shakes off sparks, Mime Jr. feels for an invisible
+  wall and Gible lunges and snaps.
+
+## Environmental play
+
+Stand still outdoors near a patch of grass. One idle wild Pokémon at a time can take a short break to play.
+
+- **Buizel and Floatzel** walk into a nearby puddle and hop three times, sending out ripples and droplets.
+  The pools on Route 212 South work in clear weather too. With **Weather effects** on, rain can also
+  fill hollows on paths. Buizel leave when the water dries up.
+- **Ponyta and Rapidash** roll onto their backs in tall grass, rock from side to side and get to their feet.
+- **Bug-types** walk up to a tree, climb into the branches and shake loose a few leaves before climbing down.
+  Look for them in Eterna Forest or along the tree line on Route 203. They keep their place on the walkable
+  tile beside the trunk.
+
+Pokémon look for a clear path within six steps and head back to their patch afterwards. They can still
+notice you or break off to seek shelter. With **Wild Pokémon chain reactions** on, neighbours turn to watch
+and nearby swimmers can splash back. You can switch play off independently of habits, foraging and pair interactions.
+
+## Chain reactions
+
+On Route 203, watch the Shinx around a pair playing tag. One turns to watch and hops, then another
+farther away can pick up the game. With **Wild Pokémon chain reactions** on, an event can draw up to
+two direct witnesses. The first can draw one more Pokémon within four tiles. The chain stops there.
+Each witness waits a moment before reacting and gets five seconds between invitations.
+
+- A shaking tree or falling Berry can draw a forager up to two steps closer. The rustle as it searches
+  can make another neighbour turn to look. You still get the full harvest.
+- Gathering twigs or grass for a nest can catch the attention of neighbours up to four steps away.
+- Young relatives and herd mates can join in play. Relatives and Chatot may answer a call.
+  Swimmers can splash back while onlookers on shore turn to watch.
+- When a wild Pokémon spots you or flees a hunter, timid neighbours may hop and back away.
+  Bolder ones stand their ground. Nearby Pokémon can also react when you return from a visible wild battle.
+  These reactions don't start chases or make wild Pokémon disappear.
+- With **Wild Pokémon weather reactions** on, a thunderclap can make a Pokémon duck, even under cover.
+  Pokémon that enjoy lightning keep playing.
+
+Only nearby, visible Pokémon on the same map and level can respond. The longest range is seven tiles.
+They finish a step before turning and stay in their own habitat. Sleep, shelter, player contact, shinies,
+roamers, tracked Pokémon and hidden Nuzlocke encounters keep their usual rules.
+Turning off chain reactions leaves the original habits, meetings, foraging and weather reactions available.
+
+## Weather reactions and shelter
+
+Look along the tree line on Route 203 during a shower. A timid Starly might already be sheltering while Bidoof
+still grazes nearby. On routes with thunderstorms, watch for Shinx hopping and darting about as thunder rolls in.
+
+**Wild Pokémon weather reactions** follows the weather you see outdoors, including a route's own weather with **Moving weather**
+off. It works independently of habits and interactions.
+
+- **Rain.** Water types play in the grass or splash as they swim. Grass types turn north and soak up the rain.
+  Swift Swim, Rain Dish, Hydration and Dry Skin also make rain welcome. Electric types and Pokémon with Lightning Rod,
+  Volt Absorb or Motor Drive get excited in thunderstorms.
+- **Snow and hail.** Ice types and Pokémon with Snow Cloak or Ice Body hop and turn in the snow.
+- **Sandstorms.** Ground, Rock and Steel types and Pokémon with Sand Veil go about their day.
+- **Fog.** Timid Pokémon pause and look around.
+
+Timid Pokémon and Fire types seek cover even in light rain. Heavy rain, thunder, heavy snow, blizzards, hail and
+sandstorms send other land Pokémon looking for shelter too, unless the conditions suit them. They walk up to six steps
+within their patch to a free spot beside a tree or cliff, face out and wait there. Without a clear path they duck in
+place and try again later. When the weather eases they head back. Swimmers stay in the water.
+
+You can still approach or startle a sheltered Pokémon. Sleep, shinies, roamers, tracks and hidden Nuzlocke encounters
+keep their usual rules.
+
+## Foraging and tree shaking
+
+Watch the grass by the Berry plants on Route 221. A Starly or Buneary may hop up to a ripe plant,
+shake a Berry loose and nibble it before heading back. The Berry matches the plant. **You still get the full harvest.**
+Empty plots and growing plants are left alone.
+
+When there's no ripe fruit within reach, Aipom, Bidoof, Heracross, Munchlax, Pachirisu, Pinsir, Teddiursa, Tropius
+and their evolutions may shake an ordinary tree instead. Look for the branches to sway and leaves to flutter down.
+Honey Trees keep their usual encounters.
+
+One Pokémon forages at a time. It walks up to six steps, sometimes crossing bare ground to reach a Berry plant.
+It can still notice you, and may give up if its way is blocked, the fruit disappears or it needs shelter.
+The **Wild Pokémon foraging** switch works independently of habits and pair interactions.
 
 ## Visitors
 
@@ -250,6 +477,17 @@ Edit the lists in `tools/scripts/gen_wild_behavior.py` and run it. It writes `sr
 `tools/scripts/test_wild_behavior.py` checks that the two match. Ranges and hours are in
 `src/port/gameplay/wild_behavior.c`, where herds live in
 `src/port/gameplay/wild_herds.c`, the states in `src/overworld_encounters.c`.
+The species, pairings and timed gestures for habits and interactions are in `src/port/gameplay/wild_activity.c`.
+Species-specific conditions and poses are in `src/port/gameplay/wild_quirks.c`.
+Environmental play preferences, timing and poses are in `src/port/gameplay/wild_play.c`.
+The gesture table also marks which hops, cries and splashes neighbours notice. Edit how far they travel and
+who responds in `src/port/gameplay/wild_reactions.c`.
+Patrol sizes, routes and the rules for challenging a rival are in `src/port/gameplay/wild_territory.c`.
+Family relationships and how each member picks a safe tile are in `src/port/gameplay/wild_herds.c`.
+Nest materials, building stages and feeding order are in `src/port/gameplay/wild_nest.c`.
+The artwork and Berry handoff are in `src/port/visuals/field_leaves.c`.
+Weather preferences are in `src/port/gameplay/wild_weather.c` and foragers in `src/port/gameplay/wild_foraging.c`.
+Both use `src/port/gameplay/wild_terrain.c` to find nearby trees and walkable paths.
 
 ## Testing
 
@@ -259,10 +497,68 @@ and **Use real clock** goes back; so does quitting. The weather, people, lights 
 
 `PLATINUM_DEBUG_TRAVELLER_BATTLE=1` makes every traveller who can battle ask for one.
 
-`PLATINUM_DEBUG_VISIBLE_WILD=<species>:<level>` makes every spawn that Pokémon. State dumps list them in `field.wild`
+`python3 tools/scripts/test_wild_behavior.py --build build_linux --live` checks Shinx playing tag with chain reactions on and off,
+Starly seeking shelter and Pachirisu shaking a tree on Route 203. It follows a falling Berry and the rustle it provokes
+on Route 221, and verifies the yield stays the same. It also checks Luxray patrols, a standoff, a Bidoof
+backing away and a Luxio breaking off a chase at the edge of its territory. The family checks cover
+a Bibarel calling a Bidoof back and confronting a Luxio, a Staravia shielding a Starly from a runner
+and ordinary herds with families switched off. The nesting checks follow Staravia through three
+deliveries and a return trip, watch Luxio guard a grass nest and check families with nesting off.
+On Route 221 the feeding checks follow a Berry from its plant to a Starly, verify that the yield
+is unchanged and check that parents still nest and Pokémon still forage with feeding off.
+On Route 212 the play checks follow Buizel into a puddle and interrupt a second visit by walking up to it.
+On Route 203 they check Ponyta rolling, Wurmple climbing and Ponyta grazing with play switched off.
+These checks use BW2 sprites and a copy of save 1 with ripe plants on Route 221.
+
+`python3 tools/scripts/test_wild_behavior.py --build build_linux --live-quirks` follows a Chatot copying
+Psyduck, a Kricketot duet, Gastly’s fade, a thunderstorm, snow on Route 217, tree runs and rock drills,
+a race by Fuego Ironworks, a Clefairy gathering, Abra’s teleport and how Sudowoodo and Geodude
+keep still. It also checks the switch with quirks off.
+
+`PLATINUM_DEBUG_VISIBLE_WILD=<species>:<level>` overrides regular spawns with that Pokémon.
+A comma-separated list cycles through the species by spawn slot. State dumps list them in `field.wild`
 ([scene runs](scene_runs.md#what-a-state-dump-holds)). With a save that has a party around level 26:
 
 ```sh
+# Watch Shinx play tag on Route 203. The trace records the pair and neighbours joining in.
+python3 tools/scripts/scene.py --map 344:232:748 --clock 2026-04-12T14:00 --set prj.Cheats.DisableRandomEncounters=false \
+  --set prj.General.60Fps=false --set prj.Developer.OverworldEncounterCount=12 --env PLATINUM_DEBUG_WEATHER=0 \
+  --env PLATINUM_DEBUG_VISIBLE_WILD=403:5 --trace --shot field+92 --shot field+124 --dump field+600
+# Watch Buizel jump and land in a puddle on Route 212 South.
+python3 tools/scripts/scene.py --map 371:453:851 --clock 2026-04-12T14:00 --set prj.Cheats.DisableRandomEncounters=false \
+  --set prj.General.60Fps=false --set prj.Developer.OverworldEncounterCount=8 --env PLATINUM_DEBUG_WEATHER=0 \
+  --env PLATINUM_DEBUG_VISIBLE_WILD=418:5 --trace --shot field+105 --shot field+119 --dump field+230
+# Starly shelter in heavy rain on Route 203. Use 3,3,3,0,0 to watch the rain stop.
+python3 tools/scripts/scene.py --map 344:232:748 --clock 2026-04-12T14:00 --set prj.Cheats.DisableRandomEncounters=false \
+  --env PLATINUM_DEBUG_VISIBLE_WILD=396:5 --env PLATINUM_DEBUG_WEATHER=3 --trace --shot field+300
+# Watch Pachirisu visit ripe Berry plants on Route 221.
+python3 tools/scripts/scene.py --map 392:280:921 --clock 2026-04-12T14:00 --set prj.Cheats.DisableRandomEncounters=false \
+  --set prj.General.60Fps=false --set prj.Developer.OverworldEncounterCount=12 --env PLATINUM_DEBUG_WEATHER=0 \
+  --env PLATINUM_DEBUG_VISIBLE_WILD=417:5 --trace --shot field+137 --dump field+300
+# A Luxray standoff followed by a Bidoof backing away on Route 221.
+python3 tools/scripts/scene.py --map 392:280:921 --clock 2026-04-12T14:00 --set prj.Cheats.DisableRandomEncounters=false \
+  --set prj.General.60Fps=false --set prj.Developer.OverworldEncounterCount=12 --env PLATINUM_DEBUG_WEATHER=0 \
+  --env PLATINUM_DEBUG_VISIBLE_WILD=405:5,399:5 --trace --shot field+166 --shot field+186 --shot field+362 --shot field+389
+# Step out of a Luxio's territory on Route 203. Move at field+84 to leave during the warning.
+python3 tools/scripts/scene.py --map 344:232:748 --clock 2026-04-12T14:00 --set prj.Cheats.DisableRandomEncounters=false \
+  --set prj.General.60Fps=false --set prj.Developer.OverworldEncounterCount=6 --env PLATINUM_DEBUG_WEATHER=0 \
+  --env PLATINUM_DEBUG_VISIBLE_WILD=404:50 --trace --shot field+81 --key field+110:up:8 --dump field+220
+# A family on Route 208 with the regular encounter table. The herd depends on the world seed.
+python3 tools/scripts/scene.py --map 354:437:725 --clock 2026-04-12T06:00 --set prj.Cheats.DisableRandomEncounters=false \
+  --set prj.General.60Fps=false --set prj.Developer.OverworldEncounterCount=12 --env PLATINUM_DEBUG_WEATHER=0 \
+  --trace --shot field+60 --shot field+107
+# Run past a Staravia and two Starly on Route 203.
+python3 tools/scripts/scene.py --map 344:232:748 --clock 2026-04-12T14:00 --set prj.Cheats.DisableRandomEncounters=false \
+  --set prj.General.60Fps=false --set prj.Developer.OverworldEncounterCount=6 --env PLATINUM_DEBUG_WEATHER=0 \
+  --env PLATINUM_DEBUG_VISIBLE_WILD=397:16,396:5,396:5 --trace --key field+78:b+right:8 --shot field+115 --dump field+185
+# Stay still to watch Staravia build a nest on Route 203, then follow its return in the trace.
+python3 tools/scripts/scene.py --map 344:232:748 --clock 2026-04-12T14:00 --set prj.Cheats.DisableRandomEncounters=false \
+  --set prj.General.60Fps=false --set prj.Developer.OverworldEncounterCount=6 --env PLATINUM_DEBUG_WEATHER=0 \
+  --env PLATINUM_DEBUG_VISIBLE_WILD=397:16,396:5,396:5 --trace --shot field+227 --shot field+291 --shot field+590 --dump field+770
+# Watch Staravia bring a Berry from the Route 221 plants to a Starly at the nest.
+python3 tools/scripts/scene.py --map 392:275:921 --clock 2026-04-12T08:00 --set prj.Cheats.DisableRandomEncounters=false \
+  --set prj.General.60Fps=false --set prj.Developer.OverworldEncounterCount=6 --env PLATINUM_DEBUG_WEATHER=0 \
+  --env PLATINUM_DEBUG_VISIBLE_WILD=397:16,396:5,396:5 --trace --shot field+424 --shot field+454 --shot field+548 --dump field+600
 # Bidoof asleep on Route 205, then a Luxio that chases
 python3 tools/scripts/scene.py --map 347:217:628 --wide --clock 23:00 --set prj.Cheats.DisableRandomEncounters=false \
   --env PLATINUM_DEBUG_VISIBLE_WILD=399:5 --shot field+360

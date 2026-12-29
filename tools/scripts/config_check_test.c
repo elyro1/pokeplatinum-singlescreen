@@ -104,6 +104,24 @@ static void CheckProjectConfig(void)
 
     // Every saved key reads back
     SIM_Config_prj_LoadDefaults(&config);
+    assert(config.wildHabits && config.wildQuirks && config.wildInteractions && config.wildWeather && config.wildForaging);
+    assert(config.wildChainReactions);
+    assert(config.wildTerritories);
+    assert(config.wildFamilies);
+    assert(config.wildNesting);
+    assert(config.wildFeeding);
+    assert(config.wildEnvironmentalPlay);
+    config.wildHabits = FALSE;
+    config.wildQuirks = FALSE;
+    config.wildInteractions = FALSE;
+    config.wildWeather = FALSE;
+    config.wildForaging = FALSE;
+    config.wildChainReactions = FALSE;
+    config.wildTerritories = FALSE;
+    config.wildFamilies = FALSE;
+    config.wildNesting = FALSE;
+    config.wildFeeding = FALSE;
+    config.wildEnvironmentalPlay = FALSE;
     config.breakDebuggerOnGfAssert = TRUE;
     config.bw2BattleVisuals = TRUE;
     config.overworldEncounterCount = 3;
@@ -117,6 +135,13 @@ static void CheckProjectConfig(void)
     assert(SIM_Config_prj_LoadConfigFile(&loaded) && SIM_ConfigCheck_WarningCount() == warnings);
     SIM_Config_prj_SaveConfigFile(&loaded);
     assert(strcmp(saved, Read("sim_config_prj.ini")) == 0);
+    assert(loaded.livingWorld && !loaded.wildHabits && !loaded.wildQuirks && !loaded.wildInteractions && !loaded.wildWeather && !loaded.wildForaging);
+    assert(!loaded.wildChainReactions);
+    assert(!loaded.wildTerritories);
+    assert(!loaded.wildFamilies);
+    assert(!loaded.wildNesting);
+    assert(!loaded.wildFeeding);
+    assert(!loaded.wildEnvironmentalPlay);
     assert(loaded.breakDebuggerOnGfAssert && loaded.bw2BattleVisuals && loaded.overworldEncounterCount == 3);
 
     // Without a file, --print-config says so

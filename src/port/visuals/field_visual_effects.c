@@ -1,6 +1,7 @@
 #include "port/gameplay/moving_weather.h"
 #include "port/visuals/field_visual_effects.h"
 #include "port/gameplay/town_nights.h"
+#include "port/gameplay/wild_foraging.h"
 #include "port/visuals/field_birds.h"
 #include "port/visuals/field_tracks.h"
 
@@ -14,12 +15,15 @@
 #include "map_header_data.h"
 
 #include "field/field_system.h"
+#include "overlay005/land_data.h"
 #include "port/visuals/field_canopy.h"
 #include "port/visuals/field_cave.h"
 #include "port/visuals/field_dust.h"
 #include "port/visuals/field_fireflies.h"
 #include "port/visuals/field_leaves.h"
+#include "port/visuals/field_land_model.h"
 #include "port/visuals/field_petals.h"
+#include "port/visuals/field_puddles.h"
 #include "port/visuals/field_rain.h"
 #include "port/visuals/field_shore.h"
 #include "port/visuals/field_snow.h"
@@ -36,6 +40,7 @@
 #include "map_object.h"
 #include "map_tile_behavior.h"
 #include "overlay005/ov5_021EB1A0.h"
+#include "overworld_encounters.h"
 #include "player_avatar.h"
 #include "rtc.h"
 #include "terrain_collision_manager.h"
@@ -85,6 +90,9 @@ static struct {
     float wetness; // Rain on world surfaces, fading in and out.
     float lavaPulse;
     int currentProp; // Prop model being drawn; -1 for the land mesh.
+    const NNSG3dResMdl *treeModel;
+    VecFx32 treePosition;
+    float treeShift;
     BOOL darkHome; // Its residents have put out the lights.
     GXRgb windowLight;
     u32 lastFrame;
@@ -290,6 +298,16 @@ void FieldVisualEffects_SetScene(FieldSystem *field, BOOL allowed, BOOL details,
     sEffects.exterior = MapHeader_IsOutdoors(map) || region == FIELD_ATMOSPHERE_FOREST || region == FIELD_ATMOSPHERE_COAST || region == FIELD_ATMOSPHERE_SNOW;
     sEffects.cave = FieldVisuals_IsNaturalCave(region, MapHeader_GetAreaDataArchiveID(map));
     sEffects.details = details && (sEffects.modelScopeActive || MapHeader_IsBuilding(map) || map == MAP_HEADER_OLD_CHATEAU);
+    sEffects.treeModel = NULL;
+    const WildForage *visit = OverworldEncounters_GetForage(field);
+    if (visit && !visit->berry && sEffects.allowed && sEffects.exterior) {
+        u8 quadrant;
+        sEffects.treeShift = WildForaging_Shake(visit->age);
+        if (sEffects.treeShift != 0 && LandDataManager_GetRelativeLoadedMapsQuadrantOfTile(field->landDataMan, visit->x, visit->z, &quadrant)) {
+            sEffects.treeModel = LandDataManager_GetLoadedMapModel(quadrant, field->landDataMan);
+            sEffects.treePosition = (VecFx32) { (16 * visit->x + 8) * FX32_ONE, visit->ground, (16 * visit->z + 8) * FX32_ONE };
+        }
+    }
     sEffects.fixtureCount = 0;
     FieldVisuals_NightLighting(FieldVisuals_GetTime(GetSecondsSinceMidnight()), &sEffects.night);
     sEffects.lightCount = 0;
@@ -1054,11 +1072,33 @@ void FieldVisualEffects_Render(FieldSystem *field)
         };
         scenery += FieldBirds_Draw(field, &birds);
     }
+    const WildForage *visit = OverworldEncounters_GetForage(field);
+    if (visit && visit->age >= WILD_FORAGE_IMPACT) {
+        scenery += FieldLeaves_DrawForage(field, visit);
+    }
+    if (sEffects.exterior) {
+        const WildPlay *play = OverworldEncounters_GetPlay(field, 0);
+        if (play && play->impact) {
+            scenery += FieldLeaves_DrawPlay(field, play);
+        }
+        scenery += FieldLeaves_DrawNests(field);
+    }
+    scenery += FieldLeaves_DrawAccents(field);
     sEffects.particlesDrawn += scenery + tracks;
     if (sEffects.canopy)
         FieldCanopy_End(field);
     SetEffect(0, 0);
 }
+
+BOOL FieldVisualEffects_IsRainPuddle(const FieldSystem *field, int x, int z)
+{
+    if (sEffects.owner != field || sEffects.map != field->location->mapHeaderID || sEffects.wetness <= 0
+        || !field->camera || field->camera->projection != CAMERA_PROJECTION_PERSPECTIVE) {
+        return FALSE;
+    }
+    return FieldPuddles_Depth(x * 16 + 8, z * 16 + 12) > 1 - FieldRain_PuddleFill(&sSunWeather.rain, sEffects.wetness);
+}
+
 int FieldVisualEffects_GetParticleCount(void)
 {
     return sEffects.particlesDrawn;
@@ -1159,11 +1199,29 @@ static void NightMaterialCallback(NNSG3dRS *state)
 {
     FieldVisualEffects_SetMaterial(state->pRenderObj->resMdl, state->currentMat);
 }
+
+static void ShakeTree(NNSG3dRS *state)
+{
+    FieldLandModel_ShakeTree(state, &sEffects.treePosition, sEffects.treeShift);
+}
+
+static void TreeCallbacks(NNSG3dRS *state)
+{
+    NNS_G3dRSSetCallBack(state, ShakeTree, NNS_G3D_SBC_SHP, NNS_G3D_SBC_CALLBACK_TIMING_A);
+}
+
 BOOL FieldVisualEffects_BeginModel(NNSG3dRenderObj *model)
 {
     BOOL night = NightMaterialsActive();
-    if ((!night && sEffects.wetness <= 0) || !sEffects.modelScopeActive || !sEffects.allowed || !sEffects.exterior || model->cbFunc || model->cbInitFunc)
+    if (!sEffects.modelScopeActive || !sEffects.allowed || !sEffects.exterior || model->cbFunc || model->cbInitFunc)
         return FALSE;
+    BOOL shaking = sEffects.treeModel != NULL && model->resMdl == sEffects.treeModel;
+    if (shaking) {
+        model->cbInitFunc = TreeCallbacks;
+    }
+    if (!night && sEffects.wetness <= 0) {
+        return shaking;
+    }
     BOOL tagged = FALSE;
     for (int i = 0; i < model->resMdl->info.numMat; i++) {
         const NNSG3dResName *name = NNS_G3dGetMatNameByIdx(NNS_G3dGetMat(model->resMdl), i);
@@ -1178,7 +1236,7 @@ BOOL FieldVisualEffects_BeginModel(NNSG3dRenderObj *model)
         }
     }
     if (!tagged)
-        return FALSE;
+        return shaking;
     model->cbFunc = NightMaterialCallback;
     model->cbCmd = NNS_G3D_SBC_MAT;
     model->cbTiming = NNS_G3D_SBC_CALLBACK_TIMING_C;
@@ -1189,6 +1247,7 @@ void FieldVisualEffects_EndModel(NNSG3dRenderObj *model, BOOL active)
     if (!active)
         return;
     SetEffect(0, 0);
+    model->cbInitFunc = NULL;
     model->cbFunc = NULL;
     model->cbCmd = 0;
     model->cbTiming = NNS_G3D_SBC_CALLBACK_TIMING_NONE;

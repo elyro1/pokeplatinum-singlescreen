@@ -101,7 +101,7 @@ void FieldRain_BeginGround(const FieldRain *rain, FieldSystem *field, float wetn
 
     FieldPuddles_Update(field);
     SIMRain look = {
-        .fill = wetness * (0.50f + 0.10f * storm),
+        .fill = FieldRain_PuddleFill(rain, wetness),
         .storm = storm,
         .flash = flash,
         // Gusts cross the land faster than any drop falls.

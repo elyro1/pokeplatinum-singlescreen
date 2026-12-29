@@ -102,6 +102,8 @@ void Billboard_Reset(Billboard *billboard)
     VEC_Set(&billboard->scale, FX32_ONE, FX32_ONE, FX32_ONE);
 
     billboard->rotMatrix = NULL;
+    billboard->screenAngle = 0;
+    billboard->alphaOverride = 0;
     billboard->animNum = 0;
     billboard->state = BILLBOARD_STATE_INACTIVE;
     billboard->next = NULL;
@@ -248,10 +250,22 @@ static BillboardList *FindFirstFreeBillboardList(void)
     return NULL;
 }
 
-static MtxFx44 BillboardProjectionWithDepthOffset(const MtxFx44 *projection, fx32 offset)
+static MtxFx44 BillboardProjection(const Billboard *billboard, const MtxFx44 *projection)
 {
     MtxFx44 biased = *projection;
-    biased._32 += FX_Mul(biased._22, offset);
+    biased._32 += FX_Mul(biased._22, billboard->depthOffset);
+    if (billboard->screenAngle) {
+        // The model's billboard command discards world rotations. Turn about
+        // the sprite's centre in camera space after it has faced the camera.
+        VecFx32 pivot;
+        MTX_MultVec43(&billboard->pos, NNS_G3dGlbGetCameraMtx(), &pivot);
+        pivot.y += 9 * FX32_ONE;
+        MtxFx44 rot;
+        MTX_RotZ44(&rot, FX_SinIdx(billboard->screenAngle), FX_CosIdx(billboard->screenAngle));
+        rot._30 = pivot.x - FX_Mul(pivot.x, rot._00) - FX_Mul(pivot.y, rot._10);
+        rot._31 = pivot.y - FX_Mul(pivot.x, rot._01) - FX_Mul(pivot.y, rot._11);
+        MTX_Concat44(&rot, &biased, &biased);
+    }
     return biased;
 }
 
@@ -289,16 +303,24 @@ static void BillboardList_Draw(BillboardList *list)
             BOOL lit = FieldVisualEffects_BeginCharacter(billboard);
 #endif
             MtxFx44 projection;
-            if (billboard->depthOffset != 0) {
+            BOOL adjust = billboard->depthOffset != 0 || billboard->screenAngle != 0;
+            if (adjust) {
                 projection = *NNS_G3dGlbGetProjectionMtx();
-                // Same depth adjustment as field effects, scoped to this
-                // billboard. Screen X/Y, W and the sprite position stay intact.
-                MtxFx44 biased = BillboardProjectionWithDepthOffset(&projection, billboard->depthOffset);
+                MtxFx44 biased = BillboardProjection(billboard, &projection);
                 NNS_G3dGlbSetProjectionMtx(&biased);
                 NNS_G3dGlbFlush();
             }
+            // The character quad can share its material with the next actor.
+            int alpha = 0;
+            if (billboard->alphaOverride) {
+                alpha = NNS_G3dMdlGetMdlAlpha(billboard->model, 0);
+                NNS_G3dMdlSetMdlAlpha(billboard->model, 0, billboard->alphaOverride);
+            }
             Easy3D_DrawRenderObj(&billboard->renderObj, &billboard->pos, rotMatrix, &billboard->scale);
-            if (billboard->depthOffset != 0) {
+            if (billboard->alphaOverride) {
+                NNS_G3dMdlSetMdlAlpha(billboard->model, 0, alpha);
+            }
+            if (adjust) {
                 NNS_G3dGlbSetProjectionMtx(&projection);
                 NNS_G3dGlbFlush();
             }

@@ -42,6 +42,7 @@ extern int fileno(FILE *stream);
 #include "port/gameplay/nuzlocke.h"
 #include "port/gameplay/run_config.h"
 #include "port/gameplay/travellers.h"
+#include "port/gameplay/wild_foraging.h"
 #include "port/gameplay/wild_scenes.h"
 #include "port/gameplay/wild_tracks.h"
 #include "port/gameplay/wild_visitors.h"
@@ -63,6 +64,8 @@ extern int fileno(FILE *stream);
 #include "map_header.h"
 #include "map_matrix.h"
 #include "map_object.h"
+#include "berry_patch_graphics.h"
+#include "berry_patch_manager.h"
 #include "overworld_encounters.h"
 #include "party.h"
 #include "pc_boxes.h"
@@ -792,11 +795,97 @@ static void Snapshot(void)
             }
             fputc(']', sWrite);
             fprintf(sWrite, ",\"wild\":[");
+            OverworldEncounterSnapshot actors[OVERWORLD_ENCOUNTER_CAPACITY];
+            int actorCount = 0;
             first = 1;
             for (int i = 0; i < OVERWORLD_ENCOUNTER_CAPACITY; i++) {
                 OverworldEncounterSnapshot wild;
                 if (OverworldEncounters_GetSnapshot(f, i, &wild)) {
-                    fprintf(sWrite, "%s[%d,%d,%d,%d,%d,%u,%u,%u]", first ? "" : ",", wild.species, wild.level, wild.x, wild.z, wild.state, wild.personality, wild.herd, wild.track);
+                    actors[actorCount++] = wild;
+                    fprintf(sWrite, "%s[%d,%d,%d,%d,%d,%u,%u,%u,%d,%d,%d]", first ? "" : ",", wild.species, wild.level, wild.x, wild.z, wild.state, wild.personality, wild.herd, wild.track, wild.activity, wild.step, wild.facing);
+                    first = 0;
+                }
+            }
+            fprintf(sWrite, "],\"cries\":[");
+            first = 1;
+            for (int i = 0; i < actorCount; i++) {
+                if (actors[i].cry) {
+                    fprintf(sWrite, "%s[%u,%d]", first ? "" : ",", actors[i].personality, actors[i].cry);
+                    first = 0;
+                }
+            }
+            fprintf(sWrite, "],\"quirks\":[");
+            first = 1;
+            for (int i = 0; i < actorCount; i++) {
+                const OverworldEncounterSnapshot *w = &actors[i];
+                if (w->pose.still || w->pose.alpha || w->activity >= WILD_ACTIVITY_TREE_RUN) {
+                    fprintf(sWrite, "%s[%u,%d,%d,%d,%d,%d,%d]", first ? "" : ",", w->personality, w->pose.still, w->pose.alpha,
+                        w->pose.accent, w->leg, w->targetX, w->targetZ);
+                    first = 0;
+                }
+            }
+            fprintf(sWrite, "],\"reactions\":[");
+            first = 1;
+            for (int i = 0; i < actorCount; i++) {
+                const OverworldEncounterSnapshot *w = &actors[i];
+                if (w->event) {
+                    fprintf(sWrite, "%s[%u,%d,%d,%d,%d]", first ? "" : ",", w->personality, w->event, w->eventX, w->eventZ, w->witness);
+                    first = 0;
+                }
+            }
+            fprintf(sWrite, "],\"play\":[");
+            const WildPlay *play = OverworldEncounters_GetPlay(f, 0);
+            if (play) {
+                fprintf(sWrite, "%d,%d,%d,%d", play->kind, play->x, play->z, play->age);
+            }
+            fprintf(sWrite, "],\"nests\":[");
+            OverworldNest nests[WILD_NEST_LIMIT];
+            int nestCount = OverworldEncounters_GetNests(f, nests, NELEMS(nests));
+            for (int i = 0; i < nestCount; i++) {
+                const WildNest *nest = &nests[i].nest;
+                fprintf(sWrite, "%s[%u,%d,%d,%d,%d,%d]", i ? "," : "", nests[i].personality, nest->x, nest->z,
+                    nest->material, nest->layers, nest->phase);
+            }
+            fprintf(sWrite, "],\"feeding\":[");
+            first = 1;
+            for (int i = 0; i < nestCount; i++) {
+                if (nests[i].nest.berry) {
+                    fprintf(sWrite, "%s[%u,%d]", first ? "" : ",", nests[i].personality, nests[i].nest.berry);
+                    first = 0;
+                }
+            }
+            fprintf(sWrite, "],\"families\":[");
+            first = 1;
+            for (int i = 0; i < actorCount; i++) {
+                const OverworldEncounterSnapshot *w = &actors[i];
+                if (w->hasParent) {
+                    fprintf(sWrite, "%s[%u,%u,%d]", first ? "" : ",", w->parent, w->personality, w->care);
+                    first = 0;
+                }
+            }
+            fprintf(sWrite, "],\"territories\":[");
+            first = 1;
+            for (int i = 0; i < actorCount; i++) {
+                const OverworldEncounterSnapshot *w = &actors[i];
+                if (w->territorial) {
+                    fprintf(sWrite, "%s[%u,%d,%d,%d,%d,%d,%d,%d]", first ? "" : ",", w->personality, w->left, w->top,
+                        w->right, w->bottom, w->patrolX, w->patrolZ, w->challenging);
+                    first = 0;
+                }
+            }
+            fprintf(sWrite, "]");
+            const WildForage *visit = OverworldEncounters_GetForage(f);
+            fprintf(sWrite, ",\"forage\":[");
+            if (visit != NULL) {
+                fprintf(sWrite, "%d,%d,%d,%d", visit->x, visit->z, visit->berry, visit->age);
+            }
+            fprintf(sWrite, "],\"berry_patches\":[");
+            index = 0;
+            first = 1;
+            while (MapObjectMan_FindObjectWithStatus(f->mapObjMan, &obj, &index, MAP_OBJ_STATUS_0)) {
+                if (BerryPatchGraphics_IsBerryPatch(MapObject_GetGraphicsID(obj))) {
+                    fprintf(sWrite, "%s[%d,%d,%d,%d,%d]", first ? "" : ",", MapObject_GetX(obj), MapObject_GetZ(obj),
+                        BerryPatches_GetGrowthStage(f, obj), BerryPatches_GetBerryID(f, obj), BerryPatches_GetYield(f, obj));
                     first = 0;
                 }
             }

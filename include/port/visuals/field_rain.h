@@ -11,6 +11,11 @@ typedef struct FieldRain {
     float intensity, storm, wind, drift, fall;
 } FieldRain;
 
+static inline float FieldRain_PuddleFill(const FieldRain *rain, float wetness)
+{
+    return wetness * (0.50f + 0.10f * rain->storm);
+}
+
 void FieldRain_Update(FieldRain *rain, BOOL continuous, int weather, float time, float delta);
 void FieldRain_Begin(const FieldRain *rain, FieldSystem *field, const FieldEnvironment *visible, float night);
 // The puddles, while the ground is wet: it dries more slowly than the rain

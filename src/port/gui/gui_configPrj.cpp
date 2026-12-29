@@ -254,6 +254,41 @@ void GeneralContentsPrj()
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
             ImGui::SetTooltip("Visible wild Pok\xC3\xA9" "mon sleep at night or by day, and timid ones run away. Some only come in one season or weather. Footprints lead to rare ones. Birds cross the sky. Walk to get close; running startles them.");
         ImGui::BeginDisabled(!myConfig->livingWorld);
+        ConfigCheckBox("Wild Pokémon habits", &myConfig->wildHabits, configChanged, overworldReady);
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+            ImGui::SetTooltip("Watch Starly peck, Ponyta graze and Pachirisu dart back and forth. Habits depend on the species.");
+        ConfigCheckBox("Species-specific behaviour", &myConfig->wildQuirks, configChanged, overworldReady);
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+            ImGui::SetTooltip("Adds quirks to wild habits and interactions. Watch Gastly fade, Pachirisu dart between trees and Buizel race swimmers along the bank.");
+        ConfigCheckBox("Wild Pokémon interactions", &myConfig->wildInteractions, configChanged, overworldReady);
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+            ImGui::SetTooltip("Nearby wild Pokémon greet each other, play tag, spar and answer each other's calls.");
+        ConfigCheckBox("Wild Pokémon weather reactions", &myConfig->wildWeather, configChanged, overworldReady);
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+            ImGui::SetTooltip("Watch Water types play in the rain and Electric types stir in thunderstorms. Others take cover by trees and cliffs until it clears.");
+        ConfigCheckBox("Wild Pokémon foraging", &myConfig->wildForaging, configChanged, overworldReady);
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+            ImGui::SetTooltip("Some wild Pokémon search for fallen Berries or shake leaves from trees. You still get the full harvest.");
+        ConfigCheckBox("Wild Pokémon chain reactions", &myConfig->wildChainReactions, configChanged, overworldReady);
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+            ImGui::SetTooltip("Nearby Pokémon investigate rustles, answer calls and pass on alarms. A splash or a playful hop can draw others in.");
+        ConfigCheckBox("Wild Pokémon territories", &myConfig->wildTerritories, configChanged, overworldReady);
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+            ImGui::SetTooltip("Some species patrol a patch. With interactions on, they challenge nearby rivals. With chasing on, they warn you and turn back if you leave.");
+        ConfigCheckBox("Wild Pokémon families", &myConfig->wildFamilies, configChanged, overworldReady);
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+            ImGui::SetTooltip("Evolved herd leaders wait for their young, call them closer and step in when a hunter or a passing trainer gets too close.");
+        ConfigCheckBox("Wild Pokémon nesting", &myConfig->wildNesting, configChanged, overworldReady);
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+            ImGui::SetTooltip("Watch wild Pokémon gather twigs and grass, weave a nest and return to it. With families on, parents defend the young at home.");
+        ImGui::BeginDisabled(!myConfig->wildNesting || !myConfig->wildFamilies || !myConfig->wildForaging || !myConfig->wildInteractions);
+        ConfigCheckBox("Wild Pokémon feeding", &myConfig->wildFeeding, configChanged, overworldReady);
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+            ImGui::SetTooltip("Parents bring ripe Berries back to their young at the nest. You keep the full harvest. Requires nesting, families, foraging and interactions.");
+        ImGui::EndDisabled();
+        ConfigCheckBox("Wild Pokémon environmental play", &myConfig->wildEnvironmentalPlay, configChanged, overworldReady);
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+            ImGui::SetTooltip("Buizel splash in puddles, Ponyta roll in tall grass and Bug-type Pokémon climb nearby trees.");
         ConfigCheckBox("Wild Pokémon chase you", &myConfig->wildChase, configChanged, overworldReady);
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
             ImGui::SetTooltip("Aggressive Pok\xC3\xA9" "mon run at you from Route 203 on. You can outrun them. A Repel or a lead 10 levels stronger keeps them away.");

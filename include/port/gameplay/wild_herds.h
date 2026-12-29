@@ -23,4 +23,9 @@ void WildHerd_HomeTile(u32 key, int cellX, int cellZ, int attempt, int *x, int *
 // Picks from the zone's species by their odds. The leader may be an evolved form from the same table.
 BOOL WildHerd_ChooseSpecies(u32 key, const u16 *species, const u8 *odds, int count, u16 *leader, u16 *member);
 
+// For members of an existing herd. Only the original leader can be a parent.
+BOOL WildHerd_IsYoung(int leader, int member);
+// Higher is better. The parent stays close and screens the young from danger.
+int WildHerd_ProtectionScore(BOOL parent, int separation, int dangerDistance);
+
 #endif

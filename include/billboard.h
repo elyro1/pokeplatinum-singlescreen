@@ -32,6 +32,8 @@ typedef struct Billboard {
     void *callbackParam;
     BillboardCallback callback;
     u8 draw;
+    u8 alphaOverride;
+    u16 screenAngle;
     BillboardList *list;
     const BillboardAnim *anims;
     NNSG3dRenderObj renderObj;

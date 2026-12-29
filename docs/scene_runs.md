@@ -145,9 +145,51 @@ bridge snapshot of that frame:
 
 - `app_name`: the running application's main function (`FieldMap_Main`, `ApplicationMain_Battle`, `TitleScreen_Main`).
 - `field` (when the field runs): `map`, `map_name`, tile `x`/`z`, `height`, `weather` (overworld weather ID), facing `dir`, `busy`, `moving` and
-  `objects` (`[local id, x, z, script]` per NPC) and `wild` (`[species, level, x, z, state, personality, herd, track]` per visible wild
+  `objects` (`[local id, x, z, script]` per NPC) and `wild` (`[species, level, x, z, state, personality, herd, track, activity, step, facing]` per visible wild
   Pokémon; states: 0 idle, 1 asleep, 2 alerted, 3 fleeing, 4 chasing, 5 returning, 6 travelling,
-  7 drinking; herd 0: a loner; track 0: not at the end of [tracks](living_world.md#tracks)), `tracks` (`[species, level, end x, end z, start x, start z,
+  7 drinking, 8 seeking shelter, 9 sheltered, 10 foraging, 11 playing and 12 on a species-specific trip. Herd 0 means a loner and track 0 means no [tracks](living_world.md#tracks) lead to it).
+  [Activities](living_world.md#habits-and-interactions) run during state 0 except for species-specific trips and flinching under shelter. Activity 0 means none, 1–10 are habits and
+  11–16 are greetings, tag, sparring, hunting, duets and mimicry, in order (see `include/port/gameplay/wild_activity.h`).
+  Both partners share an activity and step number. [Weather reactions](living_world.md#weather-reactions-and-shelter)
+  are 17 playing in rain, 18 swimming in rain, 19 soaking, 20 charging, 21 playing in snow, 22 listening and 23 ducking in place.
+  [Chain reactions](living_world.md#chain-reactions) are 24 watching, 25 investigating, 26 startling, 27 answering a call,
+  28 joining play, 29 splashing back and 30 flinching at thunder. Step 0 is the delay before reacting.
+  `reactions` lists `[personality, event, x, z, witness]` per responder. Match the personality to `wild`.
+  The coordinates mark the source when it was noticed, or the player's tile for thunder and battles.
+  Events 1–9 are a falling Berry, tree shake, alarm, return from battle, call, play, splash, thunder and rustling grass.
+  Witnesses 0 and 1 noticed the original event. Witness 2 responded to witness 0.
+  [Territorial challenges](living_world.md#territories) use activity 31 when the visitor yields and 32 for a standoff.
+  `territories` lists `[personality, left, top, right, bottom, target x, target z, challenging]` per guard.
+  The bounds include the edge tiles. The target is the next patrol corner. Only the guard issuing a challenge has
+  `challenging` set to 1. Match the personality to `wild` to follow the same guard through a chase.
+  [Family groups](living_world.md#family-groups) appear in `families` as `[parent personality, youngster personality, care]`
+  for each youngster. Care 0 means no family activity, 1 means the parent is calling or tending the youngster
+  (activity 33), 2 means protection from the player and 3 means protection from another wild Pokémon (activity 34).
+  During the latter, the wild intruder shares the same activity and step as the family.
+  Care 4 marks the youngster being [fed](living_world.md#feeding) at the nest (activity 35).
+  `feeding` lists `[parent personality, Berry tag]` from pickup through the handoff. The tag matches
+  the preceding `forage` visit. During activity 35, step 4 is the handoff and step 5 the youngster's hop.
+  [Nests](living_world.md#nesting) appear in `nests` as `[builder personality, x, z, material, layers, phase]`.
+  Material 1 means twigs and 2 means grass. Layers count deliveries from 0 (site chosen) to 3 (finished).
+  Phase 0 means heading out for material, 1 gathering, 2 carrying it back, 3 weaving, 4 resting at home,
+  5 away and 6 returning home. Match the builder to `families` to see which youngster it protects.
+  [Species-specific behaviour](living_world.md#species-specific-behaviour) uses activities 36–39 for tree runs,
+  rock training, magnetic gatherings and moon dances in state 12. Step 0 is the approach. Activities 40 and 41
+  are Delibird’s parcel and Swinub’s snow search. During 42 both racers line up at step 0, face each other at
+  step 1 and run in parallel from step 2. Activities 43–62 are other individual habits (see `wild_activity.h`).
+  `quirks` lists `[personality, still, alpha, effect, leg, target x, target z]` for active quirks and stationary poses.
+  Alpha 0 uses normal opacity. Gastly cycles from 7 to 31. Effects 1–6 mark a parcel, snow, sparks, stars, glow and raised hands.
+  Pachirisu’s legs 0, 1 and 2 lead to its first tree, second tree and back. Targets for racers are their start tiles.
+  `cries` gives `[personality, species heard]` on the frame an activity plays a cry. Match the first number to
+  `wild` to distinguish a Chatot from the Pokémon it copied.
+  Facing is 0 north, 1 south, 2 west or 3 east.
+  During [foraging](living_world.md#foraging-and-tree-shaking), `forage` holds `[plant x, plant z, berry tag, age]` and is empty otherwise.
+  Tag 0 indicates an ordinary tree. Age is −1 while approaching, then counts in sixtieths of a second from arrival.
+  The shake starts at 24 and the nibble at 78. `berry_patches` lists `[x, z, growth stage, berry tag, yield]` for each loaded patch.
+  During [environmental play](living_world.md#environmental-play), `play` holds `[kind, target x, target z, age]` and is empty otherwise.
+  Kind 1 marks a puddle, 2 a roll in grass and 3 a tree climb. The climber stands beside the target facing it.
+  Age is −1 on the way there, then counts in sixtieths of a second.
+  Other fields include `tracks` (`[species, level, end x, end z, start x, start z,
   prints, found]` per trail), `snorlax` (0 there, 1 caught, 2 defeated), `clock` (`[hour, minute, second]`), `travellers` (`[road, back, kind, partner, x, z, resting, person, wish]`, [who is on the road](living_world.md#travellers)), `visitors` ([species](living_world.md#visitors) on land and on water) and `birds` (`[species, count, x, z, overhead, startled]` per flock of the scenery's birds).
 - `menu`: `kind`, `cursor`, `choices`; `text`: the last save confirmation, battle command prompt or dialog line of 20 or more characters (it stays until the next
   one, so it can be stale); `ui`: the current widget of screens that report one.

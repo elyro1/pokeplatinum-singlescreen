@@ -63,6 +63,17 @@ typedef struct {
     BOOL bw2BattleVisuals; // Show battles with Black 2 / White 2's view when its assets are extracted (docs/bwbattle.md)
     BOOL overworldEncounters;
     BOOL livingWorld; // Visible wild Pokemon sleep, flee and chase.
+    BOOL wildHabits;
+    BOOL wildQuirks;
+    BOOL wildInteractions;
+    BOOL wildWeather;
+    BOOL wildForaging;
+    BOOL wildChainReactions;
+    BOOL wildTerritories;
+    BOOL wildFamilies;
+    BOOL wildNesting;
+    BOOL wildFeeding;
+    BOOL wildEnvironmentalPlay;
     BOOL wildChase; // Aggressive ones chase the player; needs livingWorld.
     BOOL townNights; // Townspeople who only talk go home at night.
     BOOL townRoutines; // They meet elsewhere in town in the mornings and evenings.

@@ -39,6 +39,7 @@
 #define AMBIENT_OBJECT_RESERVE    4
 #define SLEEP_BREATH_FRAMES       76
 #define SIP_FRAMES                30
+#define HOP_FRAMES                12
 
 typedef struct {
     OverworldPokemonHandle handle;
@@ -52,6 +53,7 @@ typedef struct {
     BOOL asleep;
     u16 breath; // angle of the sleeper's breathing
     int sipTicks;
+    int hopTicks;
 } PokemonActor;
 
 typedef struct {
@@ -135,6 +137,31 @@ void OverworldPokemon_GetVisualScale3(MapObject *object, VecFx32 *scale)
     }
 }
 
+WildPose OverworldPokemon_GetPose(MapObject *object)
+{
+    FieldSystem *field = MapObject_FieldSystem(object);
+    PokemonActor *actor = FindActor(field, MapObject_GetPokemonActorHandle(object));
+    if (actor && actor->role == OVERWORLD_POKEMON_WILD) {
+        return OverworldEncounters_GetPose(field, actor->ownerID, actor->handle);
+    }
+    return (WildPose) { 0 };
+}
+
+u16 OverworldPokemon_ApplyPlay(MapObject *object, VecFx32 *pos)
+{
+    FieldSystem *field = MapObject_FieldSystem(object);
+    OverworldPokemonHandle handle = MapObject_GetPokemonActorHandle(object);
+    const WildPlay *play = handle ? OverworldEncounters_GetPlay(field, handle) : NULL;
+    if (!play || play->age < 0 || play->kind == WILD_PLAY_PUDDLE) {
+        return 0;
+    }
+    WildPlayPose pose = WildPlay_Pose(play);
+    pos->x += (fx32)(pose.x * FX32_ONE);
+    pos->y += (fx32)(pose.y * FX32_ONE);
+    pos->z += (fx32)(pose.z * FX32_ONE);
+    return (u16)pose.angle;
+}
+
 BOOL OverworldPokemon_IsAsleep(MapObject *object)
 {
     PokemonActor *actor = FindActor(MapObject_FieldSystem(object), MapObject_GetPokemonActorHandle(object));
@@ -155,6 +182,14 @@ void OverworldPokemon_Sip(FieldSystem *fieldSystem, OverworldPokemonHandle handl
     PokemonActor *actor = FindActor(fieldSystem, handle);
     if (actor != NULL) {
         actor->sipTicks = SIP_FRAMES * EffectDuration() / 8;
+    }
+}
+
+void OverworldPokemon_Hop(FieldSystem *fieldSystem, OverworldPokemonHandle handle)
+{
+    PokemonActor *actor = FindActor(fieldSystem, handle);
+    if (actor != NULL) {
+        actor->hopTicks = 2 * HOP_FRAMES;
     }
 }
 
@@ -209,6 +244,14 @@ static void UpdateEffects(FieldSystem *fieldSystem, BOOL allowed)
         }
         if (actor->sipTicks > 0) {
             actor->sipTicks--;
+        }
+        if (actor->hopTicks > 0) {
+            // Count half frames so a change of frame rate doesn't change the height.
+            const int duration = 2 * HOP_FRAMES;
+            int t = actor->hopTicks - (FrameRate_Is60Fps() ? 1 : 2);
+            actor->hopTicks = t = t < 0 ? 0 : t;
+            VecFx32 offset = { 0, 4 * FX32_CONST(6) * t * (duration - t) / (duration * duration), 0 };
+            MapObject_SetSpriteJumpOffset(actor->object, &offset);
         }
         if (actor->effectTicks == 0) {
             continue;

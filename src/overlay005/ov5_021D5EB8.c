@@ -6,6 +6,7 @@
 #ifdef SDK_PORT
 #include <simulator/sim.h>
 
+#include "overworld_encounters.h"
 #include "port/visuals/field_rain.h"
 #include "port/visuals/field_visual_effects.h"
 #include "port/visuals/field_canopy.h"
@@ -4798,6 +4799,9 @@ static void ov5_021DA748(SysTask *param0, void *param1)
                 v1[6] = 200 + (MTRNG_Next() % 480);
                 v1[7] = 0;
 
+#ifdef SDK_PORT
+                OverworldEncounters_OnThunder(v0->unk_00->fieldSystem);
+#endif
                 if ((MTRNG_Next() % 3) != 0) {
                     v1[2] = 36;
 

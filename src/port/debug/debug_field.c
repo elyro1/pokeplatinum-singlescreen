@@ -139,12 +139,22 @@ static BOOL FieldTask_DebugWildBattle(FieldTask *task)
     return TRUE;
 }
 
-// PLATINUM_DEBUG_VISIBLE_WILD=<species>:<level> makes every visible wild Pokemon that one.
-void DEBUG_OverrideVisibleWild(Pokemon *mon)
+// Cycle a list of species:level pairs by slot so interactions are reproducible.
+void DEBUG_OverrideVisibleWild(Pokemon *mon, int slot)
 {
     const char *setting = getenv("PLATINUM_DEBUG_VISIBLE_WILD");
+    if (setting == NULL) {
+        return;
+    }
+    int count = 1;
+    for (const char *p = setting; *p; p++) {
+        count += *p == ',';
+    }
+    for (int i = slot % count; i > 0; i--) {
+        setting = strchr(setting, ',') + 1;
+    }
     int species, level;
-    if (setting != NULL && sscanf(setting, "%d:%d", &species, &level) == 2 && species > SPECIES_NONE && species < SPECIES_EGG && level >= 1 && level <= 100) {
+    if (sscanf(setting, "%d:%d", &species, &level) == 2 && species > SPECIES_NONE && species < SPECIES_EGG && level >= 1 && level <= 100) {
         Pokemon_InitWith(mon, species, level, INIT_IVS_RANDOM, FALSE, 0, OTID_NOT_SHINY, 0);
     }
 }

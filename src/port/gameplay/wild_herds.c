@@ -112,3 +112,19 @@ BOOL WildHerd_ChooseSpecies(u32 key, const u16 *species, const u8 *odds, int cou
     *leader = high != picked && Roll(key, 'L', 100) >= LEADER_PERCENT ? picked : high;
     return TRUE;
 }
+
+BOOL WildHerd_IsYoung(int leader, int member)
+{
+    WildBehavior adult = WildBehavior_Get(leader);
+    WildBehavior young = WildBehavior_Get(member);
+    return adult.line == young.line && adult.stage > young.stage;
+}
+
+int WildHerd_ProtectionScore(BOOL parent, int separation, int dangerDistance)
+{
+    // Prefer a tile between the two. The youngster tries to get behind the parent.
+    if (parent) {
+        return -3 * separation - 2 * dangerDistance;
+    }
+    return 2 * dangerDistance - separation;
+}

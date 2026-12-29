@@ -73,6 +73,63 @@ static inline BOOL PortOptions_LivingWorld(void)
     return SIM_Config_prj_GetConfig()->livingWorld;
 }
 
+static inline BOOL PortOptions_WildHabits(void)
+{
+    return PortOptions_LivingWorld() && SIM_Config_prj_GetConfig()->wildHabits;
+}
+
+static inline BOOL PortOptions_WildQuirks(void)
+{
+    return PortOptions_LivingWorld() && SIM_Config_prj_GetConfig()->wildQuirks;
+}
+
+static inline BOOL PortOptions_WildInteractions(void)
+{
+    return PortOptions_LivingWorld() && SIM_Config_prj_GetConfig()->wildInteractions;
+}
+
+static inline BOOL PortOptions_WildWeather(void)
+{
+    return PortOptions_LivingWorld() && SIM_Config_prj_GetConfig()->wildWeather;
+}
+
+static inline BOOL PortOptions_WildForaging(void)
+{
+    return PortOptions_LivingWorld() && SIM_Config_prj_GetConfig()->wildForaging;
+}
+
+static inline BOOL PortOptions_WildChainReactions(void)
+{
+    return PortOptions_LivingWorld() && SIM_Config_prj_GetConfig()->wildChainReactions;
+}
+
+static inline BOOL PortOptions_WildTerritories(void)
+{
+    return PortOptions_LivingWorld() && SIM_Config_prj_GetConfig()->wildTerritories;
+}
+
+static inline BOOL PortOptions_WildFamilies(void)
+{
+    return PortOptions_LivingWorld() && SIM_Config_prj_GetConfig()->wildFamilies;
+}
+
+static inline BOOL PortOptions_WildNesting(void)
+{
+    return PortOptions_LivingWorld() && SIM_Config_prj_GetConfig()->wildNesting;
+}
+
+static inline BOOL PortOptions_WildFeeding(void)
+{
+    const SIM_Config_prj_type *config = SIM_Config_prj_GetConfig();
+    return PortOptions_LivingWorld() && config->wildFeeding && config->wildFamilies && config->wildNesting
+        && config->wildForaging && config->wildInteractions;
+}
+
+static inline BOOL PortOptions_WildEnvironmentalPlay(void)
+{
+    return PortOptions_LivingWorld() && SIM_Config_prj_GetConfig()->wildEnvironmentalPlay;
+}
+
 static inline BOOL PortOptions_WildChase(void)
 {
     return SIM_Config_prj_GetConfig()->livingWorld && SIM_Config_prj_GetConfig()->wildChase;

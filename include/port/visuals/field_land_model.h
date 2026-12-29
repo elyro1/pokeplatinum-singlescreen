@@ -17,4 +17,6 @@ void FieldLandModel_Visit(int land, FieldLandVisitor visit, void *user);
 // The same for a prop's model, with the points as they are in it.
 void FieldLandModel_VisitProp(const NNSG3dResMdl *model, FieldLandVisitor visit, void *user);
 
+void FieldLandModel_ShakeTree(NNSG3dRS *state, const VecFx32 *tree, float shift);
+
 #endif

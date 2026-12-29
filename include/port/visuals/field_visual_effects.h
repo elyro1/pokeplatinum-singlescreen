@@ -37,6 +37,7 @@ int FieldVisualEffects_GetLightCount(void);
 int FieldVisualEffects_GetParticleCount(void);
 int FieldVisualEffects_GetWaterCount(void);
 int FieldVisualEffects_GetRippleCount(void);
+BOOL FieldVisualEffects_IsRainPuddle(const FieldSystem *field, int x, int z);
 #ifdef __cplusplus
 }
 #endif
