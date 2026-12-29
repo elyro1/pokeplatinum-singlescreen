@@ -1087,7 +1087,7 @@ port_c += files(
     'port/visuals/screen_ui.c',
     'port/visuals/stylus.c',
     'port/visuals/evolution_wide.c',
-    'port/visuals/battle_menu_wide.c',
+    'port/visuals/battle_menu.c',
     'port/visuals/intro_wide.c',
     'port/visuals/field_lights.c',
     'port/visuals/field_visuals.c',

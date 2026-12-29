@@ -46,7 +46,7 @@
 #include "res/text/bank/nuzlocke.h"
 
 #ifdef SDK_PORT
-#include "port/visuals/battle_menu_wide.h"
+#include "port/visuals/battle_menu.h"
 #endif
 
 #define TASK_STATE_INITIALIZE               0
@@ -213,12 +213,7 @@ static void BattleBagTask_Tick(SysTask *task, void *taskParam)
     }
 
     BattleBagButtons_Tick(battleBag);
-#ifdef SDK_PORT
-    BattleMenuWide_SetScreen(battleBag->currentScreen);
-    BattleMenuWide_DrawSprites(battleBag->spriteManager, battleBag->sprites, NUM_BATTLE_BAG_SPRITES, GetBattleSubMenuCursorSprites(battleBag->cursor), battleBag->catchTutorialCursor->sprite);
-#else
     SpriteSystem_DrawSprites(battleBag->spriteManager);
-#endif
 }
 
 static u8 BattleBagTask_Initialize(BattleBag *battleBag)
@@ -585,7 +580,7 @@ static BOOL BattleBagTask_FinishTask(SysTask *task, BattleBag *battleBag)
     BattleBagText_ClearWindows(battleBag);
     CleanupMessageLoader(battleBag);
 #ifdef SDK_PORT
-    BattleMenuWide_End();
+    BattleMenu_End();
 #endif
     CleanupBackground(battleBag->background);
 
@@ -744,7 +739,7 @@ static void InitializeBackground(BattleBag *battleBag)
     Bg_ScheduleTilemapTransfer(battleBag->background, BG_LAYER_MAIN_1);
     Bg_ScheduleTilemapTransfer(battleBag->background, BG_LAYER_MAIN_0);
 #ifdef SDK_PORT
-    BattleMenuWide_Begin(battleBag->background, BATTLE_MENU_WIDE_BAG);
+    BattleMenu_Begin(GX_PLANEMASK_BG2);
 #endif
 }
 

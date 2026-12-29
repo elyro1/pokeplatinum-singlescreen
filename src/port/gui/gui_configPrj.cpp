@@ -129,7 +129,7 @@ void BattleSpeedContents() {
     }
     ConfigCheckBox("Widescreen battle menus", &myConfig->widescreenBattleMenus, configChanged);
     if (ImGui::IsItemHovered()) {
-        ImGui::SetTooltip("With the single-screen layout, the Pok\xC3\xA9" "mon and Bag menus in battle fill the whole view.\n"
+        ImGui::SetTooltip("In single-screen battles, keep the Pok\xC3\xA9" "mon and Bag menus centered and fill the sides with their background color.\n"
             "Turn off for the 4:3 menus. Applies the next time one opens.");
     }
     ConfigCheckBox("Single-screen bag", &myConfig->gridBag, configChanged);

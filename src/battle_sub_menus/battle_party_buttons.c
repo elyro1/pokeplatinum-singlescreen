@@ -6,15 +6,12 @@
 #include "battle_sub_menus/battle_party_sprites.h"
 #include "battle_sub_menus/battle_party_text.h"
 #include "battle_sub_menus/battle_sub_menu_buttons_defs.h"
+#include "port/visuals/battle_menu.h"
 
 #include "bg_window.h"
 #include "heap.h"
 #include "palette.h"
 #include "sprite_system.h"
-
-#ifdef SDK_PORT
-#include "port/visuals/battle_menu_wide.h"
-#endif
 
 #define ALT_PARTY_POKEMON_BUTTON_DATA_X_OFFSET        16
 #define SUMMARY_CHECK_MOVES_BUTTON_DATA_Y_OFFSET      39
@@ -490,14 +487,6 @@ static void DrawButton(BattleParty *battleParty, u8 button, u8 buttonState, u8 i
     Heap_Free(buttonData);
 }
 
-#ifdef SDK_PORT
-// The wide layout draws the text of a pressed card itself.
-static BOOL IsWidePartyCard(u8 button)
-{
-    return BattleMenuWide_IsActive() && button <= BUTTON_POKEMON_PARTY_SCREEN_POKEMON_6;
-}
-#endif
-
 static void UpdateWindowScroll(BattleParty *battleParty, u8 button, enum BattleSubMenuButtonState buttonState)
 {
     const u8 *windowsToScroll = sScrollableWindows[button];
@@ -506,19 +495,6 @@ static void UpdateWindowScroll(BattleParty *battleParty, u8 button, enum BattleS
     if (windowsToScroll == NULL) {
         return;
     }
-
-#ifdef SDK_PORT
-    if (IsWidePartyCard(button)) {
-        static const u8 sCardUp[] = {
-            [BATTLE_SUB_MENU_BUTTON_STATE_UNPRESSED] = 0,
-            [BATTLE_SUB_MENU_BUTTON_STATE_PRESSING] = POKEMON_PARTY_MENU_WINDOW_SCROLL_PRESSING,
-            [BATTLE_SUB_MENU_BUTTON_STATE_PRESSED] = POKEMON_PARTY_MENU_WINDOW_SCROLL_PRESSING - POKEMON_PARTY_MENU_WINDOW_SCROLL_PRESSED,
-        };
-
-        BattleMenuWide_SetPressedCard(&battleParty->windows[windowsToScroll[0]], sCardUp[buttonState]);
-        return;
-    }
-#endif
 
     if (button >= BUTTON_POKEMON_PARTY_SCREEN_POKEMON_1 && button <= BUTTON_POKEMON_PARTY_SCREEN_POKEMON_6) {
         scrollDistance = sPartyPokemonWindowScrollDistances[buttonState];
@@ -539,16 +515,14 @@ static void UpdateWindowScroll(BattleParty *battleParty, u8 button, enum BattleS
     }
 
     if (button >= BUTTON_POKEMON_MOVES_SCREEN_MOVE_1 && button <= BUTTON_POKEMON_MOVES_SCREEN_MOVE_4) {
-        Window_Scroll(&battleParty->windows[windowsToScroll[battleParty->useAltSummaryWindows]], scrollDirection, scrollDistance, 0);
-        Window_ScheduleCopyToVRAM(&battleParty->windows[windowsToScroll[battleParty->useAltSummaryWindows]]);
+        BattleMenu_ScrollButton(&battleParty->windows[windowsToScroll[battleParty->useAltSummaryWindows]], scrollDirection, scrollDistance);
     } else {
         for (u16 i = 0; i < BATTLE_SUB_MENU_MAX_SCROLLABLE_WINDOWS; i++) {
             if (windowsToScroll[i] == BATTLE_SUB_MENU_WINDOWS_ARRAY_TERMINATOR) {
                 break;
             }
 
-            Window_Scroll(&battleParty->windows[windowsToScroll[i]], scrollDirection, scrollDistance, 0);
-            Window_ScheduleCopyToVRAM(&battleParty->windows[windowsToScroll[i]]);
+            BattleMenu_ScrollButton(&battleParty->windows[windowsToScroll[i]], scrollDirection, scrollDistance);
         }
     }
 }

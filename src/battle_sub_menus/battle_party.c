@@ -46,7 +46,7 @@
 #include "res/text/bank/battle_party.h"
 
 #ifdef SDK_PORT
-#include "port/visuals/battle_menu_wide.h"
+#include "port/visuals/battle_menu.h"
 #endif
 
 #define TASK_STATE_INITIALIZE                          0
@@ -345,21 +345,8 @@ static void BattlePartyTask_Tick(SysTask *task, void *taskParam)
     }
 
     BattlePartySprites_TickPartyPokemonSpriteAnimations(battleParty);
-#ifdef SDK_PORT
-    BOOL isWide = BattleMenuWide_IsActive();
-
-    if (isWide) {
-        BattlePartyButtons_Tick(battleParty); // Before the sprites, so they move with the button.
-    }
-    BattleMenuWide_SetScreen(battleParty->currentScreen);
-    BattleMenuWide_DrawSprites(battleParty->spriteManager, battleParty->sprites, NUM_BATTLE_PARTY_SPRITES, GetBattleSubMenuCursorSprites(battleParty->cursor), NULL);
-    if (isWide) {
-        return;
-    }
-#else
+    BattlePartyButtons_Tick(battleParty); // Move the sprites with the pressed button.
     SpriteSystem_DrawSprites(battleParty->spriteManager);
-#endif
-    BattlePartyButtons_Tick(battleParty);
 }
 
 static u8 BattlePartyTask_Initialize(BattleParty *battleParty)
@@ -1072,7 +1059,7 @@ static BOOL BattlePartyTask_FinishTask(SysTask *task, BattleParty *battleParty)
     BattlePartySprites_CleanupSprites(battleParty);
     BattlePartyText_ClearWindows(battleParty);
 #ifdef SDK_PORT
-    BattleMenuWide_End();
+    BattleMenu_End();
 #endif
     CleanupBackground(battleParty->background);
 
@@ -1183,7 +1170,7 @@ static void InitializeBackground(BattleParty *battleParty)
     Bg_ScheduleTilemapTransfer(battleParty->background, BG_LAYER_MAIN_1);
     Bg_ScheduleTilemapTransfer(battleParty->background, BG_LAYER_MAIN_0);
 #ifdef SDK_PORT
-    BattleMenuWide_Begin(battleParty->background, BATTLE_MENU_WIDE_PARTY);
+    BattleMenu_Begin(GX_PLANEMASK_BG3);
 #endif
 }
 

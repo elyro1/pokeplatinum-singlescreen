@@ -4,6 +4,7 @@
 #include "battle_sub_menus/battle_bag_text.h"
 #include "battle_sub_menus/battle_bag_utils.h"
 #include "battle_sub_menus/battle_sub_menu_buttons_defs.h"
+#include "port/visuals/battle_menu.h"
 
 #include "bg_window.h"
 #include "heap.h"
@@ -399,8 +400,7 @@ static void UpdateWindowScroll(BattleBag *battleBag, u8 button, enum BattleSubMe
             break;
         }
 
-        Window_Scroll(&battleBag->windows[windowsToScroll[i]], scrollDirection, scrollDistance, 0);
-        Window_ScheduleCopyToVRAM(&battleBag->windows[windowsToScroll[i]]);
+        BattleMenu_ScrollButton(&battleBag->windows[windowsToScroll[i]], scrollDirection, scrollDistance);
     }
 }
 
