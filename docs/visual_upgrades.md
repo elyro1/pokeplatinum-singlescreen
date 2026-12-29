@@ -298,10 +298,10 @@ On routes with a water background, including Route 213, battles in grass or on s
   in the sea and in the rooms' polished floors and platforms. The view draws
   each sprite a second time, turned over about the line where it stands
   (`MCSSSys_DrawMirrored`), and libntr's field effect 35 blends it over the
-  ground before the sprite itself is drawn: it fades with the height of what
-  it shows, the sea's ripples shift and break it into streaks, and the sea's
-  platforms hide it. A move that fades the arena to a color fades the images
-  with it. Turning reflections off keeps the upgraded water and floors.
+  ground before the sprite itself is drawn. The reflection fades with distance
+  from the sprite's feet. On water it bends with the swell, and solid platforms
+  hide it. A move that fades the arena to a color fades the reflections with
+  it. Turning reflections off keeps the upgraded water and floors.
 
 - **Battle sprite lighting** (with BW2 battle visuals) tints Pokémon and
   trainers with about half of the light the arena's ground gets, so they dim
