@@ -7,9 +7,10 @@ import json
 import re
 import struct
 
+from bag_controls import BagControls
 from distortion_world import DistortionWorld
-from first_gym import (B, BOULDER, CUT_TREE, DIRECTIONS, FIELD_MOVE_OBSTACLE_COST, POKEMON_ACTOR_LOCAL_ID,
-                       POKEMON_ACTOR_STEP_COST, ROCK_CLIMB_BEHAVIORS, ROCK_SMASH, ROOT, SURF_BEHAVIORS, UP,
+from first_gym import (B, BOULDER, CUT_TREE, DIRECTIONS, DOWN, FIELD_MOVE_OBSTACLE_COST, POKEMON_ACTOR_LOCAL_ID,
+                       POKEMON_ACTOR_STEP_COST, RIGHT, ROCK_CLIMB_BEHAVIORS, ROCK_SMASH, ROOT, SURF_BEHAVIORS, UP,
                        WATER_BEHAVIORS, StoryFailure, main)
 from seventh_gym import Controller as SeventhGymController
 
@@ -150,7 +151,8 @@ class SunyshoreGym:
         return None
 
 
-class Controller(DistortionWorld, SeventhGymController):
+class Controller(BagControls, DistortionWorld, SeventhGymController):
+    restore_battles = ('spear-pillar',)
     max_frames = 2600000
     timeout = 30000
     target = 'Beacon Badge'
@@ -494,18 +496,84 @@ class Controller(DistortionWorld, SeventhGymController):
             for room in ('MT_CORONET_3F', 'MT_CORONET_OUTSIDE_SOUTH'):
                 yield from self.warp(room)
             yield from self.warp('MT_CORONET_4F_ROOMS_1_AND_2', index=0)
-            for room in ('MT_CORONET_OUTSIDE_NORTH', 'MT_CORONET_4F_ROOM_3', 'MT_CORONET_5F', 'MT_CORONET_6F'):
-                yield from self.warp(room)
+            yield from self.warp('MT_CORONET_OUTSIDE_NORTH')
+            yield from self.climb_to_summit()
         finally:
             self.surf = self.clear_obstacles = False
         yield from self.save('mt-coronet-summit')
 
+    def hidden_restore(self, location, x, z, direction):
+        flag = f'FLAG_OBTAINED_HIDDEN_MT_CORONET_{location}_FULL_RESTORE'
+        if self.flag(flag):
+            return
+        before = self.count('ITEM_FULL_RESTORE')
+        # Approach facing the item so the follower can't stand on it and take A.
+        dx, dz, _ = next(step for step in DIRECTIONS if step[2] == direction)
+        yield from self.walk(x - dx, z - dz, 'line up for the hidden Full Restore')
+        # A wild encounter can interrupt the last step before the pickup.
+        while not self.flag(flag):
+            battles = self.s['battles']
+            yield from self.examine(x, z, direction, f'find hidden Full Restore on {location}')
+            yield from self.wait(self.idle, 'pick up hidden Full Restore', progress=True)
+            if self.s['battles'] == battles:
+                break
+        if not self.flag(flag) or self.count('ITEM_FULL_RESTORE') != before + 1:
+            raise StoryFailure(f'missing hidden Full Restore on {location}')
+
+    def climb_to_summit(self):
+        # Shops only stock Full Restores after the eighth badge.
+        yield from self.hidden_restore('OUTSIDE_NORTH', 18, 12, RIGHT)
+        yield from self.warp('MT_CORONET_4F_ROOM_3')
+        yield from self.warp('MT_CORONET_5F')
+        yield from self.hidden_restore('5F', 27, 15, DOWN)
+        yield from self.warp('MT_CORONET_6F')
+
+    def needs_battle_restore(self):
+        if self.active_chapter not in self.restore_battles or self.s['battle_items_prohibited']:
+            return False
+        # Keep both summit items until the grunt battle is over.
+        if self.active_chapter == 'spear-pillar' and self.var('VAR_SPEAR_PILLAR_STATE') != 1:
+            return False
+        battle = self.s['battle']
+        lead = self.s['mons'][0]
+        # The field party still has its pre-battle HP.
+        hp = battle['attacker'][1]
+        return (battle['active_species'] == lead[0] and hp > 0 and battle['full_restores'] > 0
+                and (hp * 2 <= lead[3] or battle.get('active_status') or battle.get('confused')))
+
+    def auto(self):
+        if self.battle_ready():
+            self.battle_action = ('restore', 0) if self.needs_battle_restore() else None
+        return super().auto()
+
+    def restore_lead(self):
+        hp, maximum = self.s['mons'][0][2:4]
+        if not hp:
+            raise StoryFailure('cannot use a Full Restore on a fainted lead')
+        if hp == maximum and not self.s.get('lead_status'):
+            return
+        before = self.count('ITEM_FULL_RESTORE')
+        yield from self.bag_action('ITEM_FULL_RESTORE', 1, 'USE')
+        yield from self.expect_ui('party', 'select the lead for a Full Restore', cursor=0)
+        yield from self.wait(lambda: self.s['mons'][0][2] == maximum and not self.s.get('lead_status'),
+                             'restore lead HP and cure status', limit=1200)
+        yield from self.return_to_field('close the medicine pocket')
+        if self.count('ITEM_FULL_RESTORE') != before - 1:
+            raise StoryFailure('expected to consume one Full Restore')
+
     def spear_pillar(self):
+        if self.count('ITEM_FULL_RESTORE') < 2:
+            # Summit checkpoints made before the pickups start on the 6F stairs.
+            yield from self.warp('MT_CORONET_5F')
+            yield from self.warp('MT_CORONET_4F_ROOM_3')
+            yield from self.warp('MT_CORONET_OUTSIDE_NORTH')
+            yield from self.climb_to_summit()
         yield from self.warp('SPEAR_PILLAR')
         yield from self.travel(31, 47, 'face the grunts at Spear Pillar',
                                until=lambda: self.var('VAR_SPEAR_PILLAR_STATE') >= 1)
         yield from self.wait(lambda: self.idle() and self.var('VAR_SPEAR_PILLAR_STATE') >= 1,
                              'defeat the Spear Pillar grunts', progress=True)
+        yield from self.restore_lead()
         yield from self.travel(31, 31, 'face Mars and Jupiter with the rival',
                                until=lambda: self.var('VAR_SPEAR_PILLAR_STATE') >= 2)
         # The multi battle, Cyrus's ritual, Giratina, and Cynthia, who asks

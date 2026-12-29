@@ -2,7 +2,6 @@
 """Play from the Beacon Badge through Victory Road and the Pokémon League."""
 from functools import partial
 
-from bag_controls import BagControls
 from eighth_gym import Controller as EighthGym, events
 from first_gym import BOULDER, DIRECTIONS, DOWN, LEFT, RIGHT, ROCK_SMASH, UP, StoryFailure, main
 
@@ -10,7 +9,8 @@ from first_gym import BOULDER, DIRECTIONS, DOWN, LEFT, RIGHT, ROCK_SMASH, UP, St
 ELITE_FOUR = ('aaron', 'bertha', 'flint', 'lucian')
 
 
-class Controller(BagControls, EighthGym):
+class Controller(EighthGym):
+    restore_battles = (*EighthGym.restore_battles, *ELITE_FOUR, 'cynthia')
     max_frames = 3200000
     timeout = 36000
     target = 'Pokémon League championship'
@@ -148,31 +148,6 @@ class Controller(BagControls, EighthGym):
         yield from self.examine(16, 3, UP, 'speak to the League vendor')
         yield from self.purchase('Full Restore', 'ITEM_FULL_RESTORE', 10)
         yield from self.return_to_field('leave the League shop')
-
-    def auto(self):
-        if self.active_chapter in (*ELITE_FOUR, 'cynthia') and self.battle_ready():
-            battle = self.s['battle']
-            lead = self.s['mons'][0]
-            hp = battle['attacker'][1]
-            # Use live battle HP. The field party is updated only after the fight.
-            injured = hp * 2 <= lead[3] or battle.get('active_status')
-            self.battle_action = None
-            if (battle['active_species'] == lead[0] and hp > 0 and injured
-                    and not self.s['battle_items_prohibited'] and self.count('ITEM_FULL_RESTORE')):
-                self.battle_action = ('restore', 0)
-        return super().auto()
-
-    def restore_lead(self):
-        hp, maximum = self.s['mons'][0][2:4]
-        if hp == maximum:
-            return
-        before = self.count('ITEM_FULL_RESTORE')
-        yield from self.bag_action('ITEM_FULL_RESTORE', 1, 'USE')
-        yield from self.expect_ui('party', 'select the lead for a Full Restore', cursor=0)
-        yield from self.wait(lambda: self.s['mons'][0][2] == maximum, 'heal between League battles', limit=1200)
-        yield from self.return_to_field('close the medicine pocket')
-        if self.count('ITEM_FULL_RESTORE') != before - 1:
-            raise StoryFailure('expected to consume one Full Restore')
 
     def elite_member(self, name):
         flag = 'FLAG_DEFEATED_' + name.upper()

@@ -38,7 +38,7 @@ class LeagueTests(unittest.TestCase):
     def test_league_battle_heals_low_hp_or_status_only_when_allowed(self):
         self.bot.active_chapter = 'lucian'
         self.bot.items = {'ITEM_FULL_RESTORE': 23}
-        battle = dict(type=1, menu=3, active_species=151, attacker=[100, 140], active_status=0)
+        battle = dict(type=1, menu=3, active_species=151, attacker=[100, 140], active_status=0, full_restores=3)
         self.bot.s.update(frame=8, battle=battle, mons=[[151, 100, 341, 341]],
                           inventory=[[23, 3]], battle_items_prohibited=0)
         self.assertEqual(self.bot.auto(), (0, (208, 160)))
@@ -48,7 +48,8 @@ class LeagueTests(unittest.TestCase):
         self.assertEqual(self.bot.auto(), (0, (208, 160)))
         self.bot.s['battle_items_prohibited'] = 1
         self.assertEqual(self.bot.auto(), (0, (160, 160)))
-        self.bot.s.update(battle_items_prohibited=0, inventory=[])
+        self.bot.s['battle_items_prohibited'] = 0
+        battle['full_restores'] = 0
         self.assertEqual(self.bot.auto(), (0, (160, 160)))
 
     def test_healing_requires_consuming_one_restore(self):

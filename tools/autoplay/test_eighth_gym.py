@@ -3,8 +3,80 @@ import unittest
 
 from distortion_world import (CEILING, EAST_WALL, GROUND, PLATFORM, UXIE, WEST_WALL,
                               DistortionWorld, direction, plane)
-from eighth_gym import SunyshoreGym
+from eighth_gym import Controller, SunyshoreGym
 from first_gym import BOULDER, DOWN, LEFT, RIGHT, UP, StoryFailure
+
+
+class SpearPillarTests(unittest.TestCase):
+    def setUp(self):
+        self.bot = Controller.__new__(Controller)
+        self.bot.start_at = 'mt-coronet-summit'
+        self.bot.active_chapter = 'spear-pillar'
+        self.bot.items = {'ITEM_FULL_RESTORE': 23}
+        self.bot.s = dict(frame=8, battles=0, mons=[[151, 100, 341, 341]], inventory=[[23, 2]])
+
+    def test_full_hp_poison_requires_status_cure_and_item_consumption(self):
+        self.bot.s['lead_status'] = 8
+        self.bot.bag_action = lambda *args: ()
+        self.bot.expect_ui = lambda *args, **kwargs: ()
+        self.bot.return_to_field = lambda label: ()
+        heal = self.bot.restore_lead()
+        next(heal)
+        with self.assertRaises(StopIteration):
+            heal.send(dict(self.bot.s, frame=9, inventory=[[23, 1]], lead_status=0))
+
+    def test_summit_saves_only_backtrack_when_needed_and_heal_between_fights(self):
+        self.bot.warp = lambda room: (room,)
+        self.bot.climb_to_summit = lambda: ('collect',)
+        self.bot.travel = lambda x, z, *args, **kwargs: ((x, z),)
+        self.bot.wait = lambda *args, **kwargs: ()
+        self.bot.restore_lead = lambda: ('heal',)
+        self.bot.save = lambda name: (name,)
+        route = ['SPEAR_PILLAR', (31, 47), 'heal', (31, 31), 'spear-pillar']
+        self.assertEqual(list(self.bot.spear_pillar()), route)
+        self.bot.s['inventory'] = []
+        self.assertEqual(list(self.bot.spear_pillar()), [
+            'MT_CORONET_5F', 'MT_CORONET_4F_ROOM_3', 'MT_CORONET_OUTSIDE_NORTH', 'collect', *route])
+
+    def test_save_medicine_for_commanders_and_respect_battle_rules(self):
+        self.bot.s.update(battle_items_prohibited=0, battle=dict(
+            type=75, menu=3, attacker=[100, 300], active_species=151, confused=1, full_restores=1))
+        self.bot.var = lambda name: 0
+        self.assertEqual(self.bot.auto(), (0, (160, 160)))
+        self.bot.var = lambda name: 1
+        self.assertEqual(self.bot.auto(), (0, (208, 160)))
+        self.bot.s['battle_items_prohibited'] = 1
+        self.assertEqual(self.bot.auto(), (0, (160, 160)))
+        self.bot.s['battle_items_prohibited'] = 0
+        self.bot.s['battle']['full_restores'] = 0
+        self.assertEqual(self.bot.auto(), (0, (160, 160)))
+
+    def test_pickup_requires_flag_and_inventory_gain(self):
+        self.bot.walk = lambda *args: ()
+        self.bot.examine = lambda *args: ()
+        for flag, quantity in [(False, 3), (True, 2)]:
+            with self.subTest(flag=flag, quantity=quantity):
+                self.bot.s.update(field=dict(busy=1), inventory=[[23, 2]], collected=False)
+                self.bot.flag = lambda name: self.bot.s['collected']
+                pickup = self.bot.hidden_restore('5F', 27, 15, DOWN)
+                next(pickup)
+                with self.assertRaisesRegex(StoryFailure, 'missing hidden Full Restore'):
+                    pickup.send(dict(self.bot.s, frame=9, field=dict(busy=0), inventory=[[23, quantity]], collected=flag))
+
+    def test_approach_keeps_follower_behind_and_retries_after_encounter(self):
+        self.bot.s.update(collected=False, inventory=[])
+        self.bot.flag = lambda name: self.bot.s['collected']
+        self.bot.walk = lambda x, z, label: ((x, z),)
+        self.bot.examine = lambda x, z, direction, label: ((x, z, direction),)
+        self.bot.wait = lambda *args, **kwargs: ()
+        pickup = self.bot.hidden_restore('OUTSIDE_NORTH', 18, 12, RIGHT)
+        self.assertEqual(next(pickup), (17, 12))
+        self.assertEqual(next(pickup), (18, 12, RIGHT))
+        self.bot.s['battles'] += 1
+        self.assertEqual(next(pickup), (18, 12, RIGHT))
+        self.bot.s.update(collected=True, inventory=[[23, 1]])
+        with self.assertRaises(StopIteration):
+            next(pickup)
 
 
 class DistortionTests(unittest.TestCase):

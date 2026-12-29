@@ -352,7 +352,9 @@ between floors; stepping onto a lift where it stands rides it. A breadth-first s
 over tile, floor and the lift positions (the save's platform bits, reported by the
 bridge), with the per-floor collision and lift paths read from
 `src/overlay008/gym_features.c`, finds the way to Byron and plans again after every
-trainer battle.
+trainer battle. If a trainer interrupts a step, new dialogue and battle events
+reset the stall timer. The bot waits for four consecutive idle field frames
+before checking the lift's destination. A stalled battle still times out.
 
 `tools/autoplay/seventh_gym.py` walks out of Byron's gym (the lift search again), follows
 the rival to the Canalave library (he lets the player in once a party member knows
@@ -391,7 +393,14 @@ save in its own configuration. Use `run.py list` for the exact pairs.
 
 `eighth_gym.py` reads terrain from the local Platinum extraction. It routes
 between warp panels at HQ and uses observed height layers and Rock Climb to
-ascend Mt. Coronet. In Sunyshore it plans over the player's tile and gear
+ascend Mt. Coronet. It picks up two hidden Full Restores on the northern
+slopes and 5F. Older summit saves retrace those steps to collect the items.
+After the Spear Pillar grunts, the bot restores the lead's HP and cures any
+status condition before approaching Mars and Jupiter. During the tag battle
+it can use the remaining medicine for confusion, a status condition or HP
+at half or below, subject to the run's battle item rules.
+
+In Sunyshore it plans over the player's tile and gear
 rotation and checks each button against the live gym state.
 
 `distortion_world.py` follows named waypoints. Floor and ceiling segments use
@@ -435,7 +444,7 @@ from Aaron's save. Add `--case enabled` to run only the BW2 version.
 
 `league.py` checks each boulder push and the victory flag for each League
 opponent. Before Aaron, it buys ten Full Restores at the League shop.
-If battle items are allowed, it uses one when the lead has a status condition
+If battle items are allowed, it uses one when the lead is confused, has a status condition
 or falls to half HP or less. After each Elite Four battle it heals the lead
 if injured, checks that one item was consumed and saves the checkpoint for
 the next opponent.

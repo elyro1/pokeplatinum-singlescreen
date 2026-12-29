@@ -263,23 +263,26 @@ class Controller(FifthGymController):
                    if (self.s['field']['x'] + dx, self.s['field']['z'] + dz) == tile)
         origin, battles, start = (self.s['field']['x'], self.s['field']['z']), self.s.get('battles'), self.s['frame']
         self.objective = label
-        while (self.s['field']['x'], self.s['field']['z']) == origin:
+        while self.s.get('field') and (self.s['field']['x'], self.s['field']['z']) == origin:
             f = self.s['field']
             if f['busy'] or self.s.get('battle') or self.s.get('menu'):
                 break  # A trainer saw the player.
             if self.s['frame'] - start > 240:
                 return 'blocked'
             yield from self.tick(B if f['moving'] else key | B)
-        # A lift starts its ride a frame after the step ends: wait for the
-        # field to stay idle a few frames.
+        # A lift starts a frame after arrival. A trainer may also interrupt
+        # the step for an entire battle, so give each event a stall budget.
         settled = 0
-        while settled < 4:
-            f = self.s.get('field')
-            settled = settled + 1 if f and self.idle() and not f['moving'] and not self.s.get('menu') else 0
-            keys, touch = self.auto() if not settled else (0, None)
-            yield from self.tick(keys, touch)
-            if self.s['frame'] - start > 6000:
-                raise StoryFailure(f'timeout: {label}')
+
+        def landed():
+            nonlocal settled
+            if self.idle() and not self.s['field']['moving'] and not self.s.get('menu') and not self.s.get('battle'):
+                settled += 1
+            else:
+                settled = 0
+            return settled >= 4
+
+        yield from self.wait(landed, label, progress=True, controls=lambda: (0, None) if settled else self.auto())
         f = self.s['field']
         if self.s.get('battles') != battles or (f['x'], f['z'], self.floor()) != land:
             return 'interrupted'

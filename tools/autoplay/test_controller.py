@@ -689,6 +689,33 @@ class PastoriaGymWater(unittest.TestCase):
 class CanalaveGymLifts(unittest.TestCase):
     """Route planning over the gym's floors and lifts."""
 
+    def trainer_step(self):
+        from sixth_gym import Controller as SixthGym
+        bot = SixthGym.__new__(SixthGym)
+        bot.start_at = 'canalave'
+        bot.s = dict(frame=0, battles=0, field=dict(x=24, z=5, busy=0, moving=0))
+        step = bot.ride_step((24, 4), (24, 4, 2), 'approach David')
+        next(step)
+        step.send(dict(frame=1, battles=0, field=dict(x=24, z=4, busy=1, moving=0)))
+        return step
+
+    def test_long_trainer_battle_resumes_after_four_idle_frames(self):
+        step = self.trainer_step()
+        for frame in (2, 5000, 10000, 15000):
+            step.send(dict(frame=frame, battles=0, text_id=frame))
+        for frame in range(15001, 15004):
+            pad = step.send(dict(frame=frame, battles=1, field=dict(x=24, z=4, busy=0, moving=0)))
+            self.assertEqual(pad[0], 0)
+        with self.assertRaises(StopIteration) as done:
+            step.send(dict(frame=15004, battles=1, field=dict(x=24, z=4, busy=0, moving=0)))
+        self.assertEqual(done.exception.value, 'interrupted')
+
+    def test_stalled_trainer_battle_still_times_out(self):
+        step = self.trainer_step()
+        step.send(dict(frame=2, battles=0, text_id=1))
+        with self.assertRaisesRegex(StoryFailure, 'timeout: approach David'):
+            step.send(dict(frame=12002, battles=0, text_id=1))
+
     def gym(self, floors, platforms):
         from sixth_gym import CanalaveGym
         gym = CanalaveGym.__new__(CanalaveGym)

@@ -14,8 +14,10 @@
 extern FILE *fdopen(int fd, const char *mode);
 extern int fileno(FILE *stream);
 
+#include "constants/battle/condition.h"
 #include "constants/charcode.h"
 #include "constants/field/dynamic_map_features.h"
+#include "constants/heap.h"
 #include "generated/badges.h"
 #include "generated/game_records.h"
 #include "generated/items.h"
@@ -275,9 +277,13 @@ void AutoplayTest_Battle(BattleSubscreen *subscreen)
             targetSlot = i;
         }
     }
+    // The field Bag still includes items spent during this battle.
+    Bag *bag = BattleSystem_GetBag(sys);
+    int restores = bag ? Pocket_GetItemQuantity(bag->medicine, MEDICINE_POCKET_SIZE, ITEM_FULL_RESTORE, HEAP_ID_BATTLE) : 0;
     snprintf(sBattle + n, sizeof(sBattle) - n, "],\"target_slot\":%d,\"active_species\":%u,"
-        "\"active_status\":%u,\"battler\":%d,\"battlers\":%d,\"bw2\":%d,\"caught\":%d}",
-        targetSlot, a->species, a->status, attacker, BattleSystem_GetMaxBattlers(sys), BwAdapter_IsDrawing(),
+        "\"active_status\":%u,\"confused\":%d,\"full_restores\":%d,\"battler\":%d,\"battlers\":%d,\"bw2\":%d,\"caught\":%d}",
+        targetSlot, a->species, a->status, !!(a->statusVolatile & VOLATILE_CONDITION_CONFUSION),
+        restores, attacker, BattleSystem_GetMaxBattlers(sys), BwAdapter_IsDrawing(),
         d->species && BattleSystem_HasCaughtSpecies(sys, d->species));
 }
 
@@ -715,6 +721,9 @@ static void Snapshot(void)
         fprintf(sWrite, "]");
         Party *party = SaveData_GetParty(f->saveData);
         int count = Party_GetCurrentCount(party);
+        if (count > 0) {
+            fprintf(sWrite, ",\"lead_status\":%u", Pokemon_GetValue(Party_GetPokemonBySlotIndex(party, 0), MON_DATA_STATUS, NULL));
+        }
         TrainerInfo *trainer = SaveData_GetTrainerInfo(f->saveData);
         fprintf(sWrite, ",\"party\":%d,\"badge\":%d", count, TrainerInfo_HasBadge(trainer, 0));
         fprintf(sWrite, ",\"forest_badge\":%d,\"relic_badge\":%d", TrainerInfo_HasBadge(trainer, 1), TrainerInfo_HasBadge(trainer, 4));
