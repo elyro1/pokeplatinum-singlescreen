@@ -189,8 +189,9 @@ void AutoplayTest_Text(const String *text)
     }
     char decoded[1024];
     Decode(text, decoded, sizeof(decoded));
-    // Exclude short HUD labels, but keep save confirmations even for short names.
-    if ((strlen(decoded) >= 20 || strstr(decoded, " saved the game.")) && strcmp(decoded, sText) != 0) {
+    // Keep save and battle prompts with short names while excluding HUD labels.
+    if ((strlen(decoded) >= 20 || strstr(decoded, " saved the game.") || strncmp(decoded, "What will ", 10) == 0)
+        && strcmp(decoded, sText) != 0) {
         strcpy(sText, decoded);
         sTextSerial++;
     }

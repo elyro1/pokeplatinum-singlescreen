@@ -24,13 +24,91 @@ ninja -C build_linux main
 python3 tools/autoplay/first_gym.py --build build_linux --output /tmp/platinum-first-gym
 ```
 
+### Run a scenario from saved progress
+
+From the repository root, use `python3 tools/autoplay/run.py list` to see each
+scenario's starting checkpoint and endpoint. Most commands run all three BW2
+configurations in parallel. Use `--case missing`, `--case disabled` or
+`--case enabled` to narrow the selection, or `--jobs 1` to run sequentially.
+
+| Command after `python3 tools/autoplay/run.py` | What runs |
+| --- | --- |
+| `matrix` | Fresh stories through Gym 7 followed by all interactions. Populates all checkpoints. |
+| `story --until gym3` | Fresh stories through Gym 3. Choose `gym1` through `gym7`. Defaults to Gym 7. |
+| `gym7` | Snowpoint Gym and Candice from the Snowpoint City save. Each of `gym1` through `gym7` runs just that gym chapter. |
+| `mt-coronet` | The trip from Lake Verity through Mt. Coronet to Route 216. Other story chapters work the same way. |
+| `interactions` | All interaction checks from each case's Relic Badge save. |
+| `menus` | Start menu and disposable trial, including evolution, medicine, doubles and Safari captures. |
+| `supplies` | Hearthome shopping after the menus checkpoint. |
+| `wild` | Route 208 switching, victory and capture from the supplies save. |
+| `pc` | Storage checks using the Pokémon caught in the wild chapter. |
+| `mall` | Veilstone department store and final reload. |
+| `replay --failed latest` | Failed chapters from the most recent run with failures. |
+
+For example, to check a change to the PC, preview the selected inputs and then
+run the same scenario across all configurations.
+
+```sh
+python3 tools/autoplay/run.py pc --dry-run
+python3 tools/autoplay/run.py pc --all-configs
+```
+
+The runner looks under `<build>/autoplay-runs/` for the latest passing suite
+with the right checkpoint in each case. This includes earlier `gym7_matrix.py`
+results. Pin the source with `--source DIR`, where DIR contains `summary.json`.
+The story and interaction routes have independent saves even when names match.
+For example, `route215` selects the story branch and `interaction-route215`
+selects the post-PC branch. A missing input stops the command before any games
+start. To create all interaction checkpoints from scratch, run
+`story --until gym3` followed by `interactions`.
+
+The runner checks the project configuration, asset mode and save/run-file pair
+and copies the inputs into a new evidence folder. New reports also record SHA-256
+hashes of both files. Reuse across executable rebuilds is intentional. The current
+executable must stay the same throughout a run. Use `--output DIR` for a new
+destination. For a repeat with identical starting saves, pass the previous
+focused run as `--source DIR`. Its `input/` copies stay available even when
+the original matrix is gone.
+
+Each focused run saves and restarts the game at its endpoint. Intermediate
+chapters compare party identities and held items, badges, boxes, inventory,
+money, registered item and message frame. Gym endpoints retain the badge checks.
+Each scenario checks the renderer when combat menus appear. A PC-only run can
+pass with zero combat frames. The full matrix still requires combat and checks
+visible wild encounters.
+
+### Replay failures
+
+```sh
+python3 tools/autoplay/run.py replay --failed latest --dry-run
+python3 tools/autoplay/run.py replay --failed latest
+python3 tools/autoplay/run.py replay --failed latest --case disabled
+python3 tools/autoplay/run.py replay --failed latest --only wild --all-configs
+```
+
+Replace `latest` with a run directory or its `summary.json` to select an exact
+failure. Replay defaults to failed cases only. Use `--only NAME` to select one
+failed chapter and `--all-configs` to compare it across all three cases using
+their own checkpoints.
+Blocked suites have no failure to replay. Original logs and reports are preserved.
+
+For a controller failure, replay starts immediately before the failed chapter
+and stops after verifying that chapter's save. A failure during the disposable
+trial restarts at the Relic Badge because the menus save predates the trial.
+Earlier reports without a chapter label use the last checkpoint to infer the
+failed chapter. A failure of the runner's checks on a completed suite repeats
+the original scope. Replay runs the current code with normal game randomness,
+so battles and encounters can differ from the original trace.
+
 ### Gym 7 and interactions in all three BW2 configurations
 
 After building the test bridge and extracting both ROMs, run this from the repository root.
 
 ```sh
-python3 tools/autoplay/gym7_matrix.py
+python3 tools/autoplay/run.py matrix
 ```
+
+The original `python3 tools/autoplay/gym7_matrix.py` command still works.
 
 | Case | Optional BW2 assets | BW2 settings | Expected combat renderer |
 | --- | --- | --- | --- |
@@ -75,6 +153,8 @@ OpenGL driver and the local extracted Platinum assets are required.
 Pass `--without-bw2` to omit the optional `bw2/` directory from the runtime copy.
 This leaves the installed files intact and records the choice in `report.json`.
 
+Use `--stop-after CHAPTER` to end a low-level run early and verify the reloaded
+save. The chosen chapter must follow `--start-after` if supplied.
 Options include `--timeout` (whole-run seconds) and `--max-frames` (logical input
 frames). The first scenario defaults to 1800 seconds and 180000 frames; the
 second defaults to 3600 seconds and 350000 frames; the third defaults to 5400

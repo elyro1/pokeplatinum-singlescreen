@@ -173,6 +173,24 @@ class InteractionTests(unittest.TestCase):
         with self.assertRaisesRegex(StoryFailure, 'renderer'):
             run.send(dict(frame=9, battles=0, bw2_assets=1, bw2_requested=1, battle_items_prohibited=1, battle=battle))
 
+    def test_double_does_not_confirm_remembered_bag_before_next_command(self):
+        self.bot.s['battles'] = 0
+        self.bot.start_at = 'relic-badge'
+        self.bot.battle_action = None
+        run = self.bot.battle_checks()
+        next(run)
+        state = dict(battles=0, bw2_assets=0, bw2_requested=1, battle_items_prohibited=1, app_name='ApplicationMain_Battle',
+                     text='What will KADABRA do? ')
+        self.assertEqual(run.send(dict(state, frame=13544))[:3], (0, -1, -1))
+        battle = dict(menu=3, type=3, battlers=4, battler=0, cursor=[1, 0, 0])
+        self.assertEqual(run.send(dict(state, frame=13552, battle=battle))[:3], (0, 160, 160))
+
+    def test_switch_waits_for_command_before_touching_party(self):
+        self.bot.s.update(app_name='ApplicationMain_Battle', text='What will MEW do? ')
+        self.assertEqual(self.bot.auto(), (0, None))
+        self.bot.s['battle'] = dict(menu=3, type=0)
+        self.assertEqual(self.bot.auto(), (0, (160, 176)))
+
     def test_double_requires_both_move_menus(self):
         self.bot.s['battles'] = 0
         self.bot.start_at = 'relic-badge'

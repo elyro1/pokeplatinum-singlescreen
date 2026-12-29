@@ -54,6 +54,11 @@ class Controller(ThirdGymController):
         return 0, (x, y) if self.s['frame'] % 8 == 0 else None
 
     def auto(self):
+        # A reaches the command menu one frame before the bridge can report it.
+        # Wait for the menu so a remembered Bag or Fight choice cannot win the race.
+        if (self.s.get('app_name') == 'ApplicationMain_Battle' and not self.s.get('battle')
+                and not self.s.get('ui') and not self.s.get('menu') and self.s.get('text', '').startswith('What will ')):
+            return 0, None
         action = getattr(self, 'battle_action', None)
         if self.s.get('battle') and self.s['battle']['type'] & 1 and (not action or action[0] != 'medicine'):
             return super().auto()
@@ -1103,11 +1108,6 @@ class Controller(ThirdGymController):
         self.expected_final = self.saved_state()
         yield from self.tick(shot=1)
         yield from self.save('interactions')
-
-    def saved_state(self):
-        return dict(party=[(mon[0], mon[4], mon[6]) for mon in self.s['mons']], badges=self.s['badges'],
-                    boxed=self.s['boxed'], inventory=self.s['inventory'], money=self.s['money'],
-                    registered=self.s['registered'], option_frame=self.s['option_frame'])
 
     def verify_completion(self):
         super().verify_completion()

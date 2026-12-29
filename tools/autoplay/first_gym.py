@@ -50,6 +50,8 @@ def load_type_chart():
 
 
 class Controller:
+    stop_after = None
+    active_chapter = None
     surf = False  # Chapters that cross water turn this on.
     clear_obstacles = False  # Cut trees, smash rocks and push boulders in the way.
 
@@ -662,26 +664,44 @@ class Controller:
         if not self.s.get('badge') or not self.s.get('roark_returned') or not self.has_fixture():
             raise StoryFailure('reloaded save lost badge or test party')
 
+    def saved_state(self):
+        return dict(party=[(mon[0], mon[4], mon[6]) for mon in self.s['mons']], badges=self.s['badges'],
+                    boxed=self.s['boxed'], inventory=self.s['inventory'], money=self.s['money'],
+                    registered=self.s['registered'], option_frame=self.s['option_frame'])
+
     def scenario(self):
         self.observe((yield (0, -1, -1, 0, 0)))
-        chapters = self.chapters()
+        chapters = dict(self.chapters())
+        route = list(chapters)
+        first = route.index(self.start_at) + 1 if self.start_at else 0
+        last = self.stop_after or self.final_checkpoint
+        self.active_chapter = route[first]
         if self.start_at:
             yield from self.wait(lambda: bool(self.s.get('field')), 'load diagnostic checkpoint')
             yield from self.wait(lambda: not self.s.get('field', {}).get('busy', True), 'finish checkpoint load')
             if not self.has_fixture():
                 raise StoryFailure('checkpoint does not contain the test fixture')
-        run = self.start_at is None
-        for name, chapter in chapters:
-            if run:
-                yield from chapter()
-            if name == self.start_at:
-                run = True
-        self.objective = f'reload {self.target} save'
+        for name in route[first:route.index(last) + 1]:
+            self.active_chapter = name
+            yield from chapters[name]()
+            if self.checkpoint != name:
+                raise StoryFailure(f'{name} finished without saving its checkpoint')
+        focused = last != self.final_checkpoint
+        if focused:
+            expected = self.saved_state()
+            self.success_reason = f'{last} completed and save reloaded'
+        self.objective = f'reload {last} save'
         self.reloading = True
         self.observe((yield ('reload',)))
         yield from self.wait(lambda: bool(self.s.get('field')), self.objective)
         yield from self.wait(lambda: not self.s.get('field', {}).get('busy', True), 'verify reloaded save')
-        self.verify_completion()
+        if focused:
+            if not self.has_fixture() or self.saved_state() != expected:
+                raise StoryFailure(f'reloading {last} changed saved state')
+            if hasattr(self, 'checks'):
+                self.checked('save:reload')
+        else:
+            self.verify_completion()
 
 
 
@@ -790,7 +810,11 @@ def main(controller_class=Controller):
                         + ', "randomized" for all four randomizers, or code=XXXX-XXXX-XXXX for a world code')
     parser.add_argument('--checkpoint', type=Path, help='ordinary saved checkpoint for a focused diagnostic run')
     parser.add_argument('--start-after', choices=controller_class.checkpoints, help='chapter completed by the checkpoint')
+    route = controller_class.checkpoints + [controller_class.final_checkpoint]
+    parser.add_argument('--stop-after', choices=route, help='reload and verify this checkpoint, then exit')
     args = parser.parse_args()
+    if args.start_after and args.stop_after and route.index(args.start_after) >= route.index(args.stop_after):
+        parser.error('--stop-after must follow --start-after')
     if bool(args.checkpoint) != bool(args.start_after):
         parser.error('--checkpoint and --start-after must be used together')
     if args.setup and args.checkpoint:
@@ -823,6 +847,7 @@ def main(controller_class=Controller):
     if args.checkpoint:
         shutil.copy2(args.checkpoint.resolve(), runtime / 'save1.bin')
     controller = controller_class(build, args.start_after)
+    controller.stop_after = args.stop_after
     controller.setup = {list(SETUP_ROWS).index(row): value for row, value in args.setup.items() if row != 'code'}
     runner = controller.scenario()
     next(runner)
@@ -858,6 +883,7 @@ def main(controller_class=Controller):
 
         proc, parent, stream = launch()
         saved_checkpoint = None
+        checkpoint_hashes = {}
         total_frames, route_battles, fixture_seen = 0, 0, False
         renderer_frames = {'Platinum': 0, 'BW2': 0}
         wild_maps = set()
@@ -898,10 +924,13 @@ def main(controller_class=Controller):
                     checkpoint = runtime / 'save1.bin'
                     if not checkpoint.exists() or checkpoint.stat().st_size < 100000:
                         raise StoryFailure('save dialogue completed without a valid save file')
-                    shutil.copy2(checkpoint, output / f'checkpoint-{controller.checkpoint}.bin')
+                    saved = output / f'checkpoint-{controller.checkpoint}.bin'
+                    shutil.copy2(checkpoint, saved)
                     run_file = runtime / 'save1.bin.run.ini'
                     if run_file.exists():
-                        shutil.copy2(run_file, output / f'checkpoint-{controller.checkpoint}.bin.run.ini')
+                        rules = saved.with_suffix('.bin.run.ini')
+                        shutil.copy2(run_file, rules)
+                        checkpoint_hashes[controller.checkpoint] = [file_hash(saved), file_hash(rules)]
                     if controller.checkpoint == controller.final_checkpoint and (runtime / 'story-test.ppm').exists():
                         shutil.copy2(runtime / 'story-test.ppm', output / f'{controller.final_checkpoint}.ppm')
                     saved_checkpoint = controller.checkpoint
@@ -945,6 +974,8 @@ def main(controller_class=Controller):
     if not args.keep_runtime:
         shutil.rmtree(runtime, ignore_errors=True)
     report = dict(status=status, reason=reason, fresh_start=args.checkpoint is None,
+                  start_after=args.start_after, stop_after=args.stop_after or controller.final_checkpoint,
+                  active_chapter=controller.active_chapter, checkpoint_hashes=checkpoint_hashes,
                   build=str(build), binary_sha256=binary_hash,
                   checkpoint_source=str(args.checkpoint) if args.checkpoint else None,
                   custom_configs=config_sources, without_bw2=args.without_bw2,
