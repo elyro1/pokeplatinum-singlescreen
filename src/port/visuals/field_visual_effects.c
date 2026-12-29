@@ -3,6 +3,7 @@
 #include "port/gameplay/town_nights.h"
 #include "port/gameplay/wild_foraging.h"
 #include "port/visuals/field_birds.h"
+#include "port/visuals/local_scenes.h"
 #include "port/visuals/field_tracks.h"
 
 #include <math.h>
@@ -70,7 +71,7 @@ static struct {
     u32 cacheViewWidth;
     float waterCpuMs;
     FieldNightLighting night;
-    BOOL exterior, cave, details;
+    BOOL exterior, cave, details, localScenes;
     struct {
         VecFx32 pos;
         int model;
@@ -269,9 +270,10 @@ BOOL FieldVisualEffects_OutdoorWeatherEnabled(const FieldSystem *field)
 void FieldVisualEffects_ResetScene(void)
 {
     sEffects.owner = NULL;
+    LocalScenes_Reset();
 }
 
-void FieldVisualEffects_SetScene(FieldSystem *field, BOOL allowed, BOOL details, enum FieldAtmosphereRegion region, int weather, FieldEnvironment environment)
+void FieldVisualEffects_SetScene(FieldSystem *field, BOOL ordinaryScene, BOOL effectsWeather, BOOL details, enum FieldAtmosphereRegion region, int weather, FieldEnvironment environment)
 {
     int map = field->location->mapHeaderID;
     BOOL continuous = sEffects.owner == field && field->npcSceneRenderFrame > sEffects.lastFrame;
@@ -292,10 +294,16 @@ void FieldVisualEffects_SetScene(FieldSystem *field, BOOL allowed, BOOL details,
     }
     sEffects.lastFrame = field->npcSceneRenderFrame;
     sEffects.currentProp = -1;
+    BOOL allowed = ordinaryScene && effectsWeather;
     sEffects.allowed = allowed && (MapHeader_IsOutdoors(map) || MapHeader_IsCave(map));
     sEffects.building = allowed && MapHeader_IsBuilding(map);
     sEffects.modelScopeActive = sEffects.allowed || sEffects.building;
     sEffects.exterior = MapHeader_IsOutdoors(map) || region == FIELD_ATMOSPHERE_FOREST || region == FIELD_ATMOSPHERE_COAST || region == FIELD_ATMOSPHERE_SNOW;
+    // Keep the native fog on Route 210 and the original storm overlays.
+    const SIM_Config_prj_type *config = SIM_Config_prj_GetConfig();
+    sEffects.localScenes = ordinaryScene && ((sEffects.exterior && config->localScenes)
+        || (config->rareWorldEvents && (sEffects.exterior || map == MAP_HEADER_OREBURGH_GATE_1F)))
+        && (effectsWeather || weather == OVERWORLD_WEATHER_FOG || weather == OVERWORLD_WEATHER_BLIZZARD || weather == OVERWORLD_WEATHER_SANDSTORM);
     sEffects.cave = FieldVisuals_IsNaturalCave(region, MapHeader_GetAreaDataArchiveID(map));
     sEffects.details = details && (sEffects.modelScopeActive || MapHeader_IsBuilding(map) || map == MAP_HEADER_OLD_CHATEAU);
     sEffects.treeModel = NULL;
@@ -345,7 +353,6 @@ void FieldVisualEffects_SetScene(FieldSystem *field, BOOL allowed, BOOL details,
             || weather == OVERWORLD_WEATHER_CLEAR_13 ? 1 : 0;
     float wetTarget = weather >= OVERWORLD_WEATHER_RAINING && weather <= OVERWORLD_WEATHER_THUNDERSTORM ? 1 : 0;
     BOOL outdoors = sEffects.allowed && sEffects.exterior;
-    SIM_Config_prj_type *config = SIM_Config_prj_GetConfig();
     float delta = config->enable60fps ? 1.0f / 60 : 1.0f / 30;
     BOOL continuousOutdoors = continuous && sSunWeather.outdoors && outdoors;
     if (!continuousOutdoors) {
@@ -426,6 +433,9 @@ void FieldVisualEffects_SetScene(FieldSystem *field, BOOL allowed, BOOL details,
         float base = mist->clouds ? 4096 : PlayerAvatar_GetPos(field->playerAvatar)->y / (float)FX32_ONE - 4;
         SIM_SetFieldMist(mist->color[0], mist->color[1], mist->color[2], mist->strength, base, mist->depth);
     }
+    if (sEffects.allowed || sEffects.details || sEffects.localScenes) {
+        sEffects.time += delta;
+    }
     if (!sEffects.allowed && !sEffects.details) {
         sEffects.wasWet = FALSE;
         for (int i = 0; i < RIPPLE_LIMIT; i++) {
@@ -433,7 +443,6 @@ void FieldVisualEffects_SetScene(FieldSystem *field, BOOL allowed, BOOL details,
         }
         return;
     }
-    sEffects.time += delta;
     sEffects.stepAge += delta;
     // The lighthouse turns once every eight seconds; its lantern flares as
     // either of the two opposite beams swings towards the camera (south).
@@ -1011,7 +1020,14 @@ static void DrawNightSources(FieldSystem *field);
 
 void FieldVisualEffects_Render(FieldSystem *field)
 {
-    if (sEffects.owner != field || (!sEffects.modelScopeActive && !sEffects.details)) {
+    LocalScenes_Reset();
+    if (sEffects.owner != field) {
+        return;
+    }
+    if (!sEffects.modelScopeActive && !sEffects.details) {
+        if (sEffects.localScenes) {
+            sEffects.particlesDrawn = LocalScenes_Draw(field, sEffects.weather, sEffects.time);
+        }
         return;
     }
     if (sEffects.details && !sEffects.exterior && !sEffects.cave && sEffects.map != MAP_HEADER_FLOAROMA_MEADOW) {
@@ -1046,6 +1062,9 @@ void FieldVisualEffects_Render(FieldSystem *field)
     if (sEffects.canopy)
         FieldCanopy_Draw(field, FieldVisuals_GetTime(GetSecondsSinceMidnight()) / 3600.0f, sEffects.night.emissionActivation);
     int scenery = sEffects.details && sEffects.exterior ? FieldShore_Draw(field, sEffects.time, sSunWeather.rain.intensity) : 0;
+    if (sEffects.localScenes) {
+        scenery += LocalScenes_Draw(field, sEffects.weather, sEffects.time);
+    }
     if (sSunWeather.snow.active) {
         if (sEffects.details)
             scenery += FieldSnowdrift_Draw(field, sEffects.time, Clamp((sEffects.night.emissionActivation - 0.5f) * 2, 0, 1), TRUE, 1 - sSunWeather.snow.storm);

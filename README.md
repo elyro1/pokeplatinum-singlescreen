@@ -154,7 +154,7 @@ Out of the box: one screen, 60 FPS, Smooth battle pacing, Fast text, Fast HP/EXP
 
 | Page | What's there |
 | --- | --- |
-| **General** | Fullscreen, menu scale, master volume, [GBA Slot-2](#pal-park-migration), ROM info, BW2 battle visuals |
+| **General** | Fullscreen, menu scale, master volume, [GBA Slot-2](#pal-park-migration), ROM info, BW2 battle visuals, [living world](docs/living_world.md), [local scenes](docs/living_world.md#local-scenes) and [rare discoveries](docs/living_world.md#rare-world-events) |
 | **Graphics** | Internal resolution, VSync, frame cap, [shader packs](docs/shader_packs.md), lighting, atmosphere, shadows, water, weather, bloom, BW2 Arena Upgrade |
 | **Speed & text** | Fast-forward speed, fast wild intros (BW2), battle pacing, text speed, HP/EXP bar speed, low-HP beep toggle, Improved Pokétch, party Pokédex shortcut, single-screen bag |
 | **Controls** | Keyboard and controller mappings, touch cursor, directions, deadzone, PC shortcuts |

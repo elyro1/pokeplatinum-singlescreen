@@ -13,7 +13,7 @@ extern "C" {
 #endif
 BOOL FieldVisualEffects_OutdoorWeatherEnabled(const FieldSystem *field);
 void FieldVisualEffects_ResetScene(void);
-void FieldVisualEffects_SetScene(FieldSystem *field, BOOL allowed, BOOL details, enum FieldAtmosphereRegion region, int weather, FieldEnvironment environment);
+void FieldVisualEffects_SetScene(FieldSystem *field, BOOL ordinaryScene, BOOL effectsWeather, BOOL details, enum FieldAtmosphereRegion region, int weather, FieldEnvironment environment);
 void FieldVisualEffects_LightPlayerPalette(FieldSystem *field, u16 *palette);
 void FieldVisualEffects_Render(FieldSystem *field);
 void FieldVisualEffects_EndScene(void);

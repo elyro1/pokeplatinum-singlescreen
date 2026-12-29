@@ -11,6 +11,7 @@
 #include "generated/pokemon_types.h"
 #include "generated/species.h"
 
+#include "port/gameplay/follower_world.h"
 #include "port/gameplay/wild_activity.h"
 #include "port/gameplay/wild_behavior.h"
 #include "port/gameplay/wild_foraging.h"
@@ -186,6 +187,15 @@ static void TestActivities(void)
     assert(WildActivity_Meeting(SPECIES_SHELLOS, SPECIES_CHATOT, TIMEOFDAY_DAY, &swap) == WILD_ACTIVITY_MIMIC && !swap);
     assert(WildActivity_Meeting(SPECIES_LUXIO, SPECIES_BIDOOF, TIMEOFDAY_DAY, &swap) == WILD_ACTIVITY_HUNT && !swap);
     assert(WildActivity_Meeting(SPECIES_BIDOOF, SPECIES_LUXIO, TIMEOFDAY_DAY, &swap) == WILD_ACTIVITY_HUNT && swap);
+
+    assert(FollowerWorld_Meeting(SPECIES_SHINX, SPECIES_SHINX, 3, FALSE) == FOLLOWER_PLAY);
+    assert(FollowerWorld_Meeting(SPECIES_LUXRAY, SPECIES_SHINX, 5, FALSE) == FOLLOWER_KIN);
+    assert(FollowerWorld_Meeting(SPECIES_LUXRAY, SPECIES_SHINX, 6, FALSE) == FOLLOWER_IDLE);
+    assert(FollowerWorld_Meeting(SPECIES_BUDEW, SPECIES_BIDOOF, 2, FALSE) == FOLLOWER_GREET);
+    assert(FollowerWorld_Meeting(SPECIES_BIDOOF, SPECIES_LUXIO, 4, FALSE) == FOLLOWER_CAUTION);
+    assert(FollowerWorld_Meeting(SPECIES_WURMPLE, SPECIES_STARLY, 4, FALSE) == FOLLOWER_CAUTION);
+    assert(FollowerWorld_Meeting(SPECIES_STARLY, SPECIES_WURMPLE, 2, FALSE) == FOLLOWER_IDLE);
+    assert(FollowerWorld_Meeting(SPECIES_SHINX, SPECIES_SHINX, 3, TRUE) == FOLLOWER_CAUTION);
     for (int kind = 1; kind < WILD_ACTIVITY_COUNT; kind++) {
         assert(2 * ActivityDuration(kind, 1) == ActivityDuration(kind, 2));
     }

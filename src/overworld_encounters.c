@@ -50,6 +50,7 @@
 #include "unk_020559DC.h"
 
 #include "port/debug/debug_field.h"
+#include "port/gameplay/follower_world.h"
 #include "port/gameplay/nuzlocke.h"
 #include "port/gameplay/port_options.h"
 #include "port/gameplay/wild_activity.h"
@@ -101,15 +102,6 @@
 #define DRINK_TICKS        (6 * 30)
 #define SPOOKED_HERDS      32
 #define ACROSS_SHORE_ODDS  35 // percent of spawns tried on the side the player isn't on
-
-// The speech bubbles of sReactionEmoteTextures, counted from 1.
-enum WildBubble {
-    WILD_BUBBLE_PUZZLED = 8,
-    WILD_BUBBLE_ALERT = 9,
-    WILD_BUBBLE_SWEAT = 10,
-    WILD_BUBBLE_SILENT = 13,
-    WILD_BUBBLE_ASLEEP = 14,
-};
 
 enum WildState {
     WILD_STATE_IDLE,
@@ -174,6 +166,7 @@ typedef struct WildSprite {
     u32 herd; // WildHerd_Key, 0 for a loner
     u8 rank; // the herd's lowest leads
     OverworldPokemonHandle parent;
+    OverworldPokemonHandle following;
     u16 tendTicks, protectTicks;
     WildNest nest;
     u16 nestTicks;
@@ -589,7 +582,7 @@ static void Rustle(FieldSystem *field, MapObject *object)
     }
 }
 
-static void ShowBubble(FieldSystem *field, WildSprite *sprite, MapObject *object, enum WildBubble type, int ticks)
+static void ShowBubble(FieldSystem *field, WildSprite *sprite, MapObject *object, enum FollowerEmoteType type, int ticks)
 {
     HideBubble(sprite);
     int shown = 0;
@@ -601,7 +594,7 @@ static void ShowBubble(FieldSystem *field, WildSprite *sprite, MapObject *object
         shown++;
         // One snore for a huddle, whose bubbles would cover each other.
         MapObject *neighbor = OverworldPokemon_GetObject(field, other->handle);
-        if (type == WILD_BUBBLE_ASLEEP && neighbor != NULL
+        if (type == FOLLOWER_EMOTE_ASLEEP && neighbor != NULL
             && Abs(MapObject_GetX(neighbor) - MapObject_GetX(object)) <= 1 && Abs(MapObject_GetZ(neighbor) - MapObject_GetZ(object)) <= 2) {
             return;
         }
@@ -680,7 +673,7 @@ static void WakeUp(FieldSystem *field, WildSprite *sprite, MapObject *object)
     SetState(field, sprite, WILD_STATE_IDLE, 0);
     sprite->awakeTicks = FrameTicks(AWAKE_TICKS);
     sprite->wanderTicks = FrameTicks(45);
-    ShowBubble(field, sprite, object, WILD_BUBBLE_PUZZLED, 30);
+    ShowBubble(field, sprite, object, FOLLOWER_EMOTE_PUZZLED, 30);
     // The herd stirs with it.
     for (int i = 0; sprite->herd != 0 && i < OVERWORLD_ENCOUNTER_CAPACITY; i++) {
         WildSprite *mate = &field->overworldEncounters->sprites[i];
@@ -1420,10 +1413,10 @@ static void Gesture(FieldSystem *field, WildSprite *sprite, WildSprite *other, e
         if (sprite->solo.kind == WILD_ACTIVITY_HEADACHE && PortOptions_WildQuirks()) {
             MapObject_TryFace(object, DIR_SOUTH);
         }
-        ShowBubble(field, sprite, object, WILD_BUBBLE_PUZZLED, 36);
+        ShowBubble(field, sprite, object, FOLLOWER_EMOTE_PUZZLED, 36);
         break;
     case WILD_GESTURE_WARN:
-        ShowBubble(field, sprite, object, WILD_BUBBLE_ALERT, 22);
+        ShowBubble(field, sprite, object, FOLLOWER_EMOTE_ALERT, 22);
         // fall through
     case WILD_GESTURE_CALL:
     case WILD_GESTURE_COPY:
@@ -1446,6 +1439,9 @@ static void Gesture(FieldSystem *field, WildSprite *sprite, WildSprite *other, e
         }
         break;
     case WILD_GESTURE_HOP:
+        if (sprite->solo.kind == WILD_ACTIVITY_FOLLOWER_PLAY && sprite->solo.step == 2) {
+            ShowBubble(field, sprite, object, FOLLOWER_EMOTE_HAPPY, 30);
+        }
         OverworldPokemon_Hop(field, sprite->handle);
         if (other == NULL) {
             break;
@@ -1466,7 +1462,7 @@ static void Gesture(FieldSystem *field, WildSprite *sprite, WildSprite *other, e
         MapObject_TryFace(object, dir);
         if (gesture == WILD_GESTURE_RETREAT || gesture == WILD_GESTURE_YIELD) {
             if (gesture == WILD_GESTURE_YIELD && !sprite->bubble) {
-                ShowBubble(field, sprite, object, WILD_BUBBLE_SWEAT, 28);
+                ShowBubble(field, sprite, object, FOLLOWER_EMOTE_SWEAT, 28);
             }
             int away = Direction_GetOpposite(dir);
             if (!PlayStep(field, sprite, object, away, MOVEMENT_ACTION_WALK_FAST_NORTH)) {
@@ -1495,6 +1491,69 @@ static BOOL CanParticipate(FieldSystem *field, const WildSprite *sprite, MapObje
 {
     return sprite->state == WILD_STATE_IDLE && sprite->ignoreTicks == 0
         && (!WildNest_Busy(&sprite->nest) || sprite->reaction == WILD_ACTIVITY_BRACE) && CanObserve(field, sprite, object);
+}
+
+// Look only at the real, visible inhabitants of this patch. A cry lasts one
+// update, so listen between the less frequent searches for idle neighbours.
+BOOL OverworldEncounters_NoticeFollower(FieldSystem *field, MapObject *follower, int species, FollowerWorld *world, BOOL scan)
+{
+    OverworldEncounterManager *manager = field->overworldEncounters;
+    if (!manager || manager->mapID != field->location->mapHeaderID || manager->graceTicks || Paused(field)) {
+        return FALSE;
+    }
+
+    WildSprite *best = NULL;
+    int score = 100;
+    for (int i = 0; i < OVERWORLD_ENCOUNTER_CAPACITY; i++) {
+        WildSprite *sprite = &manager->sprites[i];
+        if (!sprite->handle || (!scan && !sprite->cry) || sprite->placeholder || sprite->special
+            || sprite->ownerMap != manager->mapID || sprite->handle == world->last) {
+            continue;
+        }
+        MapObject *other = OverworldPokemon_GetObject(field, sprite->handle);
+        if (!other || !CanObserve(field, sprite, other) || Abs(MapObject_GetY(other) - MapObject_GetY(follower)) >= 2
+            || MapObject_IsStatusOnElevatedBridge(other) != MapObject_IsStatusOnElevatedBridge(follower)) {
+            continue;
+        }
+        int distance = Abs(MapObject_GetX(follower) - MapObject_GetX(other)) + Abs(MapObject_GetZ(follower) - MapObject_GetZ(other));
+        if (!distance || distance > 7) {
+            continue;
+        }
+        BOOL alarmed = sprite->state == WILD_STATE_CHASING || sprite->state == WILD_STATE_ALERTED;
+        enum FollowerInterest kind;
+        int priority;
+        if (sprite->cry) {
+            kind = FOLLOWER_LISTEN;
+            priority = 0;
+        } else {
+            if (!alarmed && (sprite->stepping || sprite->solo.kind || InMeeting(manager, sprite)
+                    || sprite->reaction == WILD_ACTIVITY_BRACE || !CanParticipate(field, sprite, other))) {
+                continue;
+            }
+            kind = FollowerWorld_Meeting(species, sprite->species, distance, alarmed);
+            if (!kind) {
+                continue;
+            }
+            priority = kind == FOLLOWER_CAUTION ? 0 : kind == FOLLOWER_GREET ? 2 : 1;
+        }
+        if (priority * 8 + distance < score) {
+            score = priority * 8 + distance;
+            best = sprite;
+            world->kind = kind;
+        }
+    }
+    if (!best) {
+        return FALSE;
+    }
+    world->target = best->handle;
+    if (world->kind == FOLLOWER_KIN || world->kind == FOLLOWER_PLAY || world->kind == FOLLOWER_GREET) {
+        best->following = MapObject_GetPokemonActorHandle(follower);
+        best->solo = (WildActivity) {
+            .kind = world->kind == FOLLOWER_KIN ? WILD_ACTIVITY_TRAIL_KIN
+                : world->kind == FOLLOWER_PLAY ? WILD_ACTIVITY_FOLLOWER_PLAY : WILD_ACTIVITY_FOLLOWER_GREET,
+        };
+    }
+    return TRUE;
 }
 
 static void DispatchEvent(FieldSystem *field, OverworldEncounterManager *manager)
@@ -2380,6 +2439,24 @@ static void UpdateExcursion(FieldSystem *field, WildSprite *sprite, MapObject *o
 
 static BOOL UpdateSoloActivity(FieldSystem *field, OverworldEncounterManager *manager, WildSprite *sprite, MapObject *object)
 {
+    if (sprite->solo.kind >= WILD_ACTIVITY_FOLLOWER_GREET && sprite->solo.kind <= WILD_ACTIVITY_TRAIL_KIN) {
+        const FollowerWorld *world = FollowingPokemon_GetWorld(field);
+        MapObject *follower = OverworldPokemon_GetObject(field, sprite->following);
+        // A youngster can follow the departing adult for the rest of its two
+        // steps. PlayStep still enforces the patch boundary and player gap.
+        BOOL trailing = sprite->solo.kind == WILD_ACTIVITY_TRAIL_KIN && manager->movingTicks && !manager->runningTicks;
+        if (!world || !follower || sprite->following != FollowingPokemon_GetHandle(field)
+            || (world->target != sprite->handle && !trailing) || !SIM_Config_prj_GetConfig()->followerWorld
+            || sprite->ownerMap != manager->mapID || !CanParticipate(field, sprite, object)
+            || sprite->reaction == WILD_ACTIVITY_BRACE || Abs(MapObject_GetY(object) - MapObject_GetY(follower)) >= 2
+            || MapObject_IsStatusOnElevatedBridge(object) != MapObject_IsStatusOnElevatedBridge(follower)) {
+            sprite->solo = (WildActivity) { 0 };
+            return FALSE;
+        }
+        sprite->heardX = MapObject_GetX(follower);
+        sprite->heardZ = MapObject_GetZ(follower);
+        return AdvanceSolo(field, sprite);
+    }
     if (WildActivity_IsResponse(sprite->solo.kind) && UpdateResponse(field, sprite, object)) {
         return TRUE;
     }
@@ -2893,7 +2970,7 @@ static void UpdateMeeting(FieldSystem *field, OverworldEncounterManager *manager
         }
         if (manager->meeting.kind == WILD_ACTIVITY_SPAR && manager->meeting.step == 1 && PortOptions_WildQuirks()
             && pair[0]->species == SPECIES_MACHOP && pair[1]->species == SPECIES_MACHOP) {
-            ShowBubble(field, pair[0], objects[0], WILD_BUBBLE_ALERT, 22);
+            ShowBubble(field, pair[0], objects[0], FOLLOWER_EMOTE_ALERT, 22);
         }
         if (challenge && manager->meeting.step == 1) {
             pair[0]->challengeTicks = pair[1]->challengeTicks = FrameTicks(CHALLENGE_COOLDOWN);
@@ -2920,7 +2997,7 @@ static void Alert(FieldSystem *field, OverworldEncounterManager *manager, WildSp
     BOOL bold = sprite->temper == WILD_TEMPER_AGGRESSIVE;
     MapObject_TryFace(object, PlayerDirection(field, object));
     int warning = sprite->territory.turn ? GUARD_WARNING : 20;
-    ShowBubble(field, sprite, object, WILD_BUBBLE_ALERT, sprite->territory.turn ? warning : 24);
+    ShowBubble(field, sprite, object, FOLLOWER_EMOTE_ALERT, sprite->territory.turn ? warning : 24);
     if (bold) {
         Sound_PlayPokemonCry(Pokemon_GetValue(&sprite->encounter.mons[0], MON_DATA_SPECIES, NULL),
             Pokemon_GetValue(&sprite->encounter.mons[0], MON_DATA_FORM, NULL));
@@ -2955,7 +3032,7 @@ static BOOL UpdateStatue(FieldSystem *field, OverworldEncounterManager *manager,
         sprite->wanderTicks = FrameTicks(20);
         MapObject_TryFace(object, PlayerDirection(field, object));
         OverworldPokemon_Hop(field, sprite->handle);
-        ShowBubble(field, sprite, object, WILD_BUBBLE_ALERT, 24);
+        ShowBubble(field, sprite, object, FOLLOWER_EMOTE_ALERT, 24);
     }
     return TRUE;
 }
@@ -3012,7 +3089,7 @@ static void UpdateLife(FieldSystem *field, OverworldEncounterManager *manager, W
             || (manager->runningTicks > 0 && distance <= WAKE_DISTANCE && LCRNG_RandMod(FrameTicks(20)) == 0)) {
             WakeUp(field, sprite, object);
         } else if (sprite->stateTicks == 0) {
-            ShowBubble(field, sprite, object, WILD_BUBBLE_ASLEEP, 75);
+            ShowBubble(field, sprite, object, FOLLOWER_EMOTE_ASLEEP, 75);
             sprite->stateTicks = FrameTicks(120 + LCRNG_RandMod(60));
         }
         break;
@@ -3132,7 +3209,7 @@ static void UpdateLife(FieldSystem *field, OverworldEncounterManager *manager, W
             sprite->steps++;
         } else {
             // Cornered. It gives in, and the player can catch up with it.
-            ShowBubble(field, sprite, object, WILD_BUBBLE_SWEAT, 60);
+            ShowBubble(field, sprite, object, FOLLOWER_EMOTE_SWEAT, 60);
             MapObject_TryFace(object, PlayerDirection(field, object));
             SetState(field, sprite, WILD_STATE_RETURNING, 60);
             sprite->ignoreTicks = FrameTicks(IGNORE_TICKS);
@@ -3140,7 +3217,7 @@ static void UpdateLife(FieldSystem *field, OverworldEncounterManager *manager, W
         break;
     case WILD_STATE_CHASING:
         if (sprite->stateTicks == 0 || distance > CHASE_GIVE_UP || !CanChase(field, manager, sprite, object)) {
-            ShowBubble(field, sprite, object, WILD_BUBBLE_SILENT, 45);
+            ShowBubble(field, sprite, object, FOLLOWER_EMOTE_SILENT, 45);
             SetState(field, sprite, WILD_STATE_RETURNING, 45);
             sprite->ignoreTicks = FrameTicks(IGNORE_TICKS);
         } else if (distance > 0 && !StepToward(field, sprite, object, PlayerAvatar_GetXPos(field->playerAvatar), PlayerAvatar_GetZPos(field->playerAvatar), MOVEMENT_ACTION_WALK_NORMAL_NORTH)) {

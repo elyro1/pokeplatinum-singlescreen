@@ -64,6 +64,7 @@ static void TestRoundTrip(void)
     run.registeredItemCount = 2;
     run.registeredItems[0] = 450;
     run.registeredItems[1] = 428;
+    run.discoveries = 0xA05;
     run.snorlax = RUN_SCENE_CAUGHT;
     RunRoamer *raikou = RunConfig_FindRoamer(&run, 243);
     *raikou = (RunRoamer) {
@@ -83,6 +84,7 @@ static void TestRoundTrip(void)
     assert(SameGameplay(&run.gameplay, &parsed.gameplay));
     assert(parsed.worldSeed == 0xFEDCBA98 && parsed.generatorVersion == 1 && parsed.sharedWorld);
     assert(memcmp(&run.nuzlocke, &parsed.nuzlocke, sizeof(run.nuzlocke)) == 0);
+    assert(parsed.discoveries == run.discoveries);
     assert(parsed.registeredItemCount == 2 && parsed.registeredItems[0] == 450 && parsed.registeredItems[1] == 428 && parsed.snorlax == RUN_SCENE_CAUGHT);
 
     for (int i = 0; i < RUN_ROAMER_COUNT; i++) {
@@ -93,6 +95,8 @@ static void TestRoundTrip(void)
     }
 
     assert(RunConfig_Parse("[Scenes]\nsnorlax=defeated\n", &parsed) && parsed.snorlax == RUN_SCENE_DEFEATED);
+    assert(parsed.discoveries == 0);
+    assert(RunConfig_Parse("[Scenes]\ndiscoveries=10000\n", &parsed) && parsed.discoveries == 0);
     assert(RunConfig_Parse("[Scenes]\nsnorlax=?\n", &parsed) && parsed.snorlax == RUN_SCENE_WAITING);
     // A roamer that can't be read comes back from Oak rather than being lost; other lines are skipped.
     assert(RunConfig_Parse("[Roamers]\n243=roaming:99:0:0:60:1:0\n244=roaming:1:0:0:60:0:0\n245=roaming:1:0:0\n380=gone\n144=caught\n"

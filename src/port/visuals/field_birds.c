@@ -10,24 +10,17 @@
 #include "port/gameplay/world_seed.h"
 #include "port/visuals/field_shore.h"
 
-#include "field_world_particles.h"
+#include "field_sprite.h"
 #include "map_header.h"
 #include "map_object.h"
-#include "overworld_pokemon_assets.h"
 #include "rtc.h"
 
 // The walking sprites of the BW2 ROM: two frames each from behind, in front and the left side.
 // Flying species spread and lower their wings in them. A texel is one world unit.
-#define SPRITE_SIZE    32
 #define SPRITE_FRAMES  6
-#define SPRITE_COLORS  16
-#define FRAME_BYTES    (SPRITE_SIZE * SPRITE_SIZE / 2)
-#define TEXTURE_FRAMES 8
-#define TEXTURE_LIMIT  0x4800
 #define FRAME_BACK     0
 #define FRAME_FRONT    2
 #define FRAME_SIDE     4
-#define RUN_LIMIT      (SPRITE_SIZE * SPRITE_SIZE / 2)
 #define ART_LIMIT      4
 
 // The shadow's edge is soft: three layers, each a little wider than the last.
@@ -45,7 +38,6 @@
 #define ROW_BACK         31
 #define ROW_ASIDE        29
 #define DEBUG_PERIOD     14
-#define VERTEX_REACH     480 // World units from the player that G3's vertices can span.
 
 #define GROUND_CELL_TILES 20
 #define GROUND_FLOCKS     12
@@ -54,15 +46,6 @@
 #define GROUND_FAR_TILES  48
 #define RISE_SECONDS      5
 #define WING_SIZE         8
-
-typedef struct {
-    u8 x, y, length, color;
-} Run;
-
-typedef struct {
-    int count;
-    Run runs[RUN_LIMIT];
-} SpriteFrame;
 
 typedef struct {
     int count;
@@ -148,7 +131,7 @@ static struct {
 typedef struct {
     FieldSystem *field;
     const FieldBirdsScene *scene;
-    Vec3 origin, right, up, toward, light;
+    SpriteView sprite;
     float sunLength;
     int drawn;
 } View;
@@ -163,30 +146,6 @@ static int DebugSpecies(void)
     return species;
 }
 
-static int Texel(const u8 *frame, int x, int y)
-{
-    if (x < 0 || y < 0 || x >= SPRITE_SIZE || y >= SPRITE_SIZE) {
-        return 0;
-    }
-    return frame[(y * SPRITE_SIZE + x) / 2] >> (x & 1) * 4 & 15;
-}
-
-static void LoadFrame(const u8 *texels, SpriteFrame *frame)
-{
-    frame->count = 0;
-    for (int y = 0; y < SPRITE_SIZE; y++) {
-        for (int x = 0; x < SPRITE_SIZE;) {
-            int color = Texel(texels, x, y), start = x;
-            while (x < SPRITE_SIZE && Texel(texels, x, y) == color) {
-                x++;
-            }
-            if (color != 0 && frame->count < RUN_LIMIT) {
-                frame->runs[frame->count++] = (Run) { start, y, x - start, color };
-            }
-        }
-    }
-}
-
 // Layer by layer the outline moves out over the blurred edge.
 static void LoadShadow(const u8 *texels, ShadowLayer layers[SHADOW_LAYERS])
 {
@@ -199,7 +158,7 @@ static void LoadShadow(const u8 *texels, ShadowLayer layers[SHADOW_LAYERS])
             for (int x = 0; x <= SHADOW_SIZE; x++) {
                 int covered = 0;
                 for (int i = 0; i < 25 && x < SHADOW_SIZE; i++) {
-                    covered += Texel(texels, x - SHADOW_MARGIN + i % 5 - 2, y - SHADOW_MARGIN + i / 5 - 2) != 0;
+                    covered += Texel(texels, x - SHADOW_MARGIN + i % 5 - 2, y - SHADOW_MARGIN + i / 5 - 2, SPRITE_SIZE) != 0;
                 }
                 BOOL inside = covered > thresholds[layer] * 25;
                 if (inside && start < 0) {
@@ -263,17 +222,8 @@ static const BirdArt *GetArt(int species)
             slot = i;
         }
     }
-    static u8 texture[TEXTURE_LIMIT];
-    OverworldPokemonAppearance appearance = { .species = species };
-    u16 graphics = OverworldPokemonAssets_Resolve(&appearance);
-    if (graphics == OVERWORLD_POKEMON_INVALID_GFX || OverworldPokemonAssets_IsLarge(graphics)) {
-        return NULL;
-    }
-    u32 resource = OVERWORLD_POKEMON_RESOURCE_BASE + (graphics - OVERWORLD_POKEMON_GFX_BASE) / 2;
-    u32 size = OverworldPokemonAssets_GetResourceSize(resource);
-    // Frames, then the normal and the shiny palette, end the file.
-    u32 tail = TEXTURE_FRAMES * FRAME_BYTES + 2 * SPRITE_COLORS * 2;
-    if (size > sizeof(texture) || size < tail || !OverworldPokemonAssets_ReadResource(resource, texture)) {
+    const u8 *frames = PokemonFrames(species, NULL);
+    if (frames == NULL) {
         return NULL;
     }
     if (sBirds.art[slot] == NULL) {
@@ -286,15 +236,9 @@ static const BirdArt *GetArt(int species)
     memset(art, 0, sizeof(*art));
     art->species = species;
     art->lastUse = ++sBirds.uses;
-    const u8 *frames = texture + size - tail, *palette = frames + TEXTURE_FRAMES * FRAME_BYTES;
-    for (int i = 0; i < SPRITE_COLORS; i++) {
-        int color = palette[i * 2] | palette[i * 2 + 1] << 8;
-        for (int c = 0; c < 3; c++) {
-            art->colors[i][c] = color >> 5 * c & 31;
-        }
-    }
+    LoadColors(frames + TEXTURE_FRAMES * FRAME_BYTES, art->colors);
     for (int i = 0; i < SPRITE_FRAMES; i++) {
-        LoadFrame(frames + i * FRAME_BYTES, &art->frames[i]);
+        LoadFrame(frames + i * FRAME_BYTES, SPRITE_SIZE, &art->frames[i]);
     }
     for (int i = 0; i < 2; i++) {
         LoadShadow(frames + (FRAME_BACK + i) * FRAME_BYTES, art->shadows[i]);
@@ -315,37 +259,6 @@ static const BirdArt *GetArt(int species)
     return art;
 }
 
-static BOOL InReach(const View *view, Vec3 p)
-{
-    return fabsf(p.x - view->origin.x) < VERTEX_REACH && fabsf(p.y - view->origin.y) < VERTEX_REACH
-        && fabsf(p.z - view->origin.z) < VERTEX_REACH;
-}
-
-static GXRgb Lit(const View *view, const float *color)
-{
-    return GX_RGB((int)(color[0] * view->light.x + 0.5f), (int)(color[1] * view->light.y + 0.5f), (int)(color[2] * view->light.z + 0.5f));
-}
-
-static void BeginSprite(void)
-{
-    SIM_SetFieldEffect(0, 0);
-    G3_PolygonAttr(GX_LIGHTMASK_NONE, GX_POLYGONMODE_MODULATE, GX_CULL_NONE, 44, 31, GX_POLYGON_ATTR_MISC_FOG);
-    G3_Begin(GX_BEGIN_QUADS);
-}
-
-// A row of texels facing the camera; x and y count from p, to the right and up. Front moves it towards the camera.
-static void FacingRun(const View *view, Vec3 p, float x, float y, float length, float front)
-{
-    Vec3 r = view->right, u = view->up, t = view->toward;
-    Vec3 center = {
-        p.x + r.x * (x + length / 2) + u.x * (y + 0.5f) + t.x * front,
-        p.y + r.y * (x + length / 2) + u.y * (y + 0.5f) + t.y * front,
-        p.z + r.z * (x + length / 2) + u.z * (y + 0.5f) + t.z * front,
-    };
-    WorldQuad(&view->origin, center, (Vec3) { r.x * length / 2, r.y * length / 2, r.z * length / 2 },
-        (Vec3) { u.x / 2, u.y / 2, u.z / 2 });
-}
-
 // The texel (pivotX, pivotY) of the sprite comes to p.
 static void DrawSprite(const View *view, const BirdArt *art, int frame, BOOL mirrored, Vec3 p, float pivotX, float pivotY)
 {
@@ -353,8 +266,8 @@ static void DrawSprite(const View *view, const BirdArt *art, int frame, BOOL mir
     for (int i = 0; i < sprite->count; i++) {
         const Run *run = &sprite->runs[i];
         float x = mirrored ? pivotX - run->x - run->length : run->x - pivotX;
-        G3_Color(Lit(view, art->colors[run->color]));
-        FacingRun(view, p, x, pivotY - run->y - 1, run->length, 0);
+        G3_Color(Lit(&view->sprite, art->colors[run->color]));
+        FacingRun(&view->sprite, p, x, pivotY - run->y - 1, run->length, 0);
     }
 }
 
@@ -364,7 +277,7 @@ static void DrawFlightShadow(View *view, const BirdArt *art, int wings, Vec3 bir
     float opacity = view->scene->shadow;
     float drop = (bird.y - base) * view->sunLength;
     Vec3 p = { bird.x + drop, 0, bird.z + drop };
-    if (opacity < 0.02f || !GroundHeight(view->field, p.x, p.z, base, &p.y) || !InReach(view, p)) {
+    if (opacity < 0.02f || !GroundHeight(view->field, p.x, p.z, base, &p.y) || !InReach(&view->sprite, p)) {
         return;
     }
     // The sea's surface lies above the height that things on it stand at.
@@ -384,7 +297,7 @@ static void DrawFlightShadow(View *view, const BirdArt *art, int wings, Vec3 bir
             const Run *run = &shadow->runs[j];
             float across = run->x + run->length / 2.0f - SHADOW_SIZE / 2.0f, along = SHADOW_SIZE / 2.0f - run->y - 0.5f;
             Vec3 center = { p.x - headingZ * across + headingX * along, p.y, p.z + headingX * across + headingZ * along };
-            WorldQuad(&view->origin, center, (Vec3) { -headingZ * run->length / 2, 0, headingX * run->length / 2 },
+            WorldQuad(&view->sprite.origin, center, (Vec3) { -headingZ * run->length / 2, 0, headingX * run->length / 2 },
                 (Vec3) { headingX / 2, 0, headingZ / 2 });
         }
         G3_End();
@@ -460,7 +373,7 @@ static void SchedulePass(View *view)
         .headingZ = sinf(angle),
     };
     pass->middle = (Vec3) {
-        view->origin.x + (Random(seed, 9) - 0.5f) * 96, view->origin.y, view->origin.z + 44 + (Random(seed, 10) - 0.5f) * 112
+        view->sprite.origin.x + (Random(seed, 9) - 0.5f) * 96, view->sprite.origin.y, view->sprite.origin.z + 44 + (Random(seed, 10) - 0.5f) * 112
     };
     // Half the view and some more, so that they come and go out of sight.
     pass->reach = (ViewSideTiles(view->field) * 16 + PASS_MARGIN) / fabsf(pass->headingX);
@@ -518,7 +431,7 @@ static void DrawPass(View *view)
             pass->middle.y + height,
             pass->middle.z + pass->headingZ * (along - back) + pass->headingX * aside,
         };
-        if (!InReach(view, p)) {
+        if (!InReach(&view->sprite, p)) {
             continue;
         }
         DrawFlightShadow(view, art, wings, p, pass->middle.y, pass->headingX, pass->headingZ, 34);
@@ -593,11 +506,11 @@ static BOOL SettleFlock(View *view, GroundFlock *flock, int cellX, int cellZ, BO
         int z = cellZ * GROUND_CELL_TILES + (int)(Random(flock->key, 30 + attempt) * GROUND_CELL_TILES);
         float height = 0;
         loaded |= TileBehavior(field, x, z) != 255;
-        if (!GroundIsOpen(field, x, z, view->origin.y, &height)) {
+        if (!GroundIsOpen(field, x, z, view->sprite.origin.y, &height)) {
             continue;
         }
         Vec3 p = { (x + 0.5f) * 16, height, (z + 0.5f) * 16 };
-        float dx = p.x - view->origin.x, dz = p.z - view->origin.z;
+        float dx = p.x - view->sprite.origin.x, dz = p.z - view->sprite.origin.z;
         // They don't appear before the player's eyes, nor right next to anybody.
         if ((!arriving && PointVisible(field, p)) || dx * dx + dz * dz < 72 * 72 || ObjectNear(field, p.x, p.z, 40)) {
             continue;
@@ -625,14 +538,14 @@ static void UpdateFlocks(View *view, BOOL arriving)
     for (int i = 0; i < GROUND_FLOCKS; i++) {
         GroundFlock *flock = &sBirds.flocks[i];
         if (flock->key != 0 && !flock->empty
-            && (fabsf(flock->x - view->origin.x) > GROUND_FAR_TILES * 16 || fabsf(flock->z - view->origin.z) > GROUND_FAR_TILES * 16)) {
+            && (fabsf(flock->x - view->sprite.origin.x) > GROUND_FAR_TILES * 16 || fabsf(flock->z - view->sprite.origin.z) > GROUND_FAR_TILES * 16)) {
             flock->key = 0;
         }
     }
     if (!view->scene->calm || view->scene->region == FIELD_ATMOSPHERE_SNOW) {
         return;
     }
-    int playerX = (int)floorf(view->origin.x / 16), playerZ = (int)floorf(view->origin.z / 16), side = ViewSideTiles(field) + 6;
+    int playerX = (int)floorf(view->sprite.origin.x / 16), playerZ = (int)floorf(view->sprite.origin.z / 16), side = ViewSideTiles(field) + 6;
     int firstX = (int)floorf((float)(playerX - side) / GROUND_CELL_TILES), lastX = (int)floorf((float)(playerX + side) / GROUND_CELL_TILES);
     int firstZ = (int)floorf((float)(playerZ - 18) / GROUND_CELL_TILES), lastZ = (int)floorf((float)(playerZ + 14) / GROUND_CELL_TILES);
     for (int z = firstZ; z <= lastZ; z++) {
@@ -661,7 +574,7 @@ static void UpdateFlocks(View *view, BOOL arriving)
 // A runner startles them from afar. Somebody who stands still can watch them.
 static BOOL IsStartled(const View *view, const GroundFlock *flock)
 {
-    float dx = flock->x - view->origin.x, dz = flock->z - view->origin.z;
+    float dx = flock->x - view->sprite.origin.x, dz = flock->z - view->sprite.origin.z;
     float distance = sBirds.playerSpeed > 80 ? 80 : (sBirds.playerSpeed > 8 ? 46 : 26);
     return dx * dx + dz * dz < distance * distance || !view->scene->calm || ObjectNear(view->field, flock->x, flock->z, 20);
 }
@@ -712,24 +625,10 @@ static void DrawWing(const View *view, const BirdArt *art, Vec3 p, BOOL mirrored
                 continue;
             }
             float left = x + column;
-            G3_Color(Lit(view, art->colors[art->wing[texel == 'O' ? 0 : (texel == 'D' ? 1 : 2)]]));
-            FacingRun(view, p, mirrored ? -left - 1 : left, top - row - 1, 1, front);
+            G3_Color(Lit(&view->sprite, art->colors[art->wing[texel == 'O' ? 0 : (texel == 'D' ? 1 : 2)]]));
+            FacingRun(&view->sprite, p, mirrored ? -left - 1 : left, top - row - 1, 1, front);
         }
     }
-}
-
-static void DrawFootShadow(View *view, Vec3 ground, float height, int id)
-{
-    float fade = 1 / (1 + height * 0.05f), radius = 5.5f + height * 0.03f;
-    if (fade * 0.42f < 0.03f || !InReach(view, ground)) {
-        return;
-    }
-    SIM_SetFieldEffect(1, 0.42f * fade);
-    G3_PolygonAttr(GX_LIGHTMASK_NONE, GX_POLYGONMODE_MODULATE, GX_CULL_NONE, id, 30, GX_POLYGON_ATTR_MISC_FOG);
-    G3_Color(GX_RGB(3, 4, 5));
-    G3_Begin(GX_BEGIN_QUADS);
-    WorldQuad(&view->origin, (Vec3) { ground.x, ground.y + 0.5f, ground.z }, (Vec3) { radius, 0, 0 }, (Vec3) { 0, 0, radius * 0.7f });
-    G3_End();
 }
 
 static void DrawStandingBird(View *view, const BirdArt *art, const GroundFlock *flock, int bird)
@@ -746,7 +645,7 @@ static void DrawStandingBird(View *view, const BirdArt *art, const GroundFlock *
     HopSpot(flock, bird, stay, &toX, &toZ);
     float u = hop % 3 == 0 ? fminf(phase / 0.55f, 1) : 1;
     Vec3 p = { fromX + (toX - fromX) * u, flock->y, fromZ + (toZ - fromZ) * u };
-    DrawFootShadow(view, p, 0, 38 + bird);
+    DrawFootShadow(&view->sprite, p, 0, 38 + bird);
     if (!PointVisible(view->field, p)) {
         return;
     }
@@ -778,8 +677,8 @@ static void DrawStandingBird(View *view, const BirdArt *art, const GroundFlock *
             y -= 2;
             x += lean * (y > 6 ? 2 : 1);
         }
-        G3_Color(Lit(view, art->colors[run->color]));
-        FacingRun(view, p, x, y, run->length, 0);
+        G3_Color(Lit(&view->sprite, art->colors[run->color]));
+        FacingRun(&view->sprite, p, x, y, run->length, 0);
     }
     G3_End();
     view->drawn++;
@@ -808,12 +707,12 @@ static BOOL DrawRisingBird(View *view, const BirdArt *art, const GroundFlock *fl
     };
     float ground;
     if (GroundHeight(view->field, p.x, p.z, flock->y, &ground)) {
-        DrawFootShadow(view, (Vec3) { p.x, ground, p.z }, height, 38 + bird);
+        DrawFootShadow(&view->sprite, (Vec3) { p.x, ground, p.z }, height, 38 + bird);
     }
     // From the feet, where a standing bird is held, to the middle of the body.
     float rise = art->feet - art->middleY;
-    p = (Vec3) { p.x + view->up.x * rise, p.y + view->up.y * rise, p.z + view->up.z * rise };
-    if (!InReach(view, p) || !PointVisible(view->field, p)) {
+    p = (Vec3) { p.x + view->sprite.up.x * rise, p.y + view->sprite.up.y * rise, p.z + view->sprite.up.z * rise };
+    if (!InReach(&view->sprite, p) || !PointVisible(view->field, p)) {
         return age < 1;
     }
     BOOL mirrored = flock->headingX > 0;
@@ -840,7 +739,7 @@ static void DrawFlocks(View *view)
         }
         if (flock->alarm < 0 && IsStartled(view, flock)) {
             flock->alarm = sBirds.clock;
-            flock->headingX = flock->x < view->origin.x ? -1 : 1;
+            flock->headingX = flock->x < view->sprite.origin.x ? -1 : 1;
         }
         BOOL flying = FALSE;
         for (int bird = 0; bird < flock->count; bird++) {
@@ -916,15 +815,10 @@ int FieldBirds_Draw(FieldSystem *field, const FieldBirdsScene *scene)
         sBirds.playerSpeed += (step / delta - sBirds.playerSpeed) * fminf(delta * 8, 1);
     }
 
-    const MtxFx43 *camera = NNS_G3dGlbGetCameraMtx();
     View view = {
         .field = field,
         .scene = scene,
-        .origin = BeginWorldParticles(field),
-        .right = { camera->_00 / (float)FX32_ONE, camera->_10 / (float)FX32_ONE, camera->_20 / (float)FX32_ONE },
-        .up = { camera->_01 / (float)FX32_ONE, camera->_11 / (float)FX32_ONE, camera->_21 / (float)FX32_ONE },
-        .toward = { camera->_02 / (float)FX32_ONE, camera->_12 / (float)FX32_ONE, camera->_22 / (float)FX32_ONE },
-        .light = AreaLight(field),
+        .sprite = BeginSpriteView(field),
         .sunLength = FieldVisuals_SunShadowLength(FieldVisuals_GetTime(GetSecondsSinceMidnight())),
     };
     UpdateFlocks(&view, sBirds.clock - sBirds.arrival < 0.5f);

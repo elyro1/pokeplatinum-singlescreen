@@ -31,6 +31,7 @@ extern int fileno(FILE *stream);
 #include "field/field_system.h"
 #include "field/field_system_sub2_t.h"
 #include "port/visuals/field_birds.h"
+#include "port/visuals/local_scenes.h"
 #include "overlay006/wild_encounters.h"
 #include "overlay008/gym_features.h"
 #include "overlay009/ov9_02249960.h"
@@ -38,6 +39,7 @@ extern int fileno(FILE *stream);
 #include "port/debug/autoplay_test.h"
 #include "port/debug/debug_field.h"
 #include "map_header_data.h"
+#include "port/gameplay/follower_world.h"
 #include "port/gameplay/gameplay_config.h"
 #include "port/gameplay/nuzlocke.h"
 #include "port/gameplay/run_config.h"
@@ -786,6 +788,22 @@ static void Snapshot(void)
                 first = 0;
             }
             fprintf(sWrite, "]");
+            const FollowerWorld *world = FollowingPokemon_GetWorld(f);
+            if (world) {
+                MapObject *follower = OverworldPokemon_GetObject(f, FollowingPokemon_GetHandle(f));
+                fprintf(sWrite, ",\"follower\":{\"x\":%d,\"z\":%d,\"dir\":%d,\"interest\":%d,\"target\":[%d,%d],\"asleep\":%d}",
+                    MapObject_GetX(follower), MapObject_GetZ(follower), OverworldPokemon_VisualFacing(follower),
+                    world->kind, world->x, world->z, OverworldPokemon_IsAsleep(follower));
+            }
+            const LocalScene *scene = LocalScenes_GetSnapshot(f);
+            fprintf(sWrite, ",\"rare_event\":%d,\"discoveries\":%u", scene && scene->count ? scene->event : 0, (unsigned)RunConfig_Get()->discoveries);
+            fprintf(sWrite, ",\"local_scenes\":[");
+            for (int i = 0; scene && i < scene->count; i++) {
+                const LocalSceneActor *a = &scene->actors[i];
+                fprintf(sWrite, "%s[\"%s\",%d,%d,%.2f,%.2f,%d,%.2f,%d]", i ? "," : "", scene->name,
+                    a->graphics, a->species, a->x, a->z, a->dir, a->lift, a->effect);
+            }
+            fputc(']', sWrite);
             FieldBirdFlock flocks[16];
             int flockCount = FieldBirds_GetFlocks(flocks, NELEMS(flocks));
             fprintf(sWrite, ",\"birds\":[");
@@ -818,7 +836,7 @@ static void Snapshot(void)
             first = 1;
             for (int i = 0; i < actorCount; i++) {
                 const OverworldEncounterSnapshot *w = &actors[i];
-                if (w->pose.still || w->pose.alpha || w->activity >= WILD_ACTIVITY_TREE_RUN) {
+                if (w->pose.still || w->pose.alpha || (w->activity >= WILD_ACTIVITY_TREE_RUN && w->activity <= WILD_ACTIVITY_CHOMP)) {
                     fprintf(sWrite, "%s[%u,%d,%d,%d,%d,%d,%d]", first ? "" : ",", w->personality, w->pose.still, w->pose.alpha,
                         w->pose.accent, w->leg, w->targetX, w->targetZ);
                     first = 0;

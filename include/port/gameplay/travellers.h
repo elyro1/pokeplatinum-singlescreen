@@ -51,6 +51,8 @@ u16 Travellers_Destination(const TravelTrip *trip); // MAP_HEADER_*
 // The field was entered behind a black screen: everybody is where the clock has them.
 void Travellers_Arrive(void);
 void Travellers_Update(FieldSystem *field);
+// A partner on the road, excluding door transitions.
+MapObject *Travellers_GetPartner(FieldSystem *field, int index);
 // Fills in the names a line needs and returns its message. If they want a battle, it is a question.
 u16 Travellers_Talk(FieldSystem *field, const MapObject *object, StringTemplate *names, BOOL *wantsBattle);
 // Gets the one spoken to ready to battle and returns the trainer ID (traveller_battles.h).

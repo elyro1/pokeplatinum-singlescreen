@@ -88,6 +88,7 @@ typedef struct {
     u16 registeredItems[REGISTERED_ITEMS_EXTRA_MAX];
     u8 registeredItemCount;
     u8 snorlax; // enum RunSceneState
+    u16 discoveries; // One bit per rare world event.
 } RunConfig;
 
 void RunConfig_Init(RunConfig *run, const GameplayConfig *gameplay);

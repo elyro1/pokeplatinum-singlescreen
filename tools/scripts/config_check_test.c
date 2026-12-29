@@ -111,6 +111,7 @@ static void CheckProjectConfig(void)
     assert(config.wildNesting);
     assert(config.wildFeeding);
     assert(config.wildEnvironmentalPlay);
+    assert(config.followerWorld);
     config.wildHabits = FALSE;
     config.wildQuirks = FALSE;
     config.wildInteractions = FALSE;
@@ -122,6 +123,7 @@ static void CheckProjectConfig(void)
     config.wildNesting = FALSE;
     config.wildFeeding = FALSE;
     config.wildEnvironmentalPlay = FALSE;
+    config.followerWorld = FALSE;
     config.breakDebuggerOnGfAssert = TRUE;
     config.bw2BattleVisuals = TRUE;
     config.overworldEncounterCount = 3;
@@ -142,6 +144,7 @@ static void CheckProjectConfig(void)
     assert(!loaded.wildNesting);
     assert(!loaded.wildFeeding);
     assert(!loaded.wildEnvironmentalPlay);
+    assert(!loaded.followerWorld);
     assert(loaded.breakDebuggerOnGfAssert && loaded.bw2BattleVisuals && loaded.overworldEncounterCount == 3);
 
     // Without a file, --print-config says so

@@ -28,6 +28,7 @@
 #include "unk_020655F4.h"
 #include "vars_flags.h"
 #ifdef SDK_PORT
+#include "port/gameplay/follower_world.h"
 #include "port/gameplay/port_options.h"
 #include "port/gameplay/wild_scenes.h"
 #include "port/visuals/frame_rate.h"
@@ -70,6 +71,8 @@ typedef struct {
 typedef struct OverworldPokemonManager {
     PokemonActor actors[OVERWORLD_POKEMON_MAX_ACTORS];
     OverworldPokemonHandle follower;
+    FollowerWorld world;
+    int glanceTicks, glanceDir;
     FollowStep trail[FOLLOW_TRAIL_LENGTH];
     int trailHead;
     int trailCount;
@@ -214,11 +217,50 @@ void OverworldPokemon_Dismiss(FieldSystem *fieldSystem, OverworldPokemonHandle h
     }
 }
 
+const FollowerWorld *FollowingPokemon_GetWorld(FieldSystem *field)
+{
+    return FollowingPokemon_GetHandle(field) ? &field->overworldPokemon->world : NULL;
+}
+
+// A last look as the trainer walks away. The step still faces forward for
+// movement, collision and interaction with the player.
+int OverworldPokemon_VisualFacing(MapObject *object)
+{
+    OverworldPokemonManager *manager = MapObject_FieldSystem(object)->overworldPokemon;
+    if (manager && manager->glanceTicks && manager->follower == MapObject_GetPokemonActorHandle(object)) {
+        return manager->glanceDir;
+    }
+    return MapObject_GetFacingDir(object);
+}
+
+static void StopInterest(FieldSystem *field)
+{
+    OverworldPokemonManager *manager = field->overworldPokemon;
+    if (!manager->world.idle) {
+        return;
+    }
+    PokemonActor *actor = FindActor(field, manager->follower);
+    if (actor && manager->world.kind) {
+        if (!field->followerInteraction) {
+            MapObject_TryFace(actor->object, manager->world.facing);
+        }
+        actor->asleep = FALSE;
+        actor->sipTicks = 0;
+        if (actor->hopTicks) {
+            actor->hopTicks = 0;
+            MapObject_SetSpriteJumpOffset(actor->object, &(VecFx32) { 0 });
+        }
+    }
+    FollowerWorld_Reset(&manager->world);
+}
+
 static void RecallFollower(FieldSystem *fieldSystem)
 {
     OverworldPokemonManager *manager = fieldSystem->overworldPokemon;
     PokemonActor *actor = FindActor(fieldSystem, manager->follower);
     if (actor != NULL) {
+        StopInterest(fieldSystem);
+        manager->glanceTicks = 0;
         actor->recalling = TRUE;
         actor->effectTicks = actor->effectDuration = EffectDuration();
         FollowingPokemon_StartBallEffect(actor->object, FALSE);
@@ -277,6 +319,7 @@ void OverworldPokemon_Free(FieldSystem *fieldSystem)
 {
     FollowingPokemon_CancelInteraction(fieldSystem);
     if (fieldSystem->overworldPokemon != NULL) {
+        FollowerWorld_Reset(&fieldSystem->overworldPokemon->world);
         Heap_Free(fieldSystem->overworldPokemon);
         fieldSystem->overworldPokemon = NULL;
     }
@@ -402,6 +445,8 @@ void OverworldPokemon_OnObjectDeleted(MapObject *object)
     PokemonActor *actor = FindActor(fieldSystem, handle);
     if (actor != NULL) {
         if (fieldSystem->overworldPokemon->follower == handle) {
+            fieldSystem->overworldPokemon->glanceTicks = 0;
+            FollowerWorld_Reset(&fieldSystem->overworldPokemon->world);
             fieldSystem->overworldPokemon->follower = 0;
         }
         memset(actor, 0, sizeof(*actor));
@@ -738,6 +783,8 @@ void OverworldPokemon_Update(FieldSystem *fieldSystem)
     // A missing follower must still be reconstructed during a task so it is
     // present when the field fades back in after a battle/application.
     if (fieldSystem->processManager->pause || FieldSystem_IsRunningTask(fieldSystem)) {
+        StopInterest(fieldSystem);
+        manager->glanceTicks = 0;
         manager->partyCheckFrames = 0;
         if (manager->follower != 0) {
             // Native tasks can move the player without recording a trail.
@@ -769,9 +816,28 @@ void OverworldPokemon_Update(FieldSystem *fieldSystem)
 
     MapObject *player = PlayerAvatar_GetMapObject(fieldSystem->playerAvatar);
     int x = MapObject_GetX(player), z = MapObject_GetZ(player);
-    if (x == manager->playerX && z == manager->playerZ) {
+    BOOL reactions = SIM_Config_prj_GetConfig()->followerWorld;
+    if (manager->glanceTicks) {
+        manager->glanceTicks = reactions ? manager->glanceTicks - 1 : 0;
+    }
+    BOOL stopped = PlayerAvatar_GetMoveState(fieldSystem->playerAvatar) == AVATAR_MOVE_STATE_NONE;
+    BOOL sameTile = x == manager->playerX && z == manager->playerZ;
+    if (reactions && manager->world.target && (!stopped || !sameTile)) {
+        manager->glanceDir = MapObject_GetFacingDir(GetFollowerObject(fieldSystem));
+        manager->glanceTicks = FrameRate_Scale(9);
+    }
+    if (sameTile) {
+        MapObject *follower = GetFollowerObject(fieldSystem);
+        FollowMovement *movement = follower ? sub_02062A78(follower) : NULL;
+        if (reactions && stopped && !manager->trailCount && movement && !movement->stepping
+            && !MapObject_IsMovementPaused(follower) && !MapObject_IsHidden(follower)) {
+            FollowerWorld_Update(fieldSystem, &manager->world, follower, manager->selected.species);
+        } else {
+            StopInterest(fieldSystem);
+        }
         return;
     }
+    StopInterest(fieldSystem);
     int dx = x - manager->playerX, dz = z - manager->playerZ;
     u32 playerAction = PlayerAvatar_GetMovementAction(fieldSystem->playerAvatar);
     BOOL farJump = playerAction >= MOVEMENT_ACTION_JUMP_FAR_NORTH && playerAction <= MOVEMENT_ACTION_JUMP_FAR_EAST;
@@ -872,6 +938,8 @@ BOOL OverworldPokemon_TryInteract(FieldSystem *fieldSystem, MapObject *object)
         if (FollowingPokemon_GetHandle(fieldSystem) != handle) {
             return TRUE;
         }
+        StopInterest(fieldSystem);
+        fieldSystem->overworldPokemon->glanceTicks = 0;
         return FollowingPokemon_StartInteraction(fieldSystem, actor->handle, fieldSystem->overworldPokemon->partySlot);
     }
 #ifdef SDK_PORT

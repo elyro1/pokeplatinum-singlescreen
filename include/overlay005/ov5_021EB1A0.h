@@ -13,6 +13,16 @@ void ov5_021EB354(MapObject *param0);
 void ov5_021EB398(MapObject *param0);
 void OverworldPokemon_DrawUpdate(MapObject *mapObj);
 void FollowingPokemon_StartBallEffect(MapObject *mapObj, BOOL release);
+// Indices into sReactionEmoteTextures, counted from 1.
+enum FollowerEmoteType {
+    FOLLOWER_EMOTE_HAPPY = 2,
+    FOLLOWER_EMOTE_PUZZLED = 8,
+    FOLLOWER_EMOTE_ALERT = 9,
+    FOLLOWER_EMOTE_SWEAT = 10,
+    FOLLOWER_EMOTE_SILENT = 13,
+    FOLLOWER_EMOTE_ASLEEP = 14,
+};
+
 typedef struct FollowerEmote FollowerEmote;
 FollowerEmote *FollowingPokemon_CreateEmote(MapObject *object, int emote);
 void FollowingPokemon_UpdateEmote(FollowerEmote *emote, MapObject *object, int frame);

@@ -77,12 +77,16 @@ typedef struct {
     BOOL wildChase; // Aggressive ones chase the player; needs livingWorld.
     BOOL townNights; // Townspeople who only talk go home at night.
     BOOL townRoutines; // They meet elsewhere in town in the mornings and evenings.
+    BOOL localScenes; // Recurring sights specific to a town or route.
+    BOOL rareWorldEvents; // Calendar sightings and the per-save discovery journal.
+    BOOL varyLocalScenes; // Daily changes of cast and choreography.
     BOOL travellers; // People walk the roads between towns.
     BOOL travellerBattles; // Some of them ask for a battle.
     BOOL movingWeather; // Rain, snow, storms and fog drift across the region.
     int overworldEncounterCount; // Maximum visible wild Pokemon, 0-30.
     BOOL autosave; // Periodically archive progress separately from manual saves.
     BOOL pokemonFollower;
+    BOOL followerWorld; // Ambient reactions while stopped.
     BOOL pokemonMounts; // Ride the party Pokemon when surfing and rock climbing, with the BW2 overworld sprites.
     BOOL enableAsserts; // Should asserts cause a communication error?
     BOOL breakDebuggerOnGfAssert; // When true, break the debugger when a GF_ASSERT fails

@@ -77,6 +77,7 @@ void OverworldPokemon_OnObjectDeleted(MapObject *object);
 BOOL OverworldPokemon_MakeRoom(FieldSystem *fieldSystem);
 void OverworldPokemon_Update(FieldSystem *fieldSystem);
 void OverworldPokemon_OnFieldExit(FieldSystem *fieldSystem);
+int OverworldPokemon_VisualFacing(MapObject *object);
 fx32 OverworldPokemon_GetVisualScale(MapObject *object);
 void OverworldPokemon_GetVisualScale3(MapObject *object, VecFx32 *scale);
 WildPose OverworldPokemon_GetPose(MapObject *object);

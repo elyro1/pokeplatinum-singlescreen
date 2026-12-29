@@ -225,6 +225,24 @@ static const WildActivityStep sActivities[WILD_ACTIVITY_COUNT][12] = {
         { 12, WILD_GESTURE_HOP },
         { 15, WILD_GESTURE_RIPPLE },
     },
+    [WILD_ACTIVITY_FOLLOWER_GREET] = {
+        { 15, WILD_GESTURE_FACE },
+        { 32, WILD_GESTURE_BOW },
+    },
+    [WILD_ACTIVITY_FOLLOWER_PLAY] = {
+        { 12, WILD_GESTURE_FACE },
+        { 14, WILD_GESTURE_HOP },
+        { 14, WILD_GESTURE_TURN },
+        { 14, WILD_GESTURE_FACE },
+        { 14, WILD_GESTURE_HOP },
+    },
+    [WILD_ACTIVITY_TRAIL_KIN] = {
+        { 6, WILD_GESTURE_FACE },
+        { 4, WILD_GESTURE_APPROACH },
+        { 10, WILD_GESTURE_HOP },
+        { 4, WILD_GESTURE_APPROACH },
+        { 22, WILD_GESTURE_FACE },
+    },
     [WILD_ACTIVITY_GREET] = {
         { 12, WILD_GESTURE_FACE, WILD_GESTURE_FACE },
         { 8, WILD_GESTURE_APPROACH },

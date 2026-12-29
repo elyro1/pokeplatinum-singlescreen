@@ -19,8 +19,12 @@ Find the settings in **Tab → General**. **Living world** and its wild Pokémon
 | Wild Pokémon feeding | `WildPokemonFeeding` | `true` | Parents bring ripe Berries home and feed their young at the nest |
 | Wild Pokémon environmental play | `WildPokemonEnvironmentalPlay` | `true` | Buizel splash in puddles, Ponyta roll in grass and Bug-types climb trees |
 | Wild Pokémon chase you | `WildPokemonChase` | `true` | Aggressive ones run at you |
+| Follower interactions | `FollowerWorld` | `true` | Your [walking partner](#follower-interactions) notices wildlife, passing partners, tracks, plants and water |
 | Towns sleep at night | `TownNights` | `true` | Townspeople go home in the evening, and houses go dark |
 | Townspeople walk about | `TownRoutines` | `true` | They meet elsewhere in town in the mornings and evenings, and walk there and home |
+| Local scenes | `LocalScenes` | `true` | [Recurring scenes](#local-scenes) give 68 outdoor maps their own routines |
+| Vary local scenes daily | `VaryLocalScenes` | `true` | The date selects one of three variations for each place |
+| Rare world events | `RareWorldEvents` | `true` | Twelve [discoveries](#rare-world-events) with clues and a journal for each save |
 | Travellers on the roads | `Travellers` | `true` | People walk from town to town |
 | Traveller battles | `TravellerBattles` | `true` | Some of them ask for a battle |
 | Moving weather | `MovingWeather` | `true` | Rain, snow, thunderstorms and fog cross Sinnoh, and the Pokétch forecasts them |
@@ -161,6 +165,26 @@ can take a break together. Buizel can also race a swimmer across the shoreline. 
 
 They still notice you. Approaching, talking to one or starting a battle can break up a pair. Shinies, roamers, Pokémon at the
 end of tracks and hidden Nuzlocke encounters keep their usual behaviour. These activities use the Pokémon already present.
+
+## Follower interactions
+
+Turn on **Pokémon follower** and **Follower interactions** in **Tab → General**. Both need the optional Black 2 or White 2
+walking sprites. After leaving a building, take a step to let your partner out. Stop for a moment and watch where it looks.
+
+- With **Living world** and **Overworld encounters**, a friendly wild Pokémon may bow back. Relatives trade smiles
+  and copy each other's hops. Try walking a Shinx on Route 203. Bring a Luxray instead and a wild Shinx may follow
+  for up to two steps within its patch. It keeps clear of the trainer and can still be startled.
+- Your partner turns towards nearby wild cries and looks nervous around aggressive species and natural predators.
+  It points along fresh [tracks](#tracks) with a hop and an exclamation mark. Shinies, roamers, tracked Pokémon
+  and hidden first encounters in a Nuzlocke keep their usual behaviour.
+- With **Travellers on the roads**, your partner bows to a passing trainer's Pokémon. The other Pokémon hops
+  back without stopping its journey.
+- Stand beside ripe Berries, Floaroma flowers or water for a few seconds. Your partner inspects the plant or
+  dips its head at the bank. You keep the whole harvest. After about 20 seconds at rest your partner can doze off.
+
+Walking away ends the interaction. Your partner may glance back as it follows. You can still press A to talk to it.
+These reactions never start a battle or change your party's status. Nothing is saved. Traveller greetings, plants,
+water and naps work with overworld encounters off.
 
 ## Species-specific behaviour
 
@@ -366,7 +390,7 @@ the town and come back.
 - **Morning**, from the time they come out until 9:30–10:30, and **evening**, from 16:30–18:00 until they go home: about seven
   in ten go somewhere else in town. Two may stand and talk, one may look out over the water, others look around. Who goes
   where changes every day. The rest stay at their usual place.
-- **By day** everyone is where the original game has them.
+- **By day** these townspeople return to their usual places.
 - **On the way** they walk around you and each other. Whoever finds the way blocked for three seconds walks through, so nobody can lock you in.
 - **Who doesn't.** 27 people keep to their usual place and only go home at night, out of sight: groups that belong together, such as prams and the boys
   with their DS, and people who talk about what is next to them.
@@ -377,6 +401,137 @@ the town and come back.
 `python3 tools/scripts/gen_town_nights.py --spots ETERNA_CITY` draws a town's meeting places. The script picks them: open ground
 that people can pass on every side, away from doors, signs, script triggers and the travellers' road. People who shouldn't move are listed at
 its top (`SETTLED`). `python3 tools/scripts/test_town_nights.py --at 2026-04-12T18:30` prints who is elsewhere at that time.
+
+## Local scenes
+
+**Tab → General → Local scenes** gives every Sinnoh town, city and numbered route a routine. There are 68 outdoor
+maps in all, including both halves of split routes, the three lakefronts and the Battle Zone. You can walk through a
+scene. Its characters fade when you overlap them, have no dialogue and never start battles. The Friday Drifloon
+encounter and the wild encounter tables stay the same. Nothing goes into your save.
+
+**Vary local scenes daily** gives each place three variations. Sandgem's fieldwork rotates through the three starters,
+a different cyclist takes the lead on Cycling Road, and the size of the patrol on Route 217 changes. The in-game date
+picks the variation, so leaving and coming back on the same day keeps it. Turn this setting off for a fixed lineup.
+The time of day, season and weather still matter.
+
+The scenes work independently of **Townspeople walk about**, **Living world** and **Overworld encounters**.
+Pokémon need the optional Black 2 or White 2 walking sprites. Without them, the neighbours still chat, a worker takes
+Machop's place and scenes that depend on Pokémon, such as the Contest Hall rehearsal, sit out.
+
+Most routines run from 07:00 to 20:00. Severe weather sends most people home, though the ski group, snow patrol and
+Acuity trackers stay out. With [Moving weather](#moving-weather) on, the Windworks checks the next hour for thunder
+and Pastoria checks the past hour for heavy rain or thunder.
+
+### Towns and cities
+
+| Where | What to watch for |
+| --- | --- |
+| Twinleaf Town | From 08:00 to 19:00, children chase Starly between the houses while neighbours stop to chat. |
+| Sandgem Town | A researcher and a schoolkid put Turtwig, Chimchar or Piplup through its paces outside the lab. |
+| Jubilife City | Commuters hurry past from 06:00. Trainers show off their partners from 10:00. The evening crowd takes over from 17:00 to 21:00. |
+| Oreburgh City | Miners change shifts from 06:00 to 09:00, 13:00 to 14:00 and 17:00 to 20:00. In between, Machop hauls crates near the mine. |
+| Floaroma Town | From 08:00 to 19:00 a gardener waters the flower beds and Combee visit. More visitors gather from March through May. |
+| Eterna City | Riders take bikes for a spin and stop at the Cycle Shop for a tune-up. |
+| Hearthome City | Two coordinators take turns rehearsing with their partners outside the Contest Hall from 08:00 to 19:00. |
+| Solaceon Town | A rancher leads Ponyta around the Day Care paddock from 08:00. A breeder walks hatchlings from 14:00 to 19:00. |
+| Veilstone City | A worker hands off a parcel to a shopper outside the department store. |
+| Pastoria City | A child watches a Croagunk from 08:00 to 19:00. After heavy rain, more Croagunk come out to splash around, even at night. |
+| Celestic Town | An elder points out the ruins to a group of children. |
+| Canalave City | From 06:00 to 19:00 a sailor moves cargo along the docks and seabirds circle a fisherman. |
+| Snowpoint City | Children throw snowballs from 08:00 to 19:00. In heavy snow, hail or a blizzard, look for Pokémon taking shelter. |
+| Sunyshore City | Electric Pokémon rest by the solar panels from 07:00. From 17:00 to 20:00 two people watch the sunset at Vista Lighthouse. |
+| Pokémon League | From 07:00 to 21:00 challengers approach the entrance. Some hang their heads on the way back. |
+| Fight Area | A sailor greets a group of trainers getting off the ferry. |
+| Survival Area | A pair of sparring partners take turns lunging and dodging near the Battleground. |
+| Resort Area | Ribbon winners pose for the camera near the Ribbon Syndicate. |
+| Battle Frontier | Spectators cheer as the winner passes each of them. |
+
+### Numbered routes
+
+| Route | What to watch for |
+| --- | --- |
+| 201 | A family of Bidoof crosses the path from 05:00 to 09:00. |
+| 202 | A youngster practises throwing a ball. The target jumps out of the way. |
+| 203 | Young trainers race towards Oreburgh, then catch their breath. |
+| 204 | A Bug Catcher counts butterflies in the south. Twins play leapfrog in the north. |
+| 205 | Campers unpack a riverside picnic in the south. In the north, watch for a fish breaking the surface. |
+| 206 | Three cyclists overtake one another and stop to rest on Cycling Road. |
+| 207 | Riders practise hill starts at the foot of the slope. |
+| 208 | The Berry Master shows a helper how to tend the plants. |
+| 209 | Visitors bring flowers to the Lost Tower from 06:00 to 19:00. Lights wander outside it at night. |
+| 210 | A milk delivery circles the café in the south. Guides carry a light through the northern fog. |
+| 211 | A group practises balance west of Mt. Coronet. Researchers survey the rocks to the east. |
+| 212 | Look for a promenade in the mansion gardens to the north and puddle jumpers in the marshy south. |
+| 213 | Children build sandcastles along the beach. |
+| 214 | A digger and helper clear rubble from the tunnel. |
+| 215 | Two joggers kick up spray as they race in the rain. |
+| 216 | Skiers weave down the course in single file and loop back for another run. |
+| 217 | A patrol follows a light through the blizzard. |
+| 218 | A street performer gets an audience hopping in time by the canal. |
+| 219 | Two children hunt for shells at the water's edge. |
+| 220 | Swimmers race in parallel lanes and turn at the end. |
+| 221 | A photographer records unusual sightings near Pal Park. |
+| 222 | Pikachu fans march with their favourites. |
+| 223 | A shoal leaps out of the water in sequence. |
+| 224 | Visitors lay flowers at the white rock. |
+| 225 | Runners meet in the middle to pass a ball back and forth. |
+| 226 | A fisherman and a visitor trade partners outside the Meister's house. |
+| 227 | Workers sweep up volcanic ash. |
+| 228 | Burrowing Pokémon pop up in little clouds of sand. |
+| 229 | A spotter helps a photographer find Bug Pokémon in the grass. |
+| 230 | A flock rides the wind over the water near the island. |
+
+### Paths, lakefronts and islands
+
+| Where | What to watch for |
+| --- | --- |
+| Verity, Valor and Acuity Lakefronts | Children race to Lake Verity, hotel staff carry luggage at Valor, and trackers search the snow at Acuity. |
+| Valley Windworks | Drifloon drifts overhead from 06:00 to 21:00 in fair weather. Shinx, Pachirisu and Elekid gather as a storm approaches. |
+| Eterna Forest | A breeder hunts for seeds outside. Inside, a caterpillar climbs a tree as two Buneary play. From 20:00 to 05:00, eyes blink in the trees. |
+| Fuego Ironworks and Iron Island | Sparks fly during forge repairs at the ironworks. Workers carry ore to a sailor on the island. |
+| Stark Mountain | A researcher watches for activity near the crater. |
+| Spring Path | Once the path opens, a ghost leads a train of lights through the trees day and night. |
+| Seabreak Path and Flower Paradise | Petals blow along the path. Butterflies circle the flowers at all hours. |
+| Fullmoon and Newmoon Islands | Drifting lights on Fullmoon and blinking eyes on Newmoon appear day and night. |
+
+`python3 tools/scripts/test_local_scenes.py --build build_linux` checks the schedules, daily variations, missing-sprite
+behaviour and paths against the field maps. [Scene runs](scene_runs.md#what-a-state-dump-holds) record each character in view.
+
+## Rare world events
+
+Open **Tab → General → Discovery journal** to see where to look, the next possible day and the hours.
+An entry keeps its name hidden until you get close. Walk within three tiles of a visible participant, or five
+for the offshore feeding frenzy and meteor shower. A gold sparkle marks your first discovery. Approach the
+lost Pokémon itself to reunite it with its trainer. No button press is needed.
+
+The journal saves with the game in `saveN.bin.run.ini` under `[Scenes]`. You can revisit a discovery.
+The calendar follows the game clock, so reloading on the same day keeps the same schedule. Overnight
+events run through midnight. Heavy rain and thunderstorms interrupt outdoor sightings.
+
+**Rare world events** works independently of **Local scenes**, **Living world** and **Overworld encounters**.
+While an event is on, it takes the place of that map's usual scene. Turn it off to restore the usual routine
+and keep your journal. These scenes never block a path, start a battle or count as a catch. Without the
+optional BW2 sprites, the abandoned camp and meteor shower still appear.
+
+<details>
+<summary>All twelve discoveries and their schedules</summary>
+
+| Where | When | What to look for |
+| --- | --- | --- |
+| Route 211 west | 20:00–03:00 every 30 days, clear skies | Five Clefairy dance in a ring near the bridge. |
+| Route 202 | 05:00–10:00 every six days | A Staravia leads six Starly across the north end of the route. |
+| Oreburgh Gate 1F | All day every nine days | A sleeping Steelix rests south of the main path. |
+| Floaroma Town | 09:00–18:00 every seven days | A lost Skitty finds its trainer when you come close. |
+| Route 213 | 06:00–20:00 within an hour after heavy rain or thunder clears | Help a stranded Finneon back into the sea. Requires [Moving weather](#moving-weather). |
+| Route 209 | 23:00–02:00 every five days | A ghost procession heads for the Lost Tower. |
+| Outside Eterna Forest | 05:00–17:00 every eight days | Follow the prints from an abandoned tent to a pair of eyes. |
+| Route 222 | 14:00–19:00 every six days | Wingull dive over a school of leaping fish. |
+| Route 207 | 16:00–21:00 every seven days | A Luxray guards three Shinx that retreat when you approach. |
+| Verity Lakefront | 03:00–06:00 every eleven days, clear skies | A Cresselia silhouette flies away as you approach. |
+| Route 201 | 20:00–04:00 every eight days, clear skies | Meteors streak overhead. With BW2 sprites, Lunatone watches too. |
+| Hearthome City | 10:00–16:00 every seven days | Breeders parade with their Pokémon outside the Contest Hall. |
+
+</details>
 
 ## Travellers
 
@@ -477,6 +632,7 @@ Edit the lists in `tools/scripts/gen_wild_behavior.py` and run it. It writes `sr
 `tools/scripts/test_wild_behavior.py` checks that the two match. Ranges and hours are in
 `src/port/gameplay/wild_behavior.c`, where herds live in
 `src/port/gameplay/wild_herds.c`, the states in `src/overworld_encounters.c`.
+Follower interests and gestures are in `src/port/gameplay/follower_world.c`.
 The species, pairings and timed gestures for habits and interactions are in `src/port/gameplay/wild_activity.c`.
 Species-specific conditions and poses are in `src/port/gameplay/wild_quirks.c`.
 Environmental play preferences, timing and poses are in `src/port/gameplay/wild_play.c`.
@@ -496,6 +652,9 @@ and **Use real clock** goes back; so does quitting. The weather, people, lights 
 (daily events, berry growth), and that stays in the save. Going back in time undoes nothing.
 
 `PLATINUM_DEBUG_TRAVELLER_BATTLE=1` makes every traveller who can battle ask for one.
+
+`python3 tools/scripts/test_follower_world.py --build build_linux` checks play, tracks, traveller greetings and
+naps with save 1 and BW2 sprites. Use `--case play`, `tracks`, `partner` or `nap` to run a single case.
 
 `python3 tools/scripts/test_wild_behavior.py --build build_linux --live` checks Shinx playing tag with chain reactions on and off,
 Starly seeking shelter and Pachirisu shaking a tree on Route 203. It follows a falling Berry and the rustle it provokes
@@ -578,6 +737,9 @@ python3 tools/scripts/scene.py --map 344:228:748 --wide --clock 2026-04-12T12:00
 python3 tools/scripts/scene.py --map 3:183:779 --wide --clock 2026-04-12T09:34 --shot field+130 --shot field+230
 # Two people have met in Jubilife in the evening
 python3 tools/scripts/scene.py --map 3:172:757 --wide --clock 2026-04-12T18:05 --shot field+20
+# Local scenes before a thunderstorm at the Windworks and after heavy rain in Pastoria
+python3 tools/scripts/scene.py --map 200:242:660 --wide --clock 2026-07-19T15:15 --set prj.General.MovingWeather=true --shot field+82
+python3 tools/scripts/scene.py --map 120:611:816 --wide --clock 2026-07-12T13:55 --set prj.General.MovingWeather=true --shot field+18
 # A traveller on Route 209 who asks for a battle, has one Pokémon and gives an item
 python3 tools/scripts/scene.py --map 356:525:724 --clock 2026-04-13T09:04 --key field+5:right:62 --key field+90:up:3 --key field+110:a --key field+200:a \
   --key field+260:a --key field+300:a --shot battle_menu

@@ -191,6 +191,24 @@ bridge snapshot of that frame:
   Age is −1 on the way there, then counts in sixtieths of a second.
   Other fields include `tracks` (`[species, level, end x, end z, start x, start z,
   prints, found]` per trail), `snorlax` (0 there, 1 caught, 2 defeated), `clock` (`[hour, minute, second]`), `travellers` (`[road, back, kind, partner, x, z, resting, person, wish]`, [who is on the road](living_world.md#travellers)), `visitors` ([species](living_world.md#visitors) on land and on water) and `birds` (`[species, count, x, z, overhead, startled]` per flock of the scenery's birds).
+  `field.follower` appears when a [party follower](living_world.md#follower-interactions) is present. It gives the
+  tile `x` and `z`, visual direction `dir`, `asleep`, `target` as `[x,z]` and `interest`. Interests are 0 idle, 1 greeting,
+  2 play, 3 a younger relative, 4 caution, 5 a cry, 6 a traveller's partner, 7 tracks, 8 Berries, 9 water, 10 a nap
+  and 11 flowers. The responding wild Pokémon uses activity 63 for a bow, 64 for play or 65 for following.
+  When using `--map`, take a step before checking for the follower.
+  `field.local_scenes` lists [local scene](living_world.md#local-scenes) actors submitted for drawing as
+  `[scene, graphics, species, x, z, direction, lift, effect]`. Positions are in tiles and lift is in world units.
+  Props have zero for both graphics and species. Effects 0–7 are none, crate, sparks, stars, drops, eyes, snowball and sigh.
+  Effects 8–16 are flash, petals, dust, note, wake, beacon, ball, shell and sandcastle.
+  Effects 17–21 are sleep, camp, footprints, meteor and silhouette.
+  For [rare world events](living_world.md#rare-world-events), `field.rare_event` is the visible event ID
+  (1–12 in the order of the discovery table, otherwise 0). `field.discoveries` is the journal bitmask, with
+  bit 0 for event 1. Try `--map 426:175:656 --clock 2026-04-13T14:00 --env PLATINUM_DEBUG_WEATHER=0 --shot field+5 --shot field+90`
+  for Skitty's reunion, or `--map 373:676:836 --clock 2026-04-16T11:00 --set prj.General.MovingWeather=true --shot field+9 --shot field+50`
+  for the rescue on Route 213. Leave the weather override unset for the rescue so the past hour includes the storm.
+  Scenery may still hide an actor, so check the PNG as well. To compare days, try Sandgem at
+  `--map 418:171:848 --clock 2026-04-12T12:00` and change the date to April 13. Use
+  `--set prj.General.VaryLocalScenes=false` to hold the cast fixed across dates.
 - `menu`: `kind`, `cursor`, `choices`; `text`: the last save confirmation, battle command prompt or dialog line of 20 or more characters (it stays until the next
   one, so it can be stale); `ui`: the current widget of screens that report one.
 - `battle` (while choosing a command): `menu` (1–10 command menu variants, 11 move list), `cursor`, attacker and

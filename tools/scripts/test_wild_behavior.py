@@ -27,6 +27,7 @@ flags = flags[:flags.index('-MD')]
 with tempfile.TemporaryDirectory(prefix='wild-behavior-') as directory:
     executable = Path(directory) / 'test'
     subprocess.run(flags + ['-UNDEBUG', '-ffunction-sections', '-fdata-sections', str(ROOT / 'tools/scripts/wild_behavior_test.c'),
+        str(ROOT / 'src/port/gameplay/follower_world.c'),
         str(ROOT / 'src/port/gameplay/wild_behavior.c'), str(ROOT / 'src/port/gameplay/wild_activity.c'),
         str(ROOT / 'src/port/gameplay/wild_herds.c'), str(ROOT / 'src/port/gameplay/wild_weather.c'),
         str(ROOT / 'src/port/gameplay/wild_nest.c'), str(ROOT / 'src/port/gameplay/wild_quirks.c'),

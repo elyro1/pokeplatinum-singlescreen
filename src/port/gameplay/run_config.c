@@ -368,7 +368,10 @@ static int RunConfig_IniHandler(void *user, const char *section, const char *nam
             RunConfig_ParseRoamer(roamer, (u16)species, value);
         }
     } else if (strcmp(section, "Scenes") == 0) {
-        if (strcmp(name, "snorlax") == 0) {
+        unsigned long discoveries;
+        if (strcmp(name, "discoveries") == 0 && ParseNumber(value, 16, 0xFFFF, &discoveries, NULL)) {
+            config->discoveries = (u16)discoveries;
+        } else if (strcmp(name, "snorlax") == 0) {
             config->snorlax = strcmp(value, "caught") == 0 ? RUN_SCENE_CAUGHT
                 : strcmp(value, "defeated") == 0           ? RUN_SCENE_DEFEATED
                                                            : RUN_SCENE_WAITING;
@@ -458,8 +461,11 @@ void RunConfig_Write(SIM_ConfigText *text, const RunConfig *run)
                                                                                                                                                                    : "reset");
         }
     }
-    // The sleeping Snorlax: caught or defeated; left out while it is there.
     SIM_ConfigText_Printf(text, "\n[Scenes]\n");
+    if (run->discoveries) {
+        SIM_ConfigText_Printf(text, "discoveries=%04X\n", (unsigned)run->discoveries);
+    }
+    // Leave Snorlax out while it is still there.
     if (run->snorlax != RUN_SCENE_WAITING) {
         SIM_ConfigText_Printf(text, "snorlax=%s\n", run->snorlax == RUN_SCENE_CAUGHT ? "caught" : "defeated");
     }

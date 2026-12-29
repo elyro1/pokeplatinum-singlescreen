@@ -487,7 +487,7 @@ void OverworldPokemon_DrawUpdate(MapObject *mapObj)
         return;
     }
 
-    int facing = MapObject_GetFacingDir(mapObj);
+    int facing = OverworldPokemon_VisualFacing(mapObj);
     if (facing != work->unk_02) {
         Billboard_SetAnimNum(billboard, ov5_021EDF18(facing));
         Billboard_SetAnimFrameNum(billboard, 0);

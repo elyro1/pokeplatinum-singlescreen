@@ -774,6 +774,15 @@ void Travellers_Update(FieldSystem *field)
     }
 }
 
+MapObject *Travellers_GetPartner(FieldSystem *field, int index)
+{
+    const Walker *walker = &sWalkers[index];
+    if (sOwner != field || (walker->state != WALKER_WALKING && walker->state != WALKER_RESTING)) {
+        return NULL;
+    }
+    return OverworldPokemon_GetObject(field, walker->partner);
+}
+
 BOOL Travellers_GetSnapshot(FieldSystem *field, int index, TravellerSnapshot *snapshot)
 {
     const Walker *walker = &sWalkers[index];

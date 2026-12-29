@@ -143,10 +143,14 @@ static int IniHandler(void* user, const char* section, const char* name,
     if (MATCH("General", "WildPokemonChase")) SET_BOOL(config->wildChase);
     if (MATCH("General", "TownNights")) SET_BOOL(config->townNights);
     if (MATCH("General", "TownRoutines")) SET_BOOL(config->townRoutines);
+    if (MATCH("General", "LocalScenes")) SET_BOOL(config->localScenes);
+    if (MATCH("General", "RareWorldEvents")) SET_BOOL(config->rareWorldEvents);
+    if (MATCH("General", "VaryLocalScenes")) SET_BOOL(config->varyLocalScenes);
     if (MATCH("General", "Travellers")) SET_BOOL(config->travellers);
     if (MATCH("General", "TravellerBattles")) SET_BOOL(config->travellerBattles);
     if (MATCH("General", "MovingWeather")) SET_BOOL(config->movingWeather);
     if (MATCH("General", "PokemonFollower")) SET_BOOL(config->pokemonFollower);
+    if (MATCH("General", "FollowerWorld")) SET_BOOL(config->followerWorld);
     if (MATCH("General", "PokemonMounts")) SET_BOOL(config->pokemonMounts);
     if(MATCH("General", "EnableAsserts")) {
         SET_BOOL(config->enableAsserts);
@@ -292,12 +296,16 @@ void SIM_Config_prj_LoadDefaults(SIM_Config_prj_type * aConfig)
   aConfig->wildChase = TRUE;
   aConfig->townNights = TRUE;
   aConfig->townRoutines = TRUE;
+  aConfig->localScenes = TRUE;
+  aConfig->rareWorldEvents = TRUE;
+  aConfig->varyLocalScenes = TRUE;
   aConfig->travellers = TRUE;
   aConfig->travellerBattles = TRUE;
   aConfig->movingWeather = TRUE;
   aConfig->overworldEncounterCount = OVERWORLD_ENCOUNTER_DEFAULT_COUNT;
   aConfig->autosave = TRUE;
   aConfig->pokemonFollower = TRUE;
+  aConfig->followerWorld = TRUE;
   aConfig->pokemonMounts = TRUE;
   aConfig->enableAsserts = FALSE;
   aConfig->breakDebuggerOnGfAssert = FALSE;
@@ -395,10 +403,14 @@ static void WriteConfig(SIM_ConfigText *configFile, const SIM_Config_prj_type *a
     SIM_ConfigText_Printf(configFile, "WildPokemonChase=%s\n", BoolToString(aConfig->wildChase));
     SIM_ConfigText_Printf(configFile, "TownNights=%s\n", BoolToString(aConfig->townNights));
     SIM_ConfigText_Printf(configFile, "TownRoutines=%s\n", BoolToString(aConfig->townRoutines));
+    SIM_ConfigText_Printf(configFile, "LocalScenes=%s\n", BoolToString(aConfig->localScenes));
+    SIM_ConfigText_Printf(configFile, "RareWorldEvents=%s\n", BoolToString(aConfig->rareWorldEvents));
+    SIM_ConfigText_Printf(configFile, "VaryLocalScenes=%s\n", BoolToString(aConfig->varyLocalScenes));
     SIM_ConfigText_Printf(configFile, "Travellers=%s\n", BoolToString(aConfig->travellers));
     SIM_ConfigText_Printf(configFile, "TravellerBattles=%s\n", BoolToString(aConfig->travellerBattles));
     SIM_ConfigText_Printf(configFile, "MovingWeather=%s\n", BoolToString(aConfig->movingWeather));
     SIM_ConfigText_Printf(configFile, "PokemonFollower=%s\n", BoolToString(aConfig->pokemonFollower));
+    SIM_ConfigText_Printf(configFile, "FollowerWorld=%s\n", BoolToString(aConfig->followerWorld));
     SIM_ConfigText_Printf(configFile, "PokemonMounts=%s\n", BoolToString(aConfig->pokemonMounts));
     SIM_ConfigText_Printf(configFile, "EnableAsserts=%s\n", BoolToString(aConfig->enableAsserts));
     SIM_ConfigText_Printf(configFile, "BreakDebuggerOnAssert=%s\n", BoolToString(aConfig->breakDebuggerOnGfAssert));

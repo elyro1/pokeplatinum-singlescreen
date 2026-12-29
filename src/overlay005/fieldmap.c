@@ -14,6 +14,7 @@
 #include "port/gameplay/travellers.h"
 #include "port/gameplay/wild_scenes.h"
 #include "port/visuals/field_visuals.h"
+#include "port/visuals/local_scenes.h"
 #include "port/visuals/field_snow.h"
 #include "overlay005/model_attributes.h"
 #include "port/visuals/field_visual_effects.h"
@@ -305,6 +306,7 @@ static BOOL FieldMap_Main(ApplicationManager *appMan, int *param1)
         Travellers_Update(fieldSystem);
         PeopleWalk_UpdateDoor(fieldSystem);
         WildScenes_Update(fieldSystem);
+        LocalScenes_Observe(fieldSystem);
 #endif
     }
     ov5_021D134C(fieldSystem, fieldSystem->unk_C0);
@@ -873,7 +875,7 @@ static void FieldMap_ApplyVisualEnhancements(FieldSystem *fieldSystem)
         if (night.emissionActivation > 0 || FieldVisuals_HasDayEmission(fieldSystem->location->mapHeaderID))
             SIM_SetFieldBloom(FIELD_BLOOM_PEAK);
     }
-    FieldVisualEffects_SetScene(fieldSystem, ordinaryScene && effectsWeather, details, region, weather, environment);
+    FieldVisualEffects_SetScene(fieldSystem, ordinaryScene, effectsWeather, details, region, weather, environment);
 }
 #endif
 

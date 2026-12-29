@@ -7,6 +7,8 @@
 
 #include "port/config/sim_config_prj.h"
 #include "port/assets/follower_assets.h"
+#include "port/gameplay/run_config.h"
+#include "port/visuals/rare_events.h"
 #include "port/visuals/bw_mon_sprites.h"
 #include "port/visuals/field_lights.h"
 #include "port/visuals/field_visuals.h"
@@ -18,6 +20,7 @@ extern "C" {
 
 #include "bwbattle/bwbattle.h"
 
+#include <algorithm>
 #include <string>
 
 namespace SIM::GUI {
@@ -32,6 +35,49 @@ static void ConfigCheckBox(const char *label, BOOL *configVar, bool &configChang
         configChanged = true;
     }
     ImGui::PopID();
+}
+
+static void DiscoveryJournal(bool sprites, bool movingWeather)
+{
+    SettingsRow("Discovery journal");
+    const unsigned seen = RunConfig_IsActive() ? RunConfig_Get()->discoveries : 0;
+    int total = 0;
+    for (int id = 1; id < RARE_END; id++) {
+        total += (seen & RareEvents_Bit(id)) != 0;
+    }
+    char label[64];
+    snprintf(label, sizeof(label), "View journal (%d/%d)", total, RARE_END - 1);
+    if (ImGui::Button(label)) ImGui::OpenPopup("Discoveries");
+    const ImVec2 screen = ImGui::GetIO().DisplaySize;
+    ImGui::SetNextWindowSize(ImVec2(std::min(screen.x * 0.9f, ImGui::GetFontSize() * 37),
+                                    std::min(screen.y * 0.85f, ImGui::GetFontSize() * 40)));
+    if (!ImGui::BeginPopup("Discoveries")) return;
+    RTCDate date;
+    RTCTime time;
+    GetCurrentDateTime(&date, &time);
+    const int day = RTC_ConvertDateToDay(&date);
+    ImGui::Text("Discoveries   %d / %d", total, RARE_END - 1);
+    ImGui::TextWrapped("Get close to record a sighting. Save your game to keep it. Weather can change what appears.");
+    if (!RunConfig_IsActive() || RunConfig_IsReadOnly()) ImGui::TextWrapped("A writable save is needed to keep discoveries.");
+    for (int id = 1; id < RARE_END; id++) {
+        const RareSighting &s = gRareSightings[id];
+        const int days = RareEvents_DaysAway(id, day, time.hour);
+        ImGui::Separator();
+        ImGui::TextUnformatted(seen & RareEvents_Bit(id) ? s.name : "Undiscovered");
+        ImGui::SameLine();
+        if (!sprites && RareEvents_NeedsSprites(id)) {
+            ImGui::TextDisabled("Needs BW2 sprites");
+        } else if (id == RARE_STRANDED && !movingWeather) {
+            ImGui::TextDisabled("Needs moving weather");
+        } else {
+            if (days) ImGui::TextDisabled("In %d day%s", days, days == 1 ? "" : "s");
+            else ImGui::TextColored(ImVec4(0.35f, 0.85f, 0.56f, 1), "Today");
+            ImGui::SameLine();
+            ImGui::TextDisabled("%02d:00 - %02d:00", s.start, s.end);
+        }
+        ImGui::TextWrapped("%s", s.clue);
+    }
+    ImGui::EndPopup();
 }
 
 static std::string sBw2ExtractMessage;
@@ -295,6 +341,11 @@ void GeneralContentsPrj()
         ImGui::EndDisabled();
         ImGui::EndDisabled();
         ConfigCheckBox("Pokémon follower", &myConfig->pokemonFollower, configChanged, overworldReady);
+        ImGui::BeginDisabled(!myConfig->pokemonFollower);
+        ConfigCheckBox("Follower interactions", &myConfig->followerWorld, configChanged, overworldReady);
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+            ImGui::SetTooltip("Stop to let your follower greet passing partners, investigate Berries, flowers and water, or nap. With Living world and overworld encounters, it also notices tracks and plays with wild Pokémon.");
+        ImGui::EndDisabled();
         ConfigCheckBox("Surf / Rock Climb mounts", &myConfig->pokemonMounts, configChanged, overworldReady);
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
             ImGui::SetTooltip("Ride the Pok\xC3\xA9" "mon itself when surfing and rock climbing instead of the original blob and rock.");
@@ -305,6 +356,18 @@ void GeneralContentsPrj()
         ConfigCheckBox("Townspeople walk about", &myConfig->townRoutines, configChanged);
         if (ImGui::IsItemHovered())
             ImGui::SetTooltip("Townspeople who only talk meet elsewhere in town in the mornings and evenings, and walk there and home.");
+        ConfigCheckBox("Local scenes", &myConfig->localScenes, configChanged);
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("Watch the morning rush in Jubilife, shift changes in Oreburgh and more. You can walk through these scenes. Pok\xC3\xA9" "mon need the BW2 sprites.");
+        ImGui::BeginDisabled(!myConfig->localScenes);
+        ConfigCheckBox("Vary local scenes daily", &myConfig->varyLocalScenes, configChanged);
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("Different visitors and routines each day. Return on the same date to see the same cast.");
+        ImGui::EndDisabled();
+        ConfigCheckBox("Rare world events", &myConfig->rareWorldEvents, configChanged);
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("Watch for rare gatherings and follow clues in the discovery journal. Get close to help a lost or stranded Pokémon.");
+        DiscoveryJournal(overworldReady, myConfig->movingWeather);
         ConfigCheckBox("Travellers on the roads", &myConfig->travellers, configChanged);
         if (ImGui::IsItemHovered())
             ImGui::SetTooltip("People walk from town to town, more by day than by night. Some bring a Pok\xC3\xA9" "mon. Talk to them for news of rare ones.");
