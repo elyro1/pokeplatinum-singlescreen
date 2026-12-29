@@ -135,6 +135,8 @@ class Controller(SixthGymController):
 
     def mt_coronet_north(self):
         yield from self.fly('CELESTIC_TOWN')
+        # Random encounters can otherwise exhaust the lead's PP before Route 217.
+        yield from self.heal('CELESTIC_TOWN')
         self.clear_obstacles = True
         try:
             yield from self.travel(430, 527, 'take Route 211 west', arrival_map='ROUTE_211_EAST')

@@ -121,8 +121,14 @@ class Controller(ThirdGymController):
         yield from self.travel(560, 662, 'travel north to Solaceon', arrival_map='SOLACEON_TOWN')
         yield from self.save('solaceon')
 
-    def reach_route215(self):
+    def north_from_solaceon(self):
         yield from self.travel(570, 602, 'take Route 210 north', arrival_map='ROUTE_210_SOUTH')
+        # Stay behind Ava and Matt. The pathfinder prefers the grass-free lane in their sight.
+        for z in (617, 616, 615, 614):
+            yield from self.travel(564, z, 'pass east of Ava and Matt')
+
+    def reach_route215(self):
+        yield from self.north_from_solaceon()
         yield from self.travel(608, 600, 'take Route 215 east', arrival_map='ROUTE_215')
         yield from self.save('route215')
 

@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 
 from first_gym import A, B, DOWN, LEFT, RIGHT, START, UP, StoryFailure, restore_menus
-from interactions import Controller, R_BUTTON
+from interactions import CAPTURED, FLED, MAX_WILD_ATTEMPTS, WIN, Controller, R_BUTTON
 
 
 class InteractionTests(unittest.TestCase):
@@ -171,7 +171,7 @@ class InteractionTests(unittest.TestCase):
         self.assertEqual(next(run)[3], 3)
         battle = dict(menu=11, type=3, battlers=4, battler=0, bw2=0)
         with self.assertRaisesRegex(StoryFailure, 'renderer'):
-            run.send(dict(frame=9, battles=0, bw2_assets=1, battle=battle))
+            run.send(dict(frame=9, battles=0, bw2_assets=1, bw2_requested=1, battle_items_prohibited=1, battle=battle))
 
     def test_double_requires_both_move_menus(self):
         self.bot.s['battles'] = 0
@@ -180,9 +180,114 @@ class InteractionTests(unittest.TestCase):
         run = self.bot.battle_checks()
         next(run)
         battle = dict(menu=11, type=3, battlers=4, battler=0, bw2=0)
-        run.send(dict(frame=9, battles=0, bw2_assets=0, battle=battle))
+        run.send(dict(frame=9, battles=0, bw2_assets=0, bw2_requested=1, battle_items_prohibited=1, battle=battle))
         with self.assertRaisesRegex(StoryFailure, 'double battle incomplete'):
             run.send(dict(frame=10, battles=1, last_result=1, app_name='FieldMap_Main', field=dict(busy=False)))
+
+    def double_trial(self, *, prohibited=False, hp=75, potions=0):
+        self.bot.s.update(battles=0)
+        self.bot.start_at = 'relic-badge'
+        self.bot.items = {'ITEM_POTION': 17}
+        self.bot.battle_action = None
+        self.bot.checks = {}
+        self.bot.auto = lambda: (0, None)
+        run = self.bot.battle_checks()
+        next(run)
+        battle = dict(menu=1, type=3, battlers=4, battler=0, bw2=0)
+        state = dict(battles=0, bw2_assets=1, bw2_requested=0, battle_items_prohibited=prohibited,
+                     mons=[[], [], [357, 20, 55, 75, 12]], inventory=[[17, 1]])
+        run.send(dict(state, frame=9, battle=battle))
+        if not prohibited:
+            self.assertEqual(self.bot.battle_action, ('medicine', 2))
+            run.send(dict(state, frame=10, battle=dict(battle, menu=2, battler=2)))
+        for i, battler in enumerate((2, 0)):
+            run.send(dict(state, frame=11+i, battle=dict(battle, menu=11, battler=battler)))
+        command = run.send(dict(state, frame=13, battles=1, last_result=WIN, app_name='FieldMap_Main',
+                                field=dict(busy=False), mons=[[], [], [357, 20, hp, 75, 12]], inventory=[[17, potions]]))
+        self.assertEqual(command[3], 4)  # Enter Great Marsh.
+
+    def test_disabled_double_uses_platinum_and_verifies_potion(self):
+        self.double_trial()
+        self.assertEqual(self.bot.checks['battle:double']['renderer'], 'Platinum')
+        self.assertEqual(self.bot.checks['battle:medicine']['hp_after'], 75)
+
+    def test_medicine_requires_both_recovery_and_consumption(self):
+        for options in (dict(hp=55), dict(potions=1)):
+            with self.subTest(options=options), self.assertRaisesRegex(StoryFailure, 'Potion'):
+                self.double_trial(**options)
+
+    def test_prohibited_medicine_is_explicitly_skipped(self):
+        self.double_trial(prohibited=True, hp=55, potions=1)
+        self.assertEqual(self.bot.checks['battle:medicine']['status'], 'skipped')
+
+    def test_route_208_approach_can_finish_without_an_early_encounter(self):
+        self.bot.warp = lambda destination: ()
+        self.bot.walk = lambda x, z, label, until: [(x, z)]
+        # From the gate the grass spans x=426..435. The west cliff starts at 425.
+        x, z = next(self.bot.wild_checks())
+        self.assertEqual(z, 726)
+        self.assertIn(x, range(426, 436))
+
+    def test_wild_goal_prefers_visible_contact_and_replans(self):
+        self.bot.tiles = {(0, x, 0): 2 for x in range(5)}
+        self.bot.tiles[0, 4, 0] |= 0x8000
+        field = dict(map=10, matrix=0, x=0, z=0, wild=[])
+        self.assertEqual(self.bot.wild_goal(field), (1, 0))
+        field['wild'] = [[280, 17, 1, 0, 0], [400, 18, 2, 0, 3], [399, 18, 3, 0, 0], [399, 18, 4, 0, 0]]
+        self.assertEqual(self.bot.wild_goal(field), (3, 0))
+        field['wild'][2][2] = 4
+        self.assertEqual(self.bot.wild_goal(field), (2, 0))
+
+    def test_teleport_during_switch_retries_only_escape(self):
+        self.bot.start_at = 'relic-badge'
+        self.bot.checks = {}
+        self.bot.seek_wild = lambda: iter(())
+        mons = [[151], [400]]
+        self.bot.s.update(battles=0, mons=mons)
+        run = self.bot.switch_and_win()
+        next(run)
+        def finish(frame, battles, result):
+            return run.send(dict(frame=frame, battles=battles, mons=mons, last_result=result,
+                                 app_name='FieldMap_Main', field=dict(busy=False)))
+        run.send(dict(frame=9, battles=0, mons=mons, battle=dict(menu=1, type=0, active_species=400)))
+        finish(10, 1, FLED)
+        self.assertEqual(self.bot.battle_action, ('switch', 1))
+        self.assertNotIn('battle:switch-back', self.bot.checks)
+        with self.assertRaisesRegex(StoryFailure, 'unexpected battle end'):
+            finish(11, 2, WIN)
+
+    def test_capture_retries_escapes_but_checks_each_ball(self):
+        self.bot.checks = {}
+        self.bot.items = {'ITEM_POKE_BALL': 4}
+        self.bot.s.update(party=4, inventory=[[4, 10]])
+        self.bot.seek_wild = lambda: iter(())
+        def capture(item):
+            self.bot.s = yield
+            return ['ball_throw', 'break_free' if self.bot.s['last_result'] == FLED else 'caught']
+        self.bot.capture_transitions = capture
+        run = self.bot.catch_wild()
+        next(run)
+        run.send(dict(frame=9, party=4, inventory=[[4, 9]], last_result=FLED))
+        with self.assertRaises(StopIteration):
+            run.send(dict(frame=10, party=5, mons=[[400]], inventory=[[4, 8]], last_result=CAPTURED))
+        self.assertEqual(self.bot.checks['battle:catch']['attempts'], 2)
+        run = self.bot.catch_wild()
+        next(run)
+        with self.assertRaisesRegex(StoryFailure, 'consumption'):
+            run.send(dict(frame=11, party=5, inventory=[[4, 8]], last_result=FLED))
+
+    def test_repeated_teleport_is_bounded(self):
+        self.bot.start_at = 'relic-badge'
+        self.bot.seek_wild = lambda: iter(())
+        mons = [[151], [400]]
+        self.bot.s.update(battles=0, mons=mons)
+        run = self.bot.switch_and_win()
+        next(run)
+        with self.assertRaisesRegex(StoryFailure, 'repeatedly fled'):
+            for attempt in range(1, MAX_WILD_ATTEMPTS + 1):
+                run.send(dict(frame=8 + attempt, battles=attempt, mons=mons, last_result=FLED,
+                              app_name='FieldMap_Main', field=dict(busy=False)))
+        self.assertEqual(self.bot.s['battles'], MAX_WILD_ATTEMPTS)
 
     def test_only_first_capture_opens_dex(self):
         first = ['ball_throw', 'caught', 'dex_fade', 'dex_open', 'dex_ready', 'dex_close', 'capture_end']

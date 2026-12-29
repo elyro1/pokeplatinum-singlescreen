@@ -24,6 +24,42 @@ ninja -C build_linux main
 python3 tools/autoplay/first_gym.py --build build_linux --output /tmp/platinum-first-gym
 ```
 
+### Gym 7 and interactions in all three BW2 configurations
+
+After building the test bridge and extracting both ROMs, run this from the repository root.
+
+```sh
+python3 tools/autoplay/gym7_matrix.py
+```
+
+| Case | Optional BW2 assets | BW2 settings | Expected combat renderer |
+| --- | --- | --- | --- |
+| `missing` | Omitted from the runtime copy | On | Platinum fallback |
+| `disabled` | Present | Off | Platinum |
+| `enabled` | Present | On | BW2 |
+
+Each case starts a fresh game, plays through Candice and reloads all seven badges.
+It then runs the full interaction suite from **that case's Gym 3 save and run file**.
+If the story fails after Gym 3, the interaction run can still provide evidence.
+Without that checkpoint pair the interaction run is marked blocked.
+
+The matrix runs three cases concurrently. Use `--jobs 1` for one at a time or
+`--case enabled` to repeat just one case. Only `--case missing` works without
+extracted BW2 assets. The matrix toggles BW2 battles, sprites, followers, mounts,
+overworld encounters, living world, wild chase, fast wild intros and arena effects.
+Town routines, sleeping townspeople, travellers, moving weather and autosave stay off.
+
+The command prints the path to a fresh `build_linux/autoplay-runs/gym7-<timestamp>/`
+directory. Use `--build PATH` for another build or `--output PATH` for a new output directory.
+Each case keeps its project INI, `seventh_gym.log`, `interactions.log`, and the two
+evidence directories. Follow a log with `tail -f` to see the current objective.
+The top-level `summary.json` links to the reports. The command exits nonzero for
+failed or blocked runs, mixed or missing combat renderers, unexpected visible
+encounters, configuration warnings, changed binaries or missing required checks.
+The matrix uses ordinary gameplay rules so the Potion check must run.
+
+### Single scenarios
+
 The output directory must not already exist. The runner copies runtime assets
 from `build_linux/pokeplatinum` and the executable from `build_linux/main`. It
 excludes saves, backup saves, and user settings. It writes its own settings into
@@ -186,8 +222,10 @@ and selects the matching door in each dark room. It never sets puzzle answers,
 story flags, badges, items, or avatar state.
 
 `tools/autoplay/fourth_gym.py` continues from Fantina through Route 209, Solaceon,
-Route 210 and Route 215 to Veilstone, heals there, and clears Maylene's gym. The
-gym's punching bags slide along fixed tracks and topple the tire stacks that block
+Route 210 and Route 215 to Veilstone, heals there, and clears Maylene's gym.
+On both trips north from Solaceon and in the interaction suite, the walker takes
+the grassy lane behind Ava and Matt to avoid carrying a burn into Route 215.
+The gym's punching bags slide along fixed tracks and topple the tire stacks that block
 the way. A breadth-first search over the bag rules (read from
 `src/overlay008/gym_features.c`), the gym's collision and the live bag, stack and
 trainer positions finds the fewest kicks that open a path to Maylene. Trainers who
@@ -232,7 +270,8 @@ the rival to the Canalave library (he lets the player in once a party member kno
 Strength, which Tropius does, so Iron Island is not needed), hears Rowan's plan and
 the Lake Valor explosion, then flies to Veilstone and takes Route 214 to the drained Lake
 Valor and Commander Saturn in Valor Cavern. It flies to Twinleaf for Mars at Lake Verity,
-then to Celestic, and crosses Route 211 and Mt. Coronet's north rooms to Route 216. There
+then to Celestic, where it restores HP and PP at the Pokémon Center before the long
+stretch of encounters through Route 217. It crosses Route 211 and Mt. Coronet's north rooms to Route 216. There
 the walker is allowed to clear field move obstacles: a Rock Smash rock or Cut tree in
 the path costs extra and is cleared with A and the game's prompt; a boulder counts as
 passable when the tile behind it is free and is pushed with Strength. Routes 216 and 217
@@ -290,11 +329,17 @@ Bag containing a Town Map, Potion, Antidote, TM17 and two Rare Candies.
 
 ### Battle checks in the disposable trial
 
-After leaving the Mart, the bridge requests BW2 visuals in memory for this
-process. Run once with extracted BW2 battle assets and once with `--without-bw2`.
-Check `battle:double.renderer` in the report for `BW2` and `Platinum fallback`
-respectively. Both modes require the expected renderer during move selection
-for both allies, four battlers and a victory against Twins Liv and Liz.
+After leaving the Mart, the disposable trial honors `BW2BattleVisuals` just like the
+story. The `battle:double` report records the requested setting, asset availability
+and renderer (`BW2`, `Platinum` or `Platinum fallback`). Both allies must reach move
+selection with the expected renderer in a four-battler victory against Twins Liv and Liz.
+
+When battle items are allowed, the fixture supplies one Potion and sets the third
+party member to 20 HP below maximum. The bot uses the battle Bag on that reserve
+before choosing the partner's command. After battle it verifies the same Pokémon
+gained 20 HP and exactly one Potion was consumed. With `prohibitBattleItems=true`
+only this check is marked skipped. The earlier evolution check allows extra frames
+for the congratulations fanfare because audio runs in real time even when uncapped.
 
 The bridge then moves the player to Great Marsh Area 5 and starts a Safari
 session with 30 balls. It selects a level 20 species missing from the caught
@@ -322,9 +367,11 @@ to include them. These checks cover input and game state, not pixel output.
 
 The scenario buys Poké Balls and Potions in Hearthome, finds ordinary wild
 encounters, switches to Bibarel and back to Mew, wins a wild battle, and catches
-another Pokémon. Medicine-use testing is explicitly skipped because the game
-configuration prohibits it. Poké Balls remain usable and their consumption is
-checked against the number of throws. The ordinary catch uses the same transition
+another Pokémon. The bot walks toward a visible Pokémon on grass when one is
+available. Otherwise it walks between grass tiles. If the opponent escapes, for
+example with Teleport, the bot retries the affected battle up to five total
+attempts. It checks Poké Ball consumption against the number of throws in each
+attempt. The ordinary catch uses the same transition
 checks, including whether the target already has a Pokédex entry. The scenario
 does not change gameplay configuration.
 

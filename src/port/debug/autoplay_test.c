@@ -189,8 +189,8 @@ void AutoplayTest_Text(const String *text)
     }
     char decoded[1024];
     Decode(text, decoded, sizeof(decoded));
-    // Exclude short HUD labels, which would hide the current dialogue.
-    if (strlen(decoded) >= 20 && strcmp(decoded, sText) != 0) {
+    // Exclude short HUD labels, but keep save confirmations even for short names.
+    if ((strlen(decoded) >= 20 || strstr(decoded, " saved the game.")) && strcmp(decoded, sText) != 0) {
         strcpy(sText, decoded);
         sTextSerial++;
     }
@@ -359,8 +359,8 @@ static void InstallInteractionFixture(FieldSystem *field)
     Party *party = SaveData_GetParty(field->saveData);
     TrainerInfo *trainer = SaveData_GetTrainerInfo(field->saveData);
     Bag *bag = SaveData_GetBag(field->saveData);
-    if (Party_GetCurrentCount(party) < 2) {
-        Fail("interaction fixture needs two party members");
+    if (Party_GetCurrentCount(party) < 3) {
+        Fail("interaction fixture needs a reserve for the Potion test");
     }
     // Two level-ups give one cancellation and one completed evolution.
     Pokemon *lead = Party_GetPokemonBySlotIndex(party, 0);
@@ -402,8 +402,19 @@ static void StartInteractionEncounter(FieldSystem *field, int fixture)
         Fail("battle fixture outside disposable interaction trial");
     }
     if (fixture == 3) {
-        // Only this disposable process requests BW2. Missing assets must still fall back.
-        SIM_Config_prj_GetConfig()->bw2BattleVisuals = TRUE;
+        // A reserve's HP is unaffected by enemy attacks during the item turn.
+        if (!GameplayConfig_Get()->prohibitBattleItems) {
+            Pokemon *reserve = Party_GetPokemonBySlotIndex(SaveData_GetParty(field->saveData), 2);
+            u16 hp = Pokemon_GetValue(reserve, MON_DATA_MAX_HP, NULL);
+            if (hp <= 20 || Pokemon_GetValue(reserve, MON_DATA_IS_EGG, NULL)) {
+                Fail("expected a healthy reserve for the Potion test");
+            }
+            hp -= 20;
+            Pokemon_SetValue(reserve, MON_DATA_HP, &hp);
+            if (!Bag_TryAddItem(SaveData_GetBag(field->saveData), ITEM_POTION, 1, HEAP_ID_FIELD2)) {
+                Fail("could not supply a battle Potion");
+            }
+        }
         sBwAssets = BwBattle_AssetsReady();
         FieldSystem_CreateTask(field, FieldTask_InteractionDouble, NULL);
         return;
@@ -533,7 +544,7 @@ static void Snapshot(void)
     LinkFuzz_Snapshot(sWrite);
     if (f != NULL && f->saveData != NULL) {
         fprintf(sWrite, ",\"battle_order\":%s", sPartyOrderFrame + 1 >= sFrame && sPartyOrder[0] ? sPartyOrder : "null");
-        fprintf(sWrite, ",\"battle_items_prohibited\":%d", GameplayConfig_Get()->prohibitBattleItems);
+        fprintf(sWrite, ",\"last_result\":%d,\"battle_items_prohibited\":%d", sLastResult, GameplayConfig_Get()->prohibitBattleItems);
         // The save's run file (port/gameplay/run_config.h) and the Nuzlocke state of the current area
         if (RunConfig_IsActive()) {
             const NuzlockeRun *run = &RunConfig_Get()->nuzlocke;
@@ -560,8 +571,8 @@ static void Snapshot(void)
         fprintf(sWrite, ",\"registered\":%u,\"option_frame\":%d", Bag_GetRegisteredItem(bag), Options_Frame(SaveData_GetOptions(f->saveData)));
         if (sFixture == 2) {
             Pokemon *lead = Party_GetPokemonBySlotIndex(SaveData_GetParty(f->saveData), 0);
-            fprintf(sWrite, ",\"last_result\":%d,\"safari_balls\":%d,\"bw2_assets\":%d,\"marsh_species\":%d,\"marsh_caught\":%d",
-                sLastResult, *FieldOverworldState_GetSafariBallCount(SaveData_GetFieldOverworldState(f->saveData)), sBwAssets, sMarshSpecies,
+            fprintf(sWrite, ",\"bw2_requested\":%d,\"safari_balls\":%d,\"bw2_assets\":%d,\"marsh_species\":%d,\"marsh_caught\":%d",
+                SIM_Config_prj_GetConfig()->bw2BattleVisuals, *FieldOverworldState_GetSafariBallCount(SaveData_GetFieldOverworldState(f->saveData)), sBwAssets, sMarshSpecies,
                 sMarshSpecies && Pokedex_HasCaughtSpecies(SaveData_GetPokedex(f->saveData), sMarshSpecies));
             fprintf(sWrite, ",\"lead_moves\":[");
             for (int i = 0; i < 4; i++) {

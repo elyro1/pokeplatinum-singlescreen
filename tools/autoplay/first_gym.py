@@ -751,7 +751,7 @@ def prepare_runtime(build, output, configs=None, *, without_bw2=False):
         '[General]\nInternalResolutionScale=1\nWindowWidth=512\nWindowHeight=384\n'
         'ScreenLayout=top_only\nVsyncInterval=0\nCapFrameRate=false\n')
     (runtime / 'sim_config_prj.ini').write_text(
-        '[General]\nLivingWorld=false\nTownNights=false\nTownRoutines=false\nTravellers=false\nMovingWeather=false\n60Fps=true\nBattlePacing=Smooth\nBattleUiSpeedFix=false\nBW2BattleVisuals=false\n'
+        '[General]\nLivingWorld=false\nTownNights=false\nTownRoutines=false\nTravellers=false\nMovingWeather=false\n60Fps=true\nBattlePacing=Smooth\nBW2BattleVisuals=false\n'
         'EnableAsserts=true\nBreakDebuggerOnAssert=false\n')
     for name, contents in (configs or {}).items():
         (runtime / name).write_bytes(contents)
@@ -859,6 +859,8 @@ def main(controller_class=Controller):
         proc, parent, stream = launch()
         saved_checkpoint = None
         total_frames, route_battles, fixture_seen = 0, 0, False
+        renderer_frames = {'Platinum': 0, 'BW2': 0}
+        wild_maps = set()
         last_text, last_objective, last_map, last_app = None, None, None, None
         last_record = None
         try:
@@ -874,6 +876,12 @@ def main(controller_class=Controller):
                 fixture_seen = fixture_seen or bool(state.get('fixture'))
                 state['app_name'] = names.get(state['app'], str(state['app']))
                 f = state.get('field', {})
+                if f.get('wild'):
+                    wild_maps.add(f['map'])
+                battle = state.get('battle')
+                # Command, move and target menus. Nickname prompts follow renderer teardown.
+                if battle and 1 <= battle['menu'] <= 12:
+                    renderer_frames['BW2' if battle['bw2'] else 'Platinum'] += 1
                 if (state['text_id'] != last_text or controller.objective != last_objective
                         or f.get('map') != last_map or state['app_name'] != last_app):
                     print(state['frame'], controller.objective, state['app_name'],
@@ -943,6 +951,7 @@ def main(controller_class=Controller):
                   setup={row: value if row == 'code' else SETUP_ROWS[row][value] for row, value in args.setup.items()},
                   objective=controller.objective, last_state=state, frames=total_frames,
                   battles=route_battles, fixture_installed=fixture_seen,
+                  renderer_frames=renderer_frames, wild_maps=sorted(wild_maps),
                   elapsed_seconds=round(time.monotonic() - start, 2))
     if hasattr(controller, 'checks'):
         report['checks'] = controller.checks

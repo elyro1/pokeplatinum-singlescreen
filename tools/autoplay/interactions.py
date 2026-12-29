@@ -8,8 +8,9 @@ from fourth_gym import Controller as FourthGymController
 R_BUTTON, Y_BUTTON = 256, 2048
 DOUBLE_BATTLE, ENTER_MARSH, SAFARI_BATTLE = 3, 4, 5
 TRAINER_DOUBLES, SAFARI = 3, 32
-# subscript_enemy_escape.s also sets BATTLE_RESULT_PLAYER_FLED.
+# Both enemy escape and Teleport set BATTLE_RESULT_PLAYER_FLED.
 WIN, CAPTURED, FLED = 1, 4, 5
+MAX_WILD_ATTEMPTS = 5
 DEX_STAGES = ['dex_fade', 'dex_open', 'dex_ready', 'dex_close']
 
 
@@ -54,7 +55,7 @@ class Controller(ThirdGymController):
 
     def auto(self):
         action = getattr(self, 'battle_action', None)
-        if self.s.get('battle') and self.s['battle']['type'] & 1:
+        if self.s.get('battle') and self.s['battle']['type'] & 1 and (not action or action[0] != 'medicine'):
             return super().auto()
         if action:
             mode, slot = action
@@ -556,8 +557,10 @@ class Controller(ThirdGymController):
                 stages += [(9, 'unclamp'), (10, 'cry'), (11, 'evolve'), (12, 'log'), (39, 'fade_out'), (40, 'end')]
             frames = {}
             for state, name in stages:
+                # The congratulations printer waits on real-time audio even when uncapped.
+                limit = 12000 if state == 39 else 2000
                 yield from self.wait(lambda: self.ui('evolution').get('state') == state,
-                                     f'evolution {name}', controls=self.menu_only_controls, limit=2000)
+                                     f'evolution {name}', controls=self.menu_only_controls, limit=limit)
                 frames[name] = self.s['frame']
                 if cancel and name == 'alternate':
                     yield from self.press(B)
@@ -572,8 +575,19 @@ class Controller(ThirdGymController):
     def battle_checks(self):
         before = self.s['battles']
         yield from self.tick(fixture=DOUBLE_BATTLE)
-        bw2 = bool(self.s['bw2_assets'])
+        requested, assets = bool(self.s['bw2_requested']), bool(self.s['bw2_assets'])
+        bw2 = requested and assets
         commands = set()
+        prohibited = self.s['battle_items_prohibited']
+        if not prohibited:
+            reserve = self.s['mons'][2]
+            potions = self.count('ITEM_POTION')
+            if reserve[3] - reserve[2] != 20 or potions != 1:
+                raise StoryFailure('expected an injured reserve and one Potion')
+            self.battle_action = ('medicine', 2)
+            yield from self.wait(lambda: self.battle_ready() and self.s['battle']['battler'] == 2,
+                                 'use Potion on reserve before partner command', progress=True)
+            self.battle_action = None
 
         def double_controls():
             battle = self.s.get('battle')
@@ -589,7 +603,16 @@ class Controller(ThirdGymController):
                              'defeat Twins Liv and Liz', controls=double_controls, progress=True)
         if self.s['last_result'] != WIN or commands != {0, 2}:
             raise StoryFailure(f'double battle incomplete, move selection for {sorted(commands)}')
-        self.checked('battle:double', battlers=sorted(commands), renderer='BW2' if bw2 else 'Platinum fallback')
+        renderer = 'BW2' if bw2 else 'Platinum fallback' if requested else 'Platinum'
+        self.checked('battle:double', battlers=sorted(commands), renderer=renderer, requested=requested, assets=assets)
+        if prohibited:
+            self.checked('battle:medicine', status='skipped', reason='prohibited by game configuration')
+        else:
+            after = self.s['mons'][2]
+            if (after[0] != reserve[0] or after[4] != reserve[4] or after[2] != reserve[2] + 20
+                    or self.count('ITEM_POTION') != potions - 1):
+                raise StoryFailure('Potion did not restore 20 HP and consume one item')
+            self.checked('battle:medicine', species=reserve[0], hp_before=reserve[2], hp_after=after[2], used=1)
 
         yield from self.tick(fixture=ENTER_MARSH)
         yield from self.wait(lambda: self.field_ready() and self.s['field']['map'] == self.map_id('GREAT_MARSH_5'),
@@ -664,7 +687,7 @@ class Controller(ThirdGymController):
         yield from self.wait(lambda: self.s['battles'] > before and self.field_ready(),
                              f'capture species {species} with {item}', controls=controls, progress=True)
         self.menu_target = None
-        fled = item == 'ITEM_SAFARI_BALL' and self.s['last_result'] == FLED
+        fled = self.s['last_result'] == FLED
         self.check_capture_stages(stages, battle['caught'], fled)
         return stages
 
@@ -797,7 +820,7 @@ class Controller(ThirdGymController):
         yield from self.warp('HEARTHOME_CITY_MART')
         self.menu_target = 'BUY'
         yield from self.approach(1, 'speak to Hearthome common vendor', counter=True)
-        yield from self.buy('Pok Ball', 'ITEM_POKE_BALL', 15)
+        yield from self.buy('Pok Ball', 'ITEM_POKE_BALL', 30)
         yield from self.buy('Potion', 'ITEM_POTION', 3)
         yield from self.return_to_field('leave Hearthome shop menus')
         yield from self.warp('HEARTHOME_CITY')
@@ -807,31 +830,70 @@ class Controller(ThirdGymController):
         yield from self.warp('ROUTE_208_GATE_TO_HEARTHOME_CITY')
         yield from self.warp('ROUTE_208')
         self.battle_action = ('wait', 0)
-        yield from self.walk(424, 724, 'approach Route 208 grass', until=lambda: bool(self.s.get('battle')))
-        yield from self.seek_wild()
-        yield from self.switch_in_battle(1)
-        self.checked('battle:switch-out', species=400)
-        yield from self.switch_in_battle(0)
-        self.checked('battle:switch-back', species=151)
-        self.checked('battle:medicine', status='skipped', reason='prohibited by game configuration')
-        self.battle_action = None
-        battles = self.s['battles']
-        yield from self.wait(self.field_ready, 'defeat wild Pokémon', progress=True)
-        if self.s['battles'] <= battles:
-            raise StoryFailure('wild battle did not finish')
-        self.checked('battle:wild-victory')
-        yield from self.seek_wild()
-        count, balls = self.s['party'], self.count('ITEM_POKE_BALL')
-        self.battle_action = ('catch', 0)
-        stages = yield from self.capture_transitions('ITEM_POKE_BALL')
-        self.battle_action = None
-        used = balls - self.count('ITEM_POKE_BALL')
-        if self.s['party'] != count + 1 or used != stages.count('ball_throw'):
-            raise StoryFailure('incorrect party size or Poké Ball consumption after capture')
-        self.checked('battle:catch', pokemon=self.s['mons'][-1], balls_used=used, stages=stages)
+        # Aim inside the patch. The cliff west of the grass is impassable even if no encounter fires.
+        yield from self.walk(431, 726, 'approach Route 208 grass', until=lambda: bool(self.s.get('battle')))
+        yield from self.switch_and_win()
+        yield from self.catch_wild()
         yield from self.warp('ROUTE_208_GATE_TO_HEARTHOME_CITY')
         yield from self.warp('HEARTHOME_CITY')
         yield from self.save('wild')
+
+    def switch_and_win(self):
+        for attempt in range(1, MAX_WILD_ATTEMPTS + 1):
+            yield from self.seek_wild()
+            if not (yield from self.switch_in_battle(1)):
+                continue
+            self.checked('battle:switch-out', species=400)
+            if not (yield from self.switch_in_battle(0)):
+                continue
+            self.checked('battle:switch-back', species=151)
+            self.battle_action = None
+            battles = self.s['battles']
+            yield from self.wait(lambda: self.s['battles'] > battles and self.field_ready(),
+                                 'defeat wild Pokémon', progress=True)
+            if self.s['last_result'] == FLED:
+                continue
+            if self.s['last_result'] != WIN:
+                raise StoryFailure('wild battle did not end in victory')
+            self.checked('battle:wild-victory', attempts=attempt)
+            return
+        raise StoryFailure('wild Pokémon repeatedly fled during switch test')
+
+    def catch_wild(self):
+        for attempt in range(1, MAX_WILD_ATTEMPTS + 1):
+            yield from self.seek_wild()
+            count, balls = self.s['party'], self.count('ITEM_POKE_BALL')
+            self.battle_action = ('catch', 0)
+            stages = yield from self.capture_transitions('ITEM_POKE_BALL')
+            self.battle_action = None
+            used = balls - self.count('ITEM_POKE_BALL')
+            if used != stages.count('ball_throw'):
+                raise StoryFailure('incorrect Poké Ball consumption')
+            if self.s['last_result'] == FLED and self.s['party'] == count:
+                continue
+            if self.s['last_result'] != CAPTURED or self.s['party'] != count + 1:
+                raise StoryFailure('capture did not add a party member')
+            self.checked('battle:catch', pokemon=self.s['mons'][-1], balls_used=used, stages=stages, attempts=attempt)
+            return
+        raise StoryFailure('wild Pokémon repeatedly fled during capture test')
+
+    def wild_goal(self, f):
+        matrix = f.get('matrix', f['map'])
+        here = f['x'], f['z']
+        grass = {(x, z) for (m, x, z), attr in self.tiles.items()
+                 if m == matrix and attr & 0xff in (2, 3) and not attr & 0x8000 and (x, z) != here}
+        if not grass:
+            raise StoryFailure('no observed grass for wild encounter')
+
+        def distance(p):
+            return abs(p[0] - here[0]) + abs(p[1] - here[1])
+
+        # Prefer direct contact, avoiding Ralts (Teleport) and fleeing sprites when possible.
+        visible = [w for w in f.get('wild', []) if (w[2], w[3]) in grass]
+        if visible:
+            target = min(visible, key=lambda w: (w[0] == 280, w[4] == 3, distance(w[2:4])))
+            return target[2], target[3]
+        return min(grass, key=lambda p: (distance(p), p))
 
     def seek_wild(self):
         self.battle_action = ('wait', 0)
@@ -841,15 +903,10 @@ class Controller(ThirdGymController):
             if self.s.get('battle'):
                 if self.s['battle']['type'] & 1:
                     yield from self.wait(self.field_ready, 'finish incidental trainer battle', progress=True)
+                    start = self.s['frame']
                     continue
                 break
-            f = self.s['field']
-            grass = [(x, z) for (matrix, x, z), attr in self.tiles.items()
-                     if matrix == f.get('matrix', f['map']) and attr & 0xff in (2, 3) and not attr & 0x8000]
-            if not grass:
-                raise StoryFailure('no observed grass for wild encounter')
-            grass.sort(key=lambda p: abs(p[0]-f['x']) + abs(p[1]-f['z']))
-            goal = next((p for p in grass if p != (f['x'], f['z'])), grass[0])
+            goal = self.wild_goal(self.s['field'])
             yield from self.walk(*goal, 'seek ordinary wild encounter', until=lambda: bool(self.s.get('battle')))
             if self.s['frame'] - start > 12000:
                 raise StoryFailure('no wild encounter within search budget')
@@ -859,10 +916,17 @@ class Controller(ThirdGymController):
 
     def switch_in_battle(self, slot):
         self.battle_action = ('switch', slot)
+        battles = self.s['battles']
         species = self.s['mons'][slot][0]
-        yield from self.wait(lambda: self.battle_ready() and self.s['battle'].get('active_species') == species,
+        yield from self.wait(lambda: (self.battle_ready() and self.s['battle'].get('active_species') == species)
+                             or (self.s['battles'] > battles and self.field_ready()),
                              f'switch to party slot {slot}', progress=True)
         self.battle_action = ('wait', 0)
+        if self.s['battles'] > battles:
+            if self.s['last_result'] == FLED:
+                return False
+            raise StoryFailure('unexpected battle end while switching')
+        return True
 
     def pc_checks(self):
         yield from self.warp('HEARTHOME_CITY_POKECENTER_1F')
@@ -1022,6 +1086,7 @@ class Controller(ThirdGymController):
 
     # The story route from Hearthome to Veilstone is shared with the fourth gym.
     reach_solaceon = FourthGymController.reach_solaceon
+    north_from_solaceon = FourthGymController.north_from_solaceon
     reach_route215 = FourthGymController.reach_route215
     cross_western_bridge = FourthGymController.cross_western_bridge
     cross_central_bridge = FourthGymController.cross_central_bridge

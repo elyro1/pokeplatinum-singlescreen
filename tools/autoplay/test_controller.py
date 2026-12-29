@@ -85,6 +85,30 @@ class ControllerTests(unittest.TestCase):
         field['objects'] = [[255, 0, 0, 0]]
         self.assertEqual(self.bot.path_step(field, (4, 0)), DOWN)
 
+    def test_all_solaceon_departures_pass_behind_the_trainers(self):
+        from interactions import Controller as Interactions
+        from seventh_gym import Controller as Story
+
+        for cls, route in ((Story, 'reach_route215'), (Story, 'route210_psyduck'), (Interactions, 'reach_route215')):
+            with self.subTest(controller=cls.__module__, route=route):
+                bot = cls.__new__(cls)
+                bot.fly = bot.save = bot.wait = bot.talk = lambda *args, **kwargs: ()
+                bot.travel = lambda x, z, *args, **kwargs: [(x, z)]
+                waypoints = list(getattr(bot, route)())
+                # Skipping intermediate tiles lets the pathfinder cut west into trainer sight.
+                self.assertEqual(waypoints[1:5], [(564, 617), (564, 616), (564, 615), (564, 614)])
+
+    def test_heal_before_the_snow_routes(self):
+        from seventh_gym import Controller as Story
+
+        bot = Story.__new__(Story)
+        bot.fly = lambda town: [('fly', town)]
+        bot.heal = lambda town: [('heal', town)]
+        bot.travel = lambda *args, **kwargs: [('travel', kwargs['arrival_map'])]
+        route = bot.mt_coronet_north()
+        self.assertEqual([next(route) for _ in range(3)], [
+            ('fly', 'CELESTIC_TOWN'), ('heal', 'CELESTIC_TOWN'), ('travel', 'ROUTE_211_EAST')])
+
     def test_water_needs_a_surf_chapter(self):
         # A sea tile (0x15) separates the player from the goal; waterfalls stay closed.
         for x in range(3):

@@ -187,6 +187,7 @@ class Controller(FifthGymController):
 
     def route210_psyduck(self):
         yield from self.fly('SOLACEON_TOWN')
+        yield from self.north_from_solaceon()
         yield from self.travel(561, 590, 'reach Psyduck on Route 210')
         yield from self.talk(1, 'give SecretPotion to Psyduck')
         yield from self.wait(lambda: self.idle() and self.flag('FLAG_USED_SECRETPOTION'),

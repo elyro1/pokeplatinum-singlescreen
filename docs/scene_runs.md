@@ -149,7 +149,7 @@ bridge snapshot of that frame:
   Pokémon; states: 0 idle, 1 asleep, 2 alerted, 3 fleeing, 4 chasing, 5 returning, 6 travelling,
   7 drinking; herd 0: a loner; track 0: not at the end of [tracks](living_world.md#tracks)), `tracks` (`[species, level, end x, end z, start x, start z,
   prints, found]` per trail), `snorlax` (0 there, 1 caught, 2 defeated), `clock` (`[hour, minute, second]`), `travellers` (`[road, back, kind, partner, x, z, resting, person, wish]`, [who is on the road](living_world.md#travellers)), `visitors` ([species](living_world.md#visitors) on land and on water) and `birds` (`[species, count, x, z, overhead, startled]` per flock of the scenery's birds).
-- `menu`: `kind`, `cursor`, `choices`; `text`: the last dialog line of 20 or more characters (it stays until the next
+- `menu`: `kind`, `cursor`, `choices`; `text`: the last save confirmation or dialog line of 20 or more characters (it stays until the next
   one, so it can be stale); `ui`: the current widget of screens that report one.
 - `battle` (while choosing a command): `menu` (1–10 command menu variants, 11 move list), `cursor`, attacker and
   defender `[level or species, HP, ...]` and `moves` (`[move, PP, power, type, class, accuracy, immune]`).
