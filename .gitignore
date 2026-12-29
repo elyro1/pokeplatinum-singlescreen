@@ -5,6 +5,9 @@
 /build_win64/
 /build_ds_follower/
 
+# Local autoplay route recordings
+/tools/autoplay/routes/*.jsonl
+
 # MSys2
 /msys2/
 

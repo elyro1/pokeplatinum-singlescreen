@@ -66,6 +66,35 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual({s.stop for s in run.SCENARIOS.values()}, set(run.STORY + run.TRIAL))
         self.assertEqual(run.SCENARIOS['gym7'].start, 'snowpoint')
 
+    def test_gym8_uses_each_legacy_icicle_save(self):
+        for case in run.matrix.CASES:
+            self.seed(case, 'seventh_gym', ['icicle-badge'])
+        self.assertEqual(self.invoke('to-gym8'), 0)
+        self.assertEqual(len(self.commands), 3)
+        for case, command in zip(run.matrix.CASES, self.commands):
+            self.assertEqual(Path(command[1]).stem, 'eighth_gym')
+            self.assertEqual(command[command.index('--stop-after') + 1], 'beacon-badge')
+            save = Path(command[command.index('--checkpoint') + 1])
+            self.assertEqual(run.pair(save)[1].read_text(), f'{case}-seventh_gym-icicle-badge')
+
+    def test_distortion_world_starts_after_spear_pillar(self):
+        self.seed('enabled', 'eighth_gym', ['spear-pillar'])
+        self.summary()
+        self.assertEqual(self.invoke('distortion-world', '--case', 'enabled'), 0)
+        command, = self.commands
+        self.assertEqual(command[command.index('--start-after') + 1], 'spear-pillar')
+        self.assertEqual(command[command.index('--stop-after') + 1], 'giratina')
+        self.assertEqual(run.SCENARIOS['gym8'].start, 'lighthouse')
+
+    def test_failed_boulder_chapter_replays_only_that_puzzle(self):
+        self.seed('missing', 'eighth_gym', ['dw-azelf-boulder'], status='failed',
+                  start_after='icicle-badge', active_chapter='dw-boulders', stop_after='beacon-badge')
+        self.summary()
+        self.assertEqual(self.invoke('replay'), 0)
+        command, = self.commands
+        self.assertEqual(command[command.index('--start-after') + 1], 'dw-azelf-boulder')
+        self.assertEqual(command[command.index('--stop-after') + 1], 'dw-boulders')
+
     def test_each_config_snapshots_its_own_pair_and_stops_at_target(self):
         self.assertEqual(self.invoke('pc'), 0)
         self.assertEqual(len(self.commands), 3)
@@ -195,6 +224,20 @@ class RunnerTests(unittest.TestCase):
         self.assertIn('pc:deposit', run.validate(report, 'enabled', scenario))
         report['active_chapter'] = 'wild'
         self.assertIn('chapters', run.validate(report, 'enabled', scenario))
+
+    def test_beacon_badge_requires_all_eight_after_reload(self):
+        report = dict(start_after='lighthouse', active_chapter='beacon-badge', stop_after='beacon-badge',
+                      fresh_start=False, without_bw2=False, wild_maps=[], renderer_frames={'BW2': 1, 'Platinum': 0},
+                      checkpoint_hashes={'beacon-badge': []}, last_state=dict(badges=255))
+        self.assertIsNone(run.validate(report, 'enabled', run.SCENARIOS['gym8']))
+        report['last_state']['badges'] = 127
+        self.assertIn('eight badges', run.validate(report, 'enabled', run.SCENARIOS['gym8']))
+
+    def test_giratina_requires_combat_even_when_starting_at_b7f(self):
+        report = dict(start_after='dw-b7f', active_chapter='giratina', stop_after='giratina',
+                      fresh_start=False, without_bw2=False, wild_maps=[], renderer_frames={'BW2': 0, 'Platinum': 0},
+                      checkpoint_hashes={'giratina': []})
+        self.assertIn('BW2', run.validate(report, 'enabled', run.SCENARIOS['giratina']))
 
     def test_controller_stops_at_requested_save_and_checks_reload(self):
         bot = run.Interactions.__new__(run.Interactions)

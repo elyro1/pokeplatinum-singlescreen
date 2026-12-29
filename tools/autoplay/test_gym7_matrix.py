@@ -10,6 +10,7 @@ import unittest
 from unittest.mock import patch
 
 import gym7_matrix as matrix
+import run
 
 
 class MatrixTests(unittest.TestCase):
@@ -23,6 +24,7 @@ class MatrixTests(unittest.TestCase):
         (self.build / 'main').write_text('test')
         self.out = self.build / 'results'
         self.calls = []
+        self.story = "seventh_gym"
 
     def runner(self, command, **kwargs):
         def arg(option):
@@ -38,14 +40,14 @@ class MatrixTests(unittest.TestCase):
         report = dict(status='passed', reason='ok', binary_sha256=matrix.file_hash(self.build / 'main'),
                       without_bw2=case == 'missing', battles=1, wild_maps=[1] if case == 'enabled' else [],
                       renderer_frames={'BW2': int(case == 'enabled'), 'Platinum': int(case != 'enabled')})
-        if dest.name == 'seventh_gym':
+        if dest.name == self.story:
             self.assertNotIn('--checkpoint', command)
-            report.update(fresh_start=True, last_state=dict(badges=127))
+            report.update(fresh_start=True, last_state=dict(badges=255 if self.story == 'eighth_gym' else 127))
             (dest / 'checkpoint-relic-badge.bin').touch()
             (dest / 'checkpoint-relic-badge.bin.run.ini').touch()
         else:
             self.assertEqual(arg('--start-after'), 'relic-badge')
-            self.assertEqual(Path(arg('--checkpoint')), dest.parent / 'seventh_gym/checkpoint-relic-badge.bin')
+            self.assertEqual(Path(arg('--checkpoint')), dest.parent / self.story / 'checkpoint-relic-badge.bin')
             report['checks'] = {name: {} for name in (
                 'battle:medicine', 'safari:registration', 'safari:repeat', 'trial:restored', 'battle:switch-out',
                 'battle:switch-back', 'battle:wild-victory', 'battle:catch', 'save:reload')}
@@ -68,6 +70,17 @@ class MatrixTests(unittest.TestCase):
             for key in ('BW2BattleVisuals', 'BWMonSprites', 'PokemonFollower', 'OverworldEncounters', 'PokemonMounts'):
                 self.assertEqual(config.getboolean('General', key), case != 'disabled')
             self.assertEqual(config.getboolean('Graphics', 'HDBattleArenas'), case != 'disabled')
+
+    def test_full_gym8_matrix_branches_from_the_right_story(self):
+        self.story = 'eighth_gym'
+        with patch.object(matrix, 'symbols'), patch.object(subprocess, 'run', side_effect=self.runner), \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(run.main(['matrix', '--until', 'gym8', '--build', str(self.build),
+                                       '--output', str(self.out), '--jobs', '1']), 0)
+        self.assertEqual(self.calls, [(case, suite) for case in matrix.CASES for suite in (self.story, 'interactions')])
+        report = json.loads((self.out / 'disabled/eighth_gym/report.json').read_text())
+        report['last_state']['badges'] = 127
+        self.assertIsNotNone(matrix.validate(report, 'disabled', True, badges=255))
 
     def test_missing_report_blocks_only_its_own_interactions(self):
         def fail_first(command, **kwargs):

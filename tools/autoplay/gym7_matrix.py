@@ -46,7 +46,7 @@ Autosave=false
 """
 
 
-def validate(report, case, story, *, focused=False, combat=False, required=()):
+def validate(report, case, story, *, badges=127, focused=False, combat=False, required=()):
     if report['without_bw2'] != (case == 'missing'):
         return 'unexpected asset mode'
     frames = report['renderer_frames']
@@ -56,8 +56,8 @@ def validate(report, case, story, *, focused=False, combat=False, required=()):
     if (case != 'enabled' or not focused) and bool(report['wild_maps']) != (case == 'enabled'):
         return 'unexpected visible wild encounter mode'
     if story:
-        if not focused and (not report['fresh_start'] or report['last_state']['badges'] != 127):
-            return 'expected all seven badges after a fresh start and reload'
+        if not focused and (not report['fresh_start'] or report['last_state']['badges'] != badges):
+            return f'expected all {badges.bit_count()} badges after a fresh start and reload'
     else:
         checks = report['checks']
         if not focused:
@@ -92,13 +92,14 @@ def run_suite(command, dest, case, binary, check=None):
     elif '[config]' in (dest / 'game.log').read_text(errors='replace'):
         reason = 'configuration warning in game.log'
     else:
-        reason = check(report) if check else validate(report, case, dest.name == 'seventh_gym')
+        reason = check(report) if check else validate(
+            report, case, dest.name != 'interactions', badges=255 if dest.name == 'eighth_gym' else 127)
     return dict(status='failed' if reason else 'passed', reason=reason or report['reason'],
                 report=str(path.relative_to(dest.parent.parent)), battles=report['battles'],
                 renderer_frames=report['renderer_frames'], checks=len(report.get('checks', {})))
 
 
-def run_case(build, output, case, binary):
+def run_case(build, output, case, binary, *, story='seventh_gym'):
     folder = output / case
     folder.mkdir()
     config = folder / 'sim_config_prj.ini'
@@ -107,8 +108,8 @@ def run_case(build, output, case, binary):
     if case == 'missing':
         args.append('--without-bw2')
     results = {}
-    checkpoint = folder / 'seventh_gym' / 'checkpoint-relic-badge.bin'
-    for suite in ('seventh_gym', 'interactions'):
+    checkpoint = folder / story / 'checkpoint-relic-badge.bin'
+    for suite in (story, 'interactions'):
         dest = folder / suite
         command = [sys.executable, str(HERE / f'{suite}.py'), *args, '--output', str(dest)]
         if suite == 'interactions':

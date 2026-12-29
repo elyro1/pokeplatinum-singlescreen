@@ -26,8 +26,14 @@ BIKE_SLOPE_BEHAVIORS = (0xD9, 0xDA)  # TILE_BEHAVIOR_BIKE_SLOPE_TOP/BOTTOM
 POKEMON_ACTOR_STEP_COST = 8
 DIRECTIONS = [(0, -1, UP), (0, 1, DOWN), (-1, 0, LEFT), (1, 0, RIGHT)]
 WATER_BEHAVIORS = (0x10, 0x13, 0x15)  # River, waterfall, sea
+# TILE_BEHAVIOR_BRIDGE_START puts the player on the bridge (MapObject's elevated
+# bridge status); the bridge tiles (TileBehavior_IsBridge) keep them there.
+BRIDGE_START = 0x70
+BRIDGE_BEHAVIORS = range(0x71, 0x7E)
 SURF_BEHAVIORS = (0x10, 0x15)
 PLAYER_SURFING = 2  # PLAYER_AVATAR_SURFING
+# Rock Climb walls by the directions they are climbed in (TILE_BEHAVIOR_ROCK_CLIMB_N_S/E_W)
+ROCK_CLIMB_BEHAVIORS = {0x4B: (UP, DOWN), 0x4C: (LEFT, RIGHT)}
 CUT_TREE, ROCK_SMASH, BOULDER = 10000, 10001, 10002  # Field move object scripts
 FIELD_MOVE_OBSTACLE_COST = 20
 
@@ -54,6 +60,9 @@ class Controller:
     active_chapter = None
     surf = False  # Chapters that cross water turn this on.
     clear_obstacles = False  # Cut trees, smash rocks and push boulders in the way.
+    on_bridge = False
+    rock_climb = False  # Chapters after the Icicle Badge climb rocky walls.
+    avoid = frozenset()  # Tiles such as other warp panels that the walker must not step on
 
     def __init__(self, build, start_at=None):
         self.maps = enum_values(build / 'generated/map_headers.h')
@@ -64,6 +73,7 @@ class Controller:
         self.blocked = set()
         self.dynamic_layouts = {}
         self.heights = {}
+        self.on_bridge = False
         self.objective = 'new-game setup'
         self.start_at = start_at
         self.checkpoint = None
@@ -112,6 +122,13 @@ class Controller:
                 attr = int(f['grid'][i * 4:i * 4 + 4], 16)
                 if attr != 0xffff:
                     self.tiles[f.get('matrix', f['map']), f['x'] + i % 17 - 8, f['z'] + i // 17 - 8] = attr
+        if self.rock_climb and f and 'x' in f:
+            # As the game decides it: on a start tile, kept on bridge tiles.
+            behavior = self.tiles.get((f.get('matrix', f['map']), f['x'], f['z']), 0) & 0xff
+            if behavior == BRIDGE_START:
+                self.on_bridge = True
+            elif behavior not in BRIDGE_BEHAVIORS:
+                self.on_bridge = False
 
     def tick(self, keys=0, touch=None, fixture=0, shot=0):
         if not self.start_at and not self.reloading and self.s.get('party') == 1 and not self.s.get('fixture') and self.s.get('field') and not self.s.get('battle'):
@@ -292,7 +309,7 @@ class Controller:
                 key = self.path_step(f, (x, z))
             except StoryFailure:
                 no_path += 1
-                if no_path > 240:
+                if no_path > 1800 or (no_path > 240 and not self.people_block(f, (x, z))):
                     raise
                 yield from self.tick()
                 continue
@@ -311,6 +328,9 @@ class Controller:
             if self.surf and ahead in SURF_BEHAVIORS and self.s.get('avatar_state') != PLAYER_SURFING:
                 yield from self.start_surf(key)
                 continue
+            if self.rock_climb and key in ROCK_CLIMB_BEHAVIORS.get(ahead, ()):
+                yield from self.climb(key)
+                continue
             obstacle = next((o for o in f['objects'] if (o[1], o[2]) == (f['x'] + dx, f['z'] + dz)
                              and o[3] in (CUT_TREE, ROCK_SMASH, BOULDER)), None)
             if self.clear_obstacles and obstacle:
@@ -321,7 +341,8 @@ class Controller:
             attempted = attempt
             if stuck >= 4:
                 dx, dz, _ = next(d for d in DIRECTIONS if d[2] == key)
-                self.blocked.add((f.get('matrix', f['map']), (f['x'], f['z']), (f['x']+dx, f['z']+dz)))
+                self.blocked.add((f.get('matrix', f['map']), (f['x'], f['z']), (f['x']+dx, f['z']+dz))
+                                 + (('bridge',) if self.on_bridge else ()))
                 stuck = 0
                 continue
             yield from self.tick(key | B)
@@ -373,13 +394,45 @@ class Controller:
                              and not self.s['field']['busy'] and not self.s['field']['moving'],
                              f'{self.objective}: start surfing', limit=1200, controls=controls)
 
+    def climb(self, key):
+        # Face the wall, press A and accept the Rock Climb prompt; the climb
+        # carries on to the wall's other end.
+        direction = next(i for i, d in enumerate(DIRECTIONS) if d[2] == key)
+        f = self.s['field']
+        origin, label = (f['x'], f['z']), f'{self.objective}: rock climb'
+
+        def controls():
+            f = self.s.get('field')
+            if self.s.get('menu') or not f or f['busy']:
+                return self.auto()
+            if f['moving']:
+                return 0, None
+            return (self.pulse(key) if f['dir'] != direction else self.pulse()), None
+        yield from self.wait(lambda: self.s.get('field') and self.s['field']['busy'], label, limit=600, controls=controls)
+        yield from self.wait(lambda: self.s.get('field') and not self.s['field']['busy'] and not self.s['field']['moving'],
+                             label, limit=1200)
+        f = self.s['field']
+        if (f['x'], f['z']) == origin:
+            dx, dz, _ = DIRECTIONS[direction]
+            self.blocked.add((f.get('matrix', f['map']), origin, (origin[0] + dx, origin[1] + dz)))
+
+    def people_block(self, f, goal):
+        """Whether a path opens with the people out of the way: a wandering
+        NPC in a one-tile gap moves on, given time."""
+        field_objects = (CUT_TREE, ROCK_SMASH, BOULDER)
+        clear = dict(f, objects=[o for o in f['objects'] if o[0] == 255 or o[3] in field_objects])
+        try:
+            return bool(self.path_step(clear, goal))
+        except StoryFailure:
+            return False
+
     def path_step(self, f, goal):
         start = f['x'], f['z']
         others = [o for o in f['objects'] if (o[1], o[2]) != start]
         # The player walks through followers and wild sprites. A follower only
         # moves after the player does, so it must not close a narrow corridor.
         actors = {(o[1], o[2]) for o in others if o[0] >= POKEMON_ACTOR_LOCAL_ID}
-        obstacles = {(o[1], o[2]) for o in others if o[0] < POKEMON_ACTOR_LOCAL_ID}
+        obstacles = {(o[1], o[2]) for o in others if o[0] < POKEMON_ACTOR_LOCAL_ID} | self.avoid
         clearable, boulders = set(), set()
         if self.clear_obstacles:
             clearable = {(o[1], o[2]) for o in others if o[3] in (CUT_TREE, ROCK_SMASH)}
@@ -391,14 +444,18 @@ class Controller:
             attr = self.tiles.get((matrix, *q))
             return (attr is not None and not attr & 0x8000 and attr & 0xff not in WATER_BEHAVIORS
                     and q not in obstacles and q not in boulders and q not in clearable)
-        queue = [(0, 0, start, 0)]
+        # A player on a bridge stays on it (a raised walkway: the ground below
+        # is another height) until a start tile, and walks under it otherwise.
+        queue = [(0, 0, (start, self.on_bridge), 0)]
         seen = set()
         frontier = None
         while queue:
-            _, cost, p, first = heapq.heappop(queue)
-            if p in seen:
+            _, cost, state, first = heapq.heappop(queue)
+            if state in seen:
                 continue
-            seen.add(p)
+            seen.add(state)
+            p, raised = state
+            here = self.tiles.get((matrix, *p), 0) & 0xff
             distance = abs(p[0] - goal[0]) + abs(p[1] - goal[1])
             if p == goal or (goal in obstacles and distance == 1):
                 return first
@@ -410,7 +467,12 @@ class Controller:
             for dx, dz, key in DIRECTIONS:
                 q = p[0] + dx, p[1] + dz
                 attr = self.tiles.get((f.get('matrix', f['map']), *q), 0xffff)
-                if q in seen or q in obstacles or (attr & 0x8000 and not (q == goal and attr & 0xff == 0x69)) or (f.get('matrix', f['map']), p, q) in self.blocked:
+                climbable = self.rock_climb and key in ROCK_CLIMB_BEHAVIORS.get(attr & 0xff, ())
+                if raised and here != BRIDGE_START and attr & 0xff not in BRIDGE_BEHAVIORS and attr & 0xff != BRIDGE_START:
+                    continue
+                after = q, self.rock_climb and (attr & 0xff == BRIDGE_START or (raised and attr & 0xff in BRIDGE_BEHAVIORS))
+                edge = (matrix, p, q) + (('bridge',) if raised else ())
+                if after in seen or q in obstacles or (attr & 0x8000 and not climbable and not (q == goal and attr & 0xff == 0x69)) or edge in self.blocked:
                     continue
                 # Water needs Surf, and only chapters that cross it allow it.
                 if attr & 0xff in WATER_BEHAVIORS and not (self.surf and attr & 0xff in SURF_BEHAVIORS):
@@ -420,6 +482,7 @@ class Controller:
                     continue
                 heuristic = abs(q[0] - goal[0]) + abs(q[1] - goal[1])
                 step_cost = 5 if attr & 0xff in (2, 3) else 1
+                step_cost += 4 if climbable else 0
                 # Prefer a short detour: touching a wild sprite starts a battle.
                 step_cost += POKEMON_ACTOR_STEP_COST if q in actors else 0
                 if q in clearable:
@@ -429,7 +492,7 @@ class Controller:
                     if not open_tile((q[0] + dx, q[1] + dz)):
                         continue
                     step_cost += FIELD_MOVE_OBSTACLE_COST
-                heapq.heappush(queue, (cost + step_cost + heuristic, cost + step_cost, q, first or key))
+                heapq.heappush(queue, (cost + step_cost + heuristic, cost + step_cost, after, first or key))
         if frontier:
             return frontier[1]
         raise StoryFailure(f'no path from {start} toward {goal}')

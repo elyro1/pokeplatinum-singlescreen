@@ -16,10 +16,11 @@ from fourth_gym import Controller as FourthGym
 from fifth_gym import Controller as FifthGym
 from sixth_gym import Controller as SixthGym
 from interactions import Controller as Interactions
-from seventh_gym import Controller as Story
+from seventh_gym import Controller as SeventhGym
+from eighth_gym import Controller as Story
 
 GYMS = dict(gym1=FirstGym, gym2=SecondGym, gym3=ThirdGym, gym4=FourthGym,
-            gym5=FifthGym, gym6=SixthGym, gym7=Story)
+            gym5=FifthGym, gym6=SixthGym, gym7=SeventhGym, gym8=Story)
 STORY = Story.checkpoints + [Story.final_checkpoint]
 TRIAL = Interactions.checkpoints[Interactions.checkpoints.index('relic-badge'):] + [Interactions.final_checkpoint]
 MODULES = {cls.__module__: cls for cls in (*GYMS.values(), Interactions)}
@@ -63,6 +64,8 @@ for name in TRIAL[1:]:
     if name == 'interactions':
         key = 'mall'
     SCENARIOS[key] = chapter(name, True)
+SCENARIOS['to-gym8'] = Scenario(Story, 'icicle-badge', Story.final_checkpoint)
+SCENARIOS['distortion-world'] = Scenario(Story, 'spear-pillar', 'giratina')
 SCENARIOS['interactions'] = Scenario(Interactions, 'relic-badge', 'interactions')
 
 
@@ -147,6 +150,8 @@ def find_input(runs, case, scenario):
         check_config(folder, read_json(folder / scenario.module / 'report.json'), case)
         return check_pair(folder / 'input' / scenario.module / name, expected)
     producer = 'interactions' if scenario.needs_interaction_save else 'story'
+    if scenario.controller is Story and scenario.start != 'icicle-badge':
+        producer = 'to-gym8'
     raise ValueError(f'{case} needs {name} and its run file. Choose --source DIR or run {producer} first')
 
 
@@ -189,6 +194,8 @@ def failed_scenario(folder, module, result, case, only):
         return scenario, check_pair(folder / 'input' / module / name, result['input_hashes'])
     if scenario.start == 'relic-badge' and cls is Interactions:
         dest = folder / Story.__module__
+        if not (dest / name).is_file():
+            dest = folder / SeventhGym.__module__
         report = read_json(dest / 'report.json')
         check_config(folder, report, case)
     return scenario, checkpoint(dest, report, scenario.start)
@@ -232,10 +239,16 @@ def validate(report, case, scenario):
         return 'unexpected start mode'
     if scenario.stop not in report['checkpoint_hashes']:
         return 'missing final checkpoint or run file'
-    full = scenario in (SCENARIOS['interactions'], Scenario(Story, None, Story.final_checkpoint))
-    combat = scenario.stop.endswith('-badge') or scenario.stop in ('menus', 'wild')
+    full = scenario == SCENARIOS['interactions'] or (
+        scenario.controller in (SeventhGym, Story) and scenario.start is None
+        and scenario.stop == scenario.controller.final_checkpoint)
+    if scenario.stop == Story.final_checkpoint and report['last_state']['badges'] != 255:
+        return 'expected all eight badges after reload'
+    combat = scenario.stop.endswith('-badge') or scenario.stop in (
+        'menus', 'wild', 'galactic-hq', 'spear-pillar', 'giratina')
     return matrix.validate(report, case, scenario.controller is not Interactions, focused=not full,
-                           combat=combat, required=REQUIRED.get(scenario.stop, ()))
+                           badges=255 if scenario.controller is Story else 127, combat=combat,
+                           required=REQUIRED.get(scenario.stop, ()))
 
 
 def run_case(build, output, case, binary, *, plan, replay_of):
@@ -272,7 +285,7 @@ def run_case(build, output, case, binary, *, plan, replay_of):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('scenario', help='list, matrix, story, replay, interactions, gym1..gym7 or a chapter')
+    parser.add_argument('scenario', help='list, matrix, story, replay, interactions, gym1..gym8 or a chapter')
     matrix.add_options(parser)
     parser.add_argument('--until', choices=GYMS, help='fresh story endpoint (default gym7)')
     parser.add_argument('--source', type=Path, help='take checkpoints from this matrix directory')
@@ -281,8 +294,10 @@ def main(argv=None):
     parser.add_argument('--dry-run', action='store_true', help='check and print inputs without starting the game')
     args = parser.parse_args(argv)
     cases = (args.case,) if args.case else matrix.CASES
-    if args.until and args.scenario != 'story':
-        parser.error('--until is for story')
+    if args.until and args.scenario not in ('story', 'matrix'):
+        parser.error('--until is for story or matrix')
+    if args.scenario == 'matrix' and args.until not in (None, 'gym7', 'gym8'):
+        parser.error('matrix supports --until gym7 or gym8')
     if (args.failed or args.only) and args.scenario != 'replay':
         parser.error('--failed and --only are for replay')
     if args.only and args.only not in SCENARIOS:
@@ -290,16 +305,18 @@ def main(argv=None):
     if args.source and args.scenario in ('story', 'matrix', 'replay', 'list', 'starter'):
         parser.error('--source is for checkpoint scenarios. Use replay --failed DIR for failures')
     if args.scenario == 'list':
-        print('matrix: fresh Gym 7 + interactions\nstory: fresh through --until gymN\nreplay: failed chapters')
+        print('matrix: fresh Gym 7 or 8 + interactions\nstory: fresh through --until gymN\nreplay: failed chapters')
         print(f"{'Scenario':28} {'After':20} Through")
         for key, scenario in SCENARIOS.items():
             print(f"{key:28} {scenario.start or 'new game':20} {scenario.stop}")
         return 0
     if args.scenario == 'matrix':
+        endpoint = args.until or 'gym7'
         if args.dry_run:
-            print('Fresh Gym 7 + interactions for ' + ', '.join(cases))
+            print(f'Fresh Gym {endpoint[-1]} + interactions for ' + ', '.join(cases))
             return 0
-        return matrix.execute(parser, args, cases, matrix.run_case, 'gym7')
+        worker = partial(matrix.run_case, story=GYMS[endpoint].__module__)
+        return matrix.execute(parser, args, cases, worker, endpoint)
     replay_of = None
     try:
         if args.scenario == 'replay':

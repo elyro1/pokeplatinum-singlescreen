@@ -209,9 +209,11 @@ class Controller(SixthGymController):
         crossed.add((end[0] + dx, end[1] + dz))
         return end, crossed
 
-    def clear_snowpoint_gym(self):
-        candice = next(o for o in self.s['field']['objects'] if o[3] == SNOWPOINT_CANDICE)
-        goals = {(candice[1] + dx, candice[2] + dz) for dx, dz, _ in DIRECTIONS}
+    def clear_snowpoint_gym(self, goals=None):
+        """Slide next to Candice, or to one of the given tiles."""
+        if goals is None:
+            candice = next(o for o in self.s['field']['objects'] if o[3] == SNOWPOINT_CANDICE)
+            goals = {(candice[1] + dx, candice[2] + dz) for dx, dz, _ in DIRECTIONS}
         model = SlideModel()
         for attempt in range(600):
             yield from self.wait(self.settled, 'observe Snowpoint gym')

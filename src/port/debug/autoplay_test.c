@@ -26,13 +26,14 @@ extern int fileno(FILE *stream);
 #include "bwbattle/bw_adapter.h"
 #include "bwbattle/bwbattle.h"
 #include "field/field_system.h"
+#include "field/field_system_sub2_t.h"
 #include "port/visuals/field_birds.h"
 #include "overlay006/wild_encounters.h"
 #include "overlay008/gym_features.h"
+#include "overlay009/ov9_02249960.h"
 #include "port/config/sim_config_prj.h"
 #include "port/debug/autoplay_test.h"
 #include "port/debug/debug_field.h"
-#include "map_header.h"
 #include "map_header_data.h"
 #include "port/gameplay/gameplay_config.h"
 #include "port/gameplay/nuzlocke.h"
@@ -63,6 +64,7 @@ extern int fileno(FILE *stream);
 #include "pc_boxes.h"
 #include "persisted_map_features.h"
 #include "overlay005/dynamic_terrain_height.h"
+#include "overlay005/land_data.h"
 #include "player_avatar.h"
 #include "pokedex.h"
 #include "pokemon.h"
@@ -81,6 +83,10 @@ extern void SIM_Autopilot_RequestShot(const char *path);
 static FILE *sRead, *sWrite;
 static unsigned sFrame, sMenuFrame, sBattleFrame;
 static int sEnabled = -1, sTouchX = -1, sTouchY = -1, sFixture;
+// Pad 0x1000 hands the frame to the player's own keys and touch (route recording)
+#define PASS_THROUGH_PAD 0x1000
+static u32 sPhysicalPad;
+static int sPassThrough;
 static char sText[1024], sMenu[4096], sBattle[4096];
 static unsigned sTextSerial;
 static long long sApp;
@@ -526,6 +532,104 @@ static void PastoriaGymSnapshot(FieldSystem *f, int playerX, int playerZ)
     DynamicTerrainHeightManager_SetHeight(0, current, f->dynamicTerrainHeightMan);
 }
 
+// Read persisted state only. Probing movement can switch the active platform.
+static void DistWorldSnapshot(FieldSystem *f)
+{
+    PersistedMapFeatures *features = MiscSaveBlock_GetPersistedMapFeatures(f->saveData);
+    if (PersistedMapFeatures_GetID(features) != DYNAMIC_MAP_FEATURES_DISTORTION_WORLD
+        || f->unk_04 == NULL || f->unk_04->dynamicMapFeaturesData == NULL) {
+        return;
+    }
+    const DistWorldPersistedData *data = PersistedMapFeatures_GetBuffer(features, DYNAMIC_MAP_FEATURES_DISTORTION_WORLD);
+    enum AvatarDistortionState state = PlayerAvatar_MapDistortionState(f->playerAvatar);
+    fprintf(sWrite, ",\"dist_world\":{\"state\":%d,\"ghost\":%u,\"platform\":%u,\"moving\":%u,\"boulders\":%u}",
+        state, data->hiddenGhostPropGroups, data->currentFloatingPlatformIndex, data->movingPlatformFlags, data->boulderPuzzleFlags);
+}
+
+// Indoor maps with height layers (caves): flood-fill the places a walking
+// player can reach from the current tile and height, with the player's own
+// height and collision checks. A tile can be crossed on more than one layer
+// (a passage under a ledge), so the result is a graph of (tile, layer): for
+// each, [x, z, height in map units, blocked directions (bit n = up, down,
+// left, right), the layer each open step lands on]. Steps into blocks that
+// aren't loaded yet are neither blocked nor followed (layer -1). Emitted when
+// the map, the player's height layer or quarter block changes.
+static void WalkMovesSnapshot(FieldSystem *f, int playerX, int playerZ)
+{
+    enum { MAX_SIZE = 128, LAYERS = 4 };
+    static int lastMap = -1, lastLayer = -1, lastQuarter = -1;
+    static u8 count[MAX_SIZE * MAX_SIZE];
+    static fx32 heights[MAX_SIZE * MAX_SIZE][LAYERS];
+    static u32 queue[MAX_SIZE * MAX_SIZE * LAYERS];
+    static const int steps[4][2] = { { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 } };
+    if (f->mapMatrix == NULL || f->landDataMan == NULL || f->terrainCollisionMan == NULL) {
+        return;
+    }
+    int width = MapMatrix_GetWidth(f->mapMatrix) * MAP_TILES_COUNT_X;
+    int height = MapMatrix_GetHeight(f->mapMatrix) * MAP_TILES_COUNT_Z;
+    fx32 playerHeight = PlayerAvatar_GetPos(f->playerAvatar)->y;
+    int playerLayer = playerHeight / MAP_OBJECT_TILE_SIZE;
+    int quarter = playerX / (MAP_TILES_COUNT_X / 2) | playerZ / (MAP_TILES_COUNT_Z / 2) << 8;
+
+    if (MapHeader_GetMapMatrixID(f->location->mapHeaderID) == 0 || width > MAX_SIZE || height > MAX_SIZE
+        || playerX < 0 || playerZ < 0 || playerX >= width || playerZ >= height || FieldSystem_IsRunningTask(f)
+        || (lastMap == f->location->mapHeaderID && lastLayer == playerLayer && lastQuarter == quarter)) {
+        return;
+    }
+    lastMap = f->location->mapHeaderID;
+    lastLayer = playerLayer;
+    lastQuarter = quarter;
+
+    memset(count, 0, sizeof(count));
+    int head = 0, tail = 0;
+    int start = playerX + playerZ * width;
+    heights[start][0] = playerHeight;
+    count[start] = 1;
+    queue[tail++] = start;
+    fprintf(sWrite, ",\"walk_graph\":[");
+    while (head < tail) {
+        int index = queue[head] % (MAX_SIZE * MAX_SIZE), layer = queue[head] / (MAX_SIZE * MAX_SIZE);
+        head++;
+        int tileX = index % width, tileZ = index / width;
+        VecFx32 pos = { tileX * MAP_OBJECT_TILE_SIZE + MAP_OBJECT_TILE_SIZE / 2, heights[index][layer], tileZ * MAP_OBJECT_TILE_SIZE + MAP_OBJECT_TILE_SIZE / 2 };
+        int blocked = 0, lands[4] = { -1, -1, -1, -1 };
+        for (int dir = 0; dir < 4; dir++) {
+            int nextX = tileX + steps[dir][0], nextZ = tileZ + steps[dir][1];
+            u16 attr = 0xffff;
+            if (nextX < 0 || nextZ < 0 || nextX >= width || nextZ >= height) {
+                blocked |= 1 << dir;
+                continue;
+            }
+            f->terrainCollisionMan->getTileAttributes(f, nextX, nextZ, &attr);
+            if (attr == 0xffff || !LandDataManager_CanEnterTile(f->landDataMan, nextX, nextZ)) {
+                continue;
+            }
+            if (TerrainCollisionManager_WillPlayerCollide(f, &pos, nextX, nextZ, NULL)) {
+                blocked |= 1 << dir;
+                continue;
+            }
+            int next = nextX + nextZ * width;
+            u8 source;
+            fx32 nextHeight = TerrainCollisionManager_GetHeight(f, pos.y, nextX * MAP_OBJECT_TILE_SIZE + MAP_OBJECT_TILE_SIZE / 2, nextZ * MAP_OBJECT_TILE_SIZE + MAP_OBJECT_TILE_SIZE / 2, &source);
+            for (int i = 0; i < count[next] && lands[dir] < 0; i++) {
+                fx32 diff = heights[next][i] - nextHeight;
+                if (diff < 4 * FX32_ONE && diff > -4 * FX32_ONE) {
+                    lands[dir] = i;
+                }
+            }
+            if (lands[dir] < 0 && count[next] < LAYERS) {
+                lands[dir] = count[next];
+                heights[next][count[next]] = nextHeight;
+                queue[tail++] = next + count[next] * (MAX_SIZE * MAX_SIZE);
+                count[next]++;
+            }
+        }
+        fprintf(sWrite, "%s[%d,%d,%d,%d,%d,%d,%d,%d]", head == 1 ? "" : ",", tileX, tileZ, (int)(pos.y / FX32_ONE), blocked,
+            lands[0], lands[1], lands[2], lands[3]);
+    }
+    fprintf(sWrite, "]");
+}
+
 static void Snapshot(void)
 {
     FieldSystem *f = DEBUG_GetFieldSystem();
@@ -540,6 +644,7 @@ static void Snapshot(void)
     }
     fprintf(sWrite, "]");
     fprintf(sWrite, ",\"watch\":%s", sWatchFrame + 1 >= sFrame && sWatch[0] ? sWatch : "null");
+    fprintf(sWrite, ",\"pad\":%u", sPhysicalPad);
     // Also before the field exists, for the new-game setup screen
     fprintf(sWrite, ",\"ui\":%s", sUIFrame + 1 >= sFrame && sUI[0] ? sUI : "null");
     LinkFuzz_Snapshot(sWrite);
@@ -742,6 +847,19 @@ static void Snapshot(void)
                     fprintf(sWrite, ",\"canalave_platforms\":%d", gym->platformStates);
                 }
             }
+            DistWorldSnapshot(f);
+            int map = f->location->mapHeaderID;
+            if ((map >= MAP_HEADER_MT_CORONET_1F_SOUTH && map <= MAP_HEADER_MT_CORONET_6F)
+                || (map >= MAP_HEADER_GALACTIC_HQ_1F && map <= MAP_HEADER_GALACTIC_HQ_B2F)) {
+                WalkMovesSnapshot(f, x, z);
+            }
+            if (f->location->mapHeaderID >= MAP_HEADER_SUNYSHORE_CITY_GYM_ROOM_1 && f->location->mapHeaderID <= MAP_HEADER_SUNYSHORE_CITY_GYM_ROOM_3) {
+                PersistedMapFeatures *features = MiscSaveBlock_GetPersistedMapFeatures(f->saveData);
+                if (PersistedMapFeatures_GetID(features) == DYNAMIC_MAP_FEATURES_SUNYSHORE_GYM) {
+                    const SunyshoreGymPersistedFeatures *gym = PersistedMapFeatures_GetBuffer(features, DYNAMIC_MAP_FEATURES_SUNYSHORE_GYM);
+                    fprintf(sWrite, ",\"sunyshore_gym\":[%d,%d]", gym->roomID, gym->rotationState);
+                }
+            }
             if (f->location->mapHeaderID == MAP_HEADER_PASTORIA_CITY_GYM) {
                 PastoriaGymSnapshot(f, x, z);
             } else {
@@ -815,6 +933,7 @@ u32 AutoplayTest_ReadPad(u32 physicalPad)
         return physicalPad;
     }
     sFrame++;
+    sPhysicalPad = physicalPad;
     Snapshot();
     struct pollfd wait = { fileno(sRead), POLLIN, 0 };
     int result;
@@ -829,7 +948,7 @@ u32 AutoplayTest_ReadPad(u32 physicalPad)
     int fixture, shot;
     if (!fgets(line, sizeof(line), sRead)
         || sscanf(line, "%u %d %d %d %d %c", &pad, &sTouchX, &sTouchY, &fixture, &shot, &extra) != 5
-        || pad > 0xfff || sTouchX < -1 || sTouchX > 255 || sTouchY < -1 || sTouchY > 191
+        || (pad > 0xfff && pad != PASS_THROUGH_PAD) || sTouchX < -1 || sTouchX > 255 || sTouchY < -1 || sTouchY > 191
         || (fixture < 0 || fixture > 10) || (shot != 0 && shot != 1)) {
         Fail("invalid controller command");
     }
@@ -855,12 +974,13 @@ u32 AutoplayTest_ReadPad(u32 physicalPad)
     if (shot) {
         SIM_Autopilot_RequestShot("story-test.ppm");
     }
-    return pad;
+    sPassThrough = pad == PASS_THROUGH_PAD;
+    return sPassThrough ? physicalPad : pad;
 }
 
 void AutoplayTest_Touch(TPData *touch)
 {
-    if (sEnabled != 1) {
+    if (sEnabled != 1 || sPassThrough) {
         return;
     }
     touch->touch = sTouchX >= 0 && sTouchY >= 0;
