@@ -42,7 +42,9 @@ class MatrixTests(unittest.TestCase):
                       renderer_frames={'BW2': int(case == 'enabled'), 'Platinum': int(case != 'enabled')})
         if dest.name == self.story:
             self.assertNotIn('--checkpoint', command)
-            report.update(fresh_start=True, last_state=dict(badges=255 if self.story == 'eighth_gym' else 127))
+            report.update(fresh_start=True, last_state=dict(badges=127 if self.story == 'seventh_gym' else 255))
+            if self.story == 'league':
+                report['last_state']['league_victories'] = 1
             (dest / 'checkpoint-relic-badge.bin').touch()
             (dest / 'checkpoint-relic-badge.bin.run.ini').touch()
         else:
@@ -71,13 +73,19 @@ class MatrixTests(unittest.TestCase):
                 self.assertEqual(config.getboolean('General', key), case != 'disabled')
             self.assertEqual(config.getboolean('Graphics', 'HDBattleArenas'), case != 'disabled')
 
-    def test_full_gym8_matrix_branches_from_the_right_story(self):
-        self.story = 'eighth_gym'
+    def check_story_branch(self, endpoint, story):
+        self.story = story
         with patch.object(matrix, 'symbols'), patch.object(subprocess, 'run', side_effect=self.runner), \
                 contextlib.redirect_stdout(io.StringIO()):
-            self.assertEqual(run.main(['matrix', '--until', 'gym8', '--build', str(self.build),
+            self.assertEqual(run.main(['matrix', '--until', endpoint, '--build', str(self.build),
                                        '--output', str(self.out), '--jobs', '1']), 0)
         self.assertEqual(self.calls, [(case, suite) for case in matrix.CASES for suite in (self.story, 'interactions')])
+
+    def test_full_league_matrix_branches_from_the_right_story(self):
+        self.check_story_branch('league', 'league')
+
+    def test_full_gym8_matrix_branches_from_the_right_story(self):
+        self.check_story_branch('gym8', 'eighth_gym')
         report = json.loads((self.out / 'disabled/eighth_gym/report.json').read_text())
         report['last_state']['badges'] = 127
         self.assertIsNotNone(matrix.validate(report, 'disabled', True, badges=255))

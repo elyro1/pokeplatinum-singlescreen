@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 import unittest
 
-from first_gym import Controller, DIRECTIONS, DOWN, LEFT, RIGHT, UP, ROOT, StoryFailure, load_type_chart, prepare_runtime
+from first_gym import A, BOULDER, Controller, DIRECTIONS, DOWN, LEFT, RIGHT, UP, ROOT, StoryFailure, load_type_chart, prepare_runtime
 
 
 def battle():
@@ -289,6 +289,36 @@ class ControllerTests(unittest.TestCase):
         walk = self.bot.walk(112, 857, until=lambda: True)
         with self.assertRaises(StopIteration):
             next(walk)
+
+    def test_surf_can_resume_after_an_intervening_trainer_battle(self):
+        self.bot.start_at = 'victory-road-b1f'
+        self.bot.s = dict(frame=0, field=dict(busy=0, moving=0, dir=0))
+        self.bot.objective = 'cross lake'
+        surf = self.bot.start_surf(UP)
+        next(surf)
+        surf.send(dict(frame=1, text_id=1))
+        surf.send(dict(frame=1500, text_id=2))
+        surf.send(dict(frame=5000, text_id=3, field=dict(busy=1)))
+        with self.assertRaises(StopIteration):
+            surf.send(dict(frame=5100, avatar_state=2, field=dict(busy=0, moving=0)))
+
+    def test_strength_retries_activation_after_wild_encounter(self):
+        self.bot.start_at = 'victory-road-2f'
+        self.bot.objective = 'push boulder'
+        rock = [16, 5, 33, BOULDER]
+        field = dict(busy=0, moving=0, dir=0, objects=[rock])
+        self.bot.s = dict(frame=0, battles=0, field=field)
+        push = self.bot.clear_obstacle(rock, UP)
+        next(push)
+        push.send(dict(frame=1, battles=0, field=dict(field, busy=1)))
+        push.send(dict(frame=1500, battles=0, text_id=1))
+        retry = push.send(dict(frame=4000, battles=1, field=field))
+        self.assertEqual(retry[0], A)
+        push.send(dict(frame=4001, battles=1, field=dict(field, busy=1)))
+        step = push.send(dict(frame=4100, battles=1, field=field))
+        self.assertEqual(step[0], UP)
+        with self.assertRaises(StopIteration):
+            push.send(dict(frame=4120, battles=1, field=dict(field, objects=[[16, 5, 32, BOULDER]])))
 
     def test_dialogue_deadline_tracks_story_progress(self):
         self.bot.start_at = 'oreburgh'

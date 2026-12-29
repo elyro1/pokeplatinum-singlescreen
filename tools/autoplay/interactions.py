@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Normal-input system interaction checks, independently resumable after Fantina."""
 from first_gym import A, B, START, X, DOWN, LEFT, RIGHT, UP, ROOT, DIRECTIONS, StoryFailure, main
+from bag_controls import BagControls
 from third_gym import Controller as ThirdGymController
 from fourth_gym import Controller as FourthGymController
 
@@ -14,7 +15,7 @@ MAX_WILD_ATTEMPTS = 5
 DEX_STAGES = ['dex_fade', 'dex_open', 'dex_ready', 'dex_close']
 
 
-class Controller(ThirdGymController):
+class Controller(BagControls, ThirdGymController):
     target = 'interaction checks'
     success_reason = 'interaction checks passed and save reloaded'
     final_checkpoint = 'interactions'
@@ -25,7 +26,6 @@ class Controller(ThirdGymController):
     def __init__(self, build, start_at=None):
         super().__init__(build, start_at)
         self.checks = {}
-        self.items = {name: i for i, name in enumerate((ROOT / 'generated/items.txt').read_text().splitlines())}
         self.battle_action = None
 
     def chapters(self):
@@ -40,62 +40,8 @@ class Controller(ThirdGymController):
                                      ('veilstone', self.reach_veilstone),
                                      ('interactions', self.mall_checks)]
 
-    def ui(self, name):
-        ui = self.s.get('ui')
-        return ui if ui and ui['name'] == name else {}
-
-    def count(self, item):
-        return dict(self.s.get('inventory', [])).get(self.items[item], 0)
-
     def checked(self, name, **evidence):
         self.checks[name] = dict(frame=self.s['frame'], **evidence)
-
-    def touch_button(self, x, y):
-        return 0, (x, y) if self.s['frame'] % 8 == 0 else None
-
-    def auto(self):
-        # A reaches the command menu one frame before the bridge can report it.
-        # Wait for the menu so a remembered Bag or Fight choice cannot win the race.
-        if (self.s.get('app_name') == 'ApplicationMain_Battle' and not self.s.get('battle')
-                and not self.s.get('ui') and not self.s.get('menu') and self.s.get('text', '').startswith('What will ')):
-            return 0, None
-        action = getattr(self, 'battle_action', None)
-        if self.s.get('battle') and self.s['battle']['type'] & 1 and (not action or action[0] != 'medicine'):
-            return super().auto()
-        if action:
-            mode, slot = action
-            bag = self.ui('battle_bag')
-            if bag:
-                if bag['state'] == 1:
-                    return self.touch_button(192 if mode == 'catch' else 64, 40)
-                if bag['state'] == 2:
-                    return self.touch_button(64, 32)
-                if bag['state'] == 3:
-                    return self.touch_button(100, 170)
-                return self.pulse(), None
-            party = self.ui('battle_party')
-            if party:
-                if party['cursor'] == 0:
-                    order = self.s.get('battle_order')
-                    if not order or slot not in order:
-                        return 0, None
-                    displayed = order.index(slot)
-                    return self.touch_button(64 + (displayed % 2) * 128, 24 + (displayed // 2) * 48 + (displayed % 2) * 8)
-                if party['cursor'] == 1:
-                    return self.touch_button(100, 72)
-                return self.pulse(), None
-            battle = self.s.get('battle')
-            if battle and battle['menu'] in (1, 2, 3, 4):
-                if mode == 'wait':
-                    return 0, None
-                return self.touch_button(160, 176) if mode == 'switch' else self.touch_button(208, 160)
-        return super().auto()
-
-    def battle_ready(self):
-        return bool(self.s.get('battle')) and self.s['battle']['menu'] in (1, 2, 3, 4) and not self.ui('battle_party') and not self.ui('battle_bag')
-
-    def cancel_controls(self):
-        return self.pulse(B), None
 
     def menu_only_controls(self):
         # Advance PC dialogue with separated edges. Menu construction is
@@ -104,48 +50,11 @@ class Controller(ThirdGymController):
             return self.auto()
         return A if self.s['frame'] % 32 == 0 else 0, None
 
-    def field_ready(self):
-        return self.s.get('app_name') == 'FieldMap_Main' and self.idle() and not self.s.get('menu')
-
-    def return_to_field(self, label):
-        self.menu_target = None
-        yield from self.wait(self.field_ready, label, controls=self.cancel_controls, progress=True)
-
     def leave_gym(self):
         if self.s['field']['map'] == self.map_id('HEARTHOME_CITY_GYM_LEADER_ROOM'):
             yield from self.warp('HEARTHOME_CITY_GYM_ENTRANCE_ROOM')
         if self.s['field']['map'] == self.map_id('HEARTHOME_CITY_GYM_ENTRANCE_ROOM'):
             yield from self.warp('HEARTHOME_CITY')
-
-    def expect_ui(self, name, label, **fields):
-        def matches():
-            ui = self.ui(name)
-            return ui and all(ui[k] == v for k, v in fields.items())
-        yield from self.wait(matches, label, auto=False, limit=600)
-        return self.ui(name)
-
-    def press(self, key=0, touch=None):
-        # Release the previous button, including A held by the story controller.
-        yield from self.tick()
-        yield from self.tick(key, touch)
-
-    def choose(self, label):
-        yield from self.wait(lambda: self.s.get('menu') and label in self.s['menu']['choices'],
-                             f'find {label}', auto=False, limit=300)
-        choices = self.s['menu']['choices']
-        target = choices.index(label)
-        yield from self.wait(lambda: self.s.get('menu') and self.s['menu']['cursor'] == target,
-                             f'highlight {label}', controls=lambda: (self.pulse(DOWN), None), limit=300)
-        if self.s['menu']['choices'] != choices:
-            raise StoryFailure(f'menu changed before selecting {label}')
-        yield from self.press(A)
-        return choices
-
-    def open_feature(self, target, app):
-        yield from self.open_pause_menu(target)
-        yield from self.wait(lambda: self.s.get('app_name') == app, f'open {target}',
-                             controls=lambda: self.auto() if self.s.get('menu') else (0, None), limit=600)
-        self.menu_target = None
 
     def cycle_pages(self, name, field, visit=None):
         pages = []
@@ -233,9 +142,6 @@ class Controller(ThirdGymController):
             yield from self.expect_ui('party', f'cancel {action}', state=1, cursor=0)
             self.checked('party:' + action)
 
-    def bag_ui(self):
-        return self.ui('bag_grid') or self.ui('bag_list')
-
     def bag_checks(self):
         pockets = []
         for i in range(9):
@@ -246,27 +152,6 @@ class Controller(ThirdGymController):
         if set(pockets[:-1]) != set(range(8)) or pockets[-1] != pockets[0]:
             raise StoryFailure(f'incomplete Bag traversal: {pockets}')
         self.checked('bag:pockets', pockets=pockets[:-1])
-
-    def key_item_controls(self, pocket=7):
-        ui = self.bag_ui()
-        if not ui:
-            return 0, None
-        if ui['state'] != pocket:
-            return self.pulse(LEFT if pocket == 7 else RIGHT), None
-        if ui['name'] == 'bag_grid':
-            return self.grid_bag_scan(ui), None
-        if ui['cursor'] == 1:
-            self.list_from_top = True
-        return self.pulse(DOWN if self.list_from_top else UP), None
-
-    def select_item(self, item, pocket):
-        if not self.count(item):
-            raise StoryFailure(f'missing item: {item}')
-        self.grid_scan = [None, 0]
-        self.list_from_top = False
-        yield from self.wait(lambda: self.bag_ui() and self.bag_ui()['detail'] & 0xffff == self.items[item],
-                             f'find {item}', controls=lambda: self.key_item_controls(pocket), limit=2000)
-        yield from self.press(A)
 
     def use_key_item(self, item):
         yield from self.open_feature('BAG', 'BagApplication_Main')
@@ -482,11 +367,6 @@ class Controller(ThirdGymController):
         if self.saved_state() != baseline:
             raise StoryFailure('trial rollback did not restore menus checkpoint')
         self.checked('trial:restored')
-
-    def bag_action(self, item, pocket, action):
-        yield from self.open_feature('BAG', 'BagApplication_Main')
-        yield from self.select_item(item, pocket)
-        yield from self.choose(action)
 
     def registration_checks(self):
         for action, expected in [('REGISTER', self.items['ITEM_TOWN_MAP']), ('DESELECT', 0)]:
@@ -801,24 +681,8 @@ class Controller(ThirdGymController):
             return (key if f['dir'] != direction else self.pulse()), None
         return controls
 
-    def shop_controls(self, quantity):
-        def controls():
-            ui = self.ui('shop')
-            if ui.get('state') == 6:
-                cursor = ui['cursor']
-                return self.pulse(UP if cursor < quantity else DOWN) if cursor != quantity else self.pulse(), None
-            if ui.get('state') in (3, 5, 7):
-                return 0, None
-            return self.auto()
-        return controls
-
     def buy(self, label, item, quantity):
-        before, money = self.count(item), self.s['money']
-        self.menu_target = label.upper()
-        yield from self.wait(lambda: self.count(item) >= before + quantity,
-                             f'buy {quantity} {label}', controls=self.shop_controls(quantity), progress=True)
-        if self.s['money'] >= money:
-            raise StoryFailure('purchase did not deduct money')
+        before, money = yield from self.purchase(label, item, quantity)
         self.checked('purchase:' + label, before=before, after=self.count(item), money_before=money, money_after=self.s['money'])
 
     def buy_supplies(self):

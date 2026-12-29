@@ -270,12 +270,13 @@ class Controller:
             yield from self.tick(keys, touch)
 
     def walk(self, x, z, label=None, limit=20000, adjacent=False, follow=None, until=None):
-        self.objective = label or f'walk to {x},{z}'
+        objective = label or f'walk to {x},{z}'
         start = last_progress = self.s['frame']
         last_event = None
         source_map = self.s['field']['map']
         attempted, stuck, no_path, occupied = None, 0, 0, None
         while True:
+            self.objective = objective
             if until and until():
                 return
             f = self.s.get('field')
@@ -364,11 +365,17 @@ class Controller:
             return (self.pulse(key) if f['dir'] != direction else self.pulse()), None
         if obj[3] != BOULDER:
             yield from self.wait(lambda: self.s.get('field') and not self.s['field']['busy'] and not present(),
-                                 label, limit=1200, controls=use_move)
+                                 label, progress=True, controls=use_move)
             return
-        # Strength stays on for the map once used; asking again only repeats a message.
-        yield from self.wait(lambda: self.s.get('field', {}).get('busy'), label, limit=600, controls=use_move)
-        yield from self.wait(lambda: self.s.get('field') and not self.s['field']['busy'], label, limit=1200)
+        # A wild encounter can take the field just before the Strength prompt.
+        # Retry the prompt if the encounter interrupted the first activation.
+        battles = self.s.get('battles')
+        while True:
+            yield from self.wait(lambda: self.s.get('field', {}).get('busy'), label, limit=600, controls=use_move)
+            yield from self.wait(lambda: self.s.get('field') and not self.s['field']['busy'], label, progress=True)
+            if self.s.get('battles') == battles:
+                break
+            battles = self.s['battles']
         start = self.s['frame']
         while present():
             if self.s['frame'] - start > 300:
@@ -377,7 +384,7 @@ class Controller:
                 return
             yield from self.tick(key)
         yield from self.wait(lambda: self.s.get('field') and not self.s['field']['busy'] and not self.s['field']['moving'],
-                             label, limit=600)
+                             label, progress=True)
 
     def start_surf(self, key):
         # Face the water, press A and accept the Surf prompt.
@@ -392,7 +399,7 @@ class Controller:
             return (self.pulse(key) if f['dir'] != direction else self.pulse()), None
         yield from self.wait(lambda: self.s.get('avatar_state') == PLAYER_SURFING and self.s.get('field')
                              and not self.s['field']['busy'] and not self.s['field']['moving'],
-                             f'{self.objective}: start surfing', limit=1200, controls=controls)
+                             f'{self.objective}: start surfing', progress=True, controls=controls)
 
     def climb(self, key):
         # Face the wall, press A and accept the Rock Climb prompt; the climb
@@ -410,7 +417,7 @@ class Controller:
             return (self.pulse(key) if f['dir'] != direction else self.pulse()), None
         yield from self.wait(lambda: self.s.get('field') and self.s['field']['busy'], label, limit=600, controls=controls)
         yield from self.wait(lambda: self.s.get('field') and not self.s['field']['busy'] and not self.s['field']['moving'],
-                             label, limit=1200)
+                             label, progress=True)
         f = self.s['field']
         if (f['x'], f['z']) == origin:
             dx, dz, _ = DIRECTIONS[direction]

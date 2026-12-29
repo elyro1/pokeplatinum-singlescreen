@@ -17,13 +17,15 @@ from fifth_gym import Controller as FifthGym
 from sixth_gym import Controller as SixthGym
 from interactions import Controller as Interactions
 from seventh_gym import Controller as SeventhGym
-from eighth_gym import Controller as Story
+from eighth_gym import Controller as EighthGym
+from league import Controller as League, ELITE_FOUR
 
 GYMS = dict(gym1=FirstGym, gym2=SecondGym, gym3=ThirdGym, gym4=FourthGym,
-            gym5=FifthGym, gym6=SixthGym, gym7=SeventhGym, gym8=Story)
-STORY = Story.checkpoints + [Story.final_checkpoint]
+            gym5=FifthGym, gym6=SixthGym, gym7=SeventhGym, gym8=EighthGym)
+ENDPOINTS = dict(GYMS, league=League)
+STORY = League.checkpoints + [League.final_checkpoint]
 TRIAL = Interactions.checkpoints[Interactions.checkpoints.index('relic-badge'):] + [Interactions.final_checkpoint]
-MODULES = {cls.__module__: cls for cls in (*GYMS.values(), Interactions)}
+MODULES = {cls.__module__: cls for cls in (*ENDPOINTS.values(), Interactions)}
 REQUIRED = {
     'menus': ('menu:unchanged', 'battle:double', 'battle:medicine', 'safari:registration', 'safari:repeat',
               'trial:restored', 'evolution:cancel', 'evolution:complete'),
@@ -52,7 +54,7 @@ class Scenario:
 def chapter(stop, interactions=False):
     route = TRIAL if interactions else STORY
     index = route.index(stop)
-    controller = Interactions if interactions else next(cls for cls in GYMS.values()
+    controller = Interactions if interactions else next(cls for cls in ENDPOINTS.values()
                                                        if stop in cls.checkpoints or stop == cls.final_checkpoint)
     return Scenario(controller, route[index - 1] if index else None, stop)
 
@@ -64,8 +66,11 @@ for name in TRIAL[1:]:
     if name == 'interactions':
         key = 'mall'
     SCENARIOS[key] = chapter(name, True)
-SCENARIOS['to-gym8'] = Scenario(Story, 'icicle-badge', Story.final_checkpoint)
-SCENARIOS['distortion-world'] = Scenario(Story, 'spear-pillar', 'giratina')
+SCENARIOS['to-gym8'] = Scenario(EighthGym, 'icicle-badge', EighthGym.final_checkpoint)
+SCENARIOS['distortion-world'] = Scenario(EighthGym, 'spear-pillar', 'giratina')
+SCENARIOS['league'] = Scenario(League, 'beacon-badge', League.final_checkpoint)
+SCENARIOS['victory-road'] = Scenario(League, 'route-223', 'victory-road-exit')
+SCENARIOS['elite-four'] = Scenario(League, 'league-rival', ELITE_FOUR[-1])
 SCENARIOS['interactions'] = Scenario(Interactions, 'relic-badge', 'interactions')
 
 
@@ -150,7 +155,9 @@ def find_input(runs, case, scenario):
         check_config(folder, read_json(folder / scenario.module / 'report.json'), case)
         return check_pair(folder / 'input' / scenario.module / name, expected)
     producer = 'interactions' if scenario.needs_interaction_save else 'story'
-    if scenario.controller is Story and scenario.start != 'icicle-badge':
+    if scenario.controller is League:
+        producer = 'to-gym8' if scenario.start == 'beacon-badge' else 'league'
+    elif scenario.controller is EighthGym and scenario.start != 'icicle-badge':
         producer = 'to-gym8'
     raise ValueError(f'{case} needs {name} and its run file. Choose --source DIR or run {producer} first')
 
@@ -193,9 +200,10 @@ def failed_scenario(folder, module, result, case, only):
     if scenario.start == start and result.get('input_hashes'):
         return scenario, check_pair(folder / 'input' / module / name, result['input_hashes'])
     if scenario.start == 'relic-badge' and cls is Interactions:
-        dest = folder / Story.__module__
-        if not (dest / name).is_file():
-            dest = folder / SeventhGym.__module__
+        dest = next((folder / story.__module__ for story in (League, EighthGym, SeventhGym)
+                     if (folder / story.__module__ / name).is_file()), None)
+        if dest is None:
+            raise ValueError(f'missing story checkpoint {name} in {folder}')
         report = read_json(dest / 'report.json')
         check_config(folder, report, case)
     return scenario, checkpoint(dest, report, scenario.start)
@@ -240,14 +248,15 @@ def validate(report, case, scenario):
     if scenario.stop not in report['checkpoint_hashes']:
         return 'missing final checkpoint or run file'
     full = scenario == SCENARIOS['interactions'] or (
-        scenario.controller in (SeventhGym, Story) and scenario.start is None
+        scenario.controller in (SeventhGym, EighthGym, League) and scenario.start is None
         and scenario.stop == scenario.controller.final_checkpoint)
-    if scenario.stop == Story.final_checkpoint and report['last_state']['badges'] != 255:
+    if (scenario.stop == EighthGym.final_checkpoint or scenario.controller is League) and report['last_state']['badges'] != 255:
         return 'expected all eight badges after reload'
     combat = scenario.stop.endswith('-badge') or scenario.stop in (
-        'menus', 'wild', 'galactic-hq', 'spear-pillar', 'giratina')
+        'menus', 'wild', 'galactic-hq', 'spear-pillar', 'giratina', 'league-rival', *ELITE_FOUR, 'cynthia')
     return matrix.validate(report, case, scenario.controller is not Interactions, focused=not full,
-                           badges=255 if scenario.controller is Story else 127, combat=combat,
+                           badges=255 if scenario.controller in (EighthGym, League) else 127,
+                           champion=scenario.stop == League.final_checkpoint, combat=combat,
                            required=REQUIRED.get(scenario.stop, ()))
 
 
@@ -285,9 +294,9 @@ def run_case(build, output, case, binary, *, plan, replay_of):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('scenario', help='list, matrix, story, replay, interactions, gym1..gym8 or a chapter')
+    parser.add_argument('scenario', help='list, matrix, story, replay, interactions, gym1..gym8, league or a chapter')
     matrix.add_options(parser)
-    parser.add_argument('--until', choices=GYMS, help='fresh story endpoint (default gym7)')
+    parser.add_argument('--until', choices=ENDPOINTS, help='fresh story endpoint (default gym7)')
     parser.add_argument('--source', type=Path, help='take checkpoints from this matrix directory')
     parser.add_argument('--failed', help='replay a failed matrix directory or latest (default)')
     parser.add_argument('--only', help='select a single failed scenario to replay, e.g. wild')
@@ -296,8 +305,8 @@ def main(argv=None):
     cases = (args.case,) if args.case else matrix.CASES
     if args.until and args.scenario not in ('story', 'matrix'):
         parser.error('--until is for story or matrix')
-    if args.scenario == 'matrix' and args.until not in (None, 'gym7', 'gym8'):
-        parser.error('matrix supports --until gym7 or gym8')
+    if args.scenario == 'matrix' and args.until not in (None, 'gym7', 'gym8', 'league'):
+        parser.error('matrix supports --until gym7, gym8 or league')
     if (args.failed or args.only) and args.scenario != 'replay':
         parser.error('--failed and --only are for replay')
     if args.only and args.only not in SCENARIOS:
@@ -305,7 +314,7 @@ def main(argv=None):
     if args.source and args.scenario in ('story', 'matrix', 'replay', 'list', 'starter'):
         parser.error('--source is for checkpoint scenarios. Use replay --failed DIR for failures')
     if args.scenario == 'list':
-        print('matrix: fresh Gym 7 or 8 + interactions\nstory: fresh through --until gymN\nreplay: failed chapters')
+        print('matrix: fresh Gym 7, Gym 8 or League + interactions\nstory: fresh through --until gymN or league\nreplay: failed chapters')
         print(f"{'Scenario':28} {'After':20} Through")
         for key, scenario in SCENARIOS.items():
             print(f"{key:28} {scenario.start or 'new game':20} {scenario.stop}")
@@ -313,9 +322,9 @@ def main(argv=None):
     if args.scenario == 'matrix':
         endpoint = args.until or 'gym7'
         if args.dry_run:
-            print(f'Fresh Gym {endpoint[-1]} + interactions for ' + ', '.join(cases))
+            print(f'Fresh {endpoint} + interactions for ' + ', '.join(cases))
             return 0
-        worker = partial(matrix.run_case, story=GYMS[endpoint].__module__)
+        worker = partial(matrix.run_case, story=ENDPOINTS[endpoint].__module__)
         return matrix.execute(parser, args, cases, worker, endpoint)
     replay_of = None
     try:
@@ -324,7 +333,7 @@ def main(argv=None):
             plan, replay_of = replay_plan(history(args.build.resolve(), source), args)
         else:
             if args.scenario == 'story':
-                cls = GYMS[args.until or 'gym7']
+                cls = ENDPOINTS[args.until or 'gym7']
                 scenario = Scenario(cls, None, cls.final_checkpoint)
             elif args.scenario in SCENARIOS:
                 scenario = SCENARIOS[args.scenario]

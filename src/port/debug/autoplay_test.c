@@ -17,6 +17,7 @@ extern int fileno(FILE *stream);
 #include "constants/charcode.h"
 #include "constants/field/dynamic_map_features.h"
 #include "generated/badges.h"
+#include "generated/game_records.h"
 #include "generated/items.h"
 #include "generated/trainers.h"
 
@@ -55,6 +56,7 @@ extern int fileno(FILE *stream);
 #include "field_overworld_state.h"
 #include "field_task.h"
 #include "game_options.h"
+#include "game_records.h"
 #include "heap.h"
 #include "map_header.h"
 #include "map_matrix.h"
@@ -274,8 +276,8 @@ void AutoplayTest_Battle(BattleSubscreen *subscreen)
         }
     }
     snprintf(sBattle + n, sizeof(sBattle) - n, "],\"target_slot\":%d,\"active_species\":%u,"
-        "\"battler\":%d,\"battlers\":%d,\"bw2\":%d,\"caught\":%d}",
-        targetSlot, a->species, attacker, BattleSystem_GetMaxBattlers(sys), BwAdapter_IsDrawing(),
+        "\"active_status\":%u,\"battler\":%d,\"battlers\":%d,\"bw2\":%d,\"caught\":%d}",
+        targetSlot, a->species, a->status, attacker, BattleSystem_GetMaxBattlers(sys), BwAdapter_IsDrawing(),
         d->species && BattleSystem_HasCaughtSpecies(sys, d->species));
 }
 
@@ -728,6 +730,11 @@ static void Snapshot(void)
         }
         fprintf(sWrite, "]");
         VarsFlags *vars = SaveData_GetVarsFlags(f->saveData);
+        if (SystemFlag_CheckGameCompleted(vars)) {
+            // The record accessor decodes and re-encodes its argument.
+            GameRecords records = *SaveData_GetGameRecords(f->saveData);
+            fprintf(sWrite, ",\"league_victories\":%u", GameRecords_GetRecordValue(&records, RECORD_TIMES_ENTERED_HALL_OF_FAME));
+        }
         fprintf(sWrite, ",\"vars\":[");
         for (int i = 0; i < NUM_VARS; i++) {
             fprintf(sWrite, "%s%u", i ? "," : "", vars->vars[i]);
@@ -850,7 +857,8 @@ static void Snapshot(void)
             DistWorldSnapshot(f);
             int map = f->location->mapHeaderID;
             if ((map >= MAP_HEADER_MT_CORONET_1F_SOUTH && map <= MAP_HEADER_MT_CORONET_6F)
-                || (map >= MAP_HEADER_GALACTIC_HQ_1F && map <= MAP_HEADER_GALACTIC_HQ_B2F)) {
+                || (map >= MAP_HEADER_GALACTIC_HQ_1F && map <= MAP_HEADER_GALACTIC_HQ_B2F)
+                || (map >= MAP_HEADER_VICTORY_ROAD_1F && map <= MAP_HEADER_VICTORY_ROAD_B1F)) {
                 WalkMovesSnapshot(f, x, z);
             }
             if (f->location->mapHeaderID >= MAP_HEADER_SUNYSHORE_CITY_GYM_ROOM_1 && f->location->mapHeaderID <= MAP_HEADER_SUNYSHORE_CITY_GYM_ROOM_3) {

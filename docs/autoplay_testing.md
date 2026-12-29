@@ -1,14 +1,10 @@
 # Automated gym story tests
 
-The first scenario plays a fresh new game through the Coal Badge. A separate
-second-gym scenario continues through the Forest Badge; a third extends it through
-Fantina's Relic Badge in Hearthome (the third gym in Platinum), and a fourth through
-Maylene's Cobble Badge in Veilstone, a fifth through Crasher Wake's Fen Badge in
-Pastoria, a sixth through Byron's Mine Badge in Canalave, a seventh through
-Candice's Icicle Badge in Snowpoint and an eighth through Volkner's Beacon Badge in Sunyshore. All scenarios save
-through the in-game menu and restart the process to verify the badges and test
-party load successfully. This is a progression and stability test, not a
-difficulty or battle-balance test.
+The story scenarios cover all eight gyms in Platinum order, Victory Road, the
+Elite Four and Cynthia. Start a fresh game or resume from a checkpoint. At the
+requested endpoint, the runner saves through the in-game menu or the Hall of
+Fame sequence and restarts the game to verify the badges and test party.
+The test party is designed for progression and stability checks.
 
 `sim_autopilot.cpp` and `PLATINUM_AUTOPILOT` remain independent and unchanged. They
 can still reproduce bugs using their existing frame scripts.
@@ -34,13 +30,17 @@ configurations in parallel. Use `--case missing`, `--case disabled` or
 | Command after `python3 tools/autoplay/run.py` | What runs |
 | --- | --- |
 | `matrix` | Fresh stories through Gym 7 followed by all interactions. |
-| `story --until gym3` | Fresh stories through Gym 3. Choose `gym1` through `gym8`. Defaults to Gym 7. |
+| `story --until gym3` | Fresh stories through Gym 3. Choose `gym1` through `gym8` or `league`. Defaults to Gym 7. |
 | `gym7` | Snowpoint Gym and Candice from the Snowpoint City save. Each of `gym1` through `gym8` runs just that gym chapter. |
 | `matrix --until gym8` | Fresh stories through Volkner and all interactions. |
 | `to-gym8` | Continue from the Icicle Badge through Galactic HQ, Spear Pillar, the Distortion World and the Beacon Badge. |
 | `distortion-world` | From the Spear Pillar save inside 1F through Giratina and the exit to Sendoff Spring. |
 | `dw-boulders` | Solve the three pits on B6F from the Azelf boulder save. |
 | `gym8` | Go from the lighthouse save through all three gear rooms, defeat Volkner and reload all eight badges. |
+| `league` | Continue from each Beacon Badge save through Cynthia and reload the Hall of Fame save. |
+| `victory-road` | Cross the cave from the south Pokémon Center through the north exit. |
+| `elite-four` | From the rival and badge check through Lucian. |
+| `cynthia` | Enter the Champion room from the Lucian save, defeat Cynthia and verify the championship after reload. |
 | `mt-coronet` | The trip from Lake Verity through Mt. Coronet to Route 216. Other story chapters work the same way. |
 | `interactions` | All interaction checks from each case's Relic Badge save. |
 | `menus` | Start menu and disposable trial, including evolution, medicine, doubles and Safari captures. |
@@ -105,13 +105,14 @@ failed chapter. A failure of the runner's checks on a completed suite repeats
 the original scope. Replay runs the current code with normal game randomness,
 so battles and encounters can differ from the original trace.
 
-### Gym 7 or 8 and interactions in all three BW2 configurations
+### Fresh story and interactions in all three BW2 configurations
 
-After building the test bridge and extracting both ROMs, run this from the repository root.
+After building the test bridge and extracting both ROMs, choose one command from the repository root.
 
 ```sh
 python3 tools/autoplay/run.py matrix
 python3 tools/autoplay/run.py matrix --until gym8
+python3 tools/autoplay/run.py matrix --until league
 ```
 
 The original `python3 tools/autoplay/gym7_matrix.py` command still works.
@@ -122,7 +123,8 @@ The original `python3 tools/autoplay/gym7_matrix.py` command still works.
 | `disabled` | Present | Off | Platinum |
 | `enabled` | Present | On | BW2 |
 
-Each case starts fresh and reloads seven badges after Candice or eight after Volkner.
+Each case starts fresh and reloads seven badges after Candice, eight after Volkner,
+or eight badges and a Hall of Fame victory after Cynthia.
 It then runs the full interaction suite from **that case's Gym 3 save and run file**.
 If the story fails after Gym 3, the interaction run can still provide evidence.
 Without that checkpoint pair the interaction run is marked blocked.
@@ -133,7 +135,7 @@ extracted BW2 assets. The matrix toggles BW2 battles, sprites, followers, mounts
 overworld encounters, living world, wild chase, fast wild intros and arena effects.
 Town routines, sleeping townspeople, travellers, moving weather and autosave stay off.
 
-The runner prints the new `gym7-<timestamp>` or `gym8-<timestamp>` directory under `build_linux/autoplay-runs/`. Use `--build PATH` for another build or `--output PATH` for a new output directory.
+The runner prints the new `gym7-<timestamp>`, `gym8-<timestamp>` or `league-<timestamp>` directory under `build_linux/autoplay-runs/`. Use `--build PATH` for another build or `--output PATH` for a new output directory.
 Each case keeps its project INI, a story log, `interactions.log`, and the two
 evidence directories. Follow a log with `tail -f` to see the current objective.
 The top-level `summary.json` links to the reports. The command exits nonzero for
@@ -166,7 +168,8 @@ second defaults to 3600 seconds and 350000 frames; the third defaults to 5400
 seconds and 500000 frames; the fourth defaults to 7200 seconds and 650000
 frames; the fifth defaults to 9000 seconds and 800000 frames; the sixth defaults to
 12000 seconds and 1100000 frames; the seventh to 18000 seconds and 1600000 frames.
-The eighth allows 30000 seconds and 2600000 frames. Creating a file named `cancel` in the
+The eighth allows 30000 seconds and 2600000 frames. The League allows
+36000 seconds and 3200000 frames. Creating a file named `cancel` in the
 output directory stops the run with a failure report. The bridge also terminates
 if the controller disconnects or supplies no input for 30 seconds.
 
@@ -407,6 +410,41 @@ to the evidence directory from `to-gym8` or `matrix --until gym8`.
 python3 tools/autoplay/record_route.py --output build_linux/autoplay-runs/dw-recording-01 \
     --checkpoint "$RUN/disabled/eighth_gym/checkpoint-spear-pillar.bin"
 ```
+
+## From the Beacon Badge to the Hall of Fame
+
+Run the following from the repository root. The first command shows the selected
+Gym 8 checkpoint for each configuration. Use `--source DIR` to pin a Gym 8 run.
+
+```sh
+python3 tools/autoplay/run.py league --dry-run
+python3 tools/autoplay/run.py league
+```
+
+Once the run passes, each chapter below can be rerun by name across the three
+configurations. For example, `python3 tools/autoplay/run.py bertha` starts
+from Aaron's save. Add `--case enabled` to run only the BW2 version.
+
+| Stage | Chapters in order |
+| --- | --- |
+| Leave Volkner's gym, get HM07 from Jasmine and travel north | `waterfall`, `route-223` |
+| Victory Road bridges, Strength puzzle, underground lake and final climb | `victory-road-2f`, `victory-road-b1f`, `victory-road-falls`, `victory-road-exit` |
+| Rival battle, healing and badge check | `league-rival` |
+| Elite Four | `aaron`, `bertha`, `flint`, `lucian` |
+| Champion battle and Hall of Fame | `cynthia` |
+
+`league.py` checks each boulder push and the victory flag for each League
+opponent. Before Aaron, it buys ten Full Restores at the League shop.
+If battle items are allowed, it uses one when the lead has a status condition
+or falls to half HP or less. After each Elite Four battle it heals the lead
+if injured, checks that one item was consumed and saves the checkpoint for
+the next opponent.
+
+After defeating Cynthia it waits for the Hall of Fame ceremony
+and the start of the credits, when the game has finished saving. It copies
+that save as `checkpoint-cynthia.bin` with its run file, restarts the game and
+checks the party, eight badges, Cynthia victory flag, game completion flag
+and Hall of Fame victory count. The credits do not need to play to the end.
 
 ## General interaction scenario
 

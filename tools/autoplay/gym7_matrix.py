@@ -46,7 +46,7 @@ Autosave=false
 """
 
 
-def validate(report, case, story, *, badges=127, focused=False, combat=False, required=()):
+def validate(report, case, story, *, badges=127, champion=False, focused=False, combat=False, required=()):
     if report['without_bw2'] != (case == 'missing'):
         return 'unexpected asset mode'
     frames = report['renderer_frames']
@@ -56,6 +56,8 @@ def validate(report, case, story, *, badges=127, focused=False, combat=False, re
     if (case != 'enabled' or not focused) and bool(report['wild_maps']) != (case == 'enabled'):
         return 'unexpected visible wild encounter mode'
     if story:
+        if champion and (report['last_state']['badges'] != 255 or not report['last_state'].get('league_victories')):
+            return 'expected all eight badges and a Hall of Fame entry after reload'
         if not focused and (not report['fresh_start'] or report['last_state']['badges'] != badges):
             return f'expected all {badges.bit_count()} badges after a fresh start and reload'
     else:
@@ -93,7 +95,8 @@ def run_suite(command, dest, case, binary, check=None):
         reason = 'configuration warning in game.log'
     else:
         reason = check(report) if check else validate(
-            report, case, dest.name != 'interactions', badges=255 if dest.name == 'eighth_gym' else 127)
+            report, case, dest.name != 'interactions', badges=255 if dest.name in ('eighth_gym', 'league') else 127,
+            champion=dest.name == 'league')
     return dict(status='failed' if reason else 'passed', reason=reason or report['reason'],
                 report=str(path.relative_to(dest.parent.parent)), battles=report['battles'],
                 renderer_frames=report['renderer_frames'], checks=len(report.get('checks', {})))

@@ -77,6 +77,40 @@ class RunnerTests(unittest.TestCase):
             save = Path(command[command.index('--checkpoint') + 1])
             self.assertEqual(run.pair(save)[1].read_text(), f'{case}-seventh_gym-icicle-badge')
 
+    def test_league_uses_matching_beacon_badge_saves(self):
+        for case in run.matrix.CASES:
+            self.seed(case, 'eighth_gym', ['beacon-badge'])
+        self.summary()
+        self.assertEqual(self.invoke('league'), 0)
+        self.assertEqual(len(self.commands), 3)
+        for case, command in zip(run.matrix.CASES, self.commands):
+            self.assertEqual(Path(command[1]).stem, 'league')
+            self.assertEqual(command[command.index('--stop-after') + 1], 'cynthia')
+            save = Path(command[command.index('--checkpoint') + 1])
+            self.assertEqual(run.pair(save)[1].read_text(), f'{case}-eighth_gym-beacon-badge')
+
+    def test_league_sections_and_replay_use_latest_preceding_save(self):
+        self.assertEqual(run.SCENARIOS['victory-road'], run.Scenario(run.League, 'route-223', 'victory-road-exit'))
+        self.assertEqual(run.SCENARIOS['elite-four'], run.Scenario(run.League, 'league-rival', 'lucian'))
+        self.assertEqual(run.SCENARIOS['cynthia'].start, 'lucian')
+        self.seed('enabled', 'league', ['aaron', 'bertha'], status='failed',
+                  start_after='beacon-badge', active_chapter='flint', stop_after='cynthia')
+        self.summary()
+        self.assertEqual(self.invoke('replay'), 0)
+        command, = self.commands
+        self.assertEqual(command[command.index('--start-after') + 1], 'bertha')
+        self.assertEqual(command[command.index('--stop-after') + 1], 'flint')
+
+    def test_champion_requires_a_reloaded_hall_of_fame_record(self):
+        report = dict(start_after='lucian', active_chapter='cynthia', stop_after='cynthia',
+                      fresh_start=False, without_bw2=False, wild_maps=[], renderer_frames={'BW2': 1, 'Platinum': 0},
+                      checkpoint_hashes={'cynthia': []}, last_state=dict(badges=255))
+        self.assertIn('Hall of Fame', run.validate(report, 'enabled', run.SCENARIOS['cynthia']))
+        report['last_state']['league_victories'] = 1
+        self.assertIsNone(run.validate(report, 'enabled', run.SCENARIOS['cynthia']))
+        report['renderer_frames']['BW2'] = 0
+        self.assertIn('BW2', run.validate(report, 'enabled', run.SCENARIOS['cynthia']))
+
     def test_distortion_world_starts_after_spear_pillar(self):
         self.seed('enabled', 'eighth_gym', ['spear-pillar'])
         self.summary()
