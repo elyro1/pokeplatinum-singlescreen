@@ -142,6 +142,7 @@ static int IniHandler(void* user, const char* section, const char* name,
     if (MATCH("General", "WildPokemonEnvironmentalPlay")) SET_BOOL(config->wildEnvironmentalPlay);
     if (MATCH("General", "WildPokemonChase")) SET_BOOL(config->wildChase);
     if (MATCH("General", "TownNights")) SET_BOOL(config->townNights);
+    if (MATCH("General", "SocialInteractions")) SET_BOOL(config->socialInteractions);
     if (MATCH("General", "TownRoutines")) SET_BOOL(config->townRoutines);
     if (MATCH("General", "LocalScenes")) SET_BOOL(config->localScenes);
     if (MATCH("General", "RareWorldEvents")) SET_BOOL(config->rareWorldEvents);
@@ -295,6 +296,7 @@ void SIM_Config_prj_LoadDefaults(SIM_Config_prj_type * aConfig)
   aConfig->wildEnvironmentalPlay = TRUE;
   aConfig->wildChase = TRUE;
   aConfig->townNights = TRUE;
+  aConfig->socialInteractions = TRUE;
   aConfig->townRoutines = TRUE;
   aConfig->localScenes = TRUE;
   aConfig->rareWorldEvents = TRUE;
@@ -402,6 +404,7 @@ static void WriteConfig(SIM_ConfigText *configFile, const SIM_Config_prj_type *a
     SIM_ConfigText_Printf(configFile, "WildPokemonEnvironmentalPlay=%s\n", BoolToString(aConfig->wildEnvironmentalPlay));
     SIM_ConfigText_Printf(configFile, "WildPokemonChase=%s\n", BoolToString(aConfig->wildChase));
     SIM_ConfigText_Printf(configFile, "TownNights=%s\n", BoolToString(aConfig->townNights));
+    SIM_ConfigText_Printf(configFile, "SocialInteractions=%s\n", BoolToString(aConfig->socialInteractions));
     SIM_ConfigText_Printf(configFile, "TownRoutines=%s\n", BoolToString(aConfig->townRoutines));
     SIM_ConfigText_Printf(configFile, "LocalScenes=%s\n", BoolToString(aConfig->localScenes));
     SIM_ConfigText_Printf(configFile, "RareWorldEvents=%s\n", BoolToString(aConfig->rareWorldEvents));

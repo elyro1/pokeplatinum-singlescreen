@@ -14,6 +14,7 @@
 // and where is a matter of the clock alone; nothing is saved. When it rains they hurry home (Moving weather).
 
 // Rules. Day is any running number of the date, minute that of the day.
+BOOL TownNights_CanSocialize(int map, int localID);
 BOOL TownNights_IsListed(int map, int localID);
 BOOL TownNights_IsHome(int map, int localID, int day, int minute);
 
@@ -30,7 +31,7 @@ typedef struct TownPlace {
 } TownPlace;
 
 // Where somebody who isn't at home is.
-TownPlace TownNights_GetPlace(int map, int localID, int day, int minute);
+TownPlace TownNights_GetPlace(int map, int localID, int day, int minute, BOOL social);
 // Whether the people living at this tile have put out their lights.
 BOOL TownNights_IsHouseDark(int x, int z, int day, int minute);
 

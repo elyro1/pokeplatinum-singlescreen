@@ -613,20 +613,20 @@ int main(void)
     assert(defaults.correctLighting && defaults.environmentalParticles && defaults.softContactShadows && defaults.castShadows && defaults.waterEffects
         && defaults.weatherEffects);
     assert(defaults.nightLighting && defaults.nightGlows && defaults.emissiveBloom);
-    assert(defaults.localScenes && defaults.varyLocalScenes && defaults.rareWorldEvents);
+    assert(defaults.localScenes && defaults.varyLocalScenes && defaults.rareWorldEvents && defaults.socialInteractions);
     FILE *legacy = fopen("sim_config_prj.ini", "w");
     fputs("[General]\n60Fps=false\n[Cheats]\nWalkThroughWalls=false\n", legacy);
     fclose(legacy);
     loaded = defaults;
     assert(SIM_Config_prj_LoadConfigFile(&loaded));
     assert(!loaded.enable60fps && loaded.enhancedDayNight && loaded.regionalAtmosphere && !loaded.antialias3D);
-    assert(loaded.localScenes && loaded.varyLocalScenes && loaded.rareWorldEvents);
+    assert(loaded.localScenes && loaded.varyLocalScenes && loaded.rareWorldEvents && loaded.socialInteractions);
     loaded.antialias3D = TRUE;
     SIM_Config_prj_SaveConfigFile(&loaded);
     SIM_Config_prj_type enabled = defaults;
     assert(SIM_Config_prj_LoadConfigFile(&enabled) && enabled.antialias3D);
     loaded.nightLighting = loaded.nightGlows = loaded.emissiveBloom = FALSE;
-    loaded.localScenes = loaded.varyLocalScenes = loaded.rareWorldEvents = FALSE;
+    loaded.localScenes = loaded.varyLocalScenes = loaded.rareWorldEvents = loaded.socialInteractions = FALSE;
     loaded.enhancedDayNight = loaded.regionalAtmosphere = loaded.antialias3D = FALSE;
     loaded.correctLighting = loaded.environmentalParticles = loaded.softContactShadows = loaded.castShadows = loaded.waterEffects = loaded.weatherEffects = FALSE;
     SIM_Config_prj_SaveConfigFile(&loaded);
@@ -636,7 +636,7 @@ int main(void)
     assert(!roundTrip.correctLighting && !roundTrip.environmentalParticles && !roundTrip.softContactShadows && !roundTrip.castShadows
         && !roundTrip.waterEffects && !roundTrip.weatherEffects);
     assert(!roundTrip.nightLighting && !roundTrip.nightGlows && !roundTrip.emissiveBloom);
-    assert(!roundTrip.localScenes && !roundTrip.varyLocalScenes && !roundTrip.rareWorldEvents && roundTrip.townRoutines);
+    assert(!roundTrip.localScenes && !roundTrip.varyLocalScenes && !roundTrip.rareWorldEvents && !roundTrip.socialInteractions && roundTrip.townRoutines);
     // World positions come back from clip x, y and w for any camera.
     {
         // A camera tilted 34 degrees down (row vectors), and a perspective

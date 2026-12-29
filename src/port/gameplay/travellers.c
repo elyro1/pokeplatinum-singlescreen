@@ -16,6 +16,7 @@
 
 #include "port/gameplay/moving_weather.h"
 #include "port/gameplay/people_walk.h"
+#include "port/gameplay/people_social.h"
 #include "port/gameplay/port_options.h"
 #include "port/gameplay/traveller_battles.h"
 #include "port/gameplay/traveller_cast.h"
@@ -774,6 +775,23 @@ void Travellers_Update(FieldSystem *field)
     }
 }
 
+BOOL Travellers_GetSocialInfo(FieldSystem *field, const MapObject *object, int *nature, BOOL *passing)
+{
+    int slot = (int)MapObject_GetLocalID(object) - LOCAL_ID;
+    if (sOwner != field || slot < 0 || slot >= TRAVELLERS_MAX) {
+        return FALSE;
+    }
+    const Walker *walker = &sWalkers[slot];
+    if (walker->handle != MapObject_GetPokemonActorHandle(object)
+        || (walker->state != WALKER_WALKING && walker->state != WALKER_RESTING)
+        || walker->step < 2 || walker->step + 1 >= Travellers_LegSteps(walker->trip.road, walker->trip.back, walker->leg)) {
+        return FALSE;
+    }
+    *nature = PeopleSocial_Traveller(walker->trip.person, walker->trip.roll);
+    *passing = walker->state == WALKER_WALKING;
+    return TRUE;
+}
+
 MapObject *Travellers_GetPartner(FieldSystem *field, int index)
 {
     const Walker *walker = &sWalkers[index];
@@ -951,6 +969,17 @@ static u16 SmallTalk(FieldSystem *field, const Walker *walker, StringTemplate *n
     if (walker->partner != OVERWORLD_POKEMON_NO_HANDLE && Mix(roll, 2) % 3 == 0) {
         SetSpecies(names, 2, walker->partnerSpecies);
         return roll & 0x100 ? Travellers_Text_Partner1 : Travellers_Text_Partner2;
+    }
+    if (PortOptions_SocialInteractions() && Mix(roll, 'S') % 3 == 0) {
+        static const u16 habits[PEOPLE_NATURE_COUNT][2] = {
+            [PEOPLE_FRIENDLY] = { Travellers_Text_Friendly1, Travellers_Text_Friendly2 },
+            [PEOPLE_SHY] = { Travellers_Text_Shy1, Travellers_Text_Shy2 },
+            [PEOPLE_CURIOUS] = { Travellers_Text_Curious1, Travellers_Text_Curious2 },
+            [PEOPLE_PLAYFUL] = { Travellers_Text_Playful1, Travellers_Text_Playful2 },
+            [PEOPLE_MUSICAL] = { Travellers_Text_Musical1, Travellers_Text_Musical2 },
+            [PEOPLE_BRISK] = { Travellers_Text_Brisk1, Travellers_Text_Brisk2 },
+        };
+        return habits[PeopleSocial_Traveller(trip->person, trip->roll)][roll & 1];
     }
     int voice = sKinds[trip->kind].voice;
     if (voice != VOICE_ANY && Mix(roll, 3) % 4 != 0) {

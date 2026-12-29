@@ -28,6 +28,7 @@
 #include "simple3d.h"
 #ifdef SDK_PORT
 #include "port/visuals/frame_rate.h"
+#include "port/gameplay/people_social.h"
 #endif
 
 #include "res/graphics/following_pokemon/ball_effects.inc"
@@ -467,6 +468,12 @@ void ov5_021EB398(MapObject *mapObj)
     }
 
     v0 = MapObject_GetFacingDir(mapObj);
+#ifdef SDK_PORT
+    const SocialPose *pose = PeopleSocial_Get(mapObj);
+    if (pose && pose->action) {
+        v0 = pose->dir;
+    }
+#endif
     v1 = sub_02062A14(mapObj);
 
     GF_ASSERT(v1 < (0x8 + 1));
@@ -476,6 +483,14 @@ void ov5_021EB398(MapObject *mapObj)
     v2->unk_03 = sub_02062A14(mapObj);
 
     ov5_021EDEB4(mapObj, v3);
+#ifdef SDK_PORT
+    v3->screenAngle = pose ? pose->lean : 0;
+    if (pose && pose->lift) {
+        VecFx32 pos = *Billboard_GetPos(v3);
+        pos.y += pose->lift;
+        Billboard_SetPos(v3, &pos);
+    }
+#endif
     ov5_021EC6C0(mapObj, v3);
 }
 

@@ -196,6 +196,11 @@ bridge snapshot of that frame:
   2 play, 3 a younger relative, 4 caution, 5 a cry, 6 a traveller's partner, 7 tracks, 8 Berries, 9 water, 10 a nap
   and 11 flowers. The responding wild Pokémon uses activity 63 for a bow, 64 for play or 65 for following.
   When using `--map`, take a step before checking for the follower.
+  `field.social` lists nearby [social interactions](living_world.md#social-interactions) as
+  `[local ID, personality, action, other ID, visual direction, symbol, lift, lean]`. The other ID is –1 for the player
+  or –2 when alone. Personalities 0–5 are friendly, shy, curious, playful, musical and brisk. Actions 0–7 are
+  none, chat, joke, duet, directions, passing nod, greeting and idle habit. Symbols 0–4 are none, dots, question,
+  note and smile. Lift is in fx32 and lean is a signed angle with 65,536 units per turn. The list clears during dialogue.
   `field.local_scenes` lists [local scene](living_world.md#local-scenes) actors submitted for drawing as
   `[scene, graphics, species, x, z, direction, lift, effect]`. Positions are in tiles and lift is in world units.
   Props have zero for both graphics and species. Effects 0–7 are none, crate, sparks, stars, drops, eyes, snowball and sigh.

@@ -7,6 +7,7 @@
 
 #include "port/gameplay/moving_weather.h"
 #include "port/gameplay/people_walk.h"
+#include "port/gameplay/people_social.h"
 #include "port/gameplay/port_options.h"
 #include "port/visuals/frame_rate.h"
 
@@ -138,7 +139,7 @@ BOOL TownNights_IsHome(int map, int localID, int day, int minute)
 }
 
 // Who meets where this morning or evening: the spot of each of the town's people, or -1.
-static void AssignSpots(int map, int day, int period, const TownSpot *spots[TOWN_SPOTS], int assigned[TOWN_PEOPLE], int *firstPerson)
+static void AssignSpots(int map, int day, int period, BOOL social, const TownSpot *spots[TOWN_SPOTS], int assigned[TOWN_PEOPLE], int *firstPerson)
 {
     int spotCount = 0, people = 0, first = -1;
     for (int i = 0; i < NELEMS(sTownSpots) && spotCount < TOWN_SPOTS; i++) {
@@ -168,7 +169,14 @@ static void AssignSpots(int map, int day, int period, const TownSpot *spots[TOWN
         }
         asked[next] = TRUE;
         u32 own = Mix(best, 'G');
-        if (sTownPeople[first + next].settled || own % 100 >= MEET_PERCENT) {
+        const TownPerson *person = &sTownPeople[first + next];
+        int meeting = MEET_PERCENT, pairing = PAIR_PERCENT;
+        if (social) {
+            const SocialHabits *habits = &gSocialHabits[PeopleSocial_Resident(map, person->localID)];
+            meeting = habits->visitPercent;
+            pairing = habits->pairPercent;
+        }
+        if (person->settled || (int)(own % 100) >= meeting) {
             continue;
         }
         int free[TOWN_SPOTS], freeCount = 0, partners[TOWN_SPOTS], partnerCount = 0;
@@ -185,17 +193,17 @@ static void AssignSpots(int map, int day, int period, const TownSpot *spots[TOWN
         if (freeCount == 0) {
             break;
         }
-        int spot = partnerCount != 0 && Mix(own, 'P') % 100 < PAIR_PERCENT ? partners[Mix(own, 'S') % partnerCount] : free[Mix(own, 'S') % freeCount];
+        int spot = partnerCount != 0 && (int)(Mix(own, 'P') % 100) < pairing ? partners[Mix(own, 'S') % partnerCount] : free[Mix(own, 'S') % freeCount];
         taken[spot] = TRUE;
         assigned[next] = spot;
     }
 }
 
-static TownPlace SpotOf(const TownPerson *person, int day, int period)
+static TownPlace SpotOf(const TownPerson *person, int day, int period, BOOL social)
 {
     const TownSpot *spots[TOWN_SPOTS];
     int assigned[TOWN_PEOPLE], first;
-    AssignSpots(person->map, day, period, spots, assigned, &first);
+    AssignSpots(person->map, day, period, social, spots, assigned, &first);
     int spot = assigned[person - &sTownPeople[first]];
     if (spot < 0) {
         return (TownPlace) { .kind = TOWN_PLACE_USUAL };
@@ -213,7 +221,7 @@ static TownPlace SpotOf(const TownPerson *person, int day, int period)
     return place;
 }
 
-TownPlace TownNights_GetPlace(int map, int localID, int day, int minute)
+TownPlace TownNights_GetPlace(int map, int localID, int day, int minute, BOOL social)
 {
     const TownPerson *person = FindPerson(map, localID);
     if (person == NULL || person->settled) {
@@ -225,12 +233,12 @@ TownPlace TownNights_GetPlace(int map, int localID, int day, int minute)
         return (TownPlace) { .kind = TOWN_PLACE_USUAL };
     }
     if (minute < MORNING_END + (int)(Mix(roll, 'E') % 60)) {
-        return SpotOf(person, day, 0);
+        return SpotOf(person, day, 0, social);
     }
     if (minute < EVENING_START + (int)(Mix(roll, 'S') % 90)) {
         return (TownPlace) { .kind = TOWN_PLACE_USUAL };
     }
-    return SpotOf(person, day, 1);
+    return SpotOf(person, day, 1, social);
 }
 
 BOOL TownNights_IsHouseDark(int x, int z, int day, int minute)
@@ -332,7 +340,7 @@ static TownPlace PlaceNow(FieldSystem *field, const ObjectEvent *event)
     }
     if (PortOptions_TownRoutines()) {
         const GameTime *now = SaveData_GetGameTime(field->saveData);
-        place = TownNights_GetPlace(map, event->localID, RTC_ConvertDateToDay(&now->date), now->time.hour * 60 + now->time.minute);
+        place = TownNights_GetPlace(map, event->localID, RTC_ConvertDateToDay(&now->date), now->time.hour * 60 + now->time.minute, PortOptions_SocialInteractions());
     }
     if (place.kind == TOWN_PLACE_USUAL) {
         place.x = event->x;
@@ -395,6 +403,12 @@ static Stroll *FindStroll(int map, int localID)
         }
     }
     return NULL;
+}
+
+BOOL TownNights_CanSocialize(int map, int localID)
+{
+    const TownPerson *person = FindPerson(map, localID);
+    return person && !person->settled && !FindStroll(map, localID);
 }
 
 static BOOL StartStroll(int map, const ObjectEvent *event, const TownPlace *goal, enum StrollState state)

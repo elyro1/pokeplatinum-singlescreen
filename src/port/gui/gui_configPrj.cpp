@@ -356,6 +356,9 @@ void GeneralContentsPrj()
         ConfigCheckBox("Townspeople walk about", &myConfig->townRoutines, configChanged);
         if (ImGui::IsItemHovered())
             ImGui::SetTooltip("Townspeople who only talk meet elsewhere in town in the mornings and evenings, and walk there and home.");
+        ConfigCheckBox("Social interactions", &myConfig->socialInteractions, configChanged);
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("Townspeople and travellers have their own habits. Watch for greetings, shared jokes and impromptu duets. Some prefer their own company.");
         ConfigCheckBox("Local scenes", &myConfig->localScenes, configChanged);
         if (ImGui::IsItemHovered())
             ImGui::SetTooltip("Watch the morning rush in Jubilife, shift changes in Oreburgh and more. You can walk through these scenes. Pok\xC3\xA9" "mon need the BW2 sprites.");

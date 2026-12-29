@@ -1,4 +1,6 @@
 #include "port/gameplay/town_nights.h"
+#include "port/gameplay/people_social.h"
+#include "port/gameplay/traveller_cast.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -74,8 +76,38 @@ static void Companions(void)
     assert(!TownNights_IsListed(MAP_HEADER_ROUTE_201, 0));
 }
 
+static void Personalities(void)
+{
+    int residents[PEOPLE_NATURE_COUNT] = { 0 };
+    int visits[PEOPLE_NATURE_COUNT] = { 0 };
+    assert(!TownNights_CanSocialize(MAP_HEADER_ROUTE_201, 0));
+    assert(!TownNights_CanSocialize(MAP_HEADER_ETERNA_CITY, 23));
+    assert(!TownNights_CanSocialize(MAP_HEADER_HEARTHOME_CITY, 3));
+    for (int map = 0; map < 600; map++) {
+        for (int id = 0; id < 64; id++) {
+            if (!TownNights_CanSocialize(map, id)) {
+                continue;
+            }
+            int nature = PeopleSocial_Resident(map, id);
+            assert(nature >= 0 && nature < PEOPLE_NATURE_COUNT);
+            residents[nature]++;
+            for (int day = 0; day < DAYS; day++) {
+                visits[nature] += TownNights_GetPlace(map, id, day, AT(18, 30), TRUE).kind == TOWN_PLACE_SPOT;
+            }
+        }
+    }
+    for (int i = 0; i < PEOPLE_NATURE_COUNT; i++) {
+        assert(residents[i] > 0 && visits[i] > 0);
+    }
+    assert(visits[PEOPLE_FRIENDLY] / residents[PEOPLE_FRIENDLY] > visits[PEOPLE_SHY] / residents[PEOPLE_SHY] + DAYS / 4);
+    for (int person = 0; person < TravellerCast_Count(); person++) {
+        int nature = PeopleSocial_Traveller(person, 123);
+        assert(nature >= 0 && nature < PEOPLE_NATURE_COUNT && nature == PeopleSocial_Traveller(person, 456));
+    }
+}
+
 // Mornings and evenings elsewhere, the day at the usual place, and never two people at one spot.
-static void Places(void)
+static void Places(BOOL social)
 {
     int meeting = 0, people = 0, pairs = 0;
     for (int map = 0; map < 600; map++) {
@@ -83,7 +115,7 @@ static void Places(void)
             for (int minute = 0; minute < AT(24, 0); minute += 30) {
                 TownPlace places[64];
                 for (int id = 0; id < 64; id++) {
-                    places[id] = TownNights_GetPlace(map, id, day, minute);
+                    places[id] = TownNights_GetPlace(map, id, day, minute, social);
                     if (!TownNights_IsListed(map, id)) {
                         assert(places[id].kind == TOWN_PLACE_USUAL);
                         continue;
@@ -128,7 +160,7 @@ static void Timetable(int day, int minute)
     static const char *const sDirs[] = { "north", "south", "west", "east", "around" };
     for (int map = 0; map < 600; map++) {
         for (int id = 0; id < 64; id++) {
-            TownPlace place = TownNights_GetPlace(map, id, day, minute);
+            TownPlace place = TownNights_GetPlace(map, id, day, minute, TRUE);
             if (TownNights_IsHome(map, id, day, minute)) {
                 printf("map %d person %d at home\n", map, id);
             } else if (place.kind == TOWN_PLACE_SPOT) {
@@ -147,7 +179,9 @@ int main(int argc, char **argv)
     Towns();
     Evenings();
     Companions();
-    Places();
+    Personalities();
+    Places(FALSE);
+    Places(TRUE);
     Houses();
     puts("town nights test: ok");
     return 0;

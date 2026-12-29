@@ -44,6 +44,7 @@ extern int fileno(FILE *stream);
 #include "port/gameplay/nuzlocke.h"
 #include "port/gameplay/run_config.h"
 #include "port/gameplay/travellers.h"
+#include "port/gameplay/people_social.h"
 #include "port/gameplay/wild_foraging.h"
 #include "port/gameplay/wild_scenes.h"
 #include "port/gameplay/wild_tracks.h"
@@ -786,6 +787,18 @@ static void Snapshot(void)
             while (MapObjectMan_FindObjectWithStatus(f->mapObjMan, &obj, &index, 1)) {
                 fprintf(sWrite, "%s[%u,%d,%d,%u,%d]", first ? "" : ",", MapObject_GetLocalID(obj), MapObject_GetX(obj), MapObject_GetZ(obj), MapObject_GetScript(obj), MapObject_GetY(obj));
                 first = 0;
+            }
+            fprintf(sWrite, "],\"social\":[");
+            index = 0;
+            first = 1;
+            while (MapObjectMan_FindObjectWithStatus(f->mapObjMan, &obj, &index, MAP_OBJ_STATUS_0)) {
+                const SocialPose *pose = PeopleSocial_Get(obj);
+                if (pose) {
+                    fprintf(sWrite, "%s[%u,%d,%d,%d,%d,%d,%d,%d]", first ? "" : ",", MapObject_GetLocalID(obj),
+                        pose->nature, pose->action, pose->other, pose->action ? pose->dir : MapObject_GetFacingDir(obj),
+                        pose->symbol, pose->lift, pose->lean);
+                    first = 0;
+                }
             }
             fprintf(sWrite, "]");
             const FollowerWorld *world = FollowingPokemon_GetWorld(f);

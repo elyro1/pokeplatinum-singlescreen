@@ -140,6 +140,11 @@ static inline BOOL PortOptions_TownNights(void)
     return SIM_Config_prj_GetConfig()->townNights;
 }
 
+static inline BOOL PortOptions_SocialInteractions(void)
+{
+    return SIM_Config_prj_GetConfig()->socialInteractions;
+}
+
 static inline BOOL PortOptions_TownRoutines(void)
 {
     return SIM_Config_prj_GetConfig()->townRoutines;

@@ -76,6 +76,7 @@ typedef struct {
     BOOL wildEnvironmentalPlay;
     BOOL wildChase; // Aggressive ones chase the player; needs livingWorld.
     BOOL townNights; // Townspeople who only talk go home at night.
+    BOOL socialInteractions; // Personalities, idle habits and spontaneous greetings.
     BOOL townRoutines; // They meet elsewhere in town in the mornings and evenings.
     BOOL localScenes; // Recurring sights specific to a town or route.
     BOOL rareWorldEvents; // Calendar sightings and the per-save discovery journal.

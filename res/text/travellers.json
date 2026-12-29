@@ -719,6 +719,90 @@
     {
       "id": "Travellers_Text_NameSolveig",
       "en_US": "Solveig"
+    },
+    {
+      "id": "Travellers_Text_Friendly1",
+      "en_US": [
+        "I know half the people on this\n",
+        "road by their footsteps!"
+      ]
+    },
+    {
+      "id": "Travellers_Text_Friendly2",
+      "en_US": [
+        "You’re the third person I’ve met\n",
+        "today. How’s your trip going?"
+      ]
+    },
+    {
+      "id": "Travellers_Text_Shy1",
+      "en_US": [
+        "I had a whole greeting ready...\n",
+        "Um... Hi."
+      ]
+    },
+    {
+      "id": "Travellers_Text_Shy2",
+      "en_US": [
+        "I like an empty road.\n",
+        "Just me and the sound of my shoes."
+      ]
+    },
+    {
+      "id": "Travellers_Text_Curious1",
+      "en_US": [
+        "Have you noticed the little paths\n",
+        "that branch off the main road?"
+      ]
+    },
+    {
+      "id": "Travellers_Text_Curious2",
+      "en_US": [
+        "I took a wrong turn yesterday.\n",
+        "Best part of the trip!"
+      ]
+    },
+    {
+      "id": "Travellers_Text_Playful1",
+      "en_US": [
+        "I try to step on every shadow.\n",
+        "It’s harder on windy days!"
+      ]
+    },
+    {
+      "id": "Travellers_Text_Playful2",
+      "en_US": [
+        "Race you to the next signpost!\n",
+        "Wait, which way was it again?"
+      ]
+    },
+    {
+      "id": "Travellers_Text_Musical1",
+      "en_US": [
+        "My left foot keeps the beat.\n",
+        "My right foot does as it pleases."
+      ]
+    },
+    {
+      "id": "Travellers_Text_Musical2",
+      "en_US": [
+        "A stranger whistled a tune to me.\n",
+        "I’ve been humming it ever since."
+      ]
+    },
+    {
+      "id": "Travellers_Text_Brisk1",
+      "en_US": [
+        "I count my steps between towns.\n",
+        "Hang on... Where was I?"
+      ]
+    },
+    {
+      "id": "Travellers_Text_Brisk2",
+      "en_US": [
+        "I packed lunch so I could eat\n",
+        "on the move. Forgot the spoon."
+      ]
     }
   ]
 }

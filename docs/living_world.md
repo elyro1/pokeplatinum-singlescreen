@@ -22,6 +22,7 @@ Find the settings in **Tab → General**. **Living world** and its wild Pokémon
 | Follower interactions | `FollowerWorld` | `true` | Your [walking partner](#follower-interactions) notices wildlife, passing partners, tracks, plants and water |
 | Towns sleep at night | `TownNights` | `true` | Townspeople go home in the evening, and houses go dark |
 | Townspeople walk about | `TownRoutines` | `true` | They meet elsewhere in town in the mornings and evenings, and walk there and home |
+| Social interactions | `SocialInteractions` | `true` | [Personalities and greetings](#social-interactions) for townspeople and travellers |
 | Local scenes | `LocalScenes` | `true` | [Recurring scenes](#local-scenes) give 68 outdoor maps their own routines |
 | Vary local scenes daily | `VaryLocalScenes` | `true` | The date selects one of three variations for each place |
 | Rare world events | `RareWorldEvents` | `true` | Twelve [discoveries](#rare-world-events) with clues and a journal for each save |
@@ -402,6 +403,37 @@ the town and come back.
 that people can pass on every side, away from doors, signs, script triggers and the travellers' road. People who shouldn't move are listed at
 its top (`SETTLED`). `python3 tools/scripts/test_town_nights.py --at 2026-04-12T18:30` prints who is elsewhere at that time.
 
+## Social interactions
+
+**Tab → General → Social interactions** gives the 82 residents who can change meeting places and the 59
+named travellers a consistent personality. A traveller keeps it even on a different road. Walkers without
+a name keep theirs for the trip. Two people with the same sprite can act differently.
+
+Watch what happens when two people come within two tiles of each other. They turn and take turns speaking,
+with small bubbles for a question, a reply, a smile or a musical note. Someone walking past can nod without
+breaking stride. You can step up to a neighbour for a greeting, too. Walk away a few tiles before trying again.
+
+| Personality | What to watch for |
+| --- | --- |
+| Friendly | Seeks company at meeting places and greets you with a smile. |
+| Shy | Often keeps to a familiar spot, looks away after a nod and waits longer between conversations. |
+| Curious | Looks around, asks questions and turns with a neighbour to look in the same direction. |
+| Playful | Hops in greeting and gets both people laughing at a joke. |
+| Musical | Hums alone or trades notes with a neighbour as they sway. |
+| Brisk | Stretches, prefers short greetings and saves a nod for someone right beside them. |
+
+Press **A** to talk as usual. Travellers sometimes share a detail about themselves. Weather warnings,
+news of rare Pokémon and battle invitations still take priority. Conversations and cutscenes interrupt
+the gestures. The gestures never move anyone to another tile or change who blocks the way.
+
+This setting works without BW2 assets or **Local scenes**. **Townspeople walk about** lets personality
+influence where people spend the morning and evening. **Travellers on the roads** brings the visitors.
+Turn **Social interactions** off for the original meeting preferences and dialogue. Nothing new is saved.
+
+`python3 tools/scripts/test_people_social.py --build build_linux` checks a duet, a passing greeting,
+traveller dialogue and the off switch in isolated copies of save 1. Add `--case duet`, `passing`, `talk`
+or `disabled` to check just one.
+
 ## Local scenes
 
 **Tab → General → Local scenes** gives every Sinnoh town, city and numbered route a routine. There are 68 outdoor
@@ -735,8 +767,8 @@ python3 tools/scripts/scene.py --map 344:228:748 --wide --clock 2026-04-12T12:00
   --env PLATINUM_DEBUG_VISITORS=1 --shot field+400
 # An angler and a Buizel walk into Jubilife's Pokémon Center
 python3 tools/scripts/scene.py --map 3:183:779 --wide --clock 2026-04-12T09:34 --shot field+130 --shot field+230
-# Two people have met in Jubilife in the evening
-python3 tools/scripts/scene.py --map 3:172:757 --wide --clock 2026-04-12T18:05 --shot field+20
+# Two people trade a joke in Jubilife
+python3 tools/scripts/scene.py --map 3:185:757 --clock 2026-04-12T18:30 --set prj.General.60Fps=false --env PLATINUM_DEBUG_WEATHER=0 --shot field+42 --shot field+76
 # Local scenes before a thunderstorm at the Windworks and after heavy rain in Pastoria
 python3 tools/scripts/scene.py --map 200:242:660 --wide --clock 2026-07-19T15:15 --set prj.General.MovingWeather=true --shot field+82
 python3 tools/scripts/scene.py --map 120:611:816 --wide --clock 2026-07-12T13:55 --set prj.General.MovingWeather=true --shot field+18

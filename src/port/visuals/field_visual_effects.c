@@ -1,6 +1,7 @@
 #include "port/gameplay/moving_weather.h"
 #include "port/visuals/field_visual_effects.h"
 #include "port/gameplay/town_nights.h"
+#include "port/gameplay/people_social.h"
 #include "port/gameplay/wild_foraging.h"
 #include "port/visuals/field_birds.h"
 #include "port/visuals/local_scenes.h"
@@ -1064,6 +1065,9 @@ void FieldVisualEffects_Render(FieldSystem *field)
     int scenery = sEffects.details && sEffects.exterior ? FieldShore_Draw(field, sEffects.time, sSunWeather.rain.intensity) : 0;
     if (sEffects.localScenes) {
         scenery += LocalScenes_Draw(field, sEffects.weather, sEffects.time);
+    }
+    if (sEffects.exterior && config->socialInteractions) {
+        PeopleSocial_Draw(field);
     }
     if (sSunWeather.snow.active) {
         if (sEffects.details)

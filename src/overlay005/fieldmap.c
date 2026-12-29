@@ -9,6 +9,7 @@
 #include <simulator/sim.h>
 #include "bwbattle/bw_adapter.h"
 #include "port/gameplay/people_walk.h"
+#include "port/gameplay/people_social.h"
 #include "port/gameplay/town_nights.h"
 #include "port/gameplay/moving_weather.h"
 #include "port/gameplay/travellers.h"
@@ -180,6 +181,7 @@ static BOOL FieldMap_Init(ApplicationManager *appMan, int *state)
         FieldVisualEffects_ResetScene();
         MovingWeather_Arrive(fieldSystem);
         TownNights_Arrive();
+        PeopleSocial_Reset();
         Travellers_Arrive();
 #endif
         SetVBlankCallback(NULL, NULL);
@@ -304,6 +306,7 @@ static BOOL FieldMap_Main(ApplicationManager *appMan, int *param1)
         MovingWeather_Update(fieldSystem);
         TownNights_Update(fieldSystem);
         Travellers_Update(fieldSystem);
+        PeopleSocial_Update(fieldSystem);
         PeopleWalk_UpdateDoor(fieldSystem);
         WildScenes_Update(fieldSystem);
         LocalScenes_Observe(fieldSystem);
@@ -339,6 +342,7 @@ static BOOL FieldMap_Exit(ApplicationManager *appMan, int *param1)
         OverworldEncounters_OnFieldExit(fieldSystem);
 #ifdef SDK_PORT
         WildScenes_OnFieldExit(fieldSystem);
+        PeopleSocial_Reset();
         PeopleWalk_OnFieldExit(fieldSystem);
         SIM_SetFieldWidescreen(FALSE);
 #endif

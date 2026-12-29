@@ -27,6 +27,7 @@ flags = flags[:flags.index('-MD')]
 with tempfile.TemporaryDirectory(prefix='town-nights-') as directory:
     executable = Path(directory) / 'test'
     subprocess.run(flags + ['-w', '-UNDEBUG', '-ffunction-sections', '-fdata-sections', str(ROOT / 'tools/scripts/town_nights_test.c'),
-        str(ROOT / 'src/port/gameplay/town_nights.c'), '-Wl,--gc-sections', '-o', str(executable)], cwd=build, check=True)
+        str(ROOT / 'src/port/gameplay/town_nights.c'), str(ROOT / 'src/port/gameplay/people_social.c'),
+        str(ROOT / 'src/port/gameplay/traveller_cast.c'), '-Wl,--gc-sections', '-o', str(executable)], cwd=build, check=True)
     when = [] if args.at is None else [str((args.at.date() - datetime.date(2000, 1, 1)).days), str(args.at.hour * 60 + args.at.minute)]
     subprocess.run([str(executable), *when], check=True)
