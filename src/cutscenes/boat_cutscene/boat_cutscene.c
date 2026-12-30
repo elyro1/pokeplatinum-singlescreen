@@ -17,6 +17,9 @@
 #include "field_task.h"
 #include "field_transition.h"
 #include "heap.h"
+#ifdef SDK_PORT
+#include "overworld_encounters.h"
+#endif
 #include "player_avatar.h"
 #include "screen_fade.h"
 #include "sound.h"
@@ -111,6 +114,9 @@ void FieldSystem_PlayBoatCutscene(FieldSystem *fieldSystem, const u8 travelDir, 
         BOOL boatFound = FieldSystem_FindCollidingLoadedMapPropByModelID(fieldSystem, targetMapPropModelID, &hitbox, &boatCutscene->boat);
 
         if (boatFound) {
+#ifdef SDK_PORT
+            OverworldEncounters_OnBoatDeparture(fieldSystem);
+#endif
             boatCutscene->goalDistance = goalDistance;
             boatCutscene->distanceTraveled = 0;
             boatCutscene->speedTick = 0;

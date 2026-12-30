@@ -45,6 +45,7 @@ const WildPlay *OverworldEncounters_GetPlay(const FieldSystem *field, OverworldP
 struct WildForage;
 const struct WildForage *OverworldEncounters_GetForage(const FieldSystem *field);
 void OverworldEncounters_OnThunder(FieldSystem *field);
+void OverworldEncounters_OnBoatDeparture(FieldSystem *field);
 struct FollowerWorld;
 BOOL OverworldEncounters_NoticeFollower(FieldSystem *field, MapObject *follower, int species, struct FollowerWorld *world, BOOL scan);
 

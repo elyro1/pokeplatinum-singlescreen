@@ -637,6 +637,24 @@ static void LeaveSprite(FieldSystem *field, WildSprite *sprite, MapObject *objec
     memset(sprite, 0, sizeof(*sprite));
 }
 
+// The boat moves while the field task keeps swimmers from moving out of its way.
+void OverworldEncounters_OnBoatDeparture(FieldSystem *field)
+{
+    OverworldEncounterManager *manager = field->overworldEncounters;
+    if (manager == NULL) {
+        return;
+    }
+    for (int i = 0; i < OVERWORLD_ENCOUNTER_CAPACITY; i++) {
+        WildSprite *sprite = &manager->sprites[i];
+        if (sprite->handle != 0 && TileBehavior_IsSurfable(sprite->habitat)) {
+            MapObject *object = OverworldPokemon_GetObject(field, sprite->handle);
+            if (object != NULL) {
+                LeaveSprite(field, sprite, object);
+            }
+        }
+    }
+}
+
 static void SetState(FieldSystem *field, WildSprite *sprite, enum WildState state, int ticks)
 {
     if (state != WILD_STATE_IDLE) {
