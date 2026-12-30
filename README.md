@@ -155,15 +155,19 @@ Out of the box: one screen, 60 FPS, Smooth battle pacing, Fast text, Fast HP/EXP
 
 | Page | What's there |
 | --- | --- |
-| **General** | Fullscreen, menu scale, master volume, [GBA Slot-2](#pal-park-migration), ROM info, BW2 battle visuals, [living world](docs/living_world.md), [local scenes](docs/living_world.md#local-scenes) and [rare discoveries](docs/living_world.md#rare-world-events) |
+| **General** | Fullscreen, menu scale, master volume, [GBA Slot-2](#pal-park-migration), BW2 ROM selection, battle visuals, overworld encounters, Pokémon follower and **More features** |
 | **Graphics** | Internal resolution, VSync, frame cap, [shader packs](docs/shader_packs.md), lighting, atmosphere, shadows, water, weather, bloom, BW2 Arena Upgrade |
 | **Speed & text** | Fast-forward speed, fast wild intros (BW2), battle pacing, text speed, HP/EXP bar speed, low-HP beep toggle, Improved Pokétch, party Pokédex shortcut, single-screen bag |
 | **Controls** | Keyboard and controller mappings, touch cursor, directions, deadzone, PC shortcuts |
 | **Gameplay** | The loaded save's gameplay rules |
+| **Help** | [Discovery journal](docs/living_world.md#rare-world-events), [legendary encounters](docs/gameplay_config.md#hidden-legendaries), mythical gifts, evolution, HMs and training |
 | **Cheats & tools** | Cheats, Pokétch unlocks, Pokémon/item creation, map jumping |
 | **Multiplayer** | Local discovery, manual connections, trainers and diagnostics |
 | **Mods** | LayeredFS file replacements, individual mod toggles and load order |
 | **Developer** | 30/60 FPS, screen layout and swap, 3D texture cache, graphics statistics, frame/GPU timings, lighting previews, assertions, build info, ImGui demo |
+
+Under **General → More features**, choose **Customize...** for [Living world](docs/living_world.md), [local scenes](docs/living_world.md#local-scenes), weather, mounts and BW sprites.
+**Enable all** and **Disable all** change only the available options in that submenu. Battle visuals, overworld encounters and the follower keep their own settings.
 
 <details>
 <summary>File replacement mods (LayeredFS)</summary>

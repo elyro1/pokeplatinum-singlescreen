@@ -2,7 +2,7 @@
 
 Visible wild Pokémon have moods and bedtimes, live in herds and drink at the water. Some come with the season or the weather. Rare ones leave tracks, a Snorlax sleeps on
 a beach, birds cross the sky, townspeople keep hours, travellers walk the roads, and the weather drifts across the region.
-Find the settings in **Tab → General**. **Living world** and its wild Pokémon options require **Overworld encounters** and the BW2 sprites.
+Find the settings in **Tab → General → More features → Customize...**. **Living world** and its wild Pokémon options require **Overworld encounters** and the BW2 sprites.
 
 | Setting | `sim_config_prj.ini` `[General]` | Default | Effect |
 | --- | --- | --- | --- |
@@ -169,7 +169,7 @@ end of tracks and hidden Nuzlocke encounters keep their usual behaviour. These a
 
 ## Follower interactions
 
-Turn on **Pokémon follower** and **Follower interactions** in **Tab → General**. Both need the optional Black 2 or White 2
+Turn on **Pokémon follower** in **Tab → General**, then **Follower interactions** under **More features → Customize...**. Both need the optional Black 2 or White 2
 walking sprites. After leaving a building, take a step to let your partner out. Stop for a moment and watch where it looks.
 
 - With **Living world** and **Overworld encounters**, a friendly wild Pokémon may bow back. Relatives trade smiles
@@ -406,7 +406,7 @@ its top (`SETTLED`). `python3 tools/scripts/test_town_nights.py --at 2026-04-12T
 
 ## Social interactions
 
-**Tab → General → Social interactions** gives the 82 residents who can change meeting places and the 59
+**Tab → General → More features → Customize... → Social interactions** gives the 82 residents who can change meeting places and the 59
 named travellers a consistent personality. A traveller keeps it even on a different road. Walkers without
 a name keep theirs for the trip. Two people with the same sprite can act differently.
 
@@ -437,7 +437,7 @@ or `disabled` to check just one.
 
 ## Local scenes
 
-**Tab → General → Local scenes** adds 12 recurring scenes to 10 maps. They feature Pokémon and environmental
+**Tab → General → More features → Customize... → Local scenes** adds 12 recurring scenes to 10 maps. They feature Pokémon and environmental
 effects and stay clear of traveller paths. You can walk through them. They never start battles, change wild
 encounters or write to your save.
 
@@ -468,7 +468,7 @@ each visible participant.
 
 ## Rare world events
 
-Open **Tab → General → Discovery journal** to see where to look, the next possible day and the hours.
+Open **Tab → Help → Discovery journal** to see where to look, the next possible day and the hours.
 **Today only** shows sightings still possible today with the available assets and weather settings.
 Combine it with **Undiscovered only** to plan a trip. A sighting's name stays hidden until you discover it.
 

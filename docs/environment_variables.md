@@ -16,8 +16,8 @@ defaults. A run file is read when its save is loaded and written when the game s
 
 ## The Tab menu
 
-Tab opens one panel with these categories: **General**, **Graphics**, **Speed & text**, **Controls**, **Gameplay**,
-**Cheats & tools**, **Multiplayer** and **Developer**. On small windows the sidebar becomes a picker. Tab closes it
+The Tab menu includes **General**, **Graphics**, **Speed & text**, **Controls**, **Gameplay**, **Help**,
+**Cheats & tools**, **Multiplayer**, **Mods** and **Developer**. On small windows the sidebar becomes a picker. Tab closes it
 again; Escape first backs out of a subpage or cancels a key binding. While the menu is open it takes all input, so
 nothing reaches the game.
 

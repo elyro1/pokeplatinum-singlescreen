@@ -7,8 +7,6 @@
 
 #include "port/config/sim_config_prj.h"
 #include "port/assets/follower_assets.h"
-#include "port/gameplay/run_config.h"
-#include "port/visuals/rare_events.h"
 #include "port/visuals/bw_mon_sprites.h"
 #include "port/visuals/field_lights.h"
 #include "port/visuals/field_visuals.h"
@@ -21,6 +19,7 @@ extern "C" {
 #include "bwbattle/bwbattle.h"
 
 #include <algorithm>
+#include <iterator>
 #include <string>
 
 namespace SIM::GUI {
@@ -37,63 +36,6 @@ static void ConfigCheckBox(const char *label, BOOL *configVar, bool &configChang
     ImGui::PopID();
 }
 
-static void DiscoveryJournal(bool sprites, bool movingWeather)
-{
-    SettingsRow("Discovery journal");
-    const unsigned seen = RunConfig_IsActive() ? RunConfig_Get()->discoveries : 0;
-    int total = 0;
-    for (int id = 1; id < RARE_END; id++) {
-        total += (seen & RareEvents_Bit(id)) != 0;
-    }
-    char label[64];
-    snprintf(label, sizeof(label), "View journal (%d/%d)", total, RARE_END - 1);
-    if (ImGui::Button(label)) ImGui::OpenPopup("Discoveries");
-    const ImVec2 screen = ImGui::GetIO().DisplaySize;
-    ImGui::SetNextWindowSize(ImVec2(std::min(screen.x * 0.9f, ImGui::GetFontSize() * 37),
-                                    std::min(screen.y * 0.85f, ImGui::GetFontSize() * 40)));
-    if (!ImGui::BeginPopup("Discoveries")) return;
-    RTCDate date;
-    RTCTime time;
-    GetCurrentDateTime(&date, &time);
-    const int day = RTC_ConvertDateToDay(&date);
-    ImGui::Text("Discoveries   %d / %d", total, RARE_END - 1);
-    ImGui::TextWrapped("Get close to record a sighting. Save your game to keep it. Weather can change what appears.");
-    if (!RunConfig_IsActive() || RunConfig_IsReadOnly()) ImGui::TextWrapped("A writable save is needed to keep discoveries.");
-    static bool todayOnly, unseenOnly;
-    ImGui::Checkbox("Today only", &todayOnly);
-    ImGui::SameLine();
-    ImGui::Checkbox("Undiscovered only", &unseenOnly);
-    ImGui::BeginChild("Sightings");
-    bool any = false;
-    for (int id = 1; id < RARE_END; id++) {
-        const RareSighting &s = gRareSightings[id];
-        const int days = RareEvents_DaysAway(id, day, time.hour);
-        const bool discovered = seen & RareEvents_Bit(id);
-        const bool needsSprites = !sprites && RareEvents_NeedsSprites(id);
-        const bool needsWeather = id == RARE_STRANDED && !movingWeather;
-        if ((todayOnly && (days || needsSprites || needsWeather)) || (unseenOnly && discovered)) continue;
-        any = true;
-        ImGui::Separator();
-        ImGui::TextUnformatted(discovered ? s.name : "Undiscovered");
-        ImGui::SameLine();
-        if (needsSprites) {
-            ImGui::TextDisabled("Needs BW2 sprites");
-        } else if (needsWeather) {
-            ImGui::TextDisabled("Needs moving weather");
-        } else {
-            if (days) ImGui::TextDisabled("In %d day%s", days, days == 1 ? "" : "s");
-            else ImGui::TextColored(ImVec4(0.35f, 0.85f, 0.56f, 1), "Today");
-            ImGui::SameLine();
-            ImGui::TextDisabled("%02d:00 - %02d:00", s.start, s.end);
-        }
-        ImGui::TextWrapped("%s", s.clue);
-    }
-    if (!any) ImGui::TextWrapped("No sightings match these filters.");
-    ImGui::Spacing();
-    ImGui::EndChild();
-    ImGui::EndPopup();
-}
-
 static std::string sBw2ExtractMessage;
 
 void BattleSpeedContents() {
@@ -106,7 +48,7 @@ void BattleSpeedContents() {
     if (ImGui::IsItemHovered())
         ImGui::SetTooltip("Shortens eligible wild battle openings with BW2 battle visuals. Applies to the next battle.");
     ImGui::BeginDisabled(!myConfig->enable60fps);
-    SettingsRow("Battle pacing", "Battle effects and presentation pauses.");
+    SettingsRow("Battle pacing");
     int pacing = myConfig->battlePacing;
     if (ImGui::Combo("##Pacing", &pacing, "Smooth\0Quick\0Turbo\0")) {
         myConfig->battlePacing = static_cast<BattlePacing>(pacing);
@@ -118,7 +60,7 @@ void BattleSpeedContents() {
             "Text and HP/EXP bar speeds are independent. Requires 60 FPS.");
     }
     ImGui::EndDisabled();
-    SettingsRow("Text speed", "Overrides the in-game text setting.");
+    SettingsRow("Text speed");
     const PortSpeed textSpeeds[] = { PORT_SPEED_NORMAL, PORT_SPEED_FAST, PORT_SPEED_FASTER, PORT_SPEED_INSTANT };
     int textSpeed = myConfig->textSpeed == PORT_SPEED_NORMAL ? 0 : static_cast<int>(myConfig->textSpeed) + 1;
     if (ImGui::Combo("##TextSpeed", &textSpeed, "Normal\0Fast\0Faster\0Instant\0")) {
@@ -126,11 +68,11 @@ void BattleSpeedContents() {
         configChanged = true;
     }
     if (ImGui::IsItemHovered()) {
-        ImGui::SetTooltip("Normal matches the in-game Normal text speed. Applies in and out of battle.\n"
+        ImGui::SetTooltip("Overrides the in-game text speed in and out of battle.\n"
             "Faster reveals text twice as fast as Fast.\n"
             "Instant reveals each page immediately, keeping prompts and scripted pauses.");
     }
-    SettingsRow("HP/EXP bar speed", "Damage, healing and experience.");
+    SettingsRow("HP/EXP bar speed");
     const PortSpeed barSpeeds[] = { PORT_SPEED_NORMAL, PORT_SPEED_FAST, PORT_SPEED_FASTER };
     int barSpeed = myConfig->battleBarSpeed == PORT_SPEED_NORMAL ? 0 : static_cast<int>(myConfig->battleBarSpeed) + 1;
     if (ImGui::Combo("##BarSpeed", &barSpeed, "Normal\0Fast\0Faster\0")) {
@@ -141,7 +83,7 @@ void BattleSpeedContents() {
         ImGui::SetTooltip("Normal: half the speed of Fast. Faster: shorter changes.\n"
             "Independent of battle pacing and text.");
     }
-    SettingsRow("Running Shoes", "Overworld running once you have the shoes.");
+    SettingsRow("Running Shoes");
     int runningShoes = myConfig->runningShoes;
     if (ImGui::Combo("##RunningShoes", &runningShoes, "Hold B to run\0Always run\0")) {
         myConfig->runningShoes = static_cast<RunningShoesMode>(runningShoes);
@@ -159,7 +101,7 @@ void BattleSpeedContents() {
         ImGui::SetTooltip("Adds a Pok\xC3\xA9" "tch app listing the current area's wild Pok\xC3\xA9" "mon by method.\n"
             "Unseen species show as a question mark. Never saved, so turning it off removes the app.");
     }
-    SettingsRow("Ask for a nickname", "Automatic naming offers for caught, hatched and received Pokemon.");
+    SettingsRow("Ask for a nickname");
     const NicknameMode nicknameModes[] = { NICKNAME_MODE_ALWAYS, NICKNAME_MODE_NEVER, NICKNAME_MODE_ASK };
     int nicknameMode = myConfig->nicknameMode == NICKNAME_MODE_ASK ? 2 : static_cast<int>(myConfig->nicknameMode) - 1;
     if (ImGui::Combo("##NicknameMode", &nicknameMode, "Always\0Never\0Ask\0")) {
@@ -202,7 +144,7 @@ void BattleSpeedContents() {
         ImGui::SetTooltip("On: with the single-screen layout, the bag shows its items as a grid of icons\n"
             "or a list with names (X/Y). Off: the classic bag. Applies the next time the bag opens.");
     }
-    SettingsRow("Pok\xC3\xA9" "dex units", "Heights and weights in the Pok\xC3\xA9" "dex.");
+    SettingsRow("Pok\xC3\xA9" "dex units");
     int pokedexUnits = myConfig->pokedexUnits;
     if (ImGui::Combo("##PokedexUnits", &pokedexUnits, "Metric\0Imperial\0")) {
         myConfig->pokedexUnits = static_cast<PokedexUnits>(pokedexUnits);
@@ -282,6 +224,136 @@ void GraphicsContents()
     if (configChanged) SIM_Config_prj_SaveConfigFile(myConfig);
 }
 
+static void MoreFeatures(SIM_Config_prj_type *config, bool overworldReady, bool &configChanged)
+{
+    const bool wild = config->overworldEncounters && config->livingWorld;
+    const bool feeding = wild && config->wildNesting && config->wildFamilies && config->wildForaging && config->wildInteractions;
+    struct Feature {
+        const char *label;
+        BOOL *value;
+        const char *tip;
+        bool available = true;
+        bool unlocked = true;
+        const char *section = nullptr;
+    };
+    const Feature features[] = {
+        { "Living world", &config->livingWorld,
+          "Visible wild Pokémon sleep at night or by day, and timid ones run away. Some only come in one season or weather. Footprints lead to rare ones. Birds cross the sky. Walk to get close; running startles them.", overworldReady, config->overworldEncounters != FALSE, "Wild Pokémon" },
+        { "Wild Pokémon habits", &config->wildHabits,
+          "Watch Starly peck, Ponyta graze and Pachirisu dart back and forth. Habits depend on the species.", overworldReady, wild },
+        { "Species-specific behaviour", &config->wildQuirks,
+          "Adds quirks to wild habits and interactions. Watch Gastly fade, Pachirisu dart between trees and Buizel race swimmers along the bank.", overworldReady, wild },
+        { "Wild Pokémon interactions", &config->wildInteractions,
+          "Nearby wild Pokémon greet each other, play tag, spar and answer each other's calls.", overworldReady, wild },
+        { "Wild Pokémon weather reactions", &config->wildWeather,
+          "Watch Water types play in the rain and Electric types stir in thunderstorms. Others take cover by trees and cliffs until it clears.", overworldReady, wild },
+        { "Wild Pokémon foraging", &config->wildForaging,
+          "Some wild Pokémon search for fallen Berries or shake leaves from trees. You still get the full harvest.", overworldReady, wild },
+        { "Wild Pokémon chain reactions", &config->wildChainReactions,
+          "Nearby Pokémon investigate rustles, answer calls and pass on alarms. A splash or a playful hop can draw others in.", overworldReady, wild },
+        { "Wild Pokémon territories", &config->wildTerritories,
+          "Some species patrol a patch. With interactions on, they challenge nearby rivals. With chasing on, they warn you and turn back if you leave.", overworldReady, wild },
+        { "Wild Pokémon families", &config->wildFamilies,
+          "Evolved herd leaders wait for their young, call them closer and step in when a hunter or a passing trainer gets too close.", overworldReady, wild },
+        { "Wild Pokémon nesting", &config->wildNesting,
+          "Watch wild Pokémon gather twigs and grass, weave a nest and return to it. With families on, parents defend the young at home.", overworldReady, wild },
+        { "Wild Pokémon feeding", &config->wildFeeding,
+          "Parents bring ripe Berries back to their young at the nest. You keep the full harvest. Requires nesting, families, foraging and interactions.", overworldReady, feeding },
+        { "Wild Pokémon environmental play", &config->wildEnvironmentalPlay,
+          "Buizel splash in puddles, Ponyta roll in tall grass and Bug-type Pokémon climb nearby trees.", overworldReady, wild },
+        { "Wild Pokémon chase you", &config->wildChase,
+          "Aggressive Pokémon run at you from Route 203 on. You can outrun them. A Repel or a lead 10 levels stronger keeps them away.", overworldReady, wild },
+        { "Follower interactions", &config->followerWorld,
+          "Stop to let your follower greet passing partners, investigate Berries, flowers and water, or nap. With Living world and overworld encounters, it also notices tracks and plays with wild Pokémon.", overworldReady, config->pokemonFollower != FALSE, "Follower and mounts" },
+        { "Surf / Rock Climb mounts", &config->pokemonMounts,
+          "Ride the Pokémon itself when surfing and rock climbing instead of the original blob and rock.", overworldReady },
+        { "Towns sleep at night", &config->townNights,
+          "Children go home in the evening, others later, and are back in the morning. Shops and anyone with something to give or to do stay.", true, true, "Towns and routes" },
+        { "Townspeople walk about", &config->townRoutines,
+          "Townspeople who only talk meet elsewhere in town in the mornings and evenings, and walk there and home." },
+        { "Social interactions", &config->socialInteractions,
+          "Townspeople and travellers have their own habits. Watch for greetings, shared jokes and impromptu duets. Some prefer their own company." },
+        { "Local scenes", &config->localScenes,
+          "Watch Drifloon over the Windworks, blinking eyes in Eterna Forest and more. Pokémon need the BW2 sprites." },
+        { "Vary local scenes daily", &config->varyLocalScenes,
+          "Vary the Pokémon, group sizes and movement by date.", true, config->localScenes != FALSE },
+        { "Rare world events", &config->rareWorldEvents,
+          "Watch for rare gatherings and follow clues in the discovery journal under Help. Get close to help a lost or stranded Pokémon." },
+        { "Travellers on the roads", &config->travellers,
+          "People walk from town to town, more by day than by night. Some bring a Pokémon. Talk to them for news of rare ones." },
+        { "Traveller battles", &config->travellerBattles,
+          "About one traveller in three asks for a battle when you talk to them. You can say no. Their levels follow your party, their teams your Badges.", true, config->travellers != FALSE },
+        { "Moving weather", &config->movingWeather,
+          "Rain, snow, thunderstorms and fog drift across Sinnoh, by date and time. They count in battle, but not before the first Gym, and fog never does. The Pokétch gets a forecast." },
+        { "BW sprites", &config->bwMonSprites,
+          "Black 2 / White 2 art for the summary screen, the Pokédex and Pokémon icons. Applies to screens opened after changing it.", BwMonSprites_Ready() != 0, true, "Menus" },
+    };
+
+    const bool allOn = std::all_of(std::begin(features), std::end(features), [](const Feature &feature) {
+        return !feature.available || *feature.value;
+    });
+    const auto bulkButton = [&]() {
+        if (ImGui::Button(allOn ? "Disable all" : "Enable all")) {
+            // Include child preferences even when a parent is off. Preserve missing assets' settings.
+            for (const auto &feature : features) {
+                if (feature.available) *feature.value = !allOn;
+            }
+            configChanged = true;
+        }
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("Only changes options under More features.\nKeeps battle visuals, encounters and your follower as they are.");
+    };
+
+    SettingsRow("More features");
+    const auto &style = ImGui::GetStyle();
+    const float buttonsWidth = ImGui::CalcTextSize("Customize...").x + ImGui::CalcTextSize("Disable all").x
+        + style.FramePadding.x * 4 + style.ItemSpacing.x;
+    const bool sameLine = ImGui::GetContentRegionAvail().x >= buttonsWidth;
+    if (ImGui::Button("Customize...")) ImGui::OpenPopup("MoreFeatures");
+    if (sameLine) ImGui::SameLine();
+    bulkButton();
+
+    const ImVec2 screen = ImGui::GetIO().DisplaySize;
+    ImGui::SetNextWindowSize(ImVec2(std::min(screen.x * 0.9f, ImGui::GetFontSize() * 32),
+                                   std::min(screen.y * 0.85f, ImGui::GetFontSize() * 38)));
+    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+    if (!ImGui::BeginPopup("MoreFeatures")) return;
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted("More features");
+    ImGui::SameLine();
+    bulkButton();
+    ImGui::SameLine();
+    if (ImGui::Button("Done")) ImGui::CloseCurrentPopup();
+    ImGui::BeginChild("Options");
+    for (const auto &feature : features) {
+        if (feature.section) ImGui::SeparatorText(feature.section);
+        ImGui::BeginDisabled(!feature.available || !feature.unlocked);
+        bool checked = feature.available && *feature.value;
+        if (ImGui::Checkbox(feature.label, &checked)) {
+            *feature.value = checked;
+            configChanged = true;
+        }
+        ImGui::EndDisabled();
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+            ImGui::BeginTooltip();
+            ImGui::PushTextWrapPos(ImGui::GetFontSize() * 25);
+            if (!feature.available) ImGui::TextDisabled("Requires BW2 sprites.");
+            else if (!feature.unlocked) {
+                if (feature.value == &config->followerWorld) ImGui::TextDisabled("Enable Pokémon follower in General.");
+                else if (feature.value == &config->varyLocalScenes) ImGui::TextDisabled("Enable Local scenes first.");
+                else if (feature.value == &config->travellerBattles) ImGui::TextDisabled("Enable Travellers on the roads first.");
+                else if (!config->overworldEncounters) ImGui::TextDisabled("Enable Overworld encounters in General.");
+                else if (!config->livingWorld) ImGui::TextDisabled("Enable Living world first.");
+            }
+            ImGui::TextUnformatted(feature.tip);
+            ImGui::PopTextWrapPos();
+            ImGui::EndTooltip();
+        }
+    }
+    ImGui::EndChild();
+    ImGui::EndPopup();
+}
+
 void GeneralContentsPrj()
 {
     SIM_Config_prj_type *myConfig = SIM_Config_prj_GetConfig();
@@ -290,7 +362,7 @@ void GeneralContentsPrj()
     bool ready = BwBattle_AssetsReady();
     if (BeginSettings("BattleVisuals")) {
         ImGui::BeginDisabled(!ready);
-        ConfigCheckBox("BW2 battle visuals", &myConfig->bw2BattleVisuals, configChanged);
+        ConfigCheckBox("BW2 battle visuals", &myConfig->bw2BattleVisuals, configChanged, ready);
         ImGui::EndDisabled();
         const char *buttonLabel = ready ? "Re-extract BW2 ROM..." : "Select BW2 ROM...";
         const float buttonWidth = ImGui::CalcTextSize(buttonLabel).x + ImGui::GetStyle().FramePadding.x * 2;
@@ -314,99 +386,9 @@ void GeneralContentsPrj()
         bool overworldReady = FollowerAssets_Ready();
         ImGui::BeginDisabled(!overworldReady);
         ConfigCheckBox("Overworld encounters", &myConfig->overworldEncounters, configChanged, overworldReady);
-        ImGui::BeginDisabled(!myConfig->overworldEncounters);
-        ConfigCheckBox("Living world", &myConfig->livingWorld, configChanged, overworldReady);
-        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-            ImGui::SetTooltip("Visible wild Pok\xC3\xA9" "mon sleep at night or by day, and timid ones run away. Some only come in one season or weather. Footprints lead to rare ones. Birds cross the sky. Walk to get close; running startles them.");
-        ImGui::BeginDisabled(!myConfig->livingWorld);
-        ConfigCheckBox("Wild Pokémon habits", &myConfig->wildHabits, configChanged, overworldReady);
-        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-            ImGui::SetTooltip("Watch Starly peck, Ponyta graze and Pachirisu dart back and forth. Habits depend on the species.");
-        ConfigCheckBox("Species-specific behaviour", &myConfig->wildQuirks, configChanged, overworldReady);
-        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-            ImGui::SetTooltip("Adds quirks to wild habits and interactions. Watch Gastly fade, Pachirisu dart between trees and Buizel race swimmers along the bank.");
-        ConfigCheckBox("Wild Pokémon interactions", &myConfig->wildInteractions, configChanged, overworldReady);
-        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-            ImGui::SetTooltip("Nearby wild Pokémon greet each other, play tag, spar and answer each other's calls.");
-        ConfigCheckBox("Wild Pokémon weather reactions", &myConfig->wildWeather, configChanged, overworldReady);
-        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-            ImGui::SetTooltip("Watch Water types play in the rain and Electric types stir in thunderstorms. Others take cover by trees and cliffs until it clears.");
-        ConfigCheckBox("Wild Pokémon foraging", &myConfig->wildForaging, configChanged, overworldReady);
-        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-            ImGui::SetTooltip("Some wild Pokémon search for fallen Berries or shake leaves from trees. You still get the full harvest.");
-        ConfigCheckBox("Wild Pokémon chain reactions", &myConfig->wildChainReactions, configChanged, overworldReady);
-        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-            ImGui::SetTooltip("Nearby Pokémon investigate rustles, answer calls and pass on alarms. A splash or a playful hop can draw others in.");
-        ConfigCheckBox("Wild Pokémon territories", &myConfig->wildTerritories, configChanged, overworldReady);
-        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-            ImGui::SetTooltip("Some species patrol a patch. With interactions on, they challenge nearby rivals. With chasing on, they warn you and turn back if you leave.");
-        ConfigCheckBox("Wild Pokémon families", &myConfig->wildFamilies, configChanged, overworldReady);
-        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-            ImGui::SetTooltip("Evolved herd leaders wait for their young, call them closer and step in when a hunter or a passing trainer gets too close.");
-        ConfigCheckBox("Wild Pokémon nesting", &myConfig->wildNesting, configChanged, overworldReady);
-        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-            ImGui::SetTooltip("Watch wild Pokémon gather twigs and grass, weave a nest and return to it. With families on, parents defend the young at home.");
-        ImGui::BeginDisabled(!myConfig->wildNesting || !myConfig->wildFamilies || !myConfig->wildForaging || !myConfig->wildInteractions);
-        ConfigCheckBox("Wild Pokémon feeding", &myConfig->wildFeeding, configChanged, overworldReady);
-        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-            ImGui::SetTooltip("Parents bring ripe Berries back to their young at the nest. You keep the full harvest. Requires nesting, families, foraging and interactions.");
-        ImGui::EndDisabled();
-        ConfigCheckBox("Wild Pokémon environmental play", &myConfig->wildEnvironmentalPlay, configChanged, overworldReady);
-        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-            ImGui::SetTooltip("Buizel splash in puddles, Ponyta roll in tall grass and Bug-type Pokémon climb nearby trees.");
-        ConfigCheckBox("Wild Pokémon chase you", &myConfig->wildChase, configChanged, overworldReady);
-        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-            ImGui::SetTooltip("Aggressive Pok\xC3\xA9" "mon run at you from Route 203 on. You can outrun them. A Repel or a lead 10 levels stronger keeps them away.");
-        ImGui::EndDisabled();
-        ImGui::EndDisabled();
         ConfigCheckBox("Pokémon follower", &myConfig->pokemonFollower, configChanged, overworldReady);
-        ImGui::BeginDisabled(!myConfig->pokemonFollower);
-        ConfigCheckBox("Follower interactions", &myConfig->followerWorld, configChanged, overworldReady);
-        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-            ImGui::SetTooltip("Stop to let your follower greet passing partners, investigate Berries, flowers and water, or nap. With Living world and overworld encounters, it also notices tracks and plays with wild Pokémon.");
         ImGui::EndDisabled();
-        ConfigCheckBox("Surf / Rock Climb mounts", &myConfig->pokemonMounts, configChanged, overworldReady);
-        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-            ImGui::SetTooltip("Ride the Pok\xC3\xA9" "mon itself when surfing and rock climbing instead of the original blob and rock.");
-        ImGui::EndDisabled();
-        ConfigCheckBox("Towns sleep at night", &myConfig->townNights, configChanged);
-        if (ImGui::IsItemHovered())
-            ImGui::SetTooltip("Children go home in the evening, others later, and are back in the morning. Shops and anyone with something to give or to do stay.");
-        ConfigCheckBox("Townspeople walk about", &myConfig->townRoutines, configChanged);
-        if (ImGui::IsItemHovered())
-            ImGui::SetTooltip("Townspeople who only talk meet elsewhere in town in the mornings and evenings, and walk there and home.");
-        ConfigCheckBox("Social interactions", &myConfig->socialInteractions, configChanged);
-        if (ImGui::IsItemHovered())
-            ImGui::SetTooltip("Townspeople and travellers have their own habits. Watch for greetings, shared jokes and impromptu duets. Some prefer their own company.");
-        ConfigCheckBox("Local scenes", &myConfig->localScenes, configChanged);
-        if (ImGui::IsItemHovered())
-            ImGui::SetTooltip("Watch Drifloon over the Windworks, blinking eyes in Eterna Forest and more. Pok\xC3\xA9" "mon need the BW2 sprites.");
-        ImGui::BeginDisabled(!myConfig->localScenes);
-        ConfigCheckBox("Vary local scenes daily", &myConfig->varyLocalScenes, configChanged);
-        if (ImGui::IsItemHovered())
-            ImGui::SetTooltip("Vary the Pokémon, group sizes and movement by date.");
-        ImGui::EndDisabled();
-        ConfigCheckBox("Rare world events", &myConfig->rareWorldEvents, configChanged);
-        if (ImGui::IsItemHovered())
-            ImGui::SetTooltip("Watch for rare gatherings and follow clues in the discovery journal. Get close to help a lost or stranded Pokémon.");
-        DiscoveryJournal(overworldReady, myConfig->movingWeather);
-        ConfigCheckBox("Travellers on the roads", &myConfig->travellers, configChanged);
-        if (ImGui::IsItemHovered())
-            ImGui::SetTooltip("People walk from town to town, more by day than by night. Some bring a Pok\xC3\xA9" "mon. Talk to them for news of rare ones.");
-        ImGui::BeginDisabled(!myConfig->travellers);
-        ConfigCheckBox("Traveller battles", &myConfig->travellerBattles, configChanged);
-        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-            ImGui::SetTooltip("About one traveller in three asks for a battle when you talk to them. You can say no. Their levels follow your party, their teams your Badges.");
-        ImGui::EndDisabled();
-        ConfigCheckBox("Moving weather", &myConfig->movingWeather, configChanged);
-        if (ImGui::IsItemHovered())
-            ImGui::SetTooltip("Rain, snow, thunderstorms and fog drift across Sinnoh, by date and time. They count in battle, but not before the first Gym, and fog never does. The Pok\xC3\xA9" "tch gets a forecast.");
-        bool monSpritesReady = BwMonSprites_Ready();
-        ImGui::BeginDisabled(!monSpritesReady);
-        ConfigCheckBox("BW sprites", &myConfig->bwMonSprites, configChanged, monSpritesReady);
-        ImGui::EndDisabled();
-        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-            ImGui::SetTooltip("Black 2 / White 2 art for the summary screen, the Pok\xC3\xA9" "dex and Pok\xC3\xA9" "mon icons. Applies to screens opened after changing it.");
+        MoreFeatures(myConfig, overworldReady, configChanged);
         ImGui::EndTable();
     }
     if (!sBw2ExtractMessage.empty()) ImGui::TextWrapped("%s", sBw2ExtractMessage.c_str());
@@ -418,12 +400,7 @@ void GeneralContentsPrj()
     else if (!BwBattle_IrisAssetsReady() || !BwBattle_IrisVsReady())
         ImGui::TextWrapped("Re-extract your BW2 ROM to enable all Iris graphics.");
 
-
-    if(configChanged) {
-        SIM_Config_prj_SaveConfigFile(myConfig);
-    }
-
-
+    if (configChanged) SIM_Config_prj_SaveConfigFile(myConfig);
 }
 
 void DeveloperContentsPrj()

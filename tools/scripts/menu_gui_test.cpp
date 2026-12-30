@@ -13,6 +13,9 @@
 #include "port/gameplay/spoiler_log.h"
 #include "port/gameplay/world_seed.h"
 #include "port/config/sim_config_prj.h"
+#include "bwbattle/bwbattle.h"
+#include "port/assets/follower_assets.h"
+#include "port/visuals/bw_mon_sprites.h"
 extern "C" {
 #include "rtc.h"
 }
@@ -32,6 +35,7 @@ static SDL_Window *window;
 static SIM_Net_State_t netState = SIM_NET_STATE_DISCONNECTED;
 static SIM_Net_Player_t players[SIM_NET_MAX_PLAYERS];
 static bool manualBack;
+static bool bw2Ready = true;
 static RTCDate realDate = {26, 2, 28, RTC_WEEK_SATURDAY};
 static RTCTime realTime = {23, 58, 30};
 static std::vector<SIM::G3::TextureInfo> textures;
@@ -49,6 +53,15 @@ void SIM::G3::InspectTextures(std::vector<TextureInfo> &entries)
 }
 
 extern "C" {
+bool BwBattle_AssetsReady() { return bw2Ready; }
+bool BwBattle_IrisAssetsReady() { return bw2Ready; }
+bool BwBattle_IrisVsReady() { return bw2Ready; }
+BwBattleExtractResult BwBattle_ExtractAssets(const char *) { std::abort(); }
+const char *BwBattle_ExtractResultMessage(BwBattleExtractResult) { std::abort(); }
+int FollowerAssets_Ready() { return bw2Ready; }
+void FollowerAssets_Reload() {}
+int BwMonSprites_Ready() { return bw2Ready; }
+void BwMonSprites_Reload() {}
 SIM_config_type *SIM_GetConfigPtr() { return &config; }
 SDL_Window *SIM_GetSDLWindow() { return window; }
 u64 SIM_GetFullFrameTime() { return 16666666; }
@@ -88,10 +101,14 @@ u32 TrainerInfo_ID(const struct TrainerInfo *) { return 1; }
 }
 namespace SIM::GUI {
 void GameplayContents();
+void GeneralContentsPrj();
+void HelpContents();
 void GraphicsContents();
 void BattleSpeedContents();
 void GameClockContents();
 void ProjectPage(Page page) {
+    if (page == Page::General) GeneralContentsPrj();
+    if (page == Page::Help) HelpContents();
     if (page == Page::Gameplay) GameplayContents();
     if (page == Page::Graphics) GraphicsContents();
     if (page == Page::SpeedText) BattleSpeedContents();
@@ -225,15 +242,18 @@ static void CheckTextureViewer() {
     assert(inspections == visits && IsEnabled() && Panel()->Active);
 }
 
-static void StartKeyboardCapture() {
-    // Search the visible first binding row, using the actual child geometry.
-    // The test tolerates changes in padding/font metrics.
-    ImGuiWindow *page = nullptr;
+static ImGuiWindow *CurrentPage() {
     for (auto *candidate : ImGui::GetCurrentContext()->Windows)
         if (candidate->Active && candidate->ParentWindow == Panel() &&
             std::string(candidate->Name).find("/Page_") != std::string::npos)
-            page = candidate;
-    assert(page);
+            return candidate;
+    std::abort();
+}
+
+static void StartKeyboardCapture() {
+    // Search the visible first binding row, using the actual child geometry.
+    // The test tolerates changes in padding/font metrics.
+    auto *page = CurrentPage();
     const float x = page->Pos.x + page->Size.x * .8f;
     const float end = page->Pos.y + std::min(page->Size.y - 20, 230.0f);
     for (float y = page->Pos.y + 65; y < end && !SIM::GUI::AppPadIsCapturing(); y += 10) {
@@ -244,12 +264,7 @@ static void StartKeyboardCapture() {
 }
 
 static void CheckBarSpeedControl() {
-    ImGuiWindow *page = nullptr;
-    for (auto *candidate : ImGui::GetCurrentContext()->Windows)
-        if (candidate->Active && candidate->ParentWindow == Panel() &&
-            std::string(candidate->Name).find("/Page_") != std::string::npos)
-            page = candidate;
-    assert(page);
+    auto *page = CurrentPage();
     auto *table = ImGui::GetCurrentContext()->Tables.GetByKey(page->GetID("BattleSpeed"));
     assert(table && table->ColumnsCount == 2);
     // Find the HP/EXP combo by hovering down the value column, so added rows don't move the target.
@@ -296,6 +311,80 @@ static void Activate(ImGuiID id) {
     Frame(); Frame();
 }
 
+static void CheckGeneralAndHelp() {
+    using namespace SIM::GUI;
+    SelectPage(Page::General);
+    Frame(); Frame();
+    auto *page = CurrentPage();
+    Capture("general");
+    assert(page->ScrollMax.y < 1);
+    Activate(ImHashStr("##Slot2", 0, page->GetID("GeneralSettings")));
+    assert(ImGui::GetCurrentContext()->OpenPopupStack.Size == 1);
+    Frame();
+    Capture("gba-slot");
+    Key(SDLK_ESCAPE); Frame(); Key(SDLK_ESCAPE, false); Frame();
+    const auto action = [page](const char *label) {
+        Activate(ImHashStr(label, 0, page->GetID("BattleVisuals")));
+    };
+    auto *settings = SIM_Config_prj_GetConfig();
+    settings->pokemonFollower = FALSE;
+    settings->overworldEncounters = TRUE;
+    settings->bw2BattleVisuals = TRUE;
+    action("Disable all");
+    assert(!settings->livingWorld && !settings->wildFeeding && !settings->rareWorldEvents && !settings->bwMonSprites);
+    assert(settings->overworldEncounters && !settings->pokemonFollower && settings->bw2BattleVisuals);
+    SIM_Config_prj_LoadDefaults(settings);
+    assert(SIM_Config_prj_LoadConfigFile(settings));
+    assert(!settings->movingWeather && !settings->pokemonMounts && !settings->followerWorld);
+    bw2Ready = false;
+    Frame(); Frame();
+    action("Enable all");
+    assert(settings->movingWeather && settings->travellerBattles && settings->rareWorldEvents);
+    assert(!settings->bwMonSprites && !settings->wildFeeding && !settings->pokemonMounts);
+    Capture("general-no-bw2");
+    bw2Ready = true;
+    Frame(); Frame();
+    action("Enable all");
+    assert(settings->livingWorld && settings->wildFeeding && settings->bwMonSprites && settings->followerWorld);
+    assert(settings->overworldEncounters && !settings->pokemonFollower && settings->bw2BattleVisuals);
+    action("Customize...");
+    auto &popups = ImGui::GetCurrentContext()->OpenPopupStack;
+    assert(popups.Size == 1);
+    Frame();
+    Capture("more-features");
+    auto *popup = popups[0].Window;
+    auto *options = popup->DC.ChildWindows[0];
+    Activate(options->GetID("Living world"));
+    assert(!settings->livingWorld);
+    Activate(options->GetID("Wild Pokémon habits"));
+    assert(settings->wildHabits); // The disabled child keeps its preference.
+    Activate(popup->GetID("Enable all"));
+    assert(settings->livingWorld);
+    Activate(popup->GetID("Done"));
+    assert(popups.empty());
+
+    SelectPage(Page::Help);
+    Frame(); Frame();
+    page = CurrentPage();
+    Capture("help");
+    Activate(ImHashStr("###ViewJournal", 0, page->GetID("Journal")));
+    assert(popups.Size == 1);
+    Frame();
+    Capture("journal");
+    config.menuScalePercent = 200;
+    Frame(); Frame();
+    Capture("journal-compact");
+    config.menuScalePercent = 100;
+    Frame(); Frame();
+    Key(SDLK_ESCAPE); Frame(); Key(SDLK_ESCAPE, false); Frame();
+    assert(popups.empty() && IsEnabled());
+    Activate(page->GetID("Hidden legendaries"));
+    assert(page->StateStorage.GetInt(page->GetID("Hidden legendaries")));
+    Capture("help-legendaries");
+    SDL_SetWindowSize(window, 1024, 576);
+    Frame(); Frame();
+}
+
 static bool ClockIs(int year, int month, int day, int hour, int minute, int second) {
     for (int i = 0; i < 12; i++) UpdateRTC(); // It reads the clock every eleventh frame.
     RTCDate date;
@@ -308,11 +397,7 @@ static void CheckGameClock() {
     using namespace SIM::GUI;
     SelectPage(Page::Developer);
     Frame(); Frame();
-    ImGuiWindow *page = nullptr;
-    for (auto *candidate : ImGui::GetCurrentContext()->Windows)
-        if (candidate->Active && candidate->ParentWindow == Panel() && std::string(candidate->Name).find("/Page_") != std::string::npos)
-            page = candidate;
-    assert(page);
+    auto *page = CurrentPage();
     const auto step = [&](const char *row, int field, const char *button) {
         const ImGuiID fields = page->GetID(row);
         Activate(ImHashStr(button, 0, ImHashStr("##Value", 0, ImHashData(&field, sizeof(field), fields))));
@@ -478,7 +563,7 @@ int main() {
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 4);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 2);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
-    window = SDL_CreateWindow("Menu regression", 0, 0, 1024, 576, SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN);
+    window = SDL_CreateWindow("Menu regression", 0, 0, 1024, 768, SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN);
     assert(window);
     SDL_GLContext gl = SDL_GL_CreateContext(window);
     assert(gl);
@@ -502,6 +587,7 @@ int main() {
     Key(SDLK_TAB, false);
     Frame(); Frame();
 
+    CheckGeneralAndHelp();
     std::filesystem::create_directories("mods/Autumn");
     std::filesystem::create_directories("mods/Alternate icons");
     SelectPage(Page::Mods);

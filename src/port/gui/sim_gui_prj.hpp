@@ -4,6 +4,7 @@ namespace SIM::GUI {
 void CheatsContents();
 void GeneralContentsPrj();
 void GameplayContents();
+void HelpContents();
 void GraphicsContents();
 void BattleSpeedContents();
 void DeveloperContentsPrj();

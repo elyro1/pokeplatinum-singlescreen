@@ -71,17 +71,14 @@ void GameplayContents()
             GameplayConfigOption option;
             GameplayConfig_GetOption(i, &option);
             if (std::strcmp(option.group, group)) continue;
-            std::string description = option.description ? option.description : "";
-            if (option.fixedAtNewGame) {
-                if (!description.empty()) description += ' ';
-                description += "New Game only.";
-            }
             const bool fixedByCode = shared && WorldCode_FixesOption(option.name);
-            if (fixedByCode) {
-                if (!description.empty()) description += ' ';
-                description += "Set by the world code.";
-            }
-            SettingsRow(option.label, description.empty() ? nullptr : description.c_str());
+            const char *note = nullptr;
+            if (fixedByCode) note = "Set by the world code.";
+            else if (option.fixedAtNewGame) note = "New Game only.";
+            else if (!std::strcmp(option.name, "tradeEvolutionLevel")) note = option.description;
+            else if (!std::strcmp(option.name, "expCap")) note = "Hard stops EXP at the cap. Soft reduces it.";
+            else if (!std::strcmp(option.name, "battleBerries")) note = option.description;
+            SettingsRow(option.label, note);
             ImGui::PushID(option.name);
             ImGui::BeginDisabled(option.fixedAtNewGame || fixedByCode);
             unsigned value = GameplayConfig_GetOptionValue(config, i);
@@ -101,8 +98,18 @@ void GameplayContents()
                 const int maximum = static_cast<int>(option.maximum);
                 if (ImGui::SliderInt("##Value", &number, 0, maximum, "%d", ImGuiSliderFlags_AlwaysClamp))
                     GameplayConfig_SetOptionValue(config, i, std::clamp(number, 0, maximum));
-                if (ImGui::IsItemHovered())
-                    ImGui::SetTooltip("0-%u. Ctrl+click to type.", option.maximum);
+            }
+            if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+                const bool slider = !option.isBoolean && !option.valueNames;
+                const bool showDescription = option.description && option.description != note;
+                if (showDescription || slider) {
+                    ImGui::BeginTooltip();
+                    ImGui::PushTextWrapPos(ImGui::GetFontSize() * 25);
+                    if (showDescription) ImGui::TextUnformatted(option.description);
+                    if (slider) ImGui::Text("0-%u. Ctrl+click to type.", option.maximum);
+                    ImGui::PopTextWrapPos();
+                    ImGui::EndTooltip();
+                }
             }
             ImGui::EndDisabled();
             ImGui::PopID();

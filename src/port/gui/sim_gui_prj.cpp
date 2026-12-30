@@ -68,6 +68,7 @@ void ProjectPage(Page page) {
     case Page::SpeedText: BattleSpeedContents(); break;
     case Page::General: GeneralContentsPrj(); break;
     case Page::Gameplay: GameplayContents(); break;
+    case Page::Help: HelpContents(); break;
     case Page::Multiplayer:
         ImGui::TextWrapped("Enter the Union Room upstairs in a Pokemon Center in both games. "
                            "To trade between saves, open the game twice and choose different slots.");

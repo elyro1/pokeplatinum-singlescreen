@@ -48,6 +48,8 @@ def main():
                         str(build / 'libport.a.p/src_port_gameplay_world_seed.c.o'),
                         str(build / 'libport.a.p/src_port_assets_file_commit.c.o'),
                         str(build / 'libport.a.p/src_port_gui_gui_gameplay.cpp.o'),
+                        str(build / 'libport.a.p/src_port_gui_gui_help.cpp.o'),
+                        str(build / 'libport.a.p/src_port_visuals_rare_events.c.o'),
                         str(build / 'libport.a.p/src_port_gui_gui_gameclock.cpp.o'),
                         str(build / 'main.p/src_rtc.c.o'),
                         str(build / 'subprojects/libntr/libraries/rtc/librtc.a.p/src_convert.c.o'),
