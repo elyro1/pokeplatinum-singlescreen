@@ -33,6 +33,8 @@ static struct {
     Habitat flowers, fall, marsh, dance, plaza, grass;
     Trail snow, mime;
     Vec3 insect, shadow, mimic, runner, flight;
+    u32 surfaced;
+    float lastSurface;
     float dart, ride, lastRide, haunt, ghostStart, banished;
     int ghostDir;
     BOOL riding, emerging;
@@ -246,6 +248,20 @@ static void Waterfall(const WildlifeFrame *v)
     }
 }
 
+static void DiveBubbles(const WildlifeFrame *v, Vec3 p, float age)
+{
+    GXRgb color = Lit(v->view, (float[]) { 22, 29, 31 });
+    for (int i = 0; i < 2; i++) {
+        float u = (age - 0.18f * i) / 0.56f;
+        if (u <= 0 || u >= 1) {
+            continue;
+        }
+        float side = i ? -1 : 1;
+        Vec3 q = Offset(p, side * (1.5f + sinf(5 * u)), 1 + 5 * u, 1);
+        Wildlife_Puff(q, 1.6f - 0.5f * i, 0.75f * sinf(0.5f * TAU * u), color);
+    }
+}
+
 static void Marsh(const WildlifeFrame *v)
 {
     Habitat *h = &sRoutines.marsh;
@@ -258,25 +274,34 @@ static void Marsh(const WildlifeFrame *v)
     float goal = dive ? 0 : 0.18f + 0.82f * trust;
     if (h->age == 0) {
         h->blend = goal;
+        sRoutines.surfaced = 0;
+    }
+    // The alarm is refreshed while the player moves. Only dive once per surfacing.
+    if (!dive) {
+        sRoutines.lastSurface = v->time;
+        sRoutines.surfaced = 0;
     }
     h->age += v->delta;
     h->blend += (goal - h->blend) * fminf(1, (dive ? 9 : 2.5f) * v->delta);
     for (int i = 0; i < 5; i++) {
         int col = i == 0 ? 0 : (i & 1 ? -1 : 1) * ((i + 1) / 2);
-        Vec3 p = Offset(h->home, 9.5f * col, 2.8f, abs(col) == 1 ? 15 : 6);
+        Vec3 p = Offset(h->home, 9.5f * col, 1.5f, abs(col) == 1 ? 18 : 4);
         float rank = WILDLIFE_BOLD - h->group.member[i].personality;
         float emerge = Smooth(0.025f + rank * 0.17f, 0.23f + rank * 0.17f, h->blend + 0.09f * h->group.member[i].encouragement);
         float tilt = 0.24f * sinf(3 * v->time) * Smooth(0.7f, 1, trust);
-        float bury = 1 - emerge * (0.46f + trust * 0.49f);
-        if (h->alarm >= 0) {
-            Splash(p, v->time - h->alarm - 0.06f * i);
+        float exposed = emerge * (0.46f + trust * 0.27f);
+        if (dive && (sRoutines.surfaced & (1u << i))) {
+            DiveBubbles(v, p, v->time - sRoutines.lastSurface - 0.04f * i);
         }
-        if (dive) {
-            float u = fmodf(v->time + i * 0.37f, 1);
-            Wildlife_Puff(Offset(p, 2 * sinf(6 * u), 1 + u * 6, 0), 1.7f, 1 - u, GX_RGB(23, 30, 31));
+        // A single row of outline looks like a stray dash on the surface.
+        if (exposed <= 0.1f) {
+            continue;
         }
-        Wildlife_Sprite(SPECIES_WOOPER, p, FRONT, FALSE, bury, 0.87f, tilt, dive ? "dive" : trust > 0.75f ? "tilt"
-                                                                                                          : "peek");
+        if (!dive) {
+            sRoutines.surfaced |= 1u << i;
+        }
+        const char *action = dive ? "dive" : trust > 0.75f ? "tilt" : "peek";
+        Wildlife_Sprite(SPECIES_WOOPER, p, FRONT, FALSE, 1 - exposed, 0.82f, tilt, action);
     }
 }
 

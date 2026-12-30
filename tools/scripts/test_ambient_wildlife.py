@@ -226,16 +226,11 @@ def snowballs(build):
 
 
 def berry(build):
-    def observe(*extra):
-        return scene(build, '367:460:794', 352, *extra, '--key', 'field+23:left:14',
-                     '--dump', 'freeze=field+68', '--dump', 'fade=field+160', '--dump', 'reveal=field+211',
-                     '--dump', 'eat=field+266')
-
-    shots = observe()
-    assert not shots['freeze']['field']['wildlife'] and actors(shots['fade'], 'camouflage')
-    assert actors(shots['reveal'], 'visible') and actors(shots['eat'], 'chew')
-    psychic = observe(*walking('ABRA'))
-    assert actors(psychic['fade'], 'visible') and actors(psychic['reveal'], 'chew')
+    # Force Kecleon past the rarity roll and wait through its former reveal time.
+    for location, clock in (('367:460:794', '12:00'), ('371:574:848', '22:00'),
+                            ('400:630:409', '12:00'), ('407:803:441', '12:00')):
+        shot = scene(build, location, 352, '--dump', 'quiet=field+180', '--expect', 'field.busy=0', clock=clock)['quiet']
+        assert not shot['field']['wildlife']
 
 
 def skipping(build):

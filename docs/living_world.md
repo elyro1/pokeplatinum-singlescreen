@@ -395,7 +395,6 @@ start a battle, count as an encounter or write anything to your save.
 | Trophy Garden and Route 212 | Walk a few tiles with a partner. A Ditto can copy it and follow a step behind. Stop and watch your real partner turn to investigate. |
 | Canalave, the lakes and Route 205 North at night | Look for a second reflection on the water. Turning makes it disappear. Stand still and your partner may notice Misdreavus before it rises out of the pond. |
 | Snowpoint, Acuity Lakefront and Route 217 | Three Spheal roll across open snow. They skid to a stop when you approach, then roll up to your feet one at a time. |
-| Routes 212, 225 and 229 | A floating Berry stops when you approach. Wait to see Kecleon appear and eat it. A Psychic-type partner spots it sooner. |
 | The lakes and Routes 205 and 209 in daylight | A Buizel skips stones. It pauses when you walk up. If you have a Buizel or Floatzel beside you, the two can take turns. |
 | Route 228 in a sandstorm | Cacnea tumble and shuffle in the wind. Stand still to shelter one. A partner at least 1.6 m tall can shelter the whole group. |
 | Solaceon Ruins, first and last inscription rooms | Watch the blinking eyes on the wall as you walk up. Stand still for six Unown to circle you. Occasionally more join to spell the first letter of your name (A–Z). |

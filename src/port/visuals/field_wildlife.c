@@ -91,7 +91,6 @@ enum Temperament {
 static enum Temperament TemperamentOf(int species)
 {
     switch (species) {
-    case SPECIES_KECLEON:
     case SPECIES_ZUBAT:
     case SPECIES_MAGIKARP:
     case SPECIES_SNORUNT:

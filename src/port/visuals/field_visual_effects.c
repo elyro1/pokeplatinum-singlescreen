@@ -1078,19 +1078,7 @@ void FieldVisualEffects_Render(FieldSystem *field)
     if (sEffects.exterior && config->socialInteractions) {
         PeopleSocial_Draw(field);
     }
-    if (sSunWeather.snow.active) {
-        if (sEffects.details)
-            scenery += FieldSnowdrift_Draw(field, sEffects.time, Clamp((sEffects.night.emissionActivation - 0.5f) * 2, 0, 1), TRUE, 1 - sSunWeather.snow.storm);
-        sEffects.particlesDrawn = FieldSnow_Draw(&sSunWeather.snow, field, sEffects.time, sEffects.night.emissionActivation);
-    } else if (sSunWeather.rain.intensity > 0) {
-        sEffects.particlesDrawn = FieldRain_Draw(&sSunWeather.rain, field, sEffects.time, sEffects.night.emissionActivation);
-    } else if (sSunWeather.dust.intensity > 0) {
-        sEffects.particlesDrawn = FieldDust_Draw(&sSunWeather.dust, field, sEffects.time, sEffects.night.emissionActivation);
-    } else if (sEffects.details && sEffects.cave) {
-        DrawCave(field);
-    } else if (sEffects.details && (sEffects.exterior || sEffects.map == MAP_HEADER_FLOAROMA_MEADOW)) {
-        DrawParticles(field);
-    }
+    // Draw wildlife under the scene's lighting before precipitation resets the grade and fog.
     if (sEffects.details && (sEffects.exterior || sEffects.cave || sEffects.map == MAP_HEADER_FLOAROMA_MEADOW)) {
         BOOL calm = !sSunWeather.snow.active && sSunWeather.rain.intensity <= 0 && sSunWeather.dust.intensity <= 0
             && (sEffects.weather == OVERWORLD_WEATHER_CLEAR || sEffects.weather == OVERWORLD_WEATHER_CLOUDY
@@ -1121,6 +1109,19 @@ void FieldVisualEffects_Render(FieldSystem *field)
         scenery += FieldLeaves_DrawNests(field);
     }
     scenery += FieldLeaves_DrawAccents(field);
+    if (sSunWeather.snow.active) {
+        if (sEffects.details)
+            scenery += FieldSnowdrift_Draw(field, sEffects.time, Clamp((sEffects.night.emissionActivation - 0.5f) * 2, 0, 1), TRUE, 1 - sSunWeather.snow.storm);
+        sEffects.particlesDrawn = FieldSnow_Draw(&sSunWeather.snow, field, sEffects.time, sEffects.night.emissionActivation);
+    } else if (sSunWeather.rain.intensity > 0) {
+        sEffects.particlesDrawn = FieldRain_Draw(&sSunWeather.rain, field, sEffects.time, sEffects.night.emissionActivation);
+    } else if (sSunWeather.dust.intensity > 0) {
+        sEffects.particlesDrawn = FieldDust_Draw(&sSunWeather.dust, field, sEffects.time, sEffects.night.emissionActivation);
+    } else if (sEffects.details && sEffects.cave) {
+        DrawCave(field);
+    } else if (sEffects.details && (sEffects.exterior || sEffects.map == MAP_HEADER_FLOAROMA_MEADOW)) {
+        DrawParticles(field);
+    }
     sEffects.particlesDrawn += scenery + tracks;
     if (sEffects.canopy)
         FieldCanopy_End(field);

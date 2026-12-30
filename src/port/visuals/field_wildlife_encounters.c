@@ -5,13 +5,11 @@
 #include "constants/overworld_weather.h"
 #include "constants/species.h"
 #include "generated/map_headers.h"
-#include "generated/pokemon_types.h"
 
 #include "field_wildlife_internal.h"
 #include "narc.h"
 #include "overworld_pokemon.h"
 #include "pokedex_data_index.h"
-#include "pokemon.h"
 #include "save_player.h"
 #include "trainer_info.h"
 
@@ -26,11 +24,11 @@ typedef struct {
 } Encounter;
 
 static struct {
-    Encounter spirit, snow, berry, shore, sand, glyphs, sky;
+    Encounter spirit, snow, shore, sand, glyphs, sky;
     Vec3 trail[8], copy;
-    int steps, partner, berryPartner, initial, shelterSpecies, height;
+    int steps, partner, initial, shelterSpecies, height;
     float reveal, nextCopy, nextCloud;
-    BOOL copying, psychic;
+    BOOL copying;
 } sScenes;
 
 void WildlifeEncounters_Reset(void)
@@ -129,7 +127,7 @@ static BOOL SuitableSite(const WildlifeFrame *v, int species, Vec3 *p, Vec3 *tar
             last = q.y;
         }
     }
-    if (species == SPECIES_CACNEA || species == SPECIES_KECLEON) {
+    if (species == SPECIES_CACNEA) {
         for (int j = -1; j <= 1; j++) {
             Vec3 q = Offset(*p, 16 * j, 0, 0);
             if (!Walkable(v, &q)) {
@@ -156,7 +154,7 @@ static BOOL SiteFor(const WildlifeFrame *v, Encounter *e, int species)
                 float score = hypotf(dx, dz) * 16;
                 if (species == SPECIES_SPHEAL) {
                     score = hypotf(dx, dz + 3) * 16;
-                } else if (species == SPECIES_CACNEA || species == SPECIES_KECLEON) {
+                } else if (species == SPECIES_CACNEA) {
                     score = hypotf(dx + 4, dz) * 16;
                 } else if (species == SPECIES_BUIZEL) {
                     score = 16 * (fabsf(hypotf(dx, dz) - 3.5f) + 0.6f * fabsf(dz));
@@ -391,76 +389,6 @@ static void Snowballs(const WildlifeFrame *v)
         Wildlife_Portrait(spheal, p, !stop ? "roll" : approach > 0.2f ? "nuzzle"
                 : since < 1                                           ? "brake"
                                                                       : "rest");
-    }
-}
-
-static void Berry(const WildlifeFrame *v, Vec3 p, float size)
-{
-    if (!Wildlife_Visible(p) || size <= 0.03f) {
-        return;
-    }
-    const SpriteView *view = v->view;
-    BeginSprite();
-    for (int i = -3; i <= 3; i++) {
-        float width = size * (abs(i) == 3 ? 2 : 3.5f);
-        G3_Color(i < -1 ? GX_RGB(20, 3, 5) : GX_RGB(31, 7, 9));
-        FacingRun(view, p, -width, i, 2 * width, 1);
-    }
-    G3_Color(GX_RGB(31, 25, 16));
-    FacingRun(view, p, -2, 1, 2, 1.4f);
-    G3_Color(GX_RGB(12, 27, 4));
-    FacingRun(view, p, -3, 4, 3, 1);
-    FacingRun(view, p, 0, 3, 3, 1);
-    G3_End();
-}
-
-static void Camouflage(const WildlifeFrame *v)
-{
-    Encounter *e = &sScenes.berry;
-    if (!SiteFor(v, e, SPECIES_KECLEON)) {
-        return;
-    }
-    if (v->partner != sScenes.berryPartner) {
-        sScenes.berryPartner = v->partner;
-        sScenes.psychic = v->partner && v->partner <= SPECIES_ARCEUS
-            && (SpeciesData_GetSpeciesValue(v->partner, SPECIES_DATA_TYPE_1) == TYPE_PSYCHIC
-                || SpeciesData_GetSpeciesValue(v->partner, SPECIES_DATA_TYPE_2) == TYPE_PSYCHIC);
-    }
-    float d = Range(e->home, v->player);
-    if (v->speed > 8 && d < 83 && e->phase < 6) {
-        e->alarm = v->time;
-        e->phase = 0;
-    }
-    BOOL freeze = v->time - e->alarm < 1 || (d < 70 && e->alarm >= 0);
-    if (d < 110 && v->still > 0.4f) {
-        e->phase += v->delta;
-    }
-    if (!freeze && e->phase < 3) {
-        e->blend += v->delta;
-    }
-    float t = e->phase + (sScenes.psychic ? 2 : 0);
-    int dir = cosf(e->blend * 1.25f) > 0 ? DIR_EAST : DIR_WEST;
-    Vec3 p = Offset(e->home, 15 * sinf(e->blend * 1.25f), 0, 0);
-    float reveal = Smooth(2.6f, 5.2f, t);
-    float bite = Smooth(6, 6.35f, t);
-    int pose = t > 5.4f ? FRONT : SIDE + ((int)(e->blend * 6) & 1);
-    WildlifePortrait lizard = {
-        .appearance.species = SPECIES_KECLEON,
-        .pose = pose,
-        .right = dir == DIR_EAST,
-        .opacity = reveal * (1 - Smooth(8, 9, t)),
-        .size = 1,
-        .tilt = bite * 0.1f * sinf(17 * t),
-    };
-    Wildlife_Portrait(lizard, p, bite > 0 ? "chew" : reveal > 0.85f ? "visible"
-                                                                    : "camouflage");
-    if (bite < 1) {
-        float offset = (dir == DIR_EAST ? 9 : -9) * (1 - Smooth(5.1f, 5.55f, t));
-        Vec3 fruit = Offset(p, offset, 11 + 3 * bite + 1.5f * sinf(e->blend * 8), 6);
-        Berry(v, fruit, 1 - bite);
-    }
-    if (t >= 9) {
-        Leave(v, e, 42);
     }
 }
 
@@ -805,9 +733,6 @@ void WildlifeEncounters_Draw(const WildlifeFrame *v)
     }
     if ((map == MAP_HEADER_SNOWPOINT_CITY || map == MAP_HEADER_ACUITY_LAKEFRONT || map == MAP_HEADER_ROUTE_217) && Chance(v, SPECIES_SPHEAL, 0.6f)) {
         Snowballs(v);
-    }
-    if ((map == MAP_HEADER_ROUTE_229 || map == MAP_HEADER_ROUTE_225 || map == MAP_HEADER_ROUTE_212_SOUTH || map == MAP_HEADER_ROUTE_212_NORTH) && Chance(v, SPECIES_KECLEON, 0.55f)) {
-        Camouflage(v);
     }
     if (!v->night && (lake || map == MAP_HEADER_ROUTE_205_NORTH || map == MAP_HEADER_ROUTE_205_SOUTH || map == MAP_HEADER_ROUTE_209) && Chance(v, SPECIES_BUIZEL, 0.52f)) {
         Skipping(v);
