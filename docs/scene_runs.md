@@ -92,7 +92,9 @@ python3 tools/scripts/benchmark_render.py --map 33:40:736 --clock 22:00 --width 
 The script skips startup and the first 90 frames of fast-forward, then checks the map, tile, speed and swap interval.
 The speed comes from mean frame duration. Compare median and p95 frame time with the 3.32 ms budget at 5×.
 Work includes game logic, rendering and driver stalls. Swap measures presentation. GPU queries cover elapsed time
-between rendering commands and can include idle time. These intervals overlap. Check the renderer name before
+between rendering commands and can include idle time. These intervals overlap. Fast-forward only draws the frames a
+60 Hz display can show, about one in five at 5×. The rest run the game without drawing (`drawn` is 0 in the trace), and
+the GPU time leaves them out. Check the renderer name before
 comparing machines. A run labeled `llvmpipe` uses software rendering.
 
 Each scale gets its own `frames.csv`, log and effective settings under the printed output directory. Use

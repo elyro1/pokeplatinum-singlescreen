@@ -30,15 +30,17 @@ def summarize(trace, location, count, speed):
         if (tuple(int(row[k]) for k in ('header', 'x', 'z')) != location or int(row['vsync']) != 0
                 or int(row['field_ns']) == 0 or int(row['frame']) != first + i):
             raise ValueError(f"frame {row['frame']} was outside the requested steady field run in {trace}")
+    # Fast-forward only draws the frames a 60 Hz display can show.
+    drawn = {int(r['frame']) for r in sample if r['drawn'] == '1'}
     # GPU queries return several frames later. Match their original frame numbers.
     gpu = [int(r['gpu_ns']) / 1e6 for r in rows if r.get('gpu_result_frame')
-           and first <= int(r['gpu_result_frame']) < first + count and int(r['gpu_ns']) > 0]
+           and int(r['gpu_result_frame']) in drawn and int(r['gpu_ns']) > 0]
     full = [int(row['full_ns']) / 1e6 for row in sample]
     work = [int(row['work_ns']) / 1e6 for row in sample]
     swap = [int(row['swap_ns']) / 1e6 for row in sample]
     elapsed = statistics.mean(full)
     gpu_text = f'{statistics.median(gpu):.2f}' if gpu else 'n/a'
-    return (f'{1000 / elapsed:.1f} fps ({16.6 / elapsed:.2f}x)  '
+    return (f'{1000 / elapsed:.1f} fps ({16.6 / elapsed:.2f}x, {1000 * len(drawn) / sum(full):.0f} drawn)  '
             f'frame median {statistics.median(full):.2f} ms  p95 {sorted(full)[math.ceil(.95 * count) - 1]:.2f} ms  '
             f'work {statistics.median(work):.2f} ms  swap {statistics.median(swap):.2f} ms  '
             f'GPU {gpu_text} ms ({len(gpu)} samples)')
