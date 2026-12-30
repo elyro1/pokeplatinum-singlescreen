@@ -63,6 +63,7 @@ Remap keys under **Tab → Controls → Keyboard**. Existing settings keep your 
 ### Pokétch controls
 
 Open the Pokétch from the in-game menu. Use **L/R** to switch apps, **Start** to pick an app, and **B** or **X** to leave.
+In widescreen, the Pokétch has solid gray sides. Turn off **Tab → Speed & text → Widescreen Pokétch** to restore the gradient.
 
 | App | Controls |
 | --- | --- |

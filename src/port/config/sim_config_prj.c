@@ -72,6 +72,9 @@ static int IniHandler(void* user, const char* section, const char* name,
     if (MATCH("General", "WidescreenPokedex")) {
         SET_BOOL(config->widescreenPokedex);
     }
+    if (MATCH("General", "WidescreenPoketch")) {
+        SET_BOOL(config->widescreenPoketch);
+    }
     if (MATCH("General", "WidescreenSummary")) {
         SET_BOOL(config->widescreenSummary);
     }
@@ -268,6 +271,7 @@ void SIM_Config_prj_LoadDefaults(SIM_Config_prj_type * aConfig)
   aConfig->nicknameMode = NICKNAME_MODE_ASK;
   aConfig->partyPokedex = TRUE;
   aConfig->widescreenPokedex = TRUE;
+  aConfig->widescreenPoketch = TRUE;
   aConfig->widescreenSummary = TRUE;
   aConfig->widescreenEvolution = TRUE;
   aConfig->widescreenBattleMenus = TRUE;
@@ -378,6 +382,7 @@ static void WriteConfig(SIM_ConfigText *configFile, const SIM_Config_prj_type *a
     SIM_ConfigText_Printf(configFile, "NicknameMode=%s\n", sNicknameModeNames[aConfig->nicknameMode]);
     SIM_ConfigText_Printf(configFile, "PartyPokedex=%s\n", BoolToString(aConfig->partyPokedex));
     SIM_ConfigText_Printf(configFile, "WidescreenPokedex=%s\n", BoolToString(aConfig->widescreenPokedex));
+    SIM_ConfigText_Printf(configFile, "WidescreenPoketch=%s\n", BoolToString(aConfig->widescreenPoketch));
     SIM_ConfigText_Printf(configFile, "WidescreenSummary=%s\n", BoolToString(aConfig->widescreenSummary));
     SIM_ConfigText_Printf(configFile, "WidescreenEvolution=%s\n", BoolToString(aConfig->widescreenEvolution));
     SIM_ConfigText_Printf(configFile, "WidescreenBattleMenus=%s\n", BoolToString(aConfig->widescreenBattleMenus));

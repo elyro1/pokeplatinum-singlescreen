@@ -50,6 +50,7 @@ typedef struct {
     NicknameMode nicknameMode; // Automatic nickname offers; explicit renaming remains available.
     BOOL partyPokedex;
     BOOL widescreenPokedex; // Read when the Pokédex opens.
+    BOOL widescreenPoketch; // Solid gray sides around the Pokétch.
     BOOL widescreenSummary; // Read when the Pokémon summary opens.
     BOOL widescreenEvolution; // The evolution scene across the whole view. Read when it starts.
     BOOL widescreenBattleMenus; // Extend the backgrounds of the battle's Pokémon and Bag menus.

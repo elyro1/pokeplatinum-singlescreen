@@ -26,6 +26,11 @@ static inline BOOL Widescreen_PokedexEnabled(void)
     return SIM_Config_prj_GetConfig()->widescreenPokedex;
 }
 
+static inline BOOL Widescreen_PoketchEnabled(void)
+{
+    return SIM_Config_prj_GetConfig()->widescreenPoketch;
+}
+
 static inline BOOL Widescreen_SummaryEnabled(void)
 {
     return SIM_Config_prj_GetConfig()->widescreenSummary;
@@ -58,6 +63,11 @@ static inline BOOL Widescreen_AreScreensSwapped(void)
 }
 
 static inline BOOL Widescreen_PokedexEnabled(void)
+{
+    return FALSE;
+}
+
+static inline BOOL Widescreen_PoketchEnabled(void)
 {
     return FALSE;
 }

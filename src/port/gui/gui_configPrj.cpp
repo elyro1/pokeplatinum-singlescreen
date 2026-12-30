@@ -178,6 +178,11 @@ void BattleSpeedContents() {
     if (ImGui::IsItemHovered()) {
         ImGui::SetTooltip("Turn off to use the classic Pok\xC3\xA9" "dex. Applies the next time it opens.");
     }
+    ConfigCheckBox("Widescreen Pok\xC3\xA9" "tch", &myConfig->widescreenPoketch, configChanged);
+    if (ImGui::IsItemHovered()) {
+        ImGui::SetTooltip("Fill both sides with solid gray. Turn off for the usual gradient.\n"
+            "Applies the next time you open the Pok\xC3\xA9" "tch.");
+    }
     ConfigCheckBox("Widescreen summary", &myConfig->widescreenSummary, configChanged);
     if (ImGui::IsItemHovered()) {
         ImGui::SetTooltip("Turn off to use the classic Pok\xC3\xA9" "mon summary. Applies the next time it opens.");

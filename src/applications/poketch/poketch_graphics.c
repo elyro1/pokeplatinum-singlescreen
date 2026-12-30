@@ -361,6 +361,11 @@ static void PoketchGraphics_SetupBackgroundTask(SysTask *task, void *taskMan)
     Graphics_LoadPaletteWithSrcOffset(NARC_INDEX_GRAPHIC__POKETCH, poketch_border_NCLR, PAL_LOAD_SUB_BG, PLTT_OFFSET(PoketchSystem_GetBorderColor(taskData->poketchSys)), PLTT_OFFSET(15), PALETTE_SIZE_BYTES, HEAP_ID_POKETCH_MAIN);
 
     Bg_FillTilemapRect(taskData->bgConfig, BG_LAYER_SUB_1, 64 + 164, 0, 0, 32, 24, 15);
+#ifdef SDK_PORT
+    // The case hides this corner. Tile 35 uses only color 4, so give it a separate palette for the margins.
+    *HW_BG_B_PLTT_COLOR(14, 4) = GX_RGB(16, 16, 16);
+    Bg_FillTilemapRect(taskData->bgConfig, BG_LAYER_SUB_1, 64 + 35, 31, 0, 1, 1, 14);
+#endif
     Bg_CopyTilemapBufferToVRAM(taskData->bgConfig, BG_LAYER_SUB_1);
 
     GXS_SetVisiblePlane(GX_PLANEMASK_BG0 | GX_PLANEMASK_BG1 | GX_PLANEMASK_OBJ);

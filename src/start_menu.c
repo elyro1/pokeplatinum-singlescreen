@@ -1,5 +1,6 @@
 #include "start_menu.h"
 #include "port/debug/autoplay_test.h"
+#include "port/visuals/widescreen.h"
 
 #include <nitro.h>
 #ifdef SDK_PORT
@@ -1026,6 +1027,9 @@ static void StartMenu_Poketch(FieldTask *fieldTask)
             Window_Remove(&menu->primaryWindow);
             StartMenu_EraseBallCount(fieldTask);
             GX_SetDispSelect(GX_DISP_SELECT_SUB_MAIN);
+            if (Widescreen_IsSingleScreen() && Widescreen_PoketchEnabled()) {
+                SIM_SetMenuBackground(TRUE, GX_PLANEMASK_BG1, SIM_MENU_BACKGROUND_EXTEND_TOP_RIGHT);
+            }
             FieldMap_FadeScreen(FADE_TYPE_BRIGHTNESS_IN);
             menu->state = START_MENU_STATE_POKETCH_RUN;
         }
@@ -1072,6 +1076,7 @@ static void StartMenu_Poketch(FieldTask *fieldTask)
             if (poketchSys != NULL) {
                 PoketchSystem_SetMenuActive(poketchSys, FALSE);
             }
+            SIM_SetMenuBackground(TRUE, 0, SIM_MENU_BACKGROUND_EXTEND_EDGES);
             GX_SetDispSelect(menu->poketchPreviousDisplay);
             menu->state = START_MENU_STATE_REINIT;
         }
