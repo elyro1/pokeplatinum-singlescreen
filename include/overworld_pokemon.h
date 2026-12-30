@@ -58,6 +58,8 @@ void OverworldPokemon_Hop(FieldSystem *fieldSystem, OverworldPokemonHandle handl
 MapObject *OverworldPokemon_GetObject(FieldSystem *fieldSystem, OverworldPokemonHandle handle);
 BOOL OverworldPokemon_SetAppearance(FieldSystem *fieldSystem, OverworldPokemonHandle handle, const OverworldPokemonAppearance *appearance);
 OverworldPokemonHandle FollowingPokemon_GetHandle(FieldSystem *fieldSystem);
+BOOL FollowingPokemon_VisibleAppearance(FieldSystem *fieldSystem, OverworldPokemonAppearance *appearance);
+void FollowingPokemon_Glance(FieldSystem *fieldSystem, int direction);
 int FollowingPokemon_VisibleSpecies(FieldSystem *fieldSystem);
 // Also works while the walking follower is absent (Surf, scripts, map load).
 int FollowingPokemon_SelectAppearance(FieldSystem *fieldSystem, OverworldPokemonAppearance *appearance, u32 *personality);

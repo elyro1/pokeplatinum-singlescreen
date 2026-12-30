@@ -87,7 +87,7 @@ static struct {
     u8 lightWidth[64]; // Downlights: half width of the pool's quad.
     short lightDeck[64]; // Downlights: height of the painted patch's plane at the head.
     int lightCount;
-    BOOL allowed, building, wasWet, modelScopeActive, haunted;
+    BOOL allowed, building, wasWet, modelScopeActive, wildlifeInterior;
     BOOL canopy; // Light through the forest canopy replaces the game's overlay.
     BOOL dayEmission; // Something glows by day here; see FieldVisuals_HasDayEmission.
     float wetness; // Rain on world surfaces, fading in and out.
@@ -435,14 +435,14 @@ void FieldVisualEffects_SetScene(FieldSystem *field, BOOL ordinaryScene, BOOL ef
         float base = mist->clouds ? 4096 : PlayerAvatar_GetPos(field->playerAvatar)->y / (float)FX32_ONE - 4;
         SIM_SetFieldMist(mist->color[0], mist->color[1], mist->color[2], mist->strength, base, mist->depth);
     }
-    // Haunted rooms keep their native fog even when ordinary outdoor effects are unavailable.
-    sEffects.haunted = ordinaryScene && config->environmentalParticles && FieldWildlife_Haunted(map)
-        && (effectsWeather || weather == OVERWORLD_WEATHER_27 || weather == OVERWORLD_WEATHER_FOG);
-    if (sEffects.allowed || sEffects.details || sEffects.localScenes || sEffects.haunted) {
+    // The ruins and haunted rooms keep their native effects even when ordinary outdoor effects are unavailable.
+    sEffects.wildlifeInterior = ordinaryScene && config->environmentalParticles && FieldWildlife_Interior(map)
+        && (effectsWeather || weather == OVERWORLD_WEATHER_27 || weather == OVERWORLD_WEATHER_29 || weather == OVERWORLD_WEATHER_FOG);
+    if (sEffects.allowed || sEffects.details || sEffects.localScenes || sEffects.wildlifeInterior) {
         sEffects.time += delta;
     }
     BOOL habitat = sEffects.allowed && sEffects.details && (sEffects.exterior || sEffects.cave || map == MAP_HEADER_FLOAROMA_MEADOW);
-    FieldWildlife_Begin(field, habitat || sEffects.haunted, sEffects.cave, region, sEffects.time);
+    FieldWildlife_Begin(field, habitat || sEffects.wildlifeInterior, sEffects.cave, region, sEffects.time);
     if (!sEffects.allowed && !sEffects.details) {
         sEffects.wasWet = FALSE;
         for (int i = 0; i < RIPPLE_LIMIT; i++) {
@@ -1031,7 +1031,7 @@ void FieldVisualEffects_Render(FieldSystem *field)
     if (sEffects.owner != field) {
         return;
     }
-    if (!sEffects.modelScopeActive && !sEffects.details && !sEffects.haunted) {
+    if (!sEffects.modelScopeActive && !sEffects.details && !sEffects.wildlifeInterior) {
         if (sEffects.localScenes) {
             sEffects.particlesDrawn = LocalScenes_Draw(field, sEffects.weather, sEffects.time);
         }
@@ -1041,8 +1041,8 @@ void FieldVisualEffects_Render(FieldSystem *field)
         DrawInterior(field);
         SetEffect(0, 0);
     }
-    if (sEffects.haunted) {
-        sEffects.particlesDrawn += FieldWildlife_Draw(TRUE, NULL, NULL, 0);
+    if (sEffects.wildlifeInterior) {
+        sEffects.particlesDrawn += FieldWildlife_Draw(TRUE, sEffects.weather, NULL, NULL, 0);
     }
     if (!sEffects.allowed)
         return;
@@ -1102,8 +1102,8 @@ void FieldVisualEffects_Render(FieldSystem *field)
             .calm = calm,
             .shadow = config->castShadows ? 0.32f * sun * sSunWeather.clear : 0,
         };
-        if (!sEffects.haunted) {
-            scenery += FieldWildlife_Draw(calm || sEffects.weather == OVERWORLD_WEATHER_23, sEffects.lights, sEffects.lightKind, sEffects.lightCount);
+        if (!sEffects.wildlifeInterior) {
+            scenery += FieldWildlife_Draw(calm || sEffects.weather == OVERWORLD_WEATHER_23, sEffects.weather, sEffects.lights, sEffects.lightKind, sEffects.lightCount);
         }
         if (sEffects.exterior && !sEffects.canopy) {
             scenery += FieldBirds_Draw(field, &birds);
@@ -1495,7 +1495,7 @@ void FieldVisualEffects_EndScene(void)
 {
     sEffects.modelScopeActive = FALSE;
     sEffects.details = FALSE;
-    sEffects.haunted = FALSE;
+    sEffects.wildlifeInterior = FALSE;
     // Billboards drawn outside the field never match a stale character.
     sEffects.castCount = 0;
 }

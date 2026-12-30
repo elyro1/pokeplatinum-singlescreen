@@ -262,7 +262,7 @@ static void MoreFeatures(SIM_Config_prj_type *config, bool overworldReady, bool 
         { "Wild Pokémon environmental play", &config->wildEnvironmentalPlay,
           "Buizel splash in puddles, Ponyta roll in tall grass and Bug-type Pokémon climb nearby trees.", overworldReady, wild },
         { "Ambient wildlife", &config->ambientWildlife,
-          "Stand still to gain the trust of nearby wildlife. With Follower interactions, your walking partner can attract or scare them. Requires Environmental details in Graphics.", overworldReady, wild },
+          "Stand still and bolder Pokémon can encourage shy ones to come closer. With Follower interactions, your partner can attract or scare them. Requires Environmental details in Graphics.", overworldReady, wild },
         { "Wild Pokémon chase you", &config->wildChase,
           "Aggressive Pokémon run at you from Route 203 on. You can outrun them. A Repel or a lead 10 levels stronger keeps them away.", overworldReady, wild },
         { "Follower interactions", &config->followerWorld,

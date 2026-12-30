@@ -9,9 +9,8 @@
 #include "port/gameplay/port_options.h"
 #include "port/gameplay/world_seed.h"
 #include "port/visuals/field_shore.h"
-#include "port/visuals/field_wildlife.h"
 
-#include "field_sprite.h"
+#include "field_wildlife_internal.h"
 #include "map_header.h"
 #include "map_object.h"
 #include "rtc.h"
@@ -117,6 +116,8 @@ typedef struct {
     float headingX;
     float approach, stepX, stepZ;
     BOOL curious;
+    WildlifeGroup group;
+    float delay[GROUND_BIRDS];
 } GroundFlock;
 
 static struct {
@@ -571,18 +572,26 @@ static BOOL IsStartled(const View *view, const GroundFlock *flock)
 // as landing keep them off walls and out of the way of other people.
 static void Approach(const View *view, GroundFlock *flock)
 {
-    if ((flock->stepX || flock->stepZ) && sBirds.clock - flock->approach > 0.6f + (flock->count - 1) * 0.45f) {
+    if ((flock->stepX || flock->stepZ) && sBirds.clock - flock->approach > 2.5f) {
         flock->x += flock->stepX;
         flock->z += flock->stepZ;
         flock->stepX = flock->stepZ = 0;
     }
-    if (flock->curious || FieldWildlife_Trust(flock->species) < 0.3f) {
+    if (flock->curious) {
         return;
     }
     float dx = view->sprite.origin.x - flock->x, dz = view->sprite.origin.z - flock->z;
     float distance = hypotf(dx, dz);
     if (distance < 56 || distance > 144) {
         return;
+    }
+    Wildlife_Confidence(&flock->group, flock->species, flock->key, flock->count, distance, sBirds.playerSpeed > 8);
+    if (FieldWildlife_Trust(flock->species) < 0.3f) {
+        return;
+    }
+    for (int i = 0; i < flock->count; i++) {
+        const WildlifeMood *m = &flock->group.member[i];
+        flock->delay[i] = (WILDLIFE_BOLD - m->personality) * 0.28f + (1 - m->confidence) * 0.75f;
     }
     flock->curious = TRUE;
     float x = flock->x + (fabsf(dx) > fabsf(dz) ? copysignf(16, dx) : 0);
@@ -599,7 +608,7 @@ static void Approach(const View *view, GroundFlock *flock)
 static float ApproachProgress(const GroundFlock *flock, int bird)
 {
     float time = flock->alarm < 0 ? sBirds.clock : flock->alarm;
-    return Smooth(0, 0.6f, time - flock->approach - bird * 0.45f);
+    return Smooth(0, 0.6f, time - flock->approach - flock->delay[bird]);
 }
 
 // Where a bird stands after its hop number: near the others, never in the same spot.

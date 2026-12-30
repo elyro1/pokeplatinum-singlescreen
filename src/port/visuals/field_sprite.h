@@ -39,11 +39,9 @@ static inline SpriteView BeginSpriteView(FieldSystem *field)
     };
 }
 
-static inline const u8 *PokemonFrames(int species, int *side)
+static inline const u8 *PokemonVariantFrames(u16 graphics, int *side)
 {
     static u8 texture[TEXTURE_LIMIT];
-    OverworldPokemonAppearance appearance = { .species = species };
-    u16 graphics = OverworldPokemonAssets_Resolve(&appearance);
     if (graphics == OVERWORLD_POKEMON_INVALID_GFX || (!side && OverworldPokemonAssets_IsLarge(graphics))) {
         return NULL;
     }
@@ -59,6 +57,12 @@ static inline const u8 *PokemonFrames(int species, int *side)
         return NULL;
     }
     return texture + size - tail;
+}
+
+static inline const u8 *PokemonFrames(int species, int *side)
+{
+    OverworldPokemonAppearance appearance = { .species = species };
+    return PokemonVariantFrames(OverworldPokemonAssets_Resolve(&appearance), side);
 }
 
 static inline void LoadColors(const u8 *palette, float colors[SPRITE_COLORS][3])

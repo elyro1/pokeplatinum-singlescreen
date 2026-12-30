@@ -177,6 +177,107 @@ def lights(build):
         assert abs(math.hypot(x - 20.5, z - 80.5) - 34 / 16) < 0.1
 
 
+def walking(species):
+    return ('--story', f'LEAD_{species}=25', '--set', 'prj.General.PokemonFollower=true',
+            '--set', 'prj.General.FollowerWorld=true')
+
+
+def ditto(build):
+    shots = scene(build, '287:11:12', 132, *walking('PIPLUP'), '--key', 'field+36:right:50',
+                  '--dump', 'copy=field+106', '--key', 'field+117:left:2', '--dump', 'turn=field+152',
+                  '--dump', 'reveal=field+211', '--dump', 'run=field+245', '--dump', 'gone=field+310')
+    assert actors(shots['copy'], 'disguise')[0][0] == shots['copy']['field']['walking_species'] == 393
+    assert actors(shots['turn'], 'caught')[0][1] < shots['turn']['field']['follower']['x']
+    assert shots['turn']['field']['follower']['dir'] != shots['copy']['field']['follower']['dir']
+    revealed = actors(shots['reveal'], 'reveal')[0]
+    assert revealed[0] == 132 and actors(shots['run'], 'flee')[0][1] < revealed[1]
+    assert not shots['gone']['field']['wildlife']
+
+
+def reflection(build):
+    shots = scene(build, '349:275:520', 200, *walking('PIPLUP'), '--key', 'field+32:down:6',
+                  '--dump', 'water=field+80', '--key', 'field+97:up:2', '--dump', 'turn=field+115',
+                  '--dump', 'return=field+185', '--dump', 'rise=field+299', clock='22:00')
+    assert actors(shots['water'], 'reflection') and not shots['turn']['field']['wildlife']
+    assert actors(shots['return'], 'reflection') and not actors(shots['return'], 'surface')
+    assert actors(shots['rise'], 'surface')[0][3] > actors(shots['rise'], 'reflection')[0][3] + 20
+
+
+def snowballs(build):
+    shots = scene(build, '165:367:227', 363, '--dump', 'roll=field+29', '--key', 'field+40:up:8',
+                  '--dump', 'stop=field+60', '--dump', 'first=field+140', '--dump', 'signal=field+185',
+                  '--dump', 'settle=field+230', '--dump', 'leave=field+320')
+    assert actors(shots['roll'], 'roll') and actors(shots['stop'], 'brake')
+    assert 0 < len(actors(shots['first'], 'nuzzle')) < len(actors(shots['settle'], 'nuzzle')) == 3
+    assert actors(shots['leave'], 'roll')
+
+    def group(name):
+        return {p: (i, confidence, signal) for species, i, p, confidence, signal in shots[name]['field']['wildlife_group']
+                if species == 363}
+
+    first, signal, settled = (group(k) for k in ('first', 'signal', 'settle'))
+    assert len(first) == 3 and first.keys() == signal.keys() == settled.keys()
+    assert all(first[p][0] == signal[p][0] == settled[p][0] for p in first)
+    shy, leader = min(first), max(first)
+    assert first[shy][1] < first[leader][1] < 0.68 < signal[leader][1]
+    assert first[shy][2] < 0.1 and signal[shy][2] > 0.25 and signal[leader][2] < 0.1
+    # Compare equal intervals before and after the first Spheal settles.
+    assert settled[shy][1] - signal[shy][1] > 2 * (signal[shy][1] - first[shy][1])
+
+
+def berry(build):
+    def observe(*extra):
+        return scene(build, '367:460:794', 352, *extra, '--key', 'field+23:left:14',
+                     '--dump', 'freeze=field+68', '--dump', 'fade=field+160', '--dump', 'reveal=field+211',
+                     '--dump', 'eat=field+266')
+
+    shots = observe()
+    assert not shots['freeze']['field']['wildlife'] and actors(shots['fade'], 'camouflage')
+    assert actors(shots['reveal'], 'visible') and actors(shots['eat'], 'chew')
+    psychic = observe(*walking('ABRA'))
+    assert actors(psychic['fade'], 'visible') and actors(psychic['reveal'], 'chew')
+
+
+def skipping(build):
+    shots = scene(build, '349:275:521', 418, *walking('BUIZEL'), '--key', 'field+56:right:11',
+                  '--dump', 'pause=field+117', '--dump', 'wild=field+209', '--dump', 'buddy=field+310',
+                  '--dump', 'again=field+410')
+    assert actors(shots['pause'], 'pause') and actors(shots['wild'], 'skip')
+    assert actors(shots['buddy'], 'partner') and shots['buddy']['field']['walking_species'] == 418
+    assert actors(shots['again'], 'skip')
+
+
+def shelter(build):
+    def sheltering(*extra):
+        shots = scene(build, '406:781:330', 331, *extra, '--key', 'field+60:left:11',
+                      '--dump', 'step=field+91', '--dump', 'wait=field+299')
+        assert actors(shots['step'], 'shuffle')
+        return actors(shots['wait'], 'shelter')
+
+    assert len(sheltering()) == 1
+    together = sheltering(*walking('SNORLAX'))
+    assert len(together) == 3 and all(a[1] < 781 for a in together)
+
+
+def inscriptions(build):
+    shots = scene(build, '226:5:8', 201, '--dump', 'wall=field+14', '--key', 'field+28:up:23',
+                  '--dump', 'move=field+45', '--dump', 'float=field+211', '--dump', 'spell=field+361',
+                  '--dump', 'gone=field+480')
+    assert actors(shots['wall'], 'inscription') and actors(shots['move'], 'freeze')
+    assert len(actors(shots['float'], 'orbit')) == 6 and len(actors(shots['spell'], 'initial')) > 6
+    assert not shots['gone']['field']['wildlife']
+
+
+def cloud(build):
+    shots = scene(build, '342:129:852', 334, *walking('EEVEE'), '--key', 'field+46:right:25',
+                  '--dump', 'open=field+113', '--dump', 'visit=field+240', '--dump', 'return=field+368')
+    assert len(actors(shots['open'], 'flock')) == 4 and actors(shots['open'], 'glide')[0][0] == 334
+    scout, = actors(shots['visit'], 'visit')
+    partner = shots['visit']['field']['follower']
+    assert scout[0] == 333 and math.hypot(scout[1] - partner['x'], scout[2] - partner['z']) < 2
+    assert len(actors(shots['return'], 'depart')) == 5
+
+
 def disabled(build):
     for flags in (['--no-bw2'], ['--set', 'prj.General.AmbientWildlife=false'],
                   ['--set', 'prj.General.LivingWorld=false'], ['--set', 'prj.Graphics.EnvironmentalParticles=false']):
@@ -188,7 +289,8 @@ def disabled(build):
 
 if __name__ == '__main__':
     cases = {case.__name__: case for case in (pond, surf, cave, forest, beach, habitat, disabled,
-                                               flowers, haunt, waterfall, mimic, footprints, cycling, partners, lights)}
+                                               flowers, haunt, waterfall, mimic, footprints, cycling, partners, lights,
+                                               ditto, reflection, snowballs, berry, skipping, shelter, inscriptions, cloud)}
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--build', type=Path, default=ROOT / 'build_linux')
     parser.add_argument('--case', choices=cases, action='append')

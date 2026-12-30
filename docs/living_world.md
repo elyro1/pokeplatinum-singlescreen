@@ -392,10 +392,25 @@ start a battle, count as an encounter or write anything to your save.
 | Cycling Road, Routes 201, 202 and 205, and the lakes | Yanma dart above grass. Ride past in calm daylight and one can race your bicycle, overtake you and hover nearby when you stop. |
 | Great Marsh and Route 212 South | Look for eyes in the shallows or mud. When the bubbles subside, up to five Wooper surface one by one and tilt their heads together. |
 | Eterna Forest, Route 203, rivers and lakes at night | Illumise joins five Volbeat, whose lights start flashing together. Run to scatter them, then stand still and watch a ring form around you. |
+| Trophy Garden and Route 212 | Walk a few tiles with a partner. A Ditto can copy it and follow a step behind. Stop and watch your real partner turn to investigate. |
+| Canalave, the lakes and Route 205 North at night | Look for a second reflection on the water. Turning makes it disappear. Stand still and your partner may notice Misdreavus before it rises out of the pond. |
+| Snowpoint, Acuity Lakefront and Route 217 | Three Spheal roll across open snow. They skid to a stop when you approach, then roll up to your feet one at a time. |
+| Routes 212, 225 and 229 | A floating Berry stops when you approach. Wait to see Kecleon appear and eat it. A Psychic-type partner spots it sooner. |
+| The lakes and Routes 205 and 209 in daylight | A Buizel skips stones. It pauses when you walk up. If you have a Buizel or Floatzel beside you, the two can take turns. |
+| Route 228 in a sandstorm | Cacnea tumble and shuffle in the wind. Stand still to shelter one. A partner at least 1.6 m tall can shelter the whole group. |
+| Solaceon Ruins, first and last inscription rooms | Watch the blinking eyes on the wall as you walk up. Stand still for six Unown to circle you. Occasionally more join to spell the first letter of your name (A–Z). |
+| Routes 201, 207, 208, 211, 214 and 221 and the lakes in calm daylight | A passing cloud opens to reveal Altaria and four Swablu. Wait and the boldest Swablu may dip down to visit your partner or you before rejoining the flock. |
 
 ### Personalities and walking partners
 
-These are species habits. They do not change a Pokémon’s Nature or friendship.
+Each member of a group can be shy, watchful, curious, playful or bold. These traits stay with that
+individual while the group is around. One Spheal may roll right up to your feet while a shy one
+waits in the snow. Once one feels safe, its neighbours gain confidence faster. Several calm group members have
+a stronger effect. Moving close again can undo that progress, especially for the shy ones.
+
+Look for this in the Spheal, Cacnea and Swablu groups, as well as in the city birds,
+Finneon, Wooper, Magikarp and Volbeat. Each species still has its own habits. None of this changes
+a Pokémon’s Nature or friendship.
 
 | Personality | Example |
 | --- | --- |
@@ -412,7 +427,7 @@ the same bank with two different partners. Hidden or recalled partners have no e
 
 Sites depend on the terrain, the world seed and the time of your visit. A Pokémon may be hidden by foreground scenery.
 Run `python3 tools/scripts/test_ambient_wildlife.py --build build_linux` for isolated scene checks.
-Use `--case pond` for movement and stillness, `--case partners` for the Wooper comparison or `--case disabled` for settings and missing sprites.
+Use `--case snowballs` for individual reactions and confidence spreading, `--case partners` for the Wooper comparison or `--case disabled` for settings and missing sprites.
 
 ## Towns at night
 

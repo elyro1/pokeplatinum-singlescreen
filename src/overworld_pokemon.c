@@ -510,10 +510,30 @@ OverworldPokemonHandle FollowingPokemon_GetHandle(FieldSystem *fieldSystem)
     return fieldSystem->overworldPokemon != NULL ? fieldSystem->overworldPokemon->follower : 0;
 }
 
-int FollowingPokemon_VisibleSpecies(FieldSystem *fieldSystem)
+BOOL FollowingPokemon_VisibleAppearance(FieldSystem *fieldSystem, OverworldPokemonAppearance *appearance)
 {
     PokemonActor *actor = FindActor(fieldSystem, FollowingPokemon_GetHandle(fieldSystem));
-    return actor && !MapObject_IsHidden(actor->object) ? actor->appearance.species : SPECIES_NONE;
+    if (!actor || MapObject_IsHidden(actor->object)) {
+        return FALSE;
+    }
+    *appearance = actor->appearance;
+    return TRUE;
+}
+
+int FollowingPokemon_VisibleSpecies(FieldSystem *fieldSystem)
+{
+    OverworldPokemonAppearance appearance;
+    return FollowingPokemon_VisibleAppearance(fieldSystem, &appearance) ? appearance.species : SPECIES_NONE;
+}
+
+void FollowingPokemon_Glance(FieldSystem *fieldSystem, int direction)
+{
+    OverworldPokemonManager *manager = fieldSystem->overworldPokemon;
+    if (manager && manager->follower && !fieldSystem->followerInteraction && SIM_Config_prj_GetConfig()->followerWorld
+        && PlayerAvatar_GetMoveState(fieldSystem->playerAvatar) == AVATAR_MOVE_STATE_NONE) {
+        manager->glanceDir = direction;
+        manager->glanceTicks = FrameRate_Scale(3);
+    }
 }
 
 BOOL FollowingPokemon_Suppress(FieldSystem *fieldSystem, enum FollowingPokemonSuppression reason)

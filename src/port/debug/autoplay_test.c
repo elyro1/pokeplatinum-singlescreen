@@ -826,6 +826,14 @@ static void Snapshot(void)
                 fprintf(sWrite, "%s[%d,%.2f,%.2f,%.2f,\"%s\"]", i ? "," : "", a->species, a->x, a->z, a->height, a->action);
             }
             fprintf(sWrite, "],\"walking_species\":%d", FollowingPokemon_VisibleSpecies(f));
+            const WildlifeMember *members;
+            int membersCount = FieldWildlife_GetGroup(f, &members);
+            fputs(",\"wildlife_group\":[", sWrite);
+            for (int i = 0; i < membersCount; i++) {
+                const WildlifeMember *m = &members[i];
+                fprintf(sWrite, "%s[%d,%d,%d,%.3f,%.3f]", i ? "," : "", m->species, m->index, m->personality, m->confidence, m->encouragement);
+            }
+            fputc(']', sWrite);
             FieldBirdFlock flocks[16];
             int flockCount = FieldBirds_GetFlocks(flocks, NELEMS(flocks));
             fprintf(sWrite, ",\"birds\":[");

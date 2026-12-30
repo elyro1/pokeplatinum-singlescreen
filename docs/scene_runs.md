@@ -195,6 +195,11 @@ bridge snapshot of that frame:
   `[species, x, z, height, action]`. Positions are in tiles, height in world units. `field.comfort` goes
   from 0 to 1 after four to ten seconds without moving. Try `--map 349:272:524 --clock 12:00 --wide
   --env PLATINUM_DEBUG_WILDLIFE=456 --set prj.General.60Fps=false --shot field+10 --shot field+336`.
+  `field.wildlife_group` reports `[species, slot, personality, confidence, encouragement]` for individual
+  group members. Personalities 0–4 are shy, watchful, curious, playful and bold. Confidence and
+  encouragement from settled neighbours range from 0 to 1. To see the three Spheal respond in stages,
+  use `--map 165:367:227 --clock 12:00 --env PLATINUM_DEBUG_WILDLIFE=363 --set prj.General.60Fps=false
+  --set prj.General.PokemonFollower=false --key field+40:up:8 --dump field+140 --dump field+185 --dump field+230`.
   `field.walking_species` gives the visible follower’s species number, or zero when absent or hidden.
   For the Wooper comparison, use `--map 371:498:840 --clock 12:00 --env PLATINUM_DEBUG_WILDLIFE=194
   --set prj.General.PokemonFollower=true --set prj.General.FollowerWorld=true --set prj.General.60Fps=false

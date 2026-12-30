@@ -9,10 +9,17 @@
 // Scenery only. Collect visible roofs while drawing the map props.
 void FieldWildlife_Begin(FieldSystem *field, BOOL details, BOOL cave, enum FieldAtmosphereRegion region, float time);
 void FieldWildlife_Home(int modelID, const NNSG3dResMdl *model, const VecFx32 *position, const VecFx32 *scale);
-int FieldWildlife_Draw(BOOL calm, const VecFx32 *lights, const u8 *kinds, int count);
+int FieldWildlife_Draw(BOOL calm, int weather, const VecFx32 *lights, const u8 *kinds, int count);
 float FieldWildlife_Comfort(void);
 float FieldWildlife_Trust(int species);
-BOOL FieldWildlife_Haunted(int map);
+BOOL FieldWildlife_Interior(int map);
+
+typedef struct {
+    int species, index, personality;
+    float confidence, encouragement;
+} WildlifeMember;
+
+int FieldWildlife_GetGroup(const FieldSystem *field, const WildlifeMember **members);
 
 typedef struct WildlifeSighting {
     int species;

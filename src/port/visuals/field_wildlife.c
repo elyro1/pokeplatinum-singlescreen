@@ -36,10 +36,11 @@ typedef struct {
     Vec3 home;
     float hide, scatter, alarm, sign;
     Vec3 fish[SCHOOL_SIZE];
+    WildlifeGroup group;
 } Site;
 
 typedef struct {
-    int species;
+    u16 graphics;
     float colors[SPRITE_COLORS][3];
     SpriteFrame frames[6];
     int top[6], bottom[6], side;
@@ -70,6 +71,8 @@ static struct {
     Roof roofs[12];
     int roofCount, count;
     WildlifeSighting seen[64];
+    WildlifeMember group[24];
+    int groupCount;
 } sWildlife;
 
 float FieldWildlife_Comfort(void)
@@ -88,15 +91,21 @@ enum Temperament {
 static enum Temperament TemperamentOf(int species)
 {
     switch (species) {
+    case SPECIES_KECLEON:
     case SPECIES_ZUBAT:
     case SPECIES_MAGIKARP:
     case SPECIES_SNORUNT:
         return TIMID;
+    case SPECIES_SWABLU:
+    case SPECIES_SPHEAL:
     case SPECIES_FINNEON:
     case SPECIES_WOOPER:
     case SPECIES_STARLY:
     case SPECIES_SNEASEL:
         return CURIOUS;
+    case SPECIES_DITTO:
+    case SPECIES_BUIZEL:
+    case SPECIES_MISDREAVUS:
     case SPECIES_MIME_JR:
     case SPECIES_HAUNTER:
     case SPECIES_YANMA:
@@ -150,6 +159,52 @@ float Wildlife_AlarmRange(int species)
     return range + margin[TemperamentOf(species)] - 14 * Affinity(species);
 }
 
+// Read last frame's signals before updating anyone, so array order cannot spread trust instantly.
+void Wildlife_Confidence(WildlifeGroup *group, int species, u32 key, int count, float distance, BOOL startled)
+{
+    if (!sWildlife.field || count > WILDLIFE_GROUP_SIZE) {
+        return;
+    }
+    if (!group->initialized) {
+        int first = (int)(Random(key, species) * WILDLIFE_PERSONALITIES);
+        int stride = 1 + (int)(Random(key, species + 1) * (WILDLIFE_PERSONALITIES - 1));
+        for (int i = 0; i < count; i++) {
+            group->member[i].personality = (first + stride * i) % WILDLIFE_PERSONALITIES;
+        }
+        group->initialized = TRUE;
+    }
+    int settled = 0;
+    for (int i = 0; i < count; i++) {
+        settled += group->member[i].confidence >= 0.68f;
+    }
+    int affinity = Affinity(species);
+    float dt = sWildlife.delta;
+    BOOL safe = !startled && sWildlife.still > 0.35f && distance < 144;
+    for (int i = 0; i < count; i++) {
+        WildlifeMood *m = &group->member[i];
+        int others = settled - (m->confidence >= 0.68f);
+        float signal = safe ? fminf(1, others * 0.55f) : 0;
+        m->encouragement += (signal - m->encouragement) * fminf(1, dt * 3);
+        float rate = 0.065f + 0.04f * m->personality + 0.24f * m->encouragement;
+        float limit = affinity < 0 ? 0.45f : 1;
+        if (safe) {
+            m->confidence = fminf(limit, m->confidence + dt * rate * (1 + affinity * 0.35f));
+        } else {
+            float loss = startled ? 2.8f - 0.38f * m->personality : 0.6f;
+            m->confidence = fmaxf(0, m->confidence - dt * loss);
+        }
+        if (sWildlife.groupCount < NELEMS(sWildlife.group)) {
+            sWildlife.group[sWildlife.groupCount++] = (WildlifeMember) { species, i, m->personality, m->confidence, m->encouragement };
+        }
+    }
+}
+
+int FieldWildlife_GetGroup(const FieldSystem *field, const WildlifeMember **members)
+{
+    *members = sWildlife.group;
+    return field == sWildlife.field && field->location->mapHeaderID == sWildlife.map ? sWildlife.groupCount : 0;
+}
+
 int FieldWildlife_GetSightings(const FieldSystem *field, const WildlifeSighting **seen)
 {
     *seen = sWildlife.seen;
@@ -176,7 +231,7 @@ static u32 PlaceKey(int x, int z)
 void FieldWildlife_Begin(FieldSystem *field, BOOL details, BOOL cave, enum FieldAtmosphereRegion region, float time)
 {
     const SIM_Config_prj_type *config = SIM_Config_prj_GetConfig();
-    sWildlife.count = sWildlife.roofCount = 0;
+    sWildlife.count = sWildlife.roofCount = sWildlife.groupCount = 0;
     if (!details || !field->playerAvatar || !field->mapObjMan || !config->ambientWildlife || !config->livingWorld || !config->overworldEncounters || !FollowerAssets_Ready()) {
         sWildlife.field = NULL;
         sWildlife.comfort = 0;
@@ -190,6 +245,7 @@ void FieldWildlife_Begin(FieldSystem *field, BOOL details, BOOL cave, enum Field
     if (field != sWildlife.field || map != sWildlife.map || dt < 0 || step > 160) {
         memset(&sWildlife, 0, sizeof(sWildlife));
         WildlifeRoutines_Reset();
+        WildlifeEncounters_Reset();
         const char *debug = getenv("PLATINUM_DEBUG_WILDLIFE");
         sWildlife.debug = debug ? atoi(debug) : 0;
         sWildlife.field = field;
@@ -224,26 +280,27 @@ BOOL Wildlife_Visible(Vec3 p)
     return InReach(&sWildlife.view, p) && PointVisible(sWildlife.field, p);
 }
 
-static const Art *GetArt(int species)
+static const Art *VariantArt(OverworldPokemonAppearance appearance)
 {
+    u16 graphics = OverworldPokemonAssets_Resolve(&appearance);
     static Art cache[12];
     static int next;
     for (int i = 0; i < NELEMS(cache); i++) {
-        if (cache[i].species == species) {
+        if (cache[i].graphics == graphics) {
             return &cache[i];
         }
     }
     int side;
-    const u8 *frames = PokemonFrames(species, &side);
+    const u8 *frames = PokemonVariantFrames(graphics, &side);
     if (!frames) {
         return NULL;
     }
     Art *art = &cache[next];
     next = (next + 1) % NELEMS(cache);
-    art->species = species;
+    art->graphics = graphics;
     art->side = side;
     int bytes = side * side / 2;
-    LoadColors(frames + TEXTURE_FRAMES * bytes, art->colors);
+    LoadColors(frames + TEXTURE_FRAMES * bytes + (appearance.shiny ? SPRITE_COLORS * 2 : 0), art->colors);
     for (int i = 0; i < NELEMS(art->frames); i++) {
         SpriteFrame *frame = &art->frames[i];
         LoadFrame(frames + i * bytes, side, frame);
@@ -253,13 +310,20 @@ static const Art *GetArt(int species)
     return art;
 }
 
-// Feet at p. As the animal dives into cover, clip off the submerged rows.
-static void DrawAnimal(int species, Vec3 p, int pose, BOOL right, float bury, BOOL inverted, float size, float tilt, const char *action)
+static const Art *GetArt(int species)
 {
-    if (bury >= 1 || !Wildlife_Visible(p)) {
+    return VariantArt((OverworldPokemonAppearance) { .species = species });
+}
+
+// Feet at p. As the animal dives into cover, clip off the submerged rows.
+static void DrawPortrait(WildlifePortrait look, Vec3 p, float bury, BOOL inverted, const char *action)
+{
+    int pose = look.pose;
+    float size = look.size, tilt = look.tilt;
+    if (bury >= 1 || look.opacity < 0.03f || !Wildlife_Visible(p)) {
         return;
     }
-    const Art *art = GetArt(species);
+    const Art *art = VariantArt(look.appearance);
     if (!art) {
         return;
     }
@@ -271,21 +335,51 @@ static void DrawAnimal(int species, Vec3 p, int pose, BOOL right, float bury, BO
         view.right = (Vec3) { c * r.x + s * u.x, c * r.y + s * u.y, c * r.z + s * u.z };
         view.up = (Vec3) { c * u.x - s * r.x, c * u.y - s * r.y, c * u.z - s * r.z };
     }
+    if (look.centered) {
+        float center = 0.5f * (art->bottom[pose] - art->top[pose]);
+        p = Offset(p, -center * view.up.x, -center * view.up.y, -center * view.up.z);
+    }
+    if (look.appearance.species == SPECIES_MISDREAVUS || look.appearance.species == SPECIES_UNOWN) {
+        view.light = (Vec3) { 0.88f, 0.86f, 1 };
+    }
     int dip = (int)(bury * (art->bottom[pose] - art->top[pose]));
-    BeginSprite();
+    if (look.opacity < 1) {
+        SIM_SetFieldEffect(0, 0);
+        G3_PolygonAttr(GX_LIGHTMASK_NONE, GX_POLYGONMODE_MODULATE, GX_CULL_NONE, 46, (int)(look.opacity * 30 + 1), GX_POLYGON_ATTR_MISC_FOG);
+        G3_Begin(GX_BEGIN_QUADS);
+    } else {
+        BeginSprite();
+    }
     for (int i = 0; i < frame->count; i++) {
         const Run *run = &frame->runs[i];
         int y = (inverted ? run->y - art->top[pose] : art->bottom[pose] - run->y - 1) - dip;
         if (y >= 0) {
-            int x = right ? art->side / 2 - run->x - run->length : run->x - art->side / 2;
-            G3_Color(Lit(&sWildlife.view, art->colors[run->color]));
+            int x = look.right ? art->side / 2 - run->x - run->length : run->x - art->side / 2;
+            G3_Color(Lit(&view, art->colors[run->color]));
             // Roosting Zubat fold their wings against their sides.
             float scale = inverted ? 0.55f : 1;
-            FacingRun(&view, p, x * scale, y, run->length * scale, 0);
+            if (look.reflection) {
+                float ripple = sinf(0.86f * y + sWildlife.time * 4);
+                Vec3 water = Offset(p, ripple * 0.9f, 0, (y + 0.5f) * size);
+                WorldQuad(&view.origin, Offset(water, (x + run->length / 2.0f) * size, 0, 0), (Vec3) { run->length * size / 2, 0, 0 }, (Vec3) { 0, 0, size / 2 });
+            } else {
+                FacingRun(&view, p, x * scale, y, run->length * scale, 0);
+            }
         }
     }
     G3_End();
-    Record(species, p, action);
+    Record(look.appearance.species, p, action);
+}
+
+void Wildlife_Portrait(WildlifePortrait look, Vec3 p, const char *action)
+{
+    DrawPortrait(look, p, 0, FALSE, action);
+}
+
+static void DrawAnimal(int species, Vec3 p, int pose, BOOL right, float bury, BOOL inverted, float size, float tilt, const char *action)
+{
+    WildlifePortrait look = { .appearance.species = species, .pose = pose, .right = right, .size = size, .tilt = tilt, .opacity = 1 };
+    DrawPortrait(look, p, bury, inverted, action);
 }
 
 static void Animal(int species, Vec3 p, int pose, BOOL right, float bury, BOOL inverted, const char *action)
@@ -618,13 +712,15 @@ static void School(Site *site, BOOL alarm)
     float t = sWildlife.time + 9 * Random(site->key, 3);
     float dx = sWildlife.player.x - site->home.x, dz = sWildlife.player.z - site->home.z;
     float distance = hypotf(dx, dz);
+    Wildlife_Confidence(&site->group, SPECIES_FINNEON, site->key, SCHOOL_SIZE, distance, startled);
     float pull = FieldWildlife_Trust(SPECIES_FINNEON) * Smooth(144, 80, distance) * fminf(0.70f, fmaxf(0, 1 - 32 / fmaxf(distance, 1)));
     for (int i = 0; i < SCHOOL_SIZE; i++) {
         Vec3 *p = &site->fish[i];
         float phase = t * 0.95f + i * 0.19f;
         float side = i % 2 ? 1 : -1;
-        float x = site->home.x + pull * dx + 9 * sinf(phase) + (i / 2 - 1) * 9;
-        float z = site->home.z + pull * dz + 6 * cosf(phase) + side * (6 + i % 3);
+        float approach = pull * (0.50f + site->group.member[i].confidence * 0.50f);
+        float x = site->home.x + approach * dx + 9 * sinf(phase) + (i / 2 - 1) * 9;
+        float z = site->home.z + approach * dz + 6 * cosf(phase) + side * (6 + i % 3);
         // Fan out to either side of the passing surfer, then find the group again.
         float spread = site->scatter * (26 + i * 2);
         x += side * spread * site->acrossX;
@@ -924,7 +1020,7 @@ static void DrawCrossing(BOOL calm)
     }
 }
 
-int FieldWildlife_Draw(BOOL calm, const VecFx32 *lights, const u8 *kinds, int count)
+int FieldWildlife_Draw(BOOL calm, int weather, const VecFx32 *lights, const u8 *kinds, int count)
 {
     if (!sWildlife.field) {
         return 0;
@@ -934,6 +1030,8 @@ int FieldWildlife_Draw(BOOL calm, const VecFx32 *lights, const u8 *kinds, int co
         .field = sWildlife.field,
         .view = &sWildlife.view,
         .map = sWildlife.map,
+        .weather = weather,
+        .partner = sWildlife.partner,
         .region = sWildlife.region,
         .debug = sWildlife.debug,
         .seed = sWildlife.seed,
@@ -949,7 +1047,7 @@ int FieldWildlife_Draw(BOOL calm, const VecFx32 *lights, const u8 *kinds, int co
         .speed = sWildlife.speed,
         .still = sWildlife.still,
     };
-    if (!FieldWildlife_Haunted(frame.map)) {
+    if (!FieldWildlife_Interior(frame.map)) {
         DrawSites();
         if (calm) {
             DrawTown(lights, kinds, count);
@@ -957,6 +1055,7 @@ int FieldWildlife_Draw(BOOL calm, const VecFx32 *lights, const u8 *kinds, int co
         DrawCrossing(calm);
     }
     WildlifeRoutines_Draw(&frame);
+    WildlifeEncounters_Draw(&frame);
     EndWorldParticles();
     return sWildlife.count;
 }

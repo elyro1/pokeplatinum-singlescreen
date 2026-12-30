@@ -15,6 +15,7 @@ typedef struct {
     Vec3 home, other;
     BOOL found;
     float search, age, alarm, blend;
+    WildlifeGroup group;
 } Habitat;
 
 typedef struct {
@@ -43,72 +44,15 @@ void WildlifeRoutines_Reset(void)
     sRoutines.ghostDir = -1;
 }
 
-BOOL FieldWildlife_Haunted(int map)
+static BOOL Haunted(int map)
 {
     return (map >= MAP_HEADER_OLD_CHATEAU && map <= MAP_HEADER_OLD_CHATEAU_BACK_EAST_ROOM)
         || (map >= MAP_HEADER_ROUTE_209_LOST_TOWER_1F && map <= MAP_HEADER_ROUTE_209_LOST_TOWER_5F);
 }
 
-static float Range(Vec3 a, Vec3 b)
+BOOL FieldWildlife_Interior(int map)
 {
-    return hypotf(a.x - b.x, a.z - b.z);
-}
-
-static Vec3 Offset(Vec3 p, float x, float y, float z)
-{
-    return (Vec3) { p.x + x, p.y + y, p.z + z };
-}
-
-static Vec3 Mix(Vec3 a, Vec3 b, float t)
-{
-    return Offset(a, (b.x - a.x) * t, (b.y - a.y) * t, (b.z - a.z) * t);
-}
-
-static Vec3 WalkToward(Vec3 a, Vec3 b, float step)
-{
-    return Mix(a, b, fminf(1, step / fmaxf(0.01f, Range(a, b))));
-}
-
-static Vec3 Direction(int dir)
-{
-    return (Vec3) { (dir == DIR_EAST) - (dir == DIR_WEST), 0, (dir == DIR_SOUTH) - (dir == DIR_NORTH) };
-}
-
-static int Pose(int dir)
-{
-    return dir == DIR_NORTH ? BACK : dir == DIR_SOUTH ? FRONT
-                                                      : SIDE;
-}
-
-static int Face(Vec3 from, Vec3 to)
-{
-    if (fabsf(to.x - from.x) > fabsf(to.z - from.z)) {
-        return to.x > from.x ? DIR_EAST : DIR_WEST;
-    }
-    return to.z > from.z ? DIR_SOUTH : DIR_NORTH;
-}
-
-static BOOL Chance(const WildlifeFrame *v, int species, float probability)
-{
-    return v->debug ? v->debug == species : Random(v->seed, species) < probability;
-}
-
-static BOOL WaterTile(u8 tile)
-{
-    return tile == TILE_BEHAVIOR_WATER_RIVER || tile == TILE_BEHAVIOR_WATER_SEA;
-}
-
-static BOOL Wetland(u8 tile)
-{
-    return WaterTile(tile) || tile == TILE_BEHAVIOR_SHALLOW_WATER || (tile >= TILE_BEHAVIOR_MUD && tile <= TILE_BEHAVIOR_MUD_DEEP_WITH_GRASS);
-}
-
-static BOOL FloorAt(const WildlifeFrame *v, Vec3 *p)
-{
-    int x = (int)floorf(p->x / 16), z = (int)floorf(p->z / 16);
-    u8 tile = TileBehavior(v->field, x, z);
-    return tile != 255 && !Wetland(tile) && tile != TILE_BEHAVIOR_WATERFALL && !TerrainCollisionManager_CheckCollision(v->field, x, z)
-        && GroundHeight(v->field, p->x, p->z, v->player.y, &p->y) && fabsf(p->y - v->player.y) < 9;
+    return Haunted(map) || map == MAP_HEADER_SOLACEON_RUINS_ROOM_1 || map == MAP_HEADER_SOLACEON_RUINS_ROOM_7;
 }
 
 static BOOL Suitable(const WildlifeFrame *v, int species, int x, int z, Vec3 *home, Vec3 *other)
@@ -260,6 +204,7 @@ static void Waterfall(const WildlifeFrame *v)
         return;
     }
     BOOL wary = Startled(v, h, SPECIES_MAGIKARP);
+    Wildlife_Confidence(&h->group, SPECIES_MAGIKARP, v->seed, 3, Range(h->home, v->player), wary);
     const float period = 1.64f;
     if (!wary || fmodf(h->age, period) > 0.22f) {
         h->age += v->delta;
@@ -271,7 +216,7 @@ static void Waterfall(const WildlifeFrame *v)
         // Stagger the queue so the three fish don't overlap in a narrow channel.
         Vec3 pool = Offset(h->home, (i - 1) * 11, 1, i == 1 ? 18 : 4);
         Vec3 p = Offset(pool, 0, 0, 2 * sinf(3 * v->time + i));
-        float bury = 0.48f;
+        float bury = 0.54f - 0.08f * h->group.member[i].confidence;
         const char *action = wary ? "hesitate" : "queue";
         float tilt = 0;
         if (jump % 3 == i && age >= 0.25f) {
@@ -309,6 +254,7 @@ static void Marsh(const WildlifeFrame *v)
     }
     float trust = FieldWildlife_Trust(SPECIES_WOOPER);
     BOOL dive = Startled(v, h, SPECIES_WOOPER);
+    Wildlife_Confidence(&h->group, SPECIES_WOOPER, v->seed, 5, Range(h->home, v->player), dive);
     float goal = dive ? 0 : 0.18f + 0.82f * trust;
     if (h->age == 0) {
         h->blend = goal;
@@ -318,7 +264,8 @@ static void Marsh(const WildlifeFrame *v)
     for (int i = 0; i < 5; i++) {
         int col = i == 0 ? 0 : (i & 1 ? -1 : 1) * ((i + 1) / 2);
         Vec3 p = Offset(h->home, 9.5f * col, 2.8f, abs(col) == 1 ? 15 : 6);
-        float emerge = Smooth(0.025f + i * 0.17f, 0.23f + i * 0.17f, h->blend);
+        float rank = WILDLIFE_BOLD - h->group.member[i].personality;
+        float emerge = Smooth(0.025f + rank * 0.17f, 0.23f + rank * 0.17f, h->blend + 0.09f * h->group.member[i].encouragement);
         float tilt = 0.24f * sinf(3 * v->time) * Smooth(0.7f, 1, trust);
         float bury = 1 - emerge * (0.46f + trust * 0.49f);
         if (h->alarm >= 0) {
@@ -578,6 +525,7 @@ static void Dance(const WildlifeFrame *v)
         h->age = 0;
     }
     h->age += v->delta;
+    Wildlife_Confidence(&h->group, SPECIES_VOLBEAT, v->seed, 5, Range(h->home, v->player), v->speed > 80);
     float together = Smooth(1.7f, 5, h->age);
     float circle = together * Smooth(0.08f, 0.92f, FieldWildlife_Trust(SPECIES_VOLBEAT)) * (1 - Smooth(68, 128, Range(v->player, h->home)));
     Vec3 center = Mix(h->home, v->player, circle);
@@ -585,7 +533,8 @@ static void Dance(const WildlifeFrame *v)
     for (int i = 0; i < 6; i++) {
         BOOL leader = i == 5;
         float a = i * TAU / 6 + t * 1.42f;
-        float radius = 34 + 46 * scatter + 13 * sinf(t * 3 + i * 1.7f) * (1 - together);
+        float settle = leader ? 1 : h->group.member[i].confidence;
+        float radius = 34 + 12 * (1 - settle) * (1 - circle) + 46 * scatter + 13 * sinf(t * 3 + i * 1.7f) * (1 - together);
         Vec3 p = Offset(center, radius * cosf(a), 17 + 5 * sinf(2 * a + t), radius * sinf(a));
         if (leader) {
             p.y += 55 * (1 - Smooth(0.5f, 3.8f, h->age));
@@ -605,8 +554,8 @@ static void Dance(const WildlifeFrame *v)
 void WildlifeRoutines_Draw(const WildlifeFrame *v)
 {
     int map = v->map;
-    if (FieldWildlife_Haunted(map)) {
-        if (Chance(v, SPECIES_HAUNTER, 0.8f)) {
+    if (FieldWildlife_Interior(map)) {
+        if (Haunted(map) && Chance(v, SPECIES_HAUNTER, 0.8f)) {
             Ghost(v);
         }
         return;

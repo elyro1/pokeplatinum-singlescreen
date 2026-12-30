@@ -1107,6 +1107,7 @@ port_c += files(
     'port/visuals/field_birds.c',
     'port/visuals/field_wildlife.c',
     'port/visuals/field_wildlife_routines.c',
+    'port/visuals/field_wildlife_encounters.c',
     'port/visuals/people_gestures.c',
     'port/visuals/local_scene_schedule.c',
     'port/visuals/local_scenes.c',
