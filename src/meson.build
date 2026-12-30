@@ -1092,6 +1092,7 @@ port_c += files(
     'port/visuals/bw_mon_sprites.c',
     'port/visuals/contest_stage.c',
     'port/visuals/contest_ui.c',
+    'port/visuals/pc_box_ui.c',
     'port/visuals/screen_pointer.cpp',
     'port/visuals/screen_controls.cpp',
     'port/visuals/game_corner.cpp',

@@ -7,10 +7,10 @@
 
 #include "vram_transfer.h"
 
-void BattleMenu_Begin(u32 backgroundMask)
+void BattleMenu_Begin(u32 backgroundMask, SIMMenuBackgroundMode mode)
 {
     if (Widescreen_IsSingleScreen() && Widescreen_BattleMenusEnabled()) {
-        SIM_SetMenuBackground(FALSE, backgroundMask, SIM_MENU_BACKGROUND_EXTEND_TOP_RIGHT);
+        SIM_SetMenuBackground(FALSE, backgroundMask, mode);
     }
 }
 

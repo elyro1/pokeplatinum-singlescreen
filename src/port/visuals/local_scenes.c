@@ -14,7 +14,7 @@
 #include "port/visuals/rare_events.h"
 #include "port/visuals/field_shore.h"
 
-#include "billboard_vram_transfer.h"
+#include "billboard.h"
 #include "field_overworld_weather.h"
 #include "field_sprite.h"
 #include "field_task.h"
@@ -536,6 +536,19 @@ static float Clearance(FieldSystem *field, Vec3 p)
     return Smooth(5, 15, distance);
 }
 
+// Match map objects' camera depth while keeping the sprite anchored at its feet.
+static void PushActorProjection(const FieldSystem *field)
+{
+    MtxFx44 projection = field->npcSceneProjectionMatrix;
+    fx32 offset = FX_Mul(field->npcSceneViewMatrix._22, FIELD_BILLBOARD_Z_OFFSET);
+    projection._32 += FX_Mul(projection._22, FIELD_EFFECT_DEPTH_BIAS + offset);
+    projection._33 += FX_Mul(projection._23, offset);
+    G3_MtxMode(GX_MTXMODE_PROJECTION);
+    G3_PushMtx();
+    G3_LoadMtx44(&projection);
+    G3_MtxMode(GX_MTXMODE_POSITION_VECTOR);
+}
+
 static BOOL DrawActor(FieldSystem *field, const SpriteView *view, const LocalSceneActor *a, int slot, float t)
 {
     Vec3 p = { (a->x + 0.5f) * 16, 0, (a->z + 0.5f) * 16 };
@@ -566,6 +579,8 @@ static BOOL DrawActor(FieldSystem *field, const SpriteView *view, const LocalSce
         if (!swimming && alpha >= 16) {
             DrawFootShadow(view, ground, a->lift, 38 + slot);
         }
+
+        PushActorProjection(field);
     }
     BOOL halo = a->effect == LOCAL_EYES || a->effect == LOCAL_BEACON || a->effect == LOCAL_LANTERN;
     if (halo) {
@@ -595,6 +610,11 @@ static BOOL DrawActor(FieldSystem *field, const SpriteView *view, const LocalSce
     }
     DrawEffect(view, a, p, t);
     G3_End();
+    if (!prop) {
+        G3_MtxMode(GX_MTXMODE_PROJECTION);
+        G3_PopMtx(1);
+        G3_MtxMode(GX_MTXMODE_POSITION_VECTOR);
+    }
     return TRUE;
 }
 

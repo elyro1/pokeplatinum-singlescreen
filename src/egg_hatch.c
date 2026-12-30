@@ -1,5 +1,9 @@
 #include "egg_hatch.h"
 
+#ifdef SDK_PORT
+#include "port/visuals/evolution_wide.h"
+#endif
+
 #include <nitro.h>
 #include <string.h>
 
@@ -84,6 +88,9 @@ static BOOL EggHatch_Init(ApplicationManager *appMan, int *state)
     EggHatch_SetBlendAlphas();
     EggHatch_ZeroParticleSystem();
 
+#ifdef SDK_PORT
+    EvolutionWide_Begin();
+#endif
     EggHatch_InitBackgrounds(eggHatch->graphics.bgConfig);
     EggHatch_InitSpriteSystem(&eggHatch->graphics);
 
@@ -137,6 +144,9 @@ static BOOL EggHatch_Exit(ApplicationManager *appMan, int *state)
 {
     EggHatchCutscene *eggHatch = ApplicationManager_Data(appMan);
 
+#ifdef SDK_PORT
+    EvolutionWide_End();
+#endif
     G3DPipelineBuffers_Free(eggHatch->graphics.g3dPipeline);
 
     GXLayers_EngineAToggleLayers(GX_PLANEMASK_BG0, FALSE);

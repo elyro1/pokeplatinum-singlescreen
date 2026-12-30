@@ -45,6 +45,7 @@
 #include "pc_boxes.h"
 #include "port/debug/autoplay_test.h"
 #include "port/gameplay/nuzlocke.h"
+#include "port/visuals/pc_box_ui.h"
 #include "port/visuals/widescreen.h"
 #include "pokemon.h"
 #include "ribbon_save_data.h"
@@ -221,20 +222,16 @@ static void BoxApp_ToggleCursorFastMode(BoxApplication *boxApp);
 static u32 BoxApp_GetPreviewedMonValue(BoxApplication *boxApp, enum PokemonDataParam value, void *dest);
 static u32 BoxApp_GetPreviewedOrSelectedMonValue(BoxApplication *boxApp, enum PokemonDataParam value, void *dest);
 
-static void BoxAppMan_DrawControls(SysTask *task, void *data)
+static void BoxAppMan_DrawCompare(SysTask *task, void *data)
 {
     BoxApplicationManager *manager = data;
     const BoxApplication *app = &manager->boxApp;
-    if (!manager->controls.visible || manager->boxApplicationAction != NULL) {
+    if (manager->boxApplicationAction != NULL) {
         return;
     }
-    if (BoxApp_GetBoxMode(app) == PC_MODE_COMPARE) {
-        // The two native 9x2 name windows are consecutive on sub BG0.
-        const u8 *tiles = Bg_GetCharPtr(BG_LAYER_SUB_0);
-        ScreenControls_DrawCompare(&app->compareModeHelper, manager->panelOpen, BoxApp_IsMonUnderCursor(app), tiles + TILE_SIZE_4BPP);
-    } else {
-        ScreenControls_DrawFilter(&manager->controls, manager->panelOpen, BoxApp_GetMonSpriteTransparencyMask(app));
-    }
+    // The two native 9x2 name windows are consecutive on sub BG0.
+    const u8 *tiles = Bg_GetCharPtr(BG_LAYER_SUB_0);
+    ScreenControls_DrawCompare(&app->compareModeHelper, manager->panelOpen, BoxApp_IsMonUnderCursor(app), tiles + TILE_SIZE_4BPP);
 }
 
 static BOOL BoxAppMan_HandlePanel(BoxApplicationManager *manager)
@@ -246,7 +243,7 @@ static BOOL BoxAppMan_HandlePanel(BoxApplicationManager *manager)
     ScreenPointer_Read(pointer);
 
     if (!manager->panelOpen) {
-        BOOL clicked = compare ? pointer->x >= 213 && pointer->y >= 6 && pointer->y < 22
+        BOOL clicked = compare ? pointer->x >= 206 && pointer->y >= 4 && pointer->y < 28
                                : pointer->x < 39 && pointer->y >= 23 && pointer->y < 39;
         if (!JOY_NEW(PAD_BUTTON_X) && !(clicked && pointer->pressed)) {
             return FALSE;
@@ -257,6 +254,9 @@ static BOOL BoxAppMan_HandlePanel(BoxApplicationManager *manager)
         manager->panelOpen = TRUE;
         if (compare) {
             GX_SetDispSelect(GX_DISP_SELECT_SUB_MAIN);
+            PCCompare_SetBackground(TRUE);
+        } else {
+            PCFilter_Draw(BoxGraphics_GetMenu(manager->unk_114), controls->selection, TRUE);
         }
         Sound_PlayEffect(SEQ_SE_DP_BUTTON9_sseq);
         return TRUE;
@@ -268,11 +268,15 @@ static BOOL BoxAppMan_HandlePanel(BoxApplicationManager *manager)
     } else {
         AutoplayTest_UI("markings", ready ? 0 : -1, controls->selection, BoxApp_GetMonSpriteTransparencyMask(app));
     }
-    BOOL close = pointer->pressed && (compare ? pointer->y >= 164 && pointer->x >= 192 : pointer->y >= 32);
+    int filter = !compare && pointer->pressed ? PCFilter_HitTest(pointer->x, pointer->y) : -1;
+    BOOL close = pointer->pressed && (compare ? pointer->y >= 164 && pointer->x >= 192 : filter < 0);
     if (JOY_NEW(PAD_BUTTON_B | PAD_BUTTON_X) || close) {
         manager->panelOpen = FALSE;
         if (compare) {
             GX_SetDispSelect(GX_DISP_SELECT_MAIN_SUB);
+            PCCompare_SetBackground(FALSE);
+        } else {
+            PCFilter_Draw(BoxGraphics_GetMenu(manager->unk_114), controls->selection, FALSE);
         }
         Sound_PlayEffect(SEQ_SE_DP_DECIDE_sseq);
         return TRUE;
@@ -297,13 +301,17 @@ static BOOL BoxAppMan_HandlePanel(BoxApplicationManager *manager)
             controls->selection = (controls->selection + PC_MARKINGS_BUTTON_TYPES + delta) % PC_MARKINGS_BUTTON_TYPES;
             Sound_PlayEffect(SE_CONFIRM_sseq_3);
         }
-        if (pointer->pressed) {
-            controls->selection = pointer->x / 32;
+        if (filter >= 0) {
+            controls->selection = filter;
         }
-        if (JOY_NEW(PAD_BUTTON_A) || pointer->pressed) {
+        BOOL toggle = JOY_NEW(PAD_BUTTON_A) || pointer->pressed;
+        if (toggle) {
             BoxApp_SetMonSpriteTransparencyMask(app, controls->selection);
             BoxGraphics_TaskHandler(manager->unk_114, FUNC_BoxGraphics_SetMonMarkingsTransparency);
             Sound_PlayEffect(SEQ_SE_DP_DECIDE_sseq);
+        }
+        if (delta || toggle) {
+            PCFilter_Draw(BoxGraphics_GetMenu(manager->unk_114), controls->selection, TRUE);
         }
     }
     return TRUE;
@@ -322,10 +330,12 @@ BOOL BoxAppMan_Init(ApplicationManager *appMan, int *state)
         BoxAppMan_Load(boxAppMan, ApplicationManager_Args(appMan));
         boxAppMan->controls = (ScreenControls){ 0 };
         boxAppMan->panelOpen = FALSE;
-        if (Widescreen_IsSingleScreen() && BoxApp_GetBoxMode(&boxAppMan->boxApp) != PC_MODE_MOVE_ITEMS) {
-            boxAppMan->controls.task = SysTask_ExecuteOnVBlank(BoxAppMan_DrawControls, boxAppMan, 0);
-        }
+        boxAppMan->controls.visible = Widescreen_IsSingleScreen() && BoxApp_GetBoxMode(&boxAppMan->boxApp) != PC_MODE_MOVE_ITEMS;
         BoxGraphics_Load(&boxAppMan->unk_114, &boxAppMan->boxApp, boxAppMan);
+        if (boxAppMan->controls.visible && BoxApp_GetBoxMode(&boxAppMan->boxApp) == PC_MODE_COMPARE) {
+            PCCompare_InitFont();
+            boxAppMan->controls.task = SysTask_ExecuteOnVBlank(BoxAppMan_DrawCompare, boxAppMan, 0);
+        }
 
         boxAppMan->cursorLocationHandlerState = 0;
         boxAppMan->cursorLocationInputHandler = BoxAppMan_GetCursorLocationInputHandler(boxAppMan);
@@ -347,11 +357,8 @@ BOOL BoxAppMan_Main(ApplicationManager *appMan, int *state)
         boxAppMan->boxApplicationAction(boxAppMan, &boxAppMan->boxApplicationActionState);
         return FALSE;
     } else if (boxAppMan->cursorLocationInputHandler != NULL) {
-        if (boxAppMan->controls.task) {
-            boxAppMan->controls.visible = TRUE;
-            if (BoxAppMan_HandlePanel(boxAppMan)) {
-                return FALSE;
-            }
+        if (boxAppMan->controls.visible && BoxAppMan_HandlePanel(boxAppMan)) {
+            return FALSE;
         }
 
         if (JOY_NEW(PAD_BUTTON_Y)) {
@@ -381,6 +388,8 @@ BOOL BoxAppMan_Exit(ApplicationManager *appMan, int *state)
 
     if (boxAppMan->controls.task) {
         SysTask_Done(boxAppMan->controls.task);
+    }
+    if (boxAppMan->controls.visible) {
         ScreenPointer_Hide();
         GX_SetDispSelect(GX_DISP_SELECT_MAIN_SUB);
     }

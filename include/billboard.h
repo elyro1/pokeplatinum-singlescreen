@@ -9,6 +9,9 @@
 #include "billboard_gfx_sequence.h"
 #include "billboard_vram_transfer.h"
 
+#define FIELD_BILLBOARD_Z_OFFSET (6 * FX32_ONE)
+#define FIELD_EFFECT_DEPTH_BIAS (4 * FX32_ONE)
+
 enum BillboardAnimType {
     BILLBOARD_ANIM_TYPE_LOOP = 0,
     BILLBOARD_ANIM_TYPE_ONESHOT,

@@ -2,6 +2,10 @@
 
 #include <nitro.h>
 
+#ifdef SDK_PORT
+#include "port/visuals/evolution_wide.h"
+#endif
+
 #include "constants/heap.h"
 #include "constants/narc.h"
 
@@ -496,10 +500,20 @@ void EggHatch_CreateSprites(EggHatchCutscene *eggHatch)
     eggHatch->topBarSprite = SpriteSystem_NewSprite(eggHatch->graphics.spriteSys, eggHatch->graphics.spriteMan, &spriteTemplate);
     ManagedSprite_TickFrame(eggHatch->topBarSprite);
 
-    spriteTemplate.y = HW_LCD_HEIGHT - 48;
+    spriteTemplate.y = HW_LCD_HEIGHT - EGG_HATCH_BAR_HEIGHT;
 
     eggHatch->bottomBarSprite = SpriteSystem_NewSprite(eggHatch->graphics.spriteSys, eggHatch->graphics.spriteMan, &spriteTemplate);
     ManagedSprite_TickFrame(eggHatch->bottomBarSprite);
+
+#ifdef SDK_PORT
+    if (EvolutionWide_SetupBackdrop(eggHatch->graphics.plttData)) {
+        // The bottom bar normally covers the empty message box until the reveal.
+        GXLayers_EngineAToggleLayers(GX_PLANEMASK_BG1, FALSE);
+        ManagedSprite_SetDrawFlag(eggHatch->topBarSprite, FALSE);
+        ManagedSprite_SetDrawFlag(eggHatch->bottomBarSprite, FALSE);
+        EvolutionWide_ReplaceLetterbox(1.0f);
+    }
+#endif
 }
 
 static const s16 sXOffsets[][10] = {

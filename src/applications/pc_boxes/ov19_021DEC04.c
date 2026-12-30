@@ -23,6 +23,7 @@
 #include "narc.h"
 #include "pokemon.h"
 #include "pokemon_icon.h"
+#include "port/visuals/pc_box_ui.h"
 #include "port/visuals/widescreen.h"
 #include "sprite.h"
 #include "string_gf.h"
@@ -142,6 +143,7 @@ void ov19_021DECE8(UnkStruct_ov19_021DEC04 *param0, NARC *param1)
         Bg_FillTilemapRect(param0->unk_0C, 4, 0x0, 0, 0, 32, 32, 17);
 
         if (Widescreen_IsSingleScreen()) {
+            PCCompare_ClearTouchButtons();
             u16 green = GX_RGB(9, 31, 16);
             for (int i = 0; i < 2; i++) {
                 Bg_LoadPalette(BG_LAYER_SUB_0, &green, sizeof(green), (i * 16 + 13) * sizeof(green));
@@ -626,7 +628,14 @@ static void ov19_021DF5D0(UnkStruct_ov19_021DEC04 *param0, NARC *param1)
     param0->unk_30 = ov19_021D785C(param0->unk_10, &v2, 128, 176 + 384, 0, NNS_G2D_VRAM_TYPE_2DSUB);
     Sprite_SetAnim(param0->unk_30, 3);
     Sprite_SetExplicitPalette(param0->unk_30, 2);
-    param0->unk_380 = SysTask_Start(ov19_021DF930, param0, 1);
+    if (Widescreen_IsSingleScreen()) {
+        // The single-screen navigation bar replaces the three touch buttons.
+        Sprite_SetDrawFlag(param0->unk_28[0], FALSE);
+        Sprite_SetDrawFlag(param0->unk_28[1], FALSE);
+        Sprite_SetDrawFlag(param0->unk_30, FALSE);
+    } else {
+        param0->unk_380 = SysTask_Start(ov19_021DF930, param0, 1);
+    }
 
     ov19_021DF730(param0, v3);
 }

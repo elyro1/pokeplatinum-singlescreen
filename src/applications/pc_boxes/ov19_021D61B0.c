@@ -42,6 +42,7 @@
 #include "heap.h"
 #include "narc.h"
 #include "pokemon_sprite.h"
+#include "port/visuals/pc_box_ui.h"
 #include "render_oam.h"
 #include "screen_fade.h"
 #include "sound_playback.h"
@@ -288,6 +289,11 @@ static void ov19_021D6474(SysTask *param0, void *param1)
     PokemonSpriteManager_DrawSprites(v0->unk_1BC);
 
     G3_SwapBuffers(GX_SORTMODE_AUTO, GX_BUFFERMODE_Z);
+}
+
+UnkStruct_ov19_021DB6F0 *BoxGraphics_GetMenu(UnkStruct_ov19_021D61B0 *graphics)
+{
+    return &graphics->unk_6658;
 }
 
 void BoxGraphics_Free(UnkStruct_ov19_021D61B0 *param0)
@@ -1755,8 +1761,12 @@ static void ov19_021D75CC(UnkStruct_ov19_021D61B0 *param0, const BoxApplication 
     }
 
 #ifdef SDK_PORT
-    // The stripe below the wallpaper is visible throughout the box scroll.
-    SIM_SetMenuBackground(FALSE, GX_PLANEMASK_BG3, SIM_MENU_BACKGROUND_REPEAT_BOTTOM_RIGHT_STRIP);
+    if (BoxApp_GetBoxMode(param1) == PC_MODE_COMPARE) {
+        PCCompare_SetBackground(FALSE);
+    } else {
+        // The stripe below the wallpaper is visible throughout the box scroll.
+        SIM_SetMenuBackground(FALSE, GX_PLANEMASK_BG3, SIM_MENU_BACKGROUND_REPEAT_BOTTOM_RIGHT_STRIP);
+    }
 #endif
 
     GXLayers_EngineAToggleLayers(GX_PLANEMASK_OBJ, 1);

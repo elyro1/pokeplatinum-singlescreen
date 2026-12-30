@@ -1169,9 +1169,6 @@ static void InitializeBackground(BattleParty *battleParty)
     Bg_ClearTilesRange(BG_LAYER_MAIN_0, PALETTE_SIZE_BYTES, 0, battleParty->context->heapID);
     Bg_ScheduleTilemapTransfer(battleParty->background, BG_LAYER_MAIN_1);
     Bg_ScheduleTilemapTransfer(battleParty->background, BG_LAYER_MAIN_0);
-#ifdef SDK_PORT
-    BattleMenu_Begin(GX_PLANEMASK_BG3);
-#endif
 }
 
 static void CleanupBackground(BgConfig *battleParty)
@@ -1619,6 +1616,10 @@ static const u32 ScreenBackgroundDataMemberIndexes[][2] = {
 
 static void DrawScreenBackground(BattleParty *battleParty, enum BattlePartyScreen screen)
 {
+#ifdef SDK_PORT
+    // Continue the party list's horizontal stripes across the widescreen margins.
+    BattleMenu_Begin(GX_PLANEMASK_BG3, screen == BATTLE_PARTY_SCREEN_POKEMON_PARTY ? SIM_MENU_BACKGROUND_EXTEND_EDGES : SIM_MENU_BACKGROUND_EXTEND_TOP_RIGHT);
+#endif
     for (u32 i = 0; i < 2; i++) {
         void *buffer = NARC_AllocAndReadWholeMemberByIndexPair(NARC_INDEX_BATTLE__GRAPHIC__PL_B_PLIST_GRA, ScreenBackgroundDataMemberIndexes[screen][i], battleParty->context->heapID);
         NNSG2dScreenData *screenData;

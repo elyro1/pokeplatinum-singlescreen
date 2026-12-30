@@ -210,8 +210,8 @@ static const int sTrainerAppearanceNarcIndices[16] = {
 static void TrainerCase_DrawControls(SysTask *task, void *data)
 {
     TrainerCaseApp *app = data;
-    if (app->controls.visible && (!app->viewingBack || app->badgeCaseOpenState == BADGE_CASE_OPEN)) {
-        ScreenControls_DrawBadges(&app->controls, app->badgeCaseOpenState, app->trainerCase->badgesInteractable);
+    if (app->controls.visible && app->badgeCaseOpenState == BADGE_CASE_OPEN && app->trainerCase->badgesInteractable) {
+        ScreenControls_DrawBadgeSelection(app->controls.selection);
     }
 }
 

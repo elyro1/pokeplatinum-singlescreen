@@ -984,7 +984,7 @@ static void Evolution_VBlankCallback(void *data)
     G2_SetWnd0Position(evolutionData->windowLeft, evolutionData->windowTop, evolutionData->windowRight, evolutionData->windowBottom);
     G2_SetWnd1Position(HW_LCD_WIDTH - 1, evolutionData->windowTop, 0, evolutionData->windowBottom);
 #ifdef SDK_PORT
-    EvolutionWide_ReplaceLetterbox(evolutionData->windowTop);
+    EvolutionWide_ReplaceLetterbox(evolutionData->windowTop / 40.0f);
 #endif
 
     PokemonSpriteManager_UpdateCharAndPltt(evolutionData->monSpriteMan);

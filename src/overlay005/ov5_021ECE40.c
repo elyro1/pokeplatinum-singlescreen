@@ -1473,7 +1473,7 @@ BOOL ov5_021EDEB4(MapObject *param0, Billboard *param1)
 
     v1.x += 0;
     v1.y += 0;
-    v1.z += (FX32_ONE * 6);
+    v1.z += FIELD_BILLBOARD_Z_OFFSET;
 
     Billboard_SetPos(param1, &v1);
 

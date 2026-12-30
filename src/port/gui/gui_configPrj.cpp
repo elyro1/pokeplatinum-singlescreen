@@ -182,10 +182,10 @@ void BattleSpeedContents() {
     if (ImGui::IsItemHovered()) {
         ImGui::SetTooltip("Turn off to use the classic Pok\xC3\xA9" "mon summary. Applies the next time it opens.");
     }
-    ConfigCheckBox("Widescreen evolution", &myConfig->widescreenEvolution, configChanged);
+    ConfigCheckBox("Widescreen evolution and egg hatching", &myConfig->widescreenEvolution, configChanged);
     if (ImGui::IsItemHovered()) {
-        ImGui::SetTooltip("The evolution scene's backdrop and effects fill the whole view; the message box stays centered.\n"
-            "Turn off for the 4:3 scene. Applies to the next evolution.");
+        ImGui::SetTooltip("During evolution and egg hatching, the backdrop and effects fill the view. The message box stays centered.\n"
+            "Turn off for the 4:3 scene. Applies to the next scene.");
     }
     ConfigCheckBox("Widescreen battle menus", &myConfig->widescreenBattleMenus, configChanged);
     if (ImGui::IsItemHovered()) {

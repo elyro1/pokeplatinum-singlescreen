@@ -49,7 +49,6 @@ static const struct {
 // (drawn at 128, 80), reaching VIGNETTE_STRENGTH as the bars fully close.
 // The message box (BG1) and the yes/no menu (BG2) keep their brightness, as
 // they did beside the bars.
-#define LETTERBOX_DEPTH 40
 #define VIGNETTE_X 128.0f
 #define VIGNETTE_Y 80.0f
 #define VIGNETTE_INNER 32.0f
@@ -169,13 +168,21 @@ BOOL EvolutionWide_Begin(void)
     return TRUE;
 }
 
-void EvolutionWide_Setup(BgConfig *bgConfig, PaletteData *paletteData, int messageBoxFrame, enum HeapID heapID)
+BOOL EvolutionWide_SetupBackdrop(PaletteData *paletteData)
 {
     if (!sActive) {
-        return;
+        return FALSE;
     }
-    // The view can't change width between Begin and here; this reads it back.
     if (!SetSmoothBackdrop(SIM_SetWideUI(TRUE), PaletteData_GetUnfadedBuffer(paletteData, PLTTBUF_MAIN_BG))) {
+        EvolutionWide_End();
+        return FALSE;
+    }
+    return TRUE;
+}
+
+void EvolutionWide_Setup(BgConfig *bgConfig, PaletteData *paletteData, int messageBoxFrame, enum HeapID heapID)
+{
+    if (!EvolutionWide_SetupBackdrop(paletteData)) {
         return;
     }
     // The clamp window (BG1 and sprites only outside it) cut the backdrop off
@@ -187,12 +194,12 @@ void EvolutionWide_Setup(BgConfig *bgConfig, PaletteData *paletteData, int messa
     Graphics_LoadTilesToBgLayer(NARC_INDEX_GRAPHIC__PL_WINFRAME, GetMessageBoxTilesNARCMember(messageBoxFrame), bgConfig, BG_LAYER_MAIN_1, MESSAGE_BOX_BASE_TILE, 0, FALSE, heapID);
 }
 
-void EvolutionWide_ReplaceLetterbox(int windowTop)
+void EvolutionWide_ReplaceLetterbox(float closed)
 {
     if (!sActive) {
         return;
     }
-    float closed = windowTop <= 0 ? 0.0f : (windowTop >= LETTERBOX_DEPTH ? 1.0f : windowTop / (float)LETTERBOX_DEPTH);
+    closed = closed < 0.0f ? 0.0f : (closed > 1.0f ? 1.0f : closed);
 
     SIM_SetVignette(VIGNETTE_X, VIGNETTE_Y, VIGNETTE_INNER, VIGNETTE_OUTER, VIGNETTE_STRENGTH * closed, VIGNETTE_KEEP_LAYERS);
 }

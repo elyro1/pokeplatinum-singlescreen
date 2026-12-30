@@ -950,7 +950,7 @@ static void ov5_021D15F4(FieldSystem *fieldSystem)
         v2 = NNS_G3dGlbGetProjectionMtx();
         v0 = *v2;
         v1 = v0;
-        v1._32 += FX_Mul(v1._22, 4 * FX32_ONE);
+        v1._32 += FX_Mul(v1._22, FIELD_EFFECT_DEPTH_BIAS);
 
         NNS_G3dGlbSetProjectionMtx(&v1);
         NNS_G3dGlbFlush();

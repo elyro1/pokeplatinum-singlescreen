@@ -10,6 +10,7 @@
 #include "applications/pc_boxes/struct_ov19_021D8318.h"
 #include "applications/pc_boxes/struct_ov19_021D8E00.h"
 #include "applications/pc_boxes/struct_ov19_021DA384.h"
+#include "applications/pc_boxes/struct_ov19_021DB6F0.h"
 #include "applications/pc_boxes/struct_ov19_021DBA9C.h"
 #include "applications/pc_boxes/struct_ov19_021DC680.h"
 #include "applications/pc_boxes/struct_ov19_021DE3E8_decl.h"
@@ -73,6 +74,7 @@ enum BoxGraphicsFunctions {
 };
 
 BOOL BoxGraphics_Load(UnkStruct_ov19_021D61B0 **param0, const BoxApplication *param1, const BoxApplicationManager *param2);
+UnkStruct_ov19_021DB6F0 *BoxGraphics_GetMenu(UnkStruct_ov19_021D61B0 *graphics);
 void BoxGraphics_Free(UnkStruct_ov19_021D61B0 *param0);
 void BoxGraphics_TaskHandler(UnkStruct_ov19_021D61B0 *param0, enum BoxGraphicsFunctions function);
 BOOL BoxGraphics_IsSysTaskDone(UnkStruct_ov19_021D61B0 *param0, enum BoxGraphicsFunctions function);

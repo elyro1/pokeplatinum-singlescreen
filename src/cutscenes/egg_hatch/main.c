@@ -4,6 +4,7 @@
 
 #ifdef SDK_PORT
 #include "port/gameplay/port_options.h"
+#include "port/visuals/evolution_wide.h"
 #endif
 
 #include "constants/menu.h"
@@ -511,6 +512,35 @@ static BOOL MoreEggShardsBreakAway(EggHatchCutscene *eggHatch)
     return TRUE;
 }
 
+static BOOL SlideBarsOffScreen(EggHatchCutscene *eggHatch)
+{
+    s16 x, y;
+    int barsOffScreen = 0;
+
+    ManagedSprite_GetPositionXY(eggHatch->topBarSprite, &x, &y);
+
+    if (y > -EGG_HATCH_BAR_HEIGHT) {
+        ManagedSprite_OffsetPositionXY(eggHatch->topBarSprite, 0, -4);
+    } else {
+        barsOffScreen++;
+    }
+
+    ManagedSprite_GetPositionXY(eggHatch->bottomBarSprite, &x, &y);
+
+    if (y < HW_LCD_HEIGHT) {
+        ManagedSprite_OffsetPositionXY(eggHatch->bottomBarSprite, 0, +4);
+    } else {
+        barsOffScreen++;
+    }
+
+#ifdef SDK_PORT
+    // Keep the original sprite timing even when the vignette replaces the bars.
+    ManagedSprite_GetPositionXY(eggHatch->bottomBarSprite, &x, &y);
+    EvolutionWide_ReplaceLetterbox((HW_LCD_HEIGHT - y) / (float)EGG_HATCH_BAR_HEIGHT);
+#endif
+    return barsOffScreen == 2;
+}
+
 static BOOL CompleteEggAnimation(EggHatchCutscene *eggHatch)
 {
     switch (eggHatch->subState) {
@@ -555,26 +585,9 @@ static BOOL CompleteEggAnimation(EggHatchCutscene *eggHatch)
         }
         break;
     case 3: {
-        s16 x, y;
-        int barsOffScreen = 0;
+        BOOL barsOffScreen = SlideBarsOffScreen(eggHatch);
 
-        ManagedSprite_GetPositionXY(eggHatch->topBarSprite, &x, &y);
-
-        if (y > -48) {
-            ManagedSprite_OffsetPositionXY(eggHatch->topBarSprite, 0, -4);
-        } else {
-            barsOffScreen++;
-        }
-
-        ManagedSprite_GetPositionXY(eggHatch->bottomBarSprite, &x, &y);
-
-        if (y < HW_LCD_HEIGHT) {
-            ManagedSprite_OffsetPositionXY(eggHatch->bottomBarSprite, 0, +4);
-        } else {
-            barsOffScreen++;
-        }
-
-        if (PaletteData_GetSelectedBuffersMask(eggHatch->graphics.plttData) != 0 || barsOffScreen != 2 || PokemonSprite_IsFadeActive(eggHatch->monSprite) != 0) {
+        if (PaletteData_GetSelectedBuffersMask(eggHatch->graphics.plttData) != 0 || !barsOffScreen || PokemonSprite_IsFadeActive(eggHatch->monSprite) != 0) {
             break;
         }
 
@@ -656,26 +669,9 @@ static BOOL ManaphyEggAnimation(EggHatchCutscene *eggHatch)
         }
         break;
     case 2: {
-        s16 x, y;
-        int barsOffScreen = 0;
+        BOOL barsOffScreen = SlideBarsOffScreen(eggHatch);
 
-        ManagedSprite_GetPositionXY(eggHatch->topBarSprite, &x, &y);
-
-        if (y > -48) {
-            ManagedSprite_OffsetPositionXY(eggHatch->topBarSprite, 0, -4);
-        } else {
-            barsOffScreen++;
-        }
-
-        ManagedSprite_GetPositionXY(eggHatch->bottomBarSprite, &x, &y);
-
-        if (y < HW_LCD_HEIGHT) {
-            ManagedSprite_OffsetPositionXY(eggHatch->bottomBarSprite, 0, +4);
-        } else {
-            barsOffScreen++;
-        }
-
-        if (PaletteData_GetSelectedBuffersMask(eggHatch->graphics.plttData) != 0 || barsOffScreen != 2 || PokemonSprite_IsFadeActive(eggHatch->monSprite) != 0) {
+        if (PaletteData_GetSelectedBuffersMask(eggHatch->graphics.plttData) != 0 || !barsOffScreen || PokemonSprite_IsFadeActive(eggHatch->monSprite) != 0) {
             break;
         }
 

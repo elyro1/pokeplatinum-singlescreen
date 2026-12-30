@@ -739,7 +739,7 @@ static void InitializeBackground(BattleBag *battleBag)
     Bg_ScheduleTilemapTransfer(battleBag->background, BG_LAYER_MAIN_1);
     Bg_ScheduleTilemapTransfer(battleBag->background, BG_LAYER_MAIN_0);
 #ifdef SDK_PORT
-    BattleMenu_Begin(GX_PLANEMASK_BG2);
+    BattleMenu_Begin(GX_PLANEMASK_BG2, SIM_MENU_BACKGROUND_EXTEND_TOP_RIGHT);
 #endif
 }
 

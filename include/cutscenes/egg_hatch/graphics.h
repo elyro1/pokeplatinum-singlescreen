@@ -10,6 +10,7 @@
 #include "string_list.h"
 
 #define BASE_TILE_OFFSET 20
+#define EGG_HATCH_BAR_HEIGHT 48
 
 #define EGG_SHAKE_STARTED   0
 #define EGG_SHAKE_HALF_OVER 1
