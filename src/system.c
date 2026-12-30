@@ -12,10 +12,12 @@
 #include "math_util.h"
 #include "sys_task_manager.h"
 
-#define MAIN_TASK_MAX        160
 #ifdef SDK_PORT
+// Every map object and field effect takes a main task, and the port raised both of their limits.
+#define MAIN_TASK_MAX        512
 #define VBLANK_TASK_MAX      64
 #else
+#define MAIN_TASK_MAX        160
 #define VBLANK_TASK_MAX      32
 #endif
 #define POST_VBLANK_TASK_MAX 32
