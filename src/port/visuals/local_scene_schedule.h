@@ -3,25 +3,22 @@
 
 #include "port/visuals/local_scenes.h"
 
+// Keep effect IDs stable in scene.py dumps.
 enum LocalEffect {
     LOCAL_NONE,
-    LOCAL_CRATE,
-    LOCAL_SPARKS,
+    LOCAL_SPARKS = 2,
     LOCAL_STARS,
     LOCAL_DROPS,
     LOCAL_EYES,
     LOCAL_SNOWBALL,
     LOCAL_SIGH,
-    LOCAL_FLASH,
-    LOCAL_PETALS,
+    LOCAL_PETALS = 9,
     LOCAL_DUST,
     LOCAL_NOTE,
     LOCAL_WAKE,
     LOCAL_BEACON,
     LOCAL_BALL,
-    LOCAL_SHELL,
-    LOCAL_SANDCASTLE,
-    LOCAL_SLEEP,
+    LOCAL_SLEEP = 17,
     LOCAL_CAMP,
     LOCAL_PRINT,
     LOCAL_METEOR,
@@ -37,7 +34,7 @@ enum LocalEffect {
 };
 
 typedef struct LocalConditions {
-    int hour, month, weather;
+    int hour, weather;
     BOOL stormSoon, afterRain, sprites;
     int variant;
 } LocalConditions;
@@ -48,7 +45,6 @@ BOOL RareEvents_InReach(const LocalScene *seen, int x, int z, BOOL *trail);
 void RareEvents_Plan(LocalScene *scene, int event, BOOL sprites, float time, float approached, BOOL trail);
 
 int LocalScenes_DailyVariant(int map, int day);
-void LocalScenes_PlanPlaces(LocalScene *scene, int map, LocalConditions now, float seconds);
 void LocalScenes_Plan(LocalScene *scene, int map, LocalConditions now, float seconds);
 
 #endif

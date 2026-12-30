@@ -203,8 +203,8 @@ bridge snapshot of that frame:
   note and smile. Lift is in fx32 and lean is a signed angle with 65,536 units per turn. The list clears during dialogue.
   `field.local_scenes` lists [local scene](living_world.md#local-scenes) actors submitted for drawing as
   `[scene, graphics, species, x, z, direction, lift, effect]`. Positions are in tiles and lift is in world units.
-  Props have zero for both graphics and species. Effects 0–7 are none, crate, sparks, stars, drops, eyes, snowball and sigh.
-  Effects 8–16 are flash, petals, dust, note, wake, beacon, ball, shell and sandcastle.
+  Props have zero for both graphics and species. Effect 0 means no effect. Effects 2–7 are sparks, stars, drops, eyes, snowball and sigh.
+  Effects 9–14 are petals, dust, note, wake, beacon and ball.
   Effects 17–21 are sleep, camp, footprints, meteor and silhouette.
   Effects 22–29 are fossil, lantern, snowman, egg, bottle, X, chest and firework.
   For [rare world events](living_world.md#rare-world-events), `field.rare_event` is the visible event ID
@@ -215,8 +215,8 @@ bridge snapshot of that frame:
   To walk the treasure trail without BW2 sprites, try
   `--map 391:178:872 --clock 2026-04-13T14:00 --env PLATINUM_DEBUG_WEATHER=0 --no-bw2 --set prj.General.60Fps=false --run Scenes.discoveries=0FFF --shot field+5 --key field+7:left:60 --shot field+36 --shot field+88`.
   The first two shots keep the 12 original entries (4095). The chest adds bit 22 (4198399).
-  Scenery may still hide an actor, so check the PNG as well. To compare days, try Sandgem at
-  `--map 418:171:848 --clock 2026-04-12T12:00` and change the date to April 13. Use
+  Scenery may still hide an actor, so check the PNG as well. To compare days, try the Windworks at
+  `--map 200:242:660 --clock 2026-04-12T12:00 --env PLATINUM_DEBUG_WEATHER=0 --set prj.General.MovingWeather=false` and change the date to April 13. Use
   `--set prj.General.VaryLocalScenes=false` to hold the cast fixed across dates.
 - `menu`: `kind`, `cursor`, `choices`; `text`: the last save confirmation, battle command prompt or dialog line of 20 or more characters (it stays until the next
   one, so it can be stale); `ui`: the current widget of screens that report one.

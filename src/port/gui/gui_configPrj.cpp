@@ -380,11 +380,11 @@ void GeneralContentsPrj()
             ImGui::SetTooltip("Townspeople and travellers have their own habits. Watch for greetings, shared jokes and impromptu duets. Some prefer their own company.");
         ConfigCheckBox("Local scenes", &myConfig->localScenes, configChanged);
         if (ImGui::IsItemHovered())
-            ImGui::SetTooltip("Watch the morning rush in Jubilife, shift changes in Oreburgh and more. You can walk through these scenes. Pok\xC3\xA9" "mon need the BW2 sprites.");
+            ImGui::SetTooltip("Watch Drifloon over the Windworks, blinking eyes in Eterna Forest and more. Pok\xC3\xA9" "mon need the BW2 sprites.");
         ImGui::BeginDisabled(!myConfig->localScenes);
         ConfigCheckBox("Vary local scenes daily", &myConfig->varyLocalScenes, configChanged);
         if (ImGui::IsItemHovered())
-            ImGui::SetTooltip("Different visitors and routines each day. Return on the same date to see the same cast.");
+            ImGui::SetTooltip("Vary the Pokémon, group sizes and movement by date.");
         ImGui::EndDisabled();
         ConfigCheckBox("Rare world events", &myConfig->rareWorldEvents, configChanged);
         if (ImGui::IsItemHovered())

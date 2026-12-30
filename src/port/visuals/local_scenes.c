@@ -364,20 +364,6 @@ static void DrawEffect(const SpriteView *view, const LocalSceneActor *a, Vec3 p,
         FacingRun(view, p, -2, -1, 5, 1);
         FacingRun(view, p, -1, -2, 3, 1);
         break;
-    case LOCAL_CRATE: {
-        float bottom = (a->species ? 15 : 23) - a->dip;
-        for (int row = 0; row < 8; row++) {
-            G3_Color(row == 0 || row == 7 ? GX_RGB(9, 5, 3) : GX_RGB(25, 16, 7));
-            FacingRun(view, p, -6, bottom + row, 12, 1);
-            if (row > 0 && row < 7) {
-                G3_Color(GX_RGB(12, 7, 4));
-                FacingRun(view, p, -6, bottom + row, 2, 2);
-                FacingRun(view, p, 4, bottom + row, 2, 2);
-                FacingRun(view, p, row - 4, bottom + row, 2, 2);
-            }
-        }
-        break;
-    }
     case LOCAL_SPARKS:
     case LOCAL_STARS:
         for (int i = 0; i < 4; i++) {
@@ -419,18 +405,6 @@ static void DrawEffect(const SpriteView *view, const LocalSceneActor *a, Vec3 p,
         };
         p.y -= 3;
         DrawPropRows(view, p, rows, NELEMS(rows));
-        break;
-    }
-    case LOCAL_FLASH: {
-        float x = a->dir == DIR_WEST ? -9 : 9;
-        G3_Color(GX_RGB(31, 31, 23));
-        FacingRun(view, p, x - 5, 16, 11, 2);
-        for (int i = -5; i <= 5; i++) {
-            FacingRun(view, p, x, 16 + i, 1, 2);
-            if (abs(i) < 3) {
-                FacingRun(view, p, x - 2, 16 + i, 5, 2);
-            }
-        }
         break;
     }
     case LOCAL_PETALS:
@@ -484,31 +458,6 @@ static void DrawEffect(const SpriteView *view, const LocalSceneActor *a, Vec3 p,
         FacingRun(view, p, -2, 1, 5, 1);
         FacingRun(view, p, -1, 2, 3, 1);
         break;
-    case LOCAL_SANDCASTLE:
-        for (int i = -1; i <= 1; i++) {
-            int height = i ? 6 : 10;
-            float x = 5 * i;
-            for (int y = 0; y < height; y++) {
-                G3_Color(y == height - 1 ? GX_RGB(31, 26, 16) : GX_RGB(25, 16, 8));
-                FacingRun(view, p, x - 2, y, 5, 1);
-                G3_Color(GX_RGB(30, 22, 12));
-                FacingRun(view, p, x - 2, y, 3, 2);
-            }
-        }
-        G3_Color(GX_RGB(12, 8, 6));
-        for (int i = 0; i < 4; i++) {
-            FacingRun(view, p, -1, i, 3, 3);
-        }
-        break;
-    case LOCAL_SHELL:
-        G3_Color(GX_RGB(27, 13, 9));
-        FacingRun(view, p, -2, 0, 5, 1);
-        G3_Color(GX_RGB(31, 25, 22));
-        FacingRun(view, p, -3, 1, 7, 1);
-        FacingRun(view, p, -2, 2, 5, 1);
-        G3_Color(GX_RGB(31, 31, 31));
-        FacingRun(view, p, -1, 3, 2, 1);
-        break;
     case LOCAL_SIGH:
         G3_Color(GX_RGB(12, 12, 18));
         for (int i = 0; i < 3; i++) {
@@ -552,9 +501,7 @@ static void PushActorProjection(const FieldSystem *field)
 static BOOL DrawActor(FieldSystem *field, const SpriteView *view, const LocalSceneActor *a, int slot, float t)
 {
     Vec3 p = { (a->x + 0.5f) * 16, 0, (a->z + 0.5f) * 16 };
-    // Always use the upper deck on Cycling Road, even when seen from below.
-    float hint = sMap == MAP_HEADER_ROUTE_206 ? 200 : view->origin.y;
-    if (fabsf(view->origin.x - p.x) > VERTEX_REACH || fabsf(view->origin.z - p.z) > VERTEX_REACH || !GroundHeight(field, p.x, p.z, hint, &p.y)) {
+    if (fabsf(view->origin.x - p.x) > VERTEX_REACH || fabsf(view->origin.z - p.z) > VERTEX_REACH || !GroundHeight(field, p.x, p.z, view->origin.y, &p.y)) {
         return FALSE;
     }
     BOOL swimming = a->effect == LOCAL_WAKE;
@@ -623,12 +570,11 @@ static LocalConditions Conditions(FieldSystem *field, int map, int weather, int 
     const GameTime *now = SaveData_GetGameTime(field->saveData);
     LocalConditions conditions = {
         .hour = now->time.hour,
-        .month = now->date.month,
         .weather = weather,
         .sprites = FollowerAssets_Ready(),
         .variant = SIM_Config_prj_GetConfig()->varyLocalScenes ? LocalScenes_DailyVariant(map, day) : 0,
     };
-    if ((map != MAP_HEADER_VALLEY_WINDWORKS_OUTSIDE && map != MAP_HEADER_PASTORIA_CITY
+    if ((map != MAP_HEADER_VALLEY_WINDWORKS_OUTSIDE
             && !(map == MAP_HEADER_ROUTE_213 && SIM_Config_prj_GetConfig()->rareWorldEvents)) || !PortOptions_MovingWeather()) {
         return conditions;
     }

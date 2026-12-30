@@ -12,77 +12,42 @@
 #include "port/visuals/rare_events.h"
 #include "../../src/port/visuals/local_scene_schedule.h"
 
-static LocalScene Plan(int map, int hour, int month, int weather, BOOL storm, BOOL afterRain, BOOL sprites, float time)
+static LocalScene Plan(int map, int hour, int weather, BOOL storm, BOOL sprites)
 {
     LocalScene scene;
-    LocalConditions now = { hour, month, weather, storm, afterRain, sprites, 0 };
-    LocalScenes_Plan(&scene, map, now, time);
+    LocalConditions now = { .hour = hour, .weather = weather, .stormSoon = storm, .sprites = sprites };
+    LocalScenes_Plan(&scene, map, now, 1);
     return scene;
 }
 
 static LocalScene At(int map, int hour)
 {
-    return Plan(map, hour, 4, OVERWORLD_WEATHER_CLEAR, FALSE, FALSE, TRUE, 1);
+    return Plan(map, hour, OVERWORLD_WEATHER_CLEAR, FALSE, TRUE);
 }
 
 static void Timetable(void)
 {
-    assert(At(MAP_HEADER_TWINLEAF_TOWN, 12).count == 5);
-    assert(!At(MAP_HEADER_TWINLEAF_TOWN, 19).count);
-    assert(!Plan(MAP_HEADER_TWINLEAF_TOWN, 12, 4, OVERWORLD_WEATHER_THUNDERSTORM, TRUE, FALSE, TRUE, 1).count);
-    assert(!At(MAP_HEADER_ROUTE_201, 4).count && !At(MAP_HEADER_ROUTE_201, 9).count);
-    LocalScene family = At(MAP_HEADER_ROUTE_201, 5);
-    assert(family.count == 3 && family.actors[0].species == SPECIES_BIBAREL && family.actors[2].species == SPECIES_BIDOOF);
-    assert(At(MAP_HEADER_JUBILIFE_CITY, 8).count == 4 && At(MAP_HEADER_JUBILIFE_CITY, 18).count == 6);
-    assert(At(MAP_HEADER_JUBILIFE_CITY, 12).actors[2].species == SPECIES_PACHIRISU);
-    assert(At(MAP_HEADER_OREBURGH_CITY, 12).actors[1].effect == LOCAL_CRATE);
-    assert(At(MAP_HEADER_OREBURGH_CITY, 17).actors[1].graphics == OBJ_EVENT_GFX_WORKER);
-    assert(At(MAP_HEADER_FLOAROMA_TOWN, 12).count > Plan(MAP_HEADER_FLOAROMA_TOWN, 12, 8, 0, FALSE, FALSE, TRUE, 1).count);
     assert(At(MAP_HEADER_ETERNA_FOREST, 20).actors[0].effect == LOCAL_EYES);
     assert(At(MAP_HEADER_ETERNA_FOREST, 12).actors[0].lift > 0);
-    assert(At(MAP_HEADER_CANALAVE_CITY, 12).actors[0].effect == LOCAL_CRATE);
-    assert(At(MAP_HEADER_POKEMON_LEAGUE, 12).actors[0].dir == DIR_NORTH);
-    assert(Plan(MAP_HEADER_POKEMON_LEAGUE, 12, 4, 0, FALSE, FALSE, TRUE, 6).actors[0].effect == LOCAL_SIGH);
-    LocalScene first = Plan(MAP_HEADER_HEARTHOME_CITY, 12, 4, 0, FALSE, FALSE, TRUE, 2.5f);
-    LocalScene second = Plan(MAP_HEADER_HEARTHOME_CITY, 12, 4, 0, FALSE, FALSE, TRUE, 6.5f);
-    assert(first.actors[2].effect == LOCAL_STARS && second.actors[3].effect == LOCAL_STARS);
-    assert(first.actors[3].effect == LOCAL_NONE && second.actors[2].effect == LOCAL_NONE);
-    assert(At(MAP_HEADER_SOLACEON_TOWN, 12).actors[1].species == SPECIES_PONYTA);
-    assert(At(MAP_HEADER_SOLACEON_TOWN, 16).actors[1].species == SPECIES_TOGEPI);
-    assert(At(MAP_HEADER_SUNYSHORE_CITY, 18).actors[0].graphics == OBJ_EVENT_GFX_GENTLEMAN);
-    assert(!At(MAP_HEADER_SUNYSHORE_CITY, 20).count);
-    assert(!At(MAP_HEADER_JUBILIFE_CITY_POKECENTER_1F, 12).count);
-    LocalScene riders = At(MAP_HEADER_ROUTE_206, 12);
-    LocalScene later = Plan(MAP_HEADER_ROUTE_206, 12, 4, 0, FALSE, FALSE, TRUE, 4);
-    assert(riders.actors[1].z > riders.actors[0].z && later.actors[1].z == later.actors[0].z);
-    LocalScene thunder = Plan(MAP_HEADER_VALLEY_WINDWORKS_OUTSIDE, 12, 7, OVERWORLD_WEATHER_HEAVY_RAIN, TRUE, FALSE, TRUE, 1);
+    assert(At(MAP_HEADER_SUNYSHORE_CITY, 7).actors[0].species == SPECIES_SHINX);
+    assert(!At(MAP_HEADER_SUNYSHORE_CITY, 17).count);
+    assert(!At(MAP_HEADER_VALLEY_WINDWORKS_OUTSIDE, 5).count);
+    assert(At(MAP_HEADER_VALLEY_WINDWORKS_OUTSIDE, 6).actors[0].species == SPECIES_DRIFLOON);
+    LocalScene thunder = Plan(MAP_HEADER_VALLEY_WINDWORKS_OUTSIDE, 12, OVERWORLD_WEATHER_HEAVY_RAIN, TRUE, TRUE);
     assert(thunder.count == 3 && thunder.actors[0].species == SPECIES_SHINX);
-    assert(At(MAP_HEADER_VALLEY_WINDWORKS_OUTSIDE, 12).actors[0].species == SPECIES_DRIFLOON);
-    LocalScene frogs = Plan(MAP_HEADER_PASTORIA_CITY, 12, 7, 0, FALSE, TRUE, TRUE, 1);
-    assert(frogs.count == 5 && frogs.actors[4].species == SPECIES_CROAGUNK);
-    assert(At(MAP_HEADER_PASTORIA_CITY, 12).count == 2);
-    assert(!Plan(MAP_HEADER_PASTORIA_CITY, 12, 7, OVERWORLD_WEATHER_HEAVY_RAIN, FALSE, TRUE, TRUE, 1).count);
-    LocalScene shelter = Plan(MAP_HEADER_SNOWPOINT_CITY, 12, 1, OVERWORLD_WEATHER_BLIZZARD, FALSE, FALSE, TRUE, 1);
-    assert(shelter.count == 2 && shelter.actors[1].species == SPECIES_SNORUNT);
-    assert(At(MAP_HEADER_SNOWPOINT_CITY, 12).actors[0].graphics == OBJ_EVENT_GFX_SCHOOL_KID_M);
-    assert(!At(MAP_HEADER_SANDGEM_TOWN, 6).count);
-    assert(At(MAP_HEADER_SANDGEM_TOWN, 7).actors[2].species == SPECIES_TURTWIG);
-    assert(At(MAP_HEADER_SANDGEM_TOWN, 19).count && !At(MAP_HEADER_SANDGEM_TOWN, 20).count);
-    assert(!Plan(MAP_HEADER_SANDGEM_TOWN, 12, 4, OVERWORLD_WEATHER_HEAVY_RAIN, FALSE, FALSE, TRUE, 1).count);
-    assert(At(MAP_HEADER_ROUTE_209, 5).actors[0].effect == LOCAL_BEACON);
-    assert(At(MAP_HEADER_ROUTE_209, 6).actors[0].graphics == OBJ_EVENT_GFX_EXPERT_F);
-    assert(At(MAP_HEADER_ROUTE_209, 19).actors[0].effect == LOCAL_BEACON);
+    assert(!At(MAP_HEADER_ROUTE_223, 6).count && At(MAP_HEADER_ROUTE_223, 7).count == 2);
+    assert(At(MAP_HEADER_ROUTE_230, 19).count == 4 && !At(MAP_HEADER_ROUTE_230, 20).count);
+    assert(!Plan(MAP_HEADER_ROUTE_230, 12, OVERWORLD_WEATHER_HEAVY_RAIN, FALSE, TRUE).count);
     assert(At(MAP_HEADER_SPRING_PATH, 0).count && At(MAP_HEADER_FLOWER_PARADISE, 0).count);
 }
 
 static void WithoutSprites(void)
 {
-    assert(Plan(MAP_HEADER_TWINLEAF_TOWN, 12, 4, 0, FALSE, FALSE, FALSE, 1).count == 4);
-    LocalScene mine = Plan(MAP_HEADER_OREBURGH_CITY, 12, 4, 0, FALSE, FALSE, FALSE, 1);
-    assert(mine.actors[1].graphics == OBJ_EVENT_GFX_WORKER && mine.actors[1].effect == LOCAL_CRATE);
-    assert(!Plan(MAP_HEADER_HEARTHOME_CITY, 12, 4, 0, FALSE, FALSE, FALSE, 1).count);
-    assert(!Plan(MAP_HEADER_ROUTE_201, 7, 4, 0, FALSE, FALSE, FALSE, 1).count);
-    assert(Plan(MAP_HEADER_ETERNA_FOREST, 21, 4, 0, FALSE, FALSE, FALSE, 1).actors[0].effect == LOCAL_EYES);
+    assert(!Plan(MAP_HEADER_VALLEY_WINDWORKS_OUTSIDE, 12, OVERWORLD_WEATHER_CLEAR, FALSE, FALSE).count);
+    assert(!Plan(MAP_HEADER_ETERNA_FOREST, 12, OVERWORLD_WEATHER_CLEAR, FALSE, FALSE).count);
+    assert(Plan(MAP_HEADER_ETERNA_FOREST, 21, OVERWORLD_WEATHER_CLEAR, FALSE, FALSE).actors[0].effect == LOCAL_EYES);
+    assert(Plan(MAP_HEADER_ROUTE_223, 12, OVERWORLD_WEATHER_CLEAR, FALSE, FALSE).actors[0].effect == LOCAL_WAKE);
+    assert(Plan(MAP_HEADER_ROUTE_230, 12, OVERWORLD_WEATHER_CLEAR, FALSE, FALSE).actors[0].effect == LOCAL_PETALS);
 }
 
 static void Calendar(int map)
@@ -114,8 +79,8 @@ static BOOL Different(const LocalScene *a, const LocalScene *b)
     return FALSE;
 }
 
-// Print distinct ground and water tiles for the terrain check.
-static void CheckVariants(int map, int hour, int weather, BOOL afterRain, BOOL sprites)
+// Include airborne actors and props when checking traveller paths.
+static void CheckVariants(int map, int hour, int weather, BOOL sprites)
 {
     static u16 tiles[1024][1024];
     int distinct = 0;
@@ -123,7 +88,7 @@ static void CheckVariants(int map, int hour, int weather, BOOL afterRain, BOOL s
     for (int tick = 0; tick < 30 * 30; tick++) {
         LocalScene scenes[3];
         for (int v = 0; v < 3; v++) {
-            LocalConditions now = { hour, 4, weather, FALSE, afterRain, sprites, v };
+            LocalConditions now = { .hour = hour, .weather = weather, .sprites = sprites, .variant = v };
             LocalScene *scene = &scenes[v];
             LocalScenes_Plan(scene, map, now, tick / 30.0f);
             assert(scene->count <= LOCAL_SCENE_CAPACITY);
@@ -142,14 +107,13 @@ static void CheckVariants(int map, int hour, int weather, BOOL afterRain, BOOL s
                 assert(sprites || !a->species);
                 int x = lroundf(a->x), z = lroundf(a->z);
                 assert(x > 0 && x < 1024 && z > 0 && z < 1024);
+                assert(!a->graphics);
                 BOOL water = a->effect == LOCAL_WAKE || map == MAP_HEADER_ROUTE_230;
-                if (!water && (a->lift > 8 || (!a->species && !a->graphics) || a->species == SPECIES_WINGULL || a->species == SPECIES_PELIPPER)) {
-                    continue;
-                }
-                int id = map * 2 + water;
+                BOOL airborne = !water && (a->lift > 8 || !a->species);
+                int id = map * 4 + water + 2 * airborne;
                 if (tiles[x][z] != id) {
                     tiles[x][z] = id;
-                    printf("%d %d %d %d\n", map, x, z, water);
+                    printf("local %d %d %d %d %d\n", map, x, z, water, airborne);
                 }
             }
         }
@@ -161,10 +125,10 @@ static void CheckVariants(int map, int hour, int weather, BOOL afterRain, BOOL s
     }
 }
 
-static void CheckPaths(int map, int hour, int weather, BOOL afterRain)
+static void CheckPaths(int map, int hour, int weather)
 {
-    CheckVariants(map, hour, weather, afterRain, TRUE);
-    CheckVariants(map, hour, weather, afterRain, FALSE);
+    CheckVariants(map, hour, weather, TRUE);
+    CheckVariants(map, hour, weather, FALSE);
 }
 
 static void RareCalendar(int id)
@@ -225,7 +189,7 @@ static void RarePaths(int id, BOOL sprites)
             BOOL water = id == RARE_LANTERNS || id == RARE_FRENZY || (id == RARE_STRANDED && z >= 838);
             if (tiles[x][z] != id) {
                 tiles[x][z] = id;
-                printf("%d %d %d %d\n", map, x, z, water);
+                printf("rare %d %d %d %d 0\n", map, x, z, water);
             }
         }
         if (id == RARE_REUNION && tick == 450) {
@@ -291,23 +255,24 @@ int main(int argc, char **argv)
     }
     Timetable();
     WithoutSprites();
-    assert(argc > 1);
+    BOOL active[MAP_HEADER_COUNT] = { FALSE };
     for (int i = 1; i < argc; i++) {
         int map = atoi(argv[i]);
+        active[map] = TRUE;
         Calendar(map);
-        CheckPaths(map, map == MAP_HEADER_ROUTE_201 ? 7 : 12, OVERWORLD_WEATHER_CLEAR, FALSE);
+        CheckPaths(map, 12, OVERWORLD_WEATHER_CLEAR);
     }
-    CheckPaths(MAP_HEADER_JUBILIFE_CITY, 18, OVERWORLD_WEATHER_CLEAR, FALSE);
-    CheckPaths(MAP_HEADER_OREBURGH_CITY, 17, OVERWORLD_WEATHER_CLEAR, FALSE);
-    CheckPaths(MAP_HEADER_SOLACEON_TOWN, 15, OVERWORLD_WEATHER_CLEAR, FALSE);
-    CheckPaths(MAP_HEADER_SUNYSHORE_CITY, 18, OVERWORLD_WEATHER_CLEAR, FALSE);
-    CheckPaths(MAP_HEADER_VALLEY_WINDWORKS_OUTSIDE, 12, OVERWORLD_WEATHER_THUNDERSTORM, FALSE);
-    CheckPaths(MAP_HEADER_SNOWPOINT_CITY, 12, OVERWORLD_WEATHER_BLIZZARD, FALSE);
-    CheckPaths(MAP_HEADER_PASTORIA_CITY, 12, OVERWORLD_WEATHER_CLOUDY, TRUE);
-    CheckPaths(MAP_HEADER_ETERNA_FOREST, 22, OVERWORLD_WEATHER_23, FALSE);
-    CheckPaths(MAP_HEADER_ROUTE_209, 23, OVERWORLD_WEATHER_CLEAR, FALSE);
-    CheckPaths(MAP_HEADER_ROUTE_210_NORTH, 12, OVERWORLD_WEATHER_FOG, FALSE);
-    CheckPaths(MAP_HEADER_ROUTE_217, 12, OVERWORLD_WEATHER_BLIZZARD, FALSE);
-    CheckPaths(MAP_HEADER_ROUTE_228, 12, OVERWORLD_WEATHER_SANDSTORM, FALSE);
+    CheckPaths(MAP_HEADER_VALLEY_WINDWORKS_OUTSIDE, 12, OVERWORLD_WEATHER_THUNDERSTORM);
+    CheckPaths(MAP_HEADER_ETERNA_FOREST, 22, OVERWORLD_WEATHER_23);
+
+    for (int map = 0; map < MAP_HEADER_COUNT; map++) {
+        if (active[map]) {
+            continue;
+        }
+        for (int hour = 0; hour < 24; hour++) {
+            assert(!At(map, hour).count);
+        }
+    }
+    assert(!Plan(MAP_HEADER_SNOWPOINT_CITY, 12, OVERWORLD_WEATHER_BLIZZARD, FALSE, TRUE).count);
     return 0;
 }
