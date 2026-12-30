@@ -191,6 +191,14 @@ bridge snapshot of that frame:
   Age is −1 on the way there, then counts in sixtieths of a second.
   Other fields include `tracks` (`[species, level, end x, end z, start x, start z,
   prints, found]` per trail), `snorlax` (0 there, 1 caught, 2 defeated), `clock` (`[hour, minute, second]`), `travellers` (`[road, back, kind, partner, x, z, resting, person, wish]`, [who is on the road](living_world.md#travellers)), `visitors` ([species](living_world.md#visitors) on land and on water) and `birds` (`[species, count, x, z, overhead, startled]` per flock of the scenery's birds).
+  `field.wildlife` lists [ambient wildlife](living_world.md#ambient-wildlife) submitted for drawing as
+  `[species, x, z, height, action]`. Positions are in tiles, height in world units. `field.comfort` goes
+  from 0 to 1 after four to ten seconds without moving. Try `--map 349:272:524 --clock 12:00 --wide
+  --env PLATINUM_DEBUG_WILDLIFE=456 --set prj.General.60Fps=false --shot field+10 --shot field+336`.
+  `field.walking_species` gives the visible follower’s species number, or zero when absent or hidden.
+  For the Wooper comparison, use `--map 371:498:840 --clock 12:00 --env PLATINUM_DEBUG_WILDLIFE=194
+  --set prj.General.PokemonFollower=true --set prj.General.FollowerWorld=true --set prj.General.60Fps=false
+  --story LEAD_PIPLUP=25 --key field+49:b+down:3 --shot field+262`. Repeat with `LEAD_GARCHOMP=25`.
   `field.follower` appears when a [party follower](living_world.md#follower-interactions) is present. It gives the
   tile `x` and `z`, visual direction `dir`, `asleep`, `target` as `[x,z]` and `interest`. Interests are 0 idle, 1 greeting,
   2 play, 3 a younger relative, 4 caution, 5 a cry, 6 a traveller's partner, 7 tracks, 8 Berries, 9 water, 10 a nap

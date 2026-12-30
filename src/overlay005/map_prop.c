@@ -169,7 +169,7 @@ void MapPropManager_Render(const VecFx32 *positionOffset, const AreaDataManager 
                 }
 
 #ifdef SDK_PORT
-                FieldVisualEffects_RegisterProp(loadedProp->modelID, &position, &loadedProp->scale);
+                FieldVisualEffects_RegisterProp(loadedProp->modelID, loadedProp->model, &position, &loadedProp->scale);
 #endif
                 MapProp_GetMaterialShapeIDsCount(loadedProp->modelID, propMatShp, &propMatShpIDsCount);
 

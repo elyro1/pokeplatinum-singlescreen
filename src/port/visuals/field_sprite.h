@@ -2,6 +2,7 @@
 #define POKEPLATINUM_FIELD_SPRITE_H
 
 #include "field_world_particles.h"
+#include "map_object.h"
 #include "overworld_pokemon_assets.h"
 
 // Small scenery sprites face the camera. One world unit per texel.
@@ -116,6 +117,21 @@ static inline void FacingRun(const SpriteView *view, Vec3 p, float x, float y, f
         p.z + r.z * (x + length / 2) + u.z * (y + 0.5f) + t.z * front,
     };
     WorldQuad(&view->origin, center, (Vec3) { r.x * length / 2, r.y * length / 2, r.z * length / 2 }, (Vec3) { u.x / 2, u.y / 2, u.z / 2 });
+}
+
+static inline BOOL ObjectNear(FieldSystem *field, float x, float z, float distance)
+{
+    int index = 0;
+    MapObject *object, *player = PlayerAvatar_GetMapObject(field->playerAvatar);
+    while (MapObjectMan_FindObjectWithStatus(field->mapObjMan, &object, &index, MAP_OBJ_STATUS_0)) {
+        VecFx32 p;
+        MapObject_GetPosPtr(object, &p);
+        float dx = p.x / (float)FX32_ONE - x, dz = p.z / (float)FX32_ONE - z;
+        if (object != player && dx * dx + dz * dz < distance * distance) {
+            return TRUE;
+        }
+    }
+    return FALSE;
 }
 
 static inline BOOL InReach(const SpriteView *view, Vec3 p)

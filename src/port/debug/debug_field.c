@@ -16,6 +16,8 @@
 #include "field_battle_data_transfer.h"
 #include "overlay006/wild_encounters.h"
 #include "constants/battle.h"
+#include "constants/player_avatar.h"
+#include "map_header.h"
 #include "constants/heap.h"
 #include "bag.h"
 #include "heap.h"
@@ -409,6 +411,14 @@ void DEBUG_FieldFrame(FieldSystem *fieldSystem)
     }
     DebugPokemonFrame(fieldSystem);
     DebugSurfFrame(fieldSystem);
+    static BOOL sCycling;
+    if (!sCycling && sDebugMapTriggered && getenv("PLATINUM_DEBUG_BIKE") && fieldSystem->runningFieldMap
+        && !fieldSystem->processManager->pause && !FieldSystem_IsRunningTask(fieldSystem) && fieldSystem->playerAvatar
+        && MapHeader_IsBikeAllowed(fieldSystem->location->mapHeaderID)) {
+        sCycling = TRUE;
+        PlayerAvatar_SetTransitionState(fieldSystem->playerAvatar, PLAYER_TRANSITION_CYCLING);
+        PlayerAvatar_RequestChangeState(fieldSystem->playerAvatar);
+    }
     DebugTrapFrame(fieldSystem);
     static BOOL sTriggered;
     static int sControlFrames;

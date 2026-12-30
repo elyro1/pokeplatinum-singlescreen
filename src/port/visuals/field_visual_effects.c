@@ -4,6 +4,7 @@
 #include "port/gameplay/people_social.h"
 #include "port/gameplay/wild_foraging.h"
 #include "port/visuals/field_birds.h"
+#include "port/visuals/field_wildlife.h"
 #include "port/visuals/local_scenes.h"
 #include "port/visuals/field_tracks.h"
 
@@ -86,7 +87,7 @@ static struct {
     u8 lightWidth[64]; // Downlights: half width of the pool's quad.
     short lightDeck[64]; // Downlights: height of the painted patch's plane at the head.
     int lightCount;
-    BOOL allowed, building, wasWet, modelScopeActive;
+    BOOL allowed, building, wasWet, modelScopeActive, haunted;
     BOOL canopy; // Light through the forest canopy replaces the game's overlay.
     BOOL dayEmission; // Something glows by day here; see FieldVisuals_HasDayEmission.
     float wetness; // Rain on world surfaces, fading in and out.
@@ -434,9 +435,14 @@ void FieldVisualEffects_SetScene(FieldSystem *field, BOOL ordinaryScene, BOOL ef
         float base = mist->clouds ? 4096 : PlayerAvatar_GetPos(field->playerAvatar)->y / (float)FX32_ONE - 4;
         SIM_SetFieldMist(mist->color[0], mist->color[1], mist->color[2], mist->strength, base, mist->depth);
     }
-    if (sEffects.allowed || sEffects.details || sEffects.localScenes) {
+    // Haunted rooms keep their native fog even when ordinary outdoor effects are unavailable.
+    sEffects.haunted = ordinaryScene && config->environmentalParticles && FieldWildlife_Haunted(map)
+        && (effectsWeather || weather == OVERWORLD_WEATHER_27 || weather == OVERWORLD_WEATHER_FOG);
+    if (sEffects.allowed || sEffects.details || sEffects.localScenes || sEffects.haunted) {
         sEffects.time += delta;
     }
+    BOOL habitat = sEffects.allowed && sEffects.details && (sEffects.exterior || sEffects.cave || map == MAP_HEADER_FLOAROMA_MEADOW);
+    FieldWildlife_Begin(field, habitat || sEffects.haunted, sEffects.cave, region, sEffects.time);
     if (!sEffects.allowed && !sEffects.details) {
         sEffects.wasWet = FALSE;
         for (int i = 0; i < RIPPLE_LIMIT; i++) {
@@ -1025,7 +1031,7 @@ void FieldVisualEffects_Render(FieldSystem *field)
     if (sEffects.owner != field) {
         return;
     }
-    if (!sEffects.modelScopeActive && !sEffects.details) {
+    if (!sEffects.modelScopeActive && !sEffects.details && !sEffects.haunted) {
         if (sEffects.localScenes) {
             sEffects.particlesDrawn = LocalScenes_Draw(field, sEffects.weather, sEffects.time);
         }
@@ -1034,6 +1040,9 @@ void FieldVisualEffects_Render(FieldSystem *field)
     if (sEffects.details && !sEffects.exterior && !sEffects.cave && sEffects.map != MAP_HEADER_FLOAROMA_MEADOW) {
         DrawInterior(field);
         SetEffect(0, 0);
+    }
+    if (sEffects.haunted) {
+        sEffects.particlesDrawn += FieldWildlife_Draw(TRUE, NULL, NULL, 0);
     }
     if (!sEffects.allowed)
         return;
@@ -1082,7 +1091,7 @@ void FieldVisualEffects_Render(FieldSystem *field)
     } else if (sEffects.details && (sEffects.exterior || sEffects.map == MAP_HEADER_FLOAROMA_MEADOW)) {
         DrawParticles(field);
     }
-    if (sEffects.details && sEffects.exterior && !sEffects.canopy) {
+    if (sEffects.details && (sEffects.exterior || sEffects.cave || sEffects.map == MAP_HEADER_FLOAROMA_MEADOW)) {
         BOOL calm = !sSunWeather.snow.active && sSunWeather.rain.intensity <= 0 && sSunWeather.dust.intensity <= 0
             && (sEffects.weather == OVERWORLD_WEATHER_CLEAR || sEffects.weather == OVERWORLD_WEATHER_CLOUDY
                 || sEffects.weather == OVERWORLD_WEATHER_CLEAR_8 || sEffects.weather == OVERWORLD_WEATHER_CLEAR_13);
@@ -1093,7 +1102,12 @@ void FieldVisualEffects_Render(FieldSystem *field)
             .calm = calm,
             .shadow = config->castShadows ? 0.32f * sun * sSunWeather.clear : 0,
         };
-        scenery += FieldBirds_Draw(field, &birds);
+        if (!sEffects.haunted) {
+            scenery += FieldWildlife_Draw(calm || sEffects.weather == OVERWORLD_WEATHER_23, sEffects.lights, sEffects.lightKind, sEffects.lightCount);
+        }
+        if (sEffects.exterior && !sEffects.canopy) {
+            scenery += FieldBirds_Draw(field, &birds);
+        }
     }
     const WildForage *visit = OverworldEncounters_GetForage(field);
     if (visit && visit->age >= WILD_FORAGE_IMPACT) {
@@ -1285,9 +1299,12 @@ static void RegisterLight(const VecFx32 *position, const VecFx32 *scale, int x, 
     sEffects.lightKind[sEffects.lightCount] = kind;
     sEffects.lights[sEffects.lightCount++] = light;
 }
-void FieldVisualEffects_RegisterProp(int modelID, const VecFx32 *position, const VecFx32 *scale)
+void FieldVisualEffects_RegisterProp(int modelID, const NNSG3dResMdl *model, const VecFx32 *position, const VecFx32 *scale)
 {
     sEffects.currentProp = modelID;
+    if (sEffects.details && sEffects.exterior && FieldLights_IsHome(modelID)) {
+        FieldWildlife_Home(modelID, model, position, scale);
+    }
     if (sEffects.details && !sEffects.exterior && !sEffects.cave && sEffects.fixtureCount < NELEMS(sEffects.fixtures)) {
         // Only models with known light sources. Offsets are in model units.
         switch (modelID) {
@@ -1478,6 +1495,7 @@ void FieldVisualEffects_EndScene(void)
 {
     sEffects.modelScopeActive = FALSE;
     sEffects.details = FALSE;
+    sEffects.haunted = FALSE;
     // Billboards drawn outside the field never match a stale character.
     sEffects.castCount = 0;
 }

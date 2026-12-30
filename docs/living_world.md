@@ -18,6 +18,7 @@ Find the settings in **Tab → General → More features → Customize...**. **L
 | Wild Pokémon nesting | `WildPokemonNesting` | `true` | Birds and parents gather material, build nests in tall grass and return to them |
 | Wild Pokémon feeding | `WildPokemonFeeding` | `true` | Parents bring ripe Berries home and feed their young at the nest |
 | Wild Pokémon environmental play | `WildPokemonEnvironmentalPlay` | `true` | Buizel splash in puddles, Ponyta roll in grass and Bug-types climb trees |
+| Ambient wildlife | `AmbientWildlife` | `true` | [Scenery Pokémon](#ambient-wildlife) react to your approach and grow bolder when you stand still |
 | Wild Pokémon chase you | `WildPokemonChase` | `true` | Aggressive ones run at you |
 | Follower interactions | `FollowerWorld` | `true` | Your [walking partner](#follower-interactions) notices wildlife, passing partners, tracks, plants and water |
 | Towns sleep at night | `TownNights` | `true` | Townspeople go home in the evening, and houses go dark |
@@ -361,6 +362,57 @@ Scenery: they can't be battled, and nothing depends on them. They need **Living 
 - None fly in rain, snow, sandstorms or fog, or under a forest canopy.
 
 The kinds, hours and rates are at the top of `src/port/visuals/field_birds.c`.
+
+## Ambient wildlife
+
+Try standing beside the pond on Route 205 North. Give the Pokémon two or three tiles of space.
+Most start to relax after about four seconds and settle within ten. Walking resets the timer. Running
+and cycling can startle them from farther away. Some, like Sneasel, also watch which way you face.
+
+Find **Ambient wildlife** under **Tab → General → More features → Customize...**.
+It needs the same settings and BW2 walking sprites as the [birds](#birds), including **Environmental details**
+under Graphics. Turn it off to keep just the original bird behaviour. These sightings never block a tile,
+start a battle, count as an encounter or write anything to your save.
+
+| Where to look | What to watch for |
+| --- | --- |
+| Ponds, rivers and the sea | Schools of six Finneon split around you while surfing and regroup after you pass. |
+| Open sea, especially Route 223 | A large shadow glides under the waves. Two Remoraid follow Mantine. Occasionally a lone Wailord passes instead. |
+| Caves and mines | Zubat hang upside down in groups. Get close and they drop from the ceiling and fly away. |
+| Forest edges under the trees | Burmy sway and Spinarak descend on silk. Both pull up into the branches when startled. |
+| Sandy beaches | Krabby scuttle sideways, bury themselves and leave bubbles in the sand. |
+| Snowfields | Look for a moving trail of powder and a Swinub poking its nose out. A flash of yellow above a snowbank can be a Snorunt. |
+| Towns in calm weather | Glameow patrol rooftops. From 19:00 until 06:00, Dustox circle street lamps. |
+| Open grassy routes in calm daylight | Three Ponyta gallop past, kicking up dust. Look along the grass on Route 214. |
+| Floaroma Town, Floaroma Meadow and Route 204 | In calm daylight, a Beautifly flits between blooms or patches of grass. Wait on foot for it to circle and land on your hat. Take a step to send it fluttering away. |
+| Old Chateau and Lost Tower | Turn to shake off a second shadow. Wait for Haunter to grin, rise and slip away. |
+| Waterfalls on Route 208, Route 210 after clearing fog, and near Victory Road | Magikarp take turns jumping. They pause as you approach, then try again. Occasionally one clears the falls. Look down from the ledge on Route 208. |
+| Jubilife and Hearthome | Mime Jr. copies your steps and turns after a short delay. Stop in an open space and it can walk closer and tilt its head. |
+| Snow on Routes 216 and 217 and around Lake Acuity | Walk several tiles through unbroken snow. Sneasel follows your footprints, creeps closer when you stop and hides if you look back. |
+| Cycling Road, Routes 201, 202 and 205, and the lakes | Yanma dart above grass. Ride past in calm daylight and one can race your bicycle, overtake you and hover nearby when you stop. |
+| Great Marsh and Route 212 South | Look for eyes in the shallows or mud. When the bubbles subside, up to five Wooper surface one by one and tilt their heads together. |
+| Eterna Forest, Route 203, rivers and lakes at night | Illumise joins five Volbeat, whose lights start flashing together. Run to scatter them, then stand still and watch a ring form around you. |
+
+### Personalities and walking partners
+
+These are species habits. They do not change a Pokémon’s Nature or friendship.
+
+| Personality | Example |
+| --- | --- |
+| Timid | Magikarp hesitate for longer. Startled Zubat leave the roost. |
+| Cautious | Krabby scuttle into the sand and wait for the beach to quiet down. |
+| Curious | Finneon swim closer and Wooper come out to look at you. |
+| Playful | Mime Jr. imitates you and Volbeat draw you into their dance. |
+| Affectionate | Beautifly can settle right on your hat. |
+
+With **Follower interactions** on, nearby wildlife also responds to the Pokémon actually walking beside you.
+Relatives tend to put them at ease. Piplup and its evolutions reassure Wooper, Magikarp and Finneon.
+Aggressive partners like Garchomp and natural predators make wildlife keep its distance. Try waiting on
+the same bank with two different partners. Hidden or recalled partners have no effect.
+
+Sites depend on the terrain, the world seed and the time of your visit. A Pokémon may be hidden by foreground scenery.
+Run `python3 tools/scripts/test_ambient_wildlife.py --build build_linux` for isolated scene checks.
+Use `--case pond` for movement and stillness, `--case partners` for the Wooper comparison or `--case disabled` for settings and missing sprites.
 
 ## Towns at night
 

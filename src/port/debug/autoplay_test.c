@@ -31,6 +31,7 @@ extern int fileno(FILE *stream);
 #include "field/field_system.h"
 #include "field/field_system_sub2_t.h"
 #include "port/visuals/field_birds.h"
+#include "port/visuals/field_wildlife.h"
 #include "port/visuals/local_scenes.h"
 #include "overlay006/wild_encounters.h"
 #include "overlay008/gym_features.h"
@@ -817,6 +818,14 @@ static void Snapshot(void)
                     a->graphics, a->species, a->x, a->z, a->dir, a->lift, a->effect);
             }
             fputc(']', sWrite);
+            const WildlifeSighting *sightings;
+            int sightingCount = FieldWildlife_GetSightings(f, &sightings);
+            fprintf(sWrite, ",\"comfort\":%.2f,\"wildlife\":[", FieldWildlife_Comfort());
+            for (int i = 0; i < sightingCount; i++) {
+                const WildlifeSighting *a = &sightings[i];
+                fprintf(sWrite, "%s[%d,%.2f,%.2f,%.2f,\"%s\"]", i ? "," : "", a->species, a->x, a->z, a->height, a->action);
+            }
+            fprintf(sWrite, "],\"walking_species\":%d", FollowingPokemon_VisibleSpecies(f));
             FieldBirdFlock flocks[16];
             int flockCount = FieldBirds_GetFlocks(flocks, NELEMS(flocks));
             fprintf(sWrite, ",\"birds\":[");

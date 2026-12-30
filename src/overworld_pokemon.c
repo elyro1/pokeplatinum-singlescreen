@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "constants/field/map_load.h"
+#include "constants/species.h"
 #include "generated/movement_types.h"
 #include "generated/object_events_gfx.h"
 
@@ -507,6 +508,12 @@ BOOL OverworldPokemon_SetAppearance(FieldSystem *fieldSystem, OverworldPokemonHa
 OverworldPokemonHandle FollowingPokemon_GetHandle(FieldSystem *fieldSystem)
 {
     return fieldSystem->overworldPokemon != NULL ? fieldSystem->overworldPokemon->follower : 0;
+}
+
+int FollowingPokemon_VisibleSpecies(FieldSystem *fieldSystem)
+{
+    PokemonActor *actor = FindActor(fieldSystem, FollowingPokemon_GetHandle(fieldSystem));
+    return actor && !MapObject_IsHidden(actor->object) ? actor->appearance.species : SPECIES_NONE;
 }
 
 BOOL FollowingPokemon_Suppress(FieldSystem *fieldSystem, enum FollowingPokemonSuppression reason)

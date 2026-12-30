@@ -261,6 +261,8 @@ static void MoreFeatures(SIM_Config_prj_type *config, bool overworldReady, bool 
           "Parents bring ripe Berries back to their young at the nest. You keep the full harvest. Requires nesting, families, foraging and interactions.", overworldReady, feeding },
         { "Wild Pokémon environmental play", &config->wildEnvironmentalPlay,
           "Buizel splash in puddles, Ponyta roll in tall grass and Bug-type Pokémon climb nearby trees.", overworldReady, wild },
+        { "Ambient wildlife", &config->ambientWildlife,
+          "Stand still to gain the trust of nearby wildlife. With Follower interactions, your walking partner can attract or scare them. Requires Environmental details in Graphics.", overworldReady, wild },
         { "Wild Pokémon chase you", &config->wildChase,
           "Aggressive Pokémon run at you from Route 203 on. You can outrun them. A Repel or a lead 10 levels stronger keeps them away.", overworldReady, wild },
         { "Follower interactions", &config->followerWorld,

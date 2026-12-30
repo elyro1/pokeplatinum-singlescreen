@@ -9,6 +9,7 @@
 #include "port/gameplay/port_options.h"
 #include "port/gameplay/world_seed.h"
 #include "port/visuals/field_shore.h"
+#include "port/visuals/field_wildlife.h"
 
 #include "field_sprite.h"
 #include "map_header.h"
@@ -114,6 +115,8 @@ typedef struct {
     float x, y, z;
     float alarm; // The clock when they took off; negative while they are down.
     float headingX;
+    float approach, stepX, stepZ;
+    BOOL curious;
 } GroundFlock;
 
 static struct {
@@ -452,21 +455,6 @@ static void DrawPass(View *view)
     }
 }
 
-static BOOL ObjectNear(FieldSystem *field, float x, float z, float distance)
-{
-    int index = 0;
-    MapObject *object, *player = PlayerAvatar_GetMapObject(field->playerAvatar);
-    while (MapObjectMan_FindObjectWithStatus(field->mapObjMan, &object, &index, MAP_OBJ_STATUS_0)) {
-        VecFx32 p;
-        MapObject_GetPosPtr(object, &p);
-        float dx = p.x / (float)FX32_ONE - x, dz = p.z / (float)FX32_ONE - z;
-        if (object != player && dx * dx + dz * dz < distance * distance) {
-            return TRUE;
-        }
-    }
-    return FALSE;
-}
-
 // Open, level ground with nothing on it.
 static BOOL GroundIsOpen(FieldSystem *field, int x, int z, float hint, float *height)
 {
@@ -579,14 +567,50 @@ static BOOL IsStartled(const View *view, const GroundFlock *flock)
     return dx * dx + dz * dz < distance * distance || !view->scene->calm || ObjectNear(view->field, flock->x, flock->z, 20);
 }
 
+// One cautious hop per flock, staggered across the birds. The same checks
+// as landing keep them off walls and out of the way of other people.
+static void Approach(const View *view, GroundFlock *flock)
+{
+    if ((flock->stepX || flock->stepZ) && sBirds.clock - flock->approach > 0.6f + (flock->count - 1) * 0.45f) {
+        flock->x += flock->stepX;
+        flock->z += flock->stepZ;
+        flock->stepX = flock->stepZ = 0;
+    }
+    if (flock->curious || FieldWildlife_Trust(flock->species) < 0.3f) {
+        return;
+    }
+    float dx = view->sprite.origin.x - flock->x, dz = view->sprite.origin.z - flock->z;
+    float distance = hypotf(dx, dz);
+    if (distance < 56 || distance > 144) {
+        return;
+    }
+    flock->curious = TRUE;
+    float x = flock->x + (fabsf(dx) > fabsf(dz) ? copysignf(16, dx) : 0);
+    float z = flock->z + (fabsf(dx) > fabsf(dz) ? 0 : copysignf(16, dz));
+    float height;
+    if (GroundIsOpen(view->field, (int)(x / 16), (int)(z / 16), flock->y, &height)
+        && fabsf(height - flock->y) < 0.5f && !ObjectNear(view->field, x, z, 32)) {
+        flock->stepX = x - flock->x;
+        flock->stepZ = z - flock->z;
+        flock->approach = sBirds.clock;
+    }
+}
+
+static float ApproachProgress(const GroundFlock *flock, int bird)
+{
+    float time = flock->alarm < 0 ? sBirds.clock : flock->alarm;
+    return Smooth(0, 0.6f, time - flock->approach - bird * 0.45f);
+}
+
 // Where a bird stands after its hop number: near the others, never in the same spot.
 static void HopSpot(const GroundFlock *flock, int bird, int hop, float *x, float *z)
 {
     u32 seed = flock->key ^ (u32)(bird + 1) * 0x51ed270bu;
     float angle = TAU * (bird + 0.6f * Random(seed, 200 + hop)) / flock->count;
     float radius = 9 + 11 * Random(seed, 400 + hop);
-    *x = flock->x + radius * cosf(angle);
-    *z = flock->z + radius * sinf(angle);
+    float step = ApproachProgress(flock, bird);
+    *x = flock->x + radius * cosf(angle) + step * flock->stepX;
+    *z = flock->z + radius * sinf(angle) + step * flock->stepZ;
 }
 
 // Small birds have no flying frames; they get wings of their own. One wing seen from the side of a
@@ -652,7 +676,12 @@ static void DrawStandingBird(View *view, const BirdArt *art, const GroundFlock *
     BOOL hopping = u < 1;
     BOOL mirrored = hopping ? toX > fromX : Random(seed, 300 + stay) < 0.5f;
     float peck = 0;
-    if (hopping) {
+    float step = ApproachProgress(flock, bird);
+    if ((flock->stepX || flock->stepZ) && step > 0 && step < 1) {
+        p.y += 3 * fabsf(sinf(step * TAU));
+        hopping = TRUE;
+        mirrored = flock->stepX > 0;
+    } else if (hopping) {
         p.y += 2.5f * fabsf(sinf(u * TAU));
         mirrored = toX > fromX;
     } else if (Random(seed, 500 + hop) < 0.7f) {
@@ -730,12 +759,15 @@ static void DrawFlocks(View *view)
 {
     for (int i = 0; i < GROUND_FLOCKS; i++) {
         GroundFlock *flock = &sBirds.flocks[i];
-        if (flock->key == 0 || flock->empty) {
+        if (flock->key == 0 || flock->empty || !flock->count) {
             continue;
         }
         const BirdArt *art = GetArt(flock->species);
         if (art == NULL) {
             return;
+        }
+        if (flock->alarm < 0) {
+            Approach(view, flock);
         }
         if (flock->alarm < 0 && IsStartled(view, flock)) {
             flock->alarm = sBirds.clock;

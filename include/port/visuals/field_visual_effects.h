@@ -30,7 +30,7 @@ BOOL FieldVisualEffects_BeginModel(NNSG3dRenderObj *model);
 void FieldVisualEffects_EndModel(NNSG3dRenderObj *model, BOOL active);
 void FieldVisualEffects_SetMaterial(const NNSG3dResMdl *model, int material);
 // Brackets drawing one prop so its materials can be matched by model ID.
-void FieldVisualEffects_RegisterProp(int modelID, const VecFx32 *position, const VecFx32 *scale);
+void FieldVisualEffects_RegisterProp(int modelID, const NNSG3dResMdl *model, const VecFx32 *position, const VecFx32 *scale);
 void FieldVisualEffects_EndProp(void);
 float FieldVisualEffects_GetWaterCpuMs(void);
 int FieldVisualEffects_GetLightCount(void);

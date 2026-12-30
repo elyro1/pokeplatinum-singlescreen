@@ -111,6 +111,7 @@ static void CheckProjectConfig(void)
     assert(config.wildNesting);
     assert(config.wildFeeding);
     assert(config.wildEnvironmentalPlay);
+    assert(config.ambientWildlife);
     assert(config.followerWorld);
     config.wildHabits = FALSE;
     config.wildQuirks = FALSE;
@@ -123,6 +124,7 @@ static void CheckProjectConfig(void)
     config.wildNesting = FALSE;
     config.wildFeeding = FALSE;
     config.wildEnvironmentalPlay = FALSE;
+    config.ambientWildlife = FALSE;
     config.followerWorld = FALSE;
     config.breakDebuggerOnGfAssert = TRUE;
     config.bw2BattleVisuals = TRUE;
@@ -144,6 +146,7 @@ static void CheckProjectConfig(void)
     assert(!loaded.wildNesting);
     assert(!loaded.wildFeeding);
     assert(!loaded.wildEnvironmentalPlay);
+    assert(!loaded.ambientWildlife);
     assert(!loaded.followerWorld);
     assert(loaded.breakDebuggerOnGfAssert && loaded.bw2BattleVisuals && loaded.overworldEncounterCount == 3);
 

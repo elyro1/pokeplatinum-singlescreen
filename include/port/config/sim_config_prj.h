@@ -75,6 +75,7 @@ typedef struct {
     BOOL wildNesting;
     BOOL wildFeeding;
     BOOL wildEnvironmentalPlay;
+    BOOL ambientWildlife;
     BOOL wildChase; // Aggressive ones chase the player; needs livingWorld.
     BOOL townNights; // Townspeople who only talk go home at night.
     BOOL socialInteractions; // Personalities, idle habits and spontaneous greetings.
