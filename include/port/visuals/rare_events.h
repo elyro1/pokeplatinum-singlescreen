@@ -22,6 +22,18 @@ enum RareEvent {
     RARE_SHADOW,
     RARE_METEORS,
     RARE_PARADE,
+    RARE_DOUBLE,
+    RARE_JUGGLER,
+    RARE_DIG,
+    RARE_LANTERNS,
+    RARE_FIREFLIES,
+    RARE_SNOWMAN,
+    RARE_HATCH,
+    RARE_FUSION,
+    RARE_CHORUS,
+    RARE_DUEL,
+    RARE_TREASURE,
+    RARE_FIREWORKS,
     RARE_END,
 };
 
@@ -34,9 +46,9 @@ typedef struct RareSighting {
 
 extern const RareSighting gRareSightings[RARE_END];
 
-static inline u16 RareEvents_Bit(int event)
+static inline u32 RareEvents_Bit(int event)
 {
-    return (u16)(1u << (event - 1));
+    return 1u << (event - 1);
 }
 
 // Days until the next possible sighting, including a window already in progress.

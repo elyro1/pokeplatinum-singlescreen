@@ -59,15 +59,26 @@ static void DiscoveryJournal(bool sprites, bool movingWeather)
     ImGui::Text("Discoveries   %d / %d", total, RARE_END - 1);
     ImGui::TextWrapped("Get close to record a sighting. Save your game to keep it. Weather can change what appears.");
     if (!RunConfig_IsActive() || RunConfig_IsReadOnly()) ImGui::TextWrapped("A writable save is needed to keep discoveries.");
+    static bool todayOnly, unseenOnly;
+    ImGui::Checkbox("Today only", &todayOnly);
+    ImGui::SameLine();
+    ImGui::Checkbox("Undiscovered only", &unseenOnly);
+    ImGui::BeginChild("Sightings");
+    bool any = false;
     for (int id = 1; id < RARE_END; id++) {
         const RareSighting &s = gRareSightings[id];
         const int days = RareEvents_DaysAway(id, day, time.hour);
+        const bool discovered = seen & RareEvents_Bit(id);
+        const bool needsSprites = !sprites && RareEvents_NeedsSprites(id);
+        const bool needsWeather = id == RARE_STRANDED && !movingWeather;
+        if ((todayOnly && (days || needsSprites || needsWeather)) || (unseenOnly && discovered)) continue;
+        any = true;
         ImGui::Separator();
-        ImGui::TextUnformatted(seen & RareEvents_Bit(id) ? s.name : "Undiscovered");
+        ImGui::TextUnformatted(discovered ? s.name : "Undiscovered");
         ImGui::SameLine();
-        if (!sprites && RareEvents_NeedsSprites(id)) {
+        if (needsSprites) {
             ImGui::TextDisabled("Needs BW2 sprites");
-        } else if (id == RARE_STRANDED && !movingWeather) {
+        } else if (needsWeather) {
             ImGui::TextDisabled("Needs moving weather");
         } else {
             if (days) ImGui::TextDisabled("In %d day%s", days, days == 1 ? "" : "s");
@@ -77,6 +88,9 @@ static void DiscoveryJournal(bool sprites, bool movingWeather)
         }
         ImGui::TextWrapped("%s", s.clue);
     }
+    if (!any) ImGui::TextWrapped("No sightings match these filters.");
+    ImGui::Spacing();
+    ImGui::EndChild();
     ImGui::EndPopup();
 }
 

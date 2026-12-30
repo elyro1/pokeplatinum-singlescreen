@@ -369,8 +369,8 @@ static int RunConfig_IniHandler(void *user, const char *section, const char *nam
         }
     } else if (strcmp(section, "Scenes") == 0) {
         unsigned long discoveries;
-        if (strcmp(name, "discoveries") == 0 && ParseNumber(value, 16, 0xFFFF, &discoveries, NULL)) {
-            config->discoveries = (u16)discoveries;
+        if (strcmp(name, "discoveries") == 0 && ParseNumber(value, 16, 0xFFFFFFFFul, &discoveries, NULL)) {
+            config->discoveries = (u32)discoveries;
         } else if (strcmp(name, "snorlax") == 0) {
             config->snorlax = strcmp(value, "caught") == 0 ? RUN_SCENE_CAUGHT
                 : strcmp(value, "defeated") == 0           ? RUN_SCENE_DEFEATED

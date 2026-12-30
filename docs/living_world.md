@@ -25,7 +25,7 @@ Find the settings in **Tab → General**. **Living world** and its wild Pokémon
 | Social interactions | `SocialInteractions` | `true` | [Personalities and greetings](#social-interactions) for townspeople and travellers |
 | Local scenes | `LocalScenes` | `true` | [Recurring scenes](#local-scenes) give 68 outdoor maps their own routines |
 | Vary local scenes daily | `VaryLocalScenes` | `true` | The date selects one of three variations for each place |
-| Rare world events | `RareWorldEvents` | `true` | Twelve [discoveries](#rare-world-events) with clues and a journal for each save |
+| Rare world events | `RareWorldEvents` | `true` | 24 [discoveries](#rare-world-events) with clues and a journal for each save |
 | Travellers on the roads | `Travellers` | `true` | People walk from town to town |
 | Traveller battles | `TravellerBattles` | `true` | Some of them ask for a battle |
 | Moving weather | `MovingWeather` | `true` | Rain, snow, thunderstorms and fog cross Sinnoh, and the Pokétch forecasts them |
@@ -532,9 +532,16 @@ behaviour and paths against the field maps. [Scene runs](scene_runs.md#what-a-st
 ## Rare world events
 
 Open **Tab → General → Discovery journal** to see where to look, the next possible day and the hours.
-An entry keeps its name hidden until you get close. Walk within three tiles of a visible participant, or five
-for the offshore feeding frenzy and meteor shower. A gold sparkle marks your first discovery. Approach the
-lost Pokémon itself to reunite it with its trainer. No button press is needed.
+**Today only** shows sightings still possible today with the available assets and weather settings.
+Combine it with **Undiscovered only** to plan a trip. A sighting's name stays hidden until you discover it.
+
+Walk within three tiles of a visible participant, or five for the feeding frenzy, meteor shower and canal
+lanterns. Get close to the lost Pokémon, egg or dig itself to see what happens. A gold sparkle marks your
+first discovery. No button press is needed.
+
+On Route 219, approach the bottle at the water's edge, then follow the footprints west. Stand next to
+the red X to reveal the chest and record the discovery. Finish the trail in one visit. The treasure is a
+journal entry and leaves your Bag unchanged.
 
 The journal saves with the game in `saveN.bin.run.ini` under `[Scenes]`. You can revisit a discovery.
 The calendar follows the game clock, so reloading on the same day keeps the same schedule. Overnight
@@ -543,10 +550,11 @@ events run through midnight. Heavy rain and thunderstorms interrupt outdoor sigh
 **Rare world events** works independently of **Local scenes**, **Living world** and **Overworld encounters**.
 While an event is on, it takes the place of that map's usual scene. Turn it off to restore the usual routine
 and keep your journal. These scenes never block a path, start a battle or count as a catch. Without the
-optional BW2 sprites, the abandoned camp and meteor shower still appear.
+optional BW2 sprites, nine events still appear. Look for the camp, meteors, juggler, fossil dig, lanterns,
+fireflies, snowman, treasure hunt and fireworks.
 
 <details>
-<summary>All twelve discoveries and their schedules</summary>
+<summary>All 24 discoveries and their schedules</summary>
 
 | Where | When | What to look for |
 | --- | --- | --- |
@@ -562,6 +570,18 @@ optional BW2 sprites, the abandoned camp and meteor shower still appear.
 | Verity Lakefront | 03:00–06:00 every eleven days, clear skies | A Cresselia silhouette flies away as you approach. |
 | Route 201 | 20:00–04:00 every eight days, clear skies | Meteors streak overhead. With BW2 sprites, Lunatone watches too. |
 | Hearthome City | 10:00–16:00 every seven days | Breeders parade with their Pokémon outside the Contest Hall. |
+| Sandgem Town | 08:00–15:00 every nine days | A scientist's double by the lab turns out to be Ditto. |
+| Jubilife City | 12:00–19:00 every seven days | A street juggler throws a Poké Ball extra high when you join the crowd. |
+| Oreburgh City | 07:00–16:00 every eight days | Workers uncover a spiral fossil north of the mine. |
+| Canalave City | 19:00–23:00 every ten days | Glowing paper lanterns drift down the canal by the ferry. |
+| Eterna Forest | 20:00–02:00 every six days | Lights spiral up near the south entrance. With BW2 sprites, Volbeat and Illumise emerge. |
+| Snowpoint City | 09:00–17:00 every seven days | Two children finish building a snowman. |
+| Solaceon Town | 06:00–12:00 every nine days | A spotted Egg hatches into Togepi outside the Day Care. |
+| Valley Windworks | 15:00–21:00 every eight days | Three Magnemite spiral together to form Magneton. |
+| Route 212 south | 17:00–22:00 every six days | Poliwag answer a Politoed in unison when you join the audience. |
+| Route 208 | 10:00–16:00 every seven days | Pinsir and Heracross lock horns near the Berry Master's house. |
+| Route 219 | 05:00–18:00 every ten days | A message in a bottle leads to a buried chest. |
+| Sunyshore City | 20:00–23:00 every twelve days, clear skies | Spectators watch fireworks by the lighthouse. |
 
 </details>
 

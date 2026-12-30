@@ -195,7 +195,7 @@ static void RareCalendar(int id)
     now.weather = OVERWORLD_WEATHER_THUNDERSTORM;
     assert(RareEvents_Find(s->map, s->offset, now) == RARE_NONE);
     now.weather = OVERWORLD_WEATHER_CLOUDY;
-    if (id == RARE_MOON || id == RARE_METEORS || id == RARE_SHADOW) {
+    if (id == RARE_MOON || id == RARE_METEORS || id == RARE_SHADOW || id == RARE_FIREWORKS) {
         assert(RareEvents_Find(s->map, s->offset, now) == RARE_NONE);
     }
     now.afterRain = FALSE;
@@ -211,7 +211,7 @@ static void RarePaths(int id, BOOL sprites)
     for (int tick = 0; tick < 30 * 24; tick++) {
         LocalScene scene;
         float t = tick / 30.0f;
-        RareEvents_Plan(&scene, id, sprites, t, t - 12);
+        RareEvents_Plan(&scene, id, sprites, t, t - 12, t >= 6);
         assert(scene.event == id && scene.name && scene.count <= LOCAL_SCENE_CAPACITY);
         assert(scene.count || (id == RARE_SHADOW && t >= 14));
         for (int i = 0; i < scene.count; i++) {
@@ -222,7 +222,7 @@ static void RarePaths(int id, BOOL sprites)
             assert(a->fade >= 0 && a->fade <= 1);
             int x = lroundf(a->x), z = lroundf(a->z);
             assert(x > 0 && x < 1024 && z > 0 && z < 1024);
-            BOOL water = id == RARE_FRENZY || (id == RARE_STRANDED && z >= 838);
+            BOOL water = id == RARE_LANTERNS || id == RARE_FRENZY || (id == RARE_STRANDED && z >= 838);
             if (tiles[x][z] != id) {
                 tiles[x][z] = id;
                 printf("%d %d %d %d\n", map, x, z, water);
@@ -237,8 +237,51 @@ static void RarePaths(int id, BOOL sprites)
     }
 }
 
+static void RareInteractions(void)
+{
+    LocalScene scene;
+    BOOL trail = FALSE;
+    assert(RareEvents_Bit(RARE_PARADE) == 0x800);
+    assert(RareEvents_Bit(RARE_FIREWORKS) == 0x800000);
+
+    RareEvents_Plan(&scene, RARE_TREASURE, FALSE, 0, -1, trail);
+    assert(scene.actors[0].effect == LOCAL_BOTTLE);
+    assert(!RareEvents_InReach(&scene, 169, 872, &trail) && !trail);
+    assert(!RareEvents_InReach(&scene, 175, 871, &trail) && trail);
+    assert(!RareEvents_InReach(&scene, 175, 871, &trail));
+    RareEvents_Plan(&scene, RARE_TREASURE, FALSE, 1, -1, trail);
+    assert(scene.actors[0].effect == LOCAL_CROSS && scene.actors[1].effect == LOCAL_PRINT);
+    assert(!RareEvents_InReach(&scene, 172, 872, &trail));
+    assert(RareEvents_InReach(&scene, 170, 871, &trail));
+    RareEvents_Plan(&scene, RARE_TREASURE, FALSE, 5, 1, trail);
+    assert(scene.actors[0].effect == LOCAL_CHEST);
+
+    trail = FALSE;
+    RareEvents_Plan(&scene, RARE_HATCH, TRUE, 0, -1, trail);
+    assert(scene.actors[0].effect == LOCAL_EGG);
+    assert(!RareEvents_InReach(&scene, 561, 648, &trail));
+    assert(RareEvents_InReach(&scene, 557, 650, &trail));
+    RareEvents_Plan(&scene, RARE_HATCH, TRUE, 2, 1, trail);
+    assert(scene.actors[0].species == SPECIES_TOGEPI);
+
+    RareEvents_Plan(&scene, RARE_FUSION, TRUE, 0, -1, trail);
+    assert(scene.count == 3 && scene.actors[0].species == SPECIES_MAGNEMITE);
+    RareEvents_Plan(&scene, RARE_FUSION, TRUE, 4, 3, trail);
+    assert(scene.count == 1 && scene.actors[0].species == SPECIES_MAGNETON);
+
+    RareEvents_Plan(&scene, RARE_DOUBLE, TRUE, 0, -1, trail);
+    assert(scene.actors[0].graphics == scene.actors[1].graphics);
+    RareEvents_Plan(&scene, RARE_DOUBLE, TRUE, 1, 0, trail);
+    assert(scene.actors[1].species == SPECIES_DITTO);
+    RareEvents_Plan(&scene, RARE_FIREFLIES, TRUE, 3, 2, trail);
+    assert(scene.count == 8 && scene.actors[6].species == SPECIES_VOLBEAT && scene.actors[7].species == SPECIES_ILLUMISE);
+    RareEvents_Plan(&scene, RARE_FIREFLIES, FALSE, 3, 2, trail);
+    assert(scene.count == 6 && scene.actors[0].effect == LOCAL_BEACON);
+}
+
 int main(int argc, char **argv)
 {
+    RareInteractions();
     for (int id = 1; id < RARE_END; id++) {
         RareCalendar(id);
         RarePaths(id, TRUE);

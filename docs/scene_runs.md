@@ -206,11 +206,15 @@ bridge snapshot of that frame:
   Props have zero for both graphics and species. Effects 0–7 are none, crate, sparks, stars, drops, eyes, snowball and sigh.
   Effects 8–16 are flash, petals, dust, note, wake, beacon, ball, shell and sandcastle.
   Effects 17–21 are sleep, camp, footprints, meteor and silhouette.
+  Effects 22–29 are fossil, lantern, snowman, egg, bottle, X, chest and firework.
   For [rare world events](living_world.md#rare-world-events), `field.rare_event` is the visible event ID
-  (1–12 in the order of the discovery table, otherwise 0). `field.discoveries` is the journal bitmask, with
+  (1–24 in the order of the discovery table, otherwise 0). `field.discoveries` is the journal bitmask, with
   bit 0 for event 1. Try `--map 426:175:656 --clock 2026-04-13T14:00 --env PLATINUM_DEBUG_WEATHER=0 --shot field+5 --shot field+90`
   for Skitty's reunion, or `--map 373:676:836 --clock 2026-04-16T11:00 --set prj.General.MovingWeather=true --shot field+9 --shot field+50`
   for the rescue on Route 213. Leave the weather override unset for the rescue so the past hour includes the storm.
+  To walk the treasure trail without BW2 sprites, try
+  `--map 391:178:872 --clock 2026-04-13T14:00 --env PLATINUM_DEBUG_WEATHER=0 --no-bw2 --set prj.General.60Fps=false --run Scenes.discoveries=0FFF --shot field+5 --key field+7:left:60 --shot field+36 --shot field+88`.
+  The first two shots keep the 12 original entries (4095). The chest adds bit 22 (4198399).
   Scenery may still hide an actor, so check the PNG as well. To compare days, try Sandgem at
   `--map 418:171:848 --clock 2026-04-12T12:00` and change the date to April 13. Use
   `--set prj.General.VaryLocalScenes=false` to hold the cast fixed across dates.

@@ -1,6 +1,7 @@
 #include "port/visuals/local_scenes.h"
 
 #include <stdlib.h>
+#include <string.h>
 
 #include "constants/overworld_weather.h"
 #include "generated/map_headers.h"
@@ -41,7 +42,7 @@ static struct {
     const FieldSystem *owner;
     int event, day;
     float time, approached;
-    BOOL first;
+    BOOL first, trail;
 } sVisit;
 
 void LocalScenes_Reset(void)
@@ -65,22 +66,12 @@ void LocalScenes_Observe(FieldSystem *field)
         || !field->playerAvatar || field->processManager->pause || FieldSystem_IsRunningTask(field)) {
         return;
     }
-    int radius = seen->event == RARE_FRENZY || seen->event == RARE_METEORS ? 5 : 3;
-    for (int i = 0; i < seen->count; i++) {
-        const LocalSceneActor *a = &seen->actors[i];
-        if (seen->event == RARE_REUNION && !a->species) {
-            continue;
-        }
-        float dx = a->x - PlayerAvatar_GetXPos(field->playerAvatar);
-        float dz = a->z - PlayerAvatar_GetZPos(field->playerAvatar);
-        if (dx * dx + dz * dz <= radius * radius) {
-            sVisit.approached = sVisit.time;
-            if (RunConfig_IsActive() && !RunConfig_IsReadOnly()) {
-                u16 bit = RareEvents_Bit(seen->event);
-                sVisit.first = !(RunConfig_Get()->discoveries & bit);
-                RunConfig_Get()->discoveries |= bit;
-            }
-            break;
+    if (RareEvents_InReach(seen, PlayerAvatar_GetXPos(field->playerAvatar), PlayerAvatar_GetZPos(field->playerAvatar), &sVisit.trail)) {
+        sVisit.approached = sVisit.time;
+        if (RunConfig_IsActive() && !RunConfig_IsReadOnly()) {
+            u32 bit = RareEvents_Bit(seen->event);
+            sVisit.first = !(RunConfig_Get()->discoveries & bit);
+            RunConfig_Get()->discoveries |= bit;
         }
     }
 }
@@ -151,9 +142,180 @@ static BOOL LoadArt(LocalArt *art, NARC *narc, const LocalSceneActor *a)
     return TRUE;
 }
 
+// A dot is transparent. Each run of one colour takes a single quad.
+static void DrawPropRows(const SpriteView *view, Vec3 p, const char *const *rows, int height)
+{
+    static const GXRgb colors[] = {
+        0, GX_RGB(5, 5, 8), GX_RGB(14, 8, 5), GX_RGB(25, 13, 5), GX_RGB(31, 23, 5),
+        GX_RGB(31, 29, 19), GX_RGB(16, 23, 30), GX_RGB(31, 31, 31), GX_RGB(4, 20, 17), GX_RGB(29, 5, 5)
+    };
+    float left = -(float)strlen(rows[0]) / 2;
+    for (int y = 0; y < height; y++) {
+        const char *row = rows[y];
+        for (int x = 0; row[x];) {
+            int start = x++;
+            while (row[x] == row[start]) {
+                x++;
+            }
+            if (row[start] != '.') {
+                G3_Color(colors[row[start] - '0']);
+                FacingRun(view, p, left + start, height - 1 - y, x - start, 1);
+            }
+        }
+    }
+}
+
+static void DrawFirework(const SpriteView *view, Vec3 p, const LocalSceneActor *a, float t)
+{
+    static const GXRgb colors[] = { GX_RGB(31, 8, 13), GX_RGB(31, 23, 3), GX_RGB(6, 25, 31) };
+    float age = RareEvents_FireworkAge(t, a->frame) - 0.75f;
+    if (age < 0) {
+        G3_Color(GX_RGB(31, 30, 18));
+        FacingRun(view, p, -1, 0, 3, 1);
+        for (int i = 1; i < 6; i++) {
+            FacingRun(view, p, 0, -i, 1, 1);
+        }
+        return;
+    }
+    for (int i = 0; i < 16; i++) {
+        float angle = i * TAU / 16;
+        float speed = i % 2 ? 11 : 17;
+        for (int j = 0; j < 4; j++) {
+            float flight = fmaxf(0, age - 0.07f * j);
+            float x = roundf(cosf(angle) * speed * flight);
+            float y = roundf((sinf(angle) * speed - 10 * flight) * flight);
+            G3_Color(j ? colors[a->frame] : GX_RGB(31, 31, 25));
+            FacingRun(view, p, x - 1, y, j ? 2 : 3, 1);
+            if (!j) {
+                FacingRun(view, p, x, y + 1, 1, 1);
+                FacingRun(view, p, x, y - 1, 1, 1);
+            }
+        }
+    }
+}
+
 static void DrawEffect(const SpriteView *view, const LocalSceneActor *a, Vec3 p, float t)
 {
     switch (a->effect) {
+    case LOCAL_FOSSIL: {
+        static const char *const rows[] = {
+            "....11111....",
+            "..115555511..",
+            ".15522222551.",
+            ".15255555251.",
+            "1525522255251",
+            "1525224525251",
+            "1525525525251",
+            ".15255552551.",
+            ".13522225531.",
+            "..133555331..",
+            "...1123321...",
+            ".....1221....",
+        };
+        DrawPropRows(view, p, rows, NELEMS(rows));
+        break;
+    }
+    case LOCAL_LANTERN: {
+        static const char *const rows[] = {
+            ".2222222.",
+            "294444492",
+            "294555492",
+            "245575542",
+            "245777542",
+            "245575542",
+            "294555492",
+            "294444492",
+            "122222221",
+            ".1111111.",
+        };
+        DrawPropRows(view, p, rows, NELEMS(rows));
+        break;
+    }
+    case LOCAL_SNOWMAN: {
+        static const char *const rows[] = {
+            "......11111......",
+            "......19991......",
+            ".....1999991.....",
+            "....111111111....",
+            "....177777761....",
+            "....171777161....",
+            "....177334761....",
+            "....167777661....",
+            ".2...1999991...2.",
+            "222.199199991.222",
+            "..2179917166612..",
+            "...17997777761...",
+            "..1779977177661..",
+            "..1777777777661..",
+            "..1677777177661..",
+            "...16677777661...",
+            "....116666611....",
+            "......11111......",
+        };
+        DrawPropRows(view, p, rows, NELEMS(rows));
+        break;
+    }
+    case LOCAL_EGG: {
+        static const char *const rows[] = {
+            "....222....",
+            "...27772...",
+            "..2777772..",
+            ".278877772.",
+            ".288887782.",
+            "27888777882",
+            "27777777882",
+            "27777887752",
+            "25778888552",
+            ".255588552.",
+            "..2255522..",
+            "....222....",
+        };
+        DrawPropRows(view, p, rows, NELEMS(rows));
+        break;
+    }
+    case LOCAL_BOTTLE: {
+        static const char *const rows[] = {
+            "...232...",
+            "..18881..",
+            "...171...",
+            "..18781..",
+            ".1877681.",
+            "187555681",
+            "187575581",
+            "186575581",
+            "186555581",
+            "188666881",
+            ".1111111.",
+        };
+        DrawPropRows(view, p, rows, NELEMS(rows));
+        break;
+    }
+    case LOCAL_CROSS:
+        G3_Color(GX_RGB(28, 4, 2));
+        for (int i = -1; i <= 1; i += 2) {
+            WorldQuad(&view->origin, p, (Vec3) { 5, 0, 5 * i }, (Vec3) { -1, 0, i });
+        }
+        break;
+    case LOCAL_CHEST: {
+        static const char *const rows[] = {
+            "..11111111111..",
+            ".1543333333451.",
+            "154433333334451",
+            "144422222224441",
+            "111111444111111",
+            "144444515444441",
+            "111111444111111",
+            "144433333334441",
+            "143433333334341",
+            "144422222224441",
+            ".1111111111111.",
+        };
+        DrawPropRows(view, p, rows, NELEMS(rows));
+        break;
+    }
+    case LOCAL_FIREWORK:
+        DrawFirework(view, p, a, t);
+        break;
     case LOCAL_SLEEP:
         for (int i = 0; i < 2; i++) {
             float age = fmodf(t * 0.5f + i * 0.5f, 1);
@@ -245,14 +407,20 @@ static void DrawEffect(const SpriteView *view, const LocalSceneActor *a, Vec3 p,
             FacingRun(view, p, i * 3, 1, 2, 1);
         }
         break;
-    case LOCAL_SNOWBALL:
-        G3_Color(GX_RGB(18, 24, 31));
-        FacingRun(view, p, -2, -2, 4, 1);
-        G3_Color(GX_RGB(31, 31, 31));
-        for (int i = -1; i <= 2; i++) {
-            FacingRun(view, p, i == 2 ? -2 : -3, i, i == 2 ? 4 : 6, 1);
-        }
+    case LOCAL_SNOWBALL: {
+        static const char *const rows[] = {
+            "..6666..",
+            ".677776.",
+            "67777776",
+            "67777776",
+            "67777766",
+            ".666666.",
+            "..6666..",
+        };
+        p.y -= 3;
+        DrawPropRows(view, p, rows, NELEMS(rows));
         break;
+    }
     case LOCAL_FLASH: {
         float x = a->dir == DIR_WEST ? -9 : 9;
         G3_Color(GX_RGB(31, 31, 23));
@@ -377,7 +545,7 @@ static BOOL DrawActor(FieldSystem *field, const SpriteView *view, const LocalSce
         return FALSE;
     }
     BOOL swimming = a->effect == LOCAL_WAKE;
-    if (swimming) {
+    if (swimming || a->effect == LOCAL_LANTERN) {
         p.y = fmaxf(p.y, FIELD_SEA_LEVEL);
     }
     Vec3 ground = p;
@@ -387,24 +555,29 @@ static BOOL DrawActor(FieldSystem *field, const SpriteView *view, const LocalSce
     }
     BOOL prop = !a->graphics && !a->species;
     LocalArt *art = &sArt[slot];
-    int alpha = 31;
+    int alpha = (int)(31 * (1 - a->fade) * (prop ? 1 : Clearance(field, p)));
+    if (!alpha) {
+        return FALSE;
+    }
     if (!prop) {
-        alpha = (int)(31 * (1 - a->fade) * Clearance(field, p));
-        if (!alpha || !LoadArt(art, MapObjectMan_GetNARC(field->mapObjMan), a)) {
+        if (!LoadArt(art, MapObjectMan_GetNARC(field->mapObjMan), a)) {
             return FALSE;
         }
         if (!swimming && alpha >= 16) {
             DrawFootShadow(view, ground, a->lift, 38 + slot);
         }
     }
-    if (a->effect == LOCAL_EYES || a->effect == LOCAL_BEACON) {
+    BOOL halo = a->effect == LOCAL_EYES || a->effect == LOCAL_BEACON || a->effect == LOCAL_LANTERN;
+    if (halo) {
         SIM_SetFieldEffect(7, 0.6f);
-        G3_PolygonAttr(GX_LIGHTMASK_NONE, GX_POLYGONMODE_MODULATE, GX_CULL_NONE, 38 + slot, 30, GX_POLYGON_ATTR_MISC_FOG);
+        G3_PolygonAttr(GX_LIGHTMASK_NONE, GX_POLYGONMODE_MODULATE, GX_CULL_NONE, 38 + slot, alpha < 30 ? alpha : 30, GX_POLYGON_ATTR_MISC_FOG);
         G3_Color(GX_RGB(31, 12, 1));
         G3_Begin(GX_BEGIN_QUADS);
         WorldQuad(&view->origin, p, (Vec3) { 9, 0, 0 }, (Vec3) { 0, 5, 0 });
         G3_End();
-        SIM_SetFieldEmissiveEffect(10, 1, 1);
+    }
+    if (halo || a->effect == LOCAL_FIREWORK) {
+        SIM_SetFieldEmissiveEffect(10, 1, a->effect == LOCAL_LANTERN ? 0.12f : 1);
     } else {
         SIM_SetFieldEffect(0, 0);
     }
@@ -486,12 +659,13 @@ int LocalScenes_Draw(FieldSystem *field, int weather, float time)
         sVisit.day = day;
         sVisit.approached = -1;
         sVisit.first = FALSE;
+        sVisit.trail = FALSE;
     }
     sVisit.time = time;
     LocalScene scene = { 0 };
     if (event) {
         float elapsed = sVisit.approached < 0 ? -1 : time - sVisit.approached;
-        RareEvents_Plan(&scene, event, now.sprites, time, elapsed);
+        RareEvents_Plan(&scene, event, now.sprites, time, elapsed, sVisit.trail);
     } else if (config->localScenes) {
         LocalScenes_Plan(&scene, sMap, now, time);
     }
