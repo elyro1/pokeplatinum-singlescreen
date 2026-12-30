@@ -15,7 +15,22 @@ import sys
 import tempfile
 
 from make_map_patches import LAND, MATRIX, ROOT, TEXT, SCRIPTS, SUBSCRIPTS, MENU, menu_baseline, resource_baselines, members as narc_members
+from map_scenery import read_land
 from verify_hearthome_scenery import members
+
+
+def check_twinleaf_foliage(member):
+    # Include pairs crossing a material boundary or the eastern extension.
+    leaves = {}
+    for shape in read_land(member)[-1][:2]:
+        for quad in shape[-1]:
+            xs, ys, zs = zip(*(v[0] for v in quad))
+            if max(xs) - min(xs) > 32:
+                leaves[min(xs), min(zs)] = min(ys)
+    pairs = [abs(y - leaves[x + 32, z]) for (x, z), y in leaves.items()
+             if (x + 32, z) in leaves]
+    assert len(pairs) == 380 and min(pairs) > 0, 'Coplanar or missing Twinleaf foliage'
+    print('PASS: all 380 overlapping Twinleaf leaf pairs are separated')
 
 
 def repack(template, files):
@@ -54,6 +69,7 @@ def main():
     land = build / 'res/field/maps/data/land_data.narc'
     matrix = build / 'res/field/matrices/map_matrix.narc'
     expected = {LAND: members(land), MATRIX: members(matrix)}
+    check_twinleaf_foliage(expected[LAND][0])
     originals = {LAND: [(ROOT / 'res/field/maps/data' / name).read_bytes()
                        for name in (ROOT / 'res/field/maps/data/map_data.order').read_text().splitlines()],
                  MATRIX: list(expected[MATRIX])}
