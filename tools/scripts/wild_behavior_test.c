@@ -625,9 +625,22 @@ static void TestTracks(void)
             cliff.height[i][x] = i / 10 * 16;
         }
     }
-    for (int cell = 0; cell < 2000; cell++) {
-        u32 key = WildTracks_Key(1234, 0, cell % 40, cell / 40, 9);
-        assert(key == WildTracks_Key(1234, 0, cell % 40, cell / 40, 9));
+    // Check the whole of Route 213, including Snorlax's beach, on each visit.
+    int visits[3] = { 0 };
+    for (int block = 1; block <= 3000; block++) {
+        u32 key = 0;
+        for (int z = 25; z <= 26; z++) {
+            for (int x = 20; x <= 22; x++) {
+                u32 candidate = WildTracks_Key(1234, MAP_HEADER_ROUTE_213, x, z, block);
+                assert(candidate == WildTracks_Key(1234, MAP_HEADER_ROUTE_213, x, z, block));
+                if (candidate != 0) {
+                    assert(key == 0);
+                    assert(z == (x == 22 ? 25 : 26));
+                    visits[x - 20]++;
+                    key = candidate;
+                }
+            }
+        }
         if (key == 0) {
             continue;
         }
@@ -642,6 +655,7 @@ static void TestTracks(void)
             }
         }
     }
+    assert(visits[0] && visits[1] && visits[2]);
     assert(keys > 500 && keys < 700 && trails == keys && corridors > keys * 9 / 10 && longest <= WILD_TRACK_PRINTS);
     for (int i = 0; i < NELEMS(maps); i++) {
         assert(WildTracks_Species(77, maps[i], 0) != SPECIES_NONE && WildTracks_Species(77, maps[i], 6) == SPECIES_NONE);

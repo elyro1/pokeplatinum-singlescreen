@@ -332,8 +332,9 @@ start of the trail. The Pokémon at the end sleeps at its usual hours, never fle
 | Route 222 (42), Route 224 (53) | | Kingler, Kangaskhan, Sandslash, Donphan, Persian |
 | Route 228 | 53 | Marowak, Sandslash, Donphan, Kangaskhan, Gabite |
 
-- About 30% of the areas (32×32 tiles) with enough soft ground have a trail. Like herds, they follow from the world seed, the area
-  and the two-hour block. After you fought the Pokémon, its tracks lead nowhere until the block ends.
+- Each place above has a 20% chance of one trail per two-hour block. The world seed determines where it appears.
+  Leaving and coming back within the same block gives you the same result. After you fight the Pokémon, its tracks
+  lead nowhere until the block ends. [Snorlax's footprints](#snorlax) on Route 213 are separate.
 - The prints are the Pokédex's footprint art. The wild randomizer replaces the species; ones without a footprint are skipped.
 - In a Nuzlocke run there are none where the first encounter is still open.
 

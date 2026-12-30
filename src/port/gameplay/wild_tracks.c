@@ -28,7 +28,7 @@
 #include "terrain_collision_manager.h"
 
 #define CELL          WILD_TRACK_CELL_TILES
-#define CELL_PERCENT  30
+#define ZONE_PERCENT  20
 #define START_TRIES   12
 #define SPECIES_TRIES 4
 #define STRIDE        11.0f // World units between two prints
@@ -40,18 +40,27 @@ typedef struct TrackZone {
     u16 map;
     u8 level;
     u16 species[6];
+    u8 cells[4][2]; // 32×32 areas with room for a trail, excluding Snorlax's beach
 } TrackZone;
 
 // Rare here, and all of them leave a print. Levels are just above the zone's own wild Pokémon.
 static const TrackZone sZones[] = {
-    { MAP_HEADER_ROUTE_212_SOUTH, 27, { SPECIES_BRELOOM, SPECIES_LICKITUNG, SPECIES_KECLEON, SPECIES_TANGELA, SPECIES_SLOWPOKE } },
-    { MAP_HEADER_ROUTE_213, 27, { SPECIES_SANDSLASH, SPECIES_KANGASKHAN, SPECIES_CORPHISH, SPECIES_KRABBY } },
-    { MAP_HEADER_ROUTE_216, 36, { SPECIES_ABSOL, SPECIES_URSARING, SPECIES_STANTLER, SPECIES_DELIBIRD, SPECIES_PILOSWINE } },
-    { MAP_HEADER_ROUTE_217, 36, { SPECIES_ABSOL, SPECIES_URSARING, SPECIES_STANTLER, SPECIES_DELIBIRD, SPECIES_PILOSWINE } },
-    { MAP_HEADER_ACUITY_LAKEFRONT, 36, { SPECIES_ABSOL, SPECIES_URSARING, SPECIES_STANTLER, SPECIES_DELIBIRD, SPECIES_PILOSWINE } },
-    { MAP_HEADER_ROUTE_222, 42, { SPECIES_KINGLER, SPECIES_KANGASKHAN, SPECIES_SANDSLASH, SPECIES_DONPHAN, SPECIES_PERSIAN } },
-    { MAP_HEADER_ROUTE_224, 53, { SPECIES_KINGLER, SPECIES_KANGASKHAN, SPECIES_SANDSLASH, SPECIES_DONPHAN, SPECIES_PERSIAN } },
-    { MAP_HEADER_ROUTE_228, 53, { SPECIES_MAROWAK, SPECIES_SANDSLASH, SPECIES_DONPHAN, SPECIES_KANGASKHAN, SPECIES_GABITE } },
+    { MAP_HEADER_ROUTE_212_SOUTH, 27, { SPECIES_BRELOOM, SPECIES_LICKITUNG, SPECIES_KECLEON, SPECIES_TANGELA, SPECIES_SLOWPOKE },
+        { { 16, 26 }, { 17, 26 } } },
+    { MAP_HEADER_ROUTE_213, 27, { SPECIES_SANDSLASH, SPECIES_KANGASKHAN, SPECIES_CORPHISH, SPECIES_KRABBY },
+        { { 22, 25 }, { 20, 26 }, { 21, 26 } } },
+    { MAP_HEADER_ROUTE_216, 36, { SPECIES_ABSOL, SPECIES_URSARING, SPECIES_STANTLER, SPECIES_DELIBIRD, SPECIES_PILOSWINE },
+        { { 9, 12 }, { 10, 12 }, { 11, 12 } } },
+    { MAP_HEADER_ROUTE_217, 36, { SPECIES_ABSOL, SPECIES_URSARING, SPECIES_STANTLER, SPECIES_DELIBIRD, SPECIES_PILOSWINE },
+        { { 9, 8 }, { 9, 9 }, { 9, 10 }, { 9, 11 } } },
+    { MAP_HEADER_ACUITY_LAKEFRONT, 36, { SPECIES_ABSOL, SPECIES_URSARING, SPECIES_STANTLER, SPECIES_DELIBIRD, SPECIES_PILOSWINE },
+        { { 9, 7 }, { 10, 7 } } },
+    { MAP_HEADER_ROUTE_222, 42, { SPECIES_KINGLER, SPECIES_KANGASKHAN, SPECIES_SANDSLASH, SPECIES_DONPHAN, SPECIES_PERSIAN },
+        { { 23, 24 }, { 24, 24 } } },
+    { MAP_HEADER_ROUTE_224, 53, { SPECIES_KINGLER, SPECIES_KANGASKHAN, SPECIES_SANDSLASH, SPECIES_DONPHAN, SPECIES_PERSIAN },
+        { { 28, 16 } } },
+    { MAP_HEADER_ROUTE_228, 53, { SPECIES_MAROWAK, SPECIES_SANDSLASH, SPECIES_DONPHAN, SPECIES_KANGASKHAN, SPECIES_GABITE },
+        { { 24, 10 }, { 24, 11 }, { 24, 12 } } },
 };
 
 static const s8 sSteps[4][2] = { { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 } };
@@ -85,8 +94,21 @@ static const TrackZone *FindZone(int map)
 
 u32 WildTracks_Key(u32 seed, int map, int cellX, int cellZ, int timeBlock)
 {
-    u32 key = Mix(Mix(Mix(Mix(Mix(seed, 'T'), map), cellX), cellZ), timeBlock);
-    if (Roll(key, 'E', 100) >= CELL_PERCENT) {
+    // Pick once for the whole zone, independent of which cells the player visits first.
+    const TrackZone *zone = FindZone(map);
+    u32 key = Mix(Mix(Mix(seed, 'T'), map), timeBlock);
+    if (zone == NULL || Roll(key, 'E', 100) >= ZONE_PERCENT) {
+        return 0;
+    }
+    int count = 0;
+    while (count < NELEMS(zone->cells) && zone->cells[count][0] != 0) {
+        count++;
+    }
+    if (count == 0) {
+        return 0;
+    }
+    const u8 *cell = zone->cells[Roll(key, 'C', count)];
+    if (cell[0] != cellX || cell[1] != cellZ) {
         return 0;
     }
     return key != 0 ? key : 1;
@@ -351,7 +373,7 @@ static BOOL InView(FieldSystem *field, const WildTrail *trail, int width, int he
 static void Follow(FieldSystem *field, WildTrail *trail, u32 seed)
 {
     const TrackZone *zone = FindZone(trail->map);
-    u32 key = WildTracks_Key(seed, 0, trail->cellX, trail->cellZ, trail->block);
+    u32 key = WildTracks_Key(seed, trail->map, trail->cellX, trail->cellZ, trail->block);
     if (key == 0 && DebugSpecies() != 0) {
         key = Mix(trail->cellX, trail->cellZ) | 1;
     }
